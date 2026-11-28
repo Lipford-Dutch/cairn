@@ -7,27 +7,29 @@ class TodoListsTest < ApplicationSystemTestCase
     @later = todo_lists(:later)
   end
 
-  # Drags by a handle to just inside the top edge of another item, in steps.
+  # Drags by a handle to just inside the top edge of another item, in steps,
+  # using points in the window so scrolling cannot move the target away.
   # SortableJS, in its mouse-event fallback mode, checks where the pointer is
   # every 50ms, so the pointer rests a little at each step.
   def drag(handle, onto)
-    # Centre the handle first, so a target below it is inside the window too.
     execute_script("arguments[0].scrollIntoView({ block: 'center' })", handle)
-    from = handle.native.rect
-    to = onto.native.rect
-    dx = (to.x + 12 - (from.x + from.width / 2)).round
-    dy = (to.y + 4 - (from.y + from.height / 2)).round
-    steps = (dy.abs / 20.0).ceil.clamp(4, 12)
+    from = window_rect(handle)
+    to = window_rect(onto)
+    start_x, start_y = from["x"] + from["width"] / 2, from["y"] + from["height"] / 2
+    end_x, end_y = to["x"] + 12, to["y"] + 4
+    steps = ((end_y - start_y).abs / 20.0).ceil.clamp(4, 12)
 
-    action = page.driver.browser.action.click_and_hold(handle.native)
-    moved_x = moved_y = 0
+    action = page.driver.browser.action.move_to_location(start_x.round, start_y.round).pointer_down(:left)
     1.upto(steps) do |step|
-      x = dx * step / steps
-      y = dy * step / steps
-      action.move_by(x - moved_x, y - moved_y).pause(duration: 0.06)
-      moved_x, moved_y = x, y
+      x = start_x + (end_x - start_x) * step / steps
+      y = start_y + (end_y - start_y) * step / steps
+      action.move_to_location(x.round, y.round).pause(duration: 0.06)
     end
     action.pause(duration: 0.2).release.perform
+  end
+
+  def window_rect(element)
+    evaluate_script("arguments[0].getBoundingClientRect().toJSON()", element)
   end
 
   # Waits for something the browser saved to reach the database.
