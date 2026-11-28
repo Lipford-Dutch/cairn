@@ -22,3 +22,8 @@ production:
   expire_work_requests:
     class: ExpireWorkRequestsJob
     schedule: every minute
+
+  # Sessions unused for 30 days (M12, Session::LIFETIME).
+  expire_sessions:
+    class: ExpireSessionsJob
+    schedule: every day at 4:17am

@@ -28,8 +28,15 @@ module Authentication
       Current.session ||= find_session_by_cookie
     end
 
+    # A session is used and so refreshed here; its cookie expires with it.
     def find_session_by_cookie
-      Session.find_by(id: cookies.signed[:session_id]) if cookies.signed[:session_id]
+      Session.resume(cookies.signed[:session_id]).tap do |session|
+        set_session_cookie(session) if session&.refreshed?
+      end
+    end
+
+    def set_session_cookie(session)
+      cookies.signed[:session_id] = { value: session.id, httponly: true, same_site: :lax, expires: session.expires_at }
     end
 
     def request_authentication
@@ -48,7 +55,7 @@ module Authentication
     def start_new_session_for(member)
       member.sessions.create!(user_agent: request.user_agent, ip_address: request.remote_ip).tap do |session|
         Current.session = session
-        cookies.signed.permanent[:session_id] = { value: session.id, httponly: true, same_site: :lax }
+        set_session_cookie(session)
       end
     end
 

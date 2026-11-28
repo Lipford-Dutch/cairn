@@ -20,6 +20,19 @@ module Upload
     Rails.configuration.x.max_file_size
   end
 
+  # How much one member may have waiting unattached at once (decided in M12):
+  # ten of the largest files. Files on items have no quota, since everyone on
+  # the project sees them; files waiting are seen by no one but the uploader.
+  def self.waiting_limit
+    limit * 10
+  end
+
+  # Bytes of the member's uploads waiting to go onto an item.
+  def self.waiting_bytes(member)
+    ActiveStorage::Blob.unattached.where(created_at: UNATTACHED_FOR.ago..)
+      .where("json_extract(metadata, '$.#{UPLOADER_KEY}') = ?", member.id).sum(:byte_size)
+  end
+
   # Starts an upload for a member: a blob waiting for its bytes, marked with
   # who uploaded it. The size is checked here and the bytes sent later must
   # match it (Active Storage refuses any other length).
@@ -29,6 +42,10 @@ module Upload
     raise Refused, "#{filename} has no size" unless size&.positive?
     if size > limit
       raise TooBig, "#{filename} is larger than the #{ActiveSupport::NumberHelper.number_to_human_size(limit)} limit"
+    end
+    if waiting_bytes(by) + size > waiting_limit
+      raise TooBig, "#{filename} would put more than #{ActiveSupport::NumberHelper.number_to_human_size(waiting_limit)} " \
+        "of your files waiting to be saved into an item; save or remove some first"
     end
 
     ActiveStorage::Blob.create_before_direct_upload!(filename: filename, byte_size: size,

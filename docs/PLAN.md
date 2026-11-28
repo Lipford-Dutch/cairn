@@ -1,6 +1,6 @@
 # pmb — Build Plan
 
-Status: **draft**; M0 to M8 and M11 built (2026-11-28). Written from the original brief, the
+Status: **draft**; M0 to M12 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
@@ -150,7 +150,8 @@ comments attach files one way. pmb serves them itself; nothing new is added.
   `config/recurring.yml`) removes it. Files of a deleted item or comment are
   purged straight away when jobs run, and fall to the same rule if not. The
   recurring job runs wherever Solid Queue's supervisor runs (in production,
-  `SOLID_QUEUE_IN_PUMA` or `bin/jobs`); M12 decides which.
+  `SOLID_QUEUE_IN_PUMA` or `bin/jobs`); M12 decided: in Puma, set in the
+  Dockerfile, so one container runs everything.
 
 ### Search (decided in M11)
 
@@ -451,6 +452,66 @@ pmb's side of the bargain:
   (`PMB_TEST_JOBS=async`, test environment only). How to install pmb and turn
   push on for iPhone, Android and desktop is in `docs/notifications.md`.
 
+### Deployment (decided in M12)
+
+How to run it is `docs/DEPLOY.md`; what was decided, and why:
+
+- **One image, one volume.** The Rails-generated `Dockerfile`, unchanged in
+  shape, builds for `linux/amd64` and `linux/arm64` (the base image and every
+  native gem in `Gemfile.lock` come for both). It sets `PMB_DATA=/data`, made
+  and owned by the image's non-root user, so a new named volume holds the
+  four databases, the stored files and `vapid.json`; and
+  `SOLID_QUEUE_IN_PUMA=1`, so jobs run in the web container (about 230 MB in
+  all, under a 1 GB `mem_limit`). `compose.yml` adds cloudflared with
+  `network_mode: service:pmb`, publishes the app only on `127.0.0.1`, and
+  takes every setting from `.env`. `scripts/docker-check.sh` proves the
+  image end to end; it is too slow for `scripts/accept.sh`.
+- **Secrets from the environment.** There is no credentials file and no
+  master key: `SECRET_KEY_BASE` (64 characters or more) and `PMB_URL` are
+  required, and production refuses to boot without them with a sentence
+  saying what to set (`Pmb::Deployment`). The image builds without them
+  (`SECRET_KEY_BASE_DUMMY`).
+- **HTTPS behind the proxy.** Rails' `assume_ssl` and `force_ssl` stay on:
+  every cookie is `Secure`, HSTS is sent, and redirects say https. Hosts are
+  limited to `PMB_URL`'s name and `PMB_HOSTS`; `/up` answers on any host for
+  Docker's health check.
+- **Who is asking** (`Pmb::ClientIp`, a middleware before Rails' `RemoteIp`).
+  Rails takes `X-Forwarded-For` from any peer, so a client reaching the app
+  directly could choose its own sign-in rate-limit bucket. Forwarding
+  headers are now dropped unless the peer is loopback or in
+  `PMB_TRUSTED_PROXIES`, which is also Rails' `trusted_proxies` (the private
+  ranges Rails trusts by default are not). With `PMB_TUNNEL=cloudflare` (set
+  in `compose.yml`), a request from loopback that carries `CF-Connecting-IP`
+  is from that address: only cloudflared, sharing the app's network, can
+  connect from loopback. The sign-in limit and `sessions.ip_address` follow;
+  the agent and connector limits were already per token.
+- **Sessions expire.** A session lasts 30 days from its last use
+  (`Session::LIFETIME`); a use moves that on at most once an hour, and the
+  cookie's expiry with it, so a cookie is no longer permanent. The web and
+  Action Cable both find sessions through `Session.resume`;
+  `ExpireSessionsJob` removes old rows daily, which also stops push to their
+  devices (M10).
+- **Upload quotas.** Files on items have no per-member quota: everyone on the
+  project sees them, and pmb has no per-seat limits. A member's files waiting
+  unattached, which no one else sees, may total ten times the file limit
+  (`Upload.waiting_limit`, 250 MB by default); past that, uploads are refused
+  until some are saved into an item or expire after a day.
+- **Backup and restore** (`Pmb::Backup`, `Pmb::Restore`, `bin/pmb backup` and
+  `restore`). A backup is one `.tar.gz`: a manifest, the main database copied
+  with `VACUUM INTO` (one consistent snapshot while the app writes), then the
+  stored files, then `vapid.json`. The cache, queue and cable databases are
+  left out; they are remade empty. A restore unpacks into a scratch folder in
+  the data folder, refuses unsafe paths, checks the manifest's format and
+  SQLite's `integrity_check`, and only then touches anything. Over an install
+  with people or files it needs `--replace`, and writes a safety copy to
+  `safety/` first. The database goes in through SQLite's backup API, under
+  SQLite's locks, so even a running app sees the restored data rather than a
+  file swapped under it (the guide still stops the app first); the files
+  folder and the keys are swapped in whole. `-` streams a backup through
+  stdout or stdin, which is how the guide moves it in and out of the
+  container. The search index is in the main database, so it comes back
+  with it.
+
 ### Dependencies and why
 
 Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-version`).
@@ -677,14 +738,18 @@ stream to open) and 200 (no session to end), so clients that probe them get
 the answer the protocol defines rather than a 404.
 
 `bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `search rebuild`,
-`backup <file>`, `restore <file>`, `version`. Configuration is by environment variables and Rails
-credentials; `PMB_DATA` sets where the database and attachments live, and
+`backup <file>`, `restore <file> [--replace]`, `version`. Configuration is by environment
+variables only (there are no Rails credentials); `PMB_DATA` sets where the database and attachments live, and
 `PMB_MAX_FILE_MB` the largest file anyone may upload (default 25),
 `PMB_CONNECTOR_WAITS` how many connectors may wait at once per server process
 (default `RAILS_MAX_THREADS` less one). Email
 (M10) is `PMB_SMTP_HOST`, `PMB_SMTP_PORT`, `PMB_SMTP_USERNAME`,
 `PMB_SMTP_PASSWORD`, `PMB_SMTP_FROM` and `PMB_SMTP_TLS`, off with no host;
 `PMB_URL` is the install's own address, for links in email and push.
+In production (M12) `SECRET_KEY_BASE` and `PMB_URL` are required, `PMB_HOSTS`
+adds host names, `PMB_TRUSTED_PROXIES` names reverse proxies, and
+`PMB_TUNNEL=cloudflare` believes `CF-Connecting-IP` from a local cloudflared;
+`docs/DEPLOY.md` lists them all.
 
 ## 7. Milestones
 
@@ -716,8 +781,11 @@ Each milestone is a GitHub issue: M0 is #1 through M12 is #13.
 Minitest suite including system tests), then the live checks a unit test cannot
 express: it starts the app on a scratch port with a scratch data folder, signs in,
 creates a card through the HTTP API with an agent token and moves it, confirms a
-request with no token or for a project the agent is not on is refused, and takes a
-work request from queued to finished with a stand-in for the connector.
+request with no token or for a project the agent is not on is refused, takes a
+work request from queued to finished with a stand-in for the connector, limits
+sign-ins per visitor behind the tunnel, and restores a backup taken while the
+app runs. `scripts/docker-check.sh` does the same round trip against the built
+image; it takes a minute or more, so it runs by hand, not in CI.
 
 ## 9. Decisions
 

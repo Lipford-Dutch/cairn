@@ -9,6 +9,8 @@ USAGE = <<~TEXT
     user      Add, list or set the password of people (bin/pmb user for help)
     search    Rebuild the search index (bin/pmb search rebuild)
     agent     Add, list or revoke agents (bin/pmb agent for help)
+    backup    Write a backup: bin/pmb backup FILE (- for stdout)
+    restore   Restore a backup: bin/pmb restore FILE [--replace] (- for stdin)
     version   Print the pmb version
     help      Show this help
 TEXT
@@ -27,6 +29,9 @@ when "search"
 when "agent"
   require_relative "../config/environment"
   exit Pmb::AgentCommand.new(ARGV.drop(1)).run
+when "backup", "restore"
+  require_relative "../config/environment"
+  exit Pmb::BackupCommand.new(ARGV.first, ARGV.drop(1)).run
 else
   warn "pmb: unknown command '#{ARGV.first}'\n\n#{USAGE}"
   exit 2

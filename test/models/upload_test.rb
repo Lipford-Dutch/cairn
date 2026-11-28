@@ -15,6 +15,21 @@ class UploadTest < ActiveSupport::TestCase
     end
   end
 
+  test "a member may have at most ten of the largest files waiting unattached" do
+    with_limit(1.kilobyte) do
+      10.times { |i| Upload.start(by: @pat, filename: "#{i}.bin", byte_size: 1.kilobyte, checksum: "x") }
+      error = assert_raises(Upload::TooBig) { Upload.start(by: @pat, filename: "more.bin", byte_size: 1, checksum: "x") }
+      assert_match(/more than 10 KB of your files waiting/, error.message)
+
+      # Someone else's uploads are theirs to count.
+      assert Upload.start(by: members(:other), filename: "theirs.bin", byte_size: 1.kilobyte, checksum: "x").persisted?
+
+      # Files saved into an item, or older than a day, no longer wait.
+      ActiveStorage::Blob.where(filename: "0.bin").update_all(created_at: 25.hours.ago)
+      assert Upload.start(by: @pat, filename: "next.bin", byte_size: 1.kilobyte, checksum: "x").persisted?
+    end
+  end
+
   test "a size must be a positive whole number" do
     [ -1, 0, "-3", "x", "2.5", nil ].each do |size|
       assert_raises(Upload::Refused, size.inspect) { Upload.start(by: @pat, filename: "a.txt", byte_size: size, checksum: "x") }
