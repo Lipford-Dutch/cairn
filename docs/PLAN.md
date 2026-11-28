@@ -121,7 +121,7 @@ pmb's side of the bargain:
 
 ### Dependencies and why
 
-Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.10.
+Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-version`).
 
 | Gem | Why |
 |---|---|

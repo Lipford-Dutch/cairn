@@ -40,6 +40,8 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
   built-in authentication generator, Action Text and Active Storage on local
   disk. Prefer the Rails convention over a cleverer structure, and give a reason
   in `docs/PLAN.md` section 4 before adding a gem.
+- `.ruby-version` is the Ruby for CI and production. A local Ruby 3.4.x older
+  than it is acceptable for running tests only.
 - Business rules live in models and plain Ruby objects. The web UI, the HTTP API
   and the MCP endpoint call the same code, and access is checked there for the
   member acting, person or agent.
