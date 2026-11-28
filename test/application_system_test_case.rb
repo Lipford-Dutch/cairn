@@ -31,4 +31,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
   end
+
+  def sign_in(member, password: "password123")
+    sign_in_with member.email_address, password
+  end
+
+  def sign_in_with(email, password)
+    visit new_session_path
+    fill_in "Email address", with: email
+    fill_in "Password", with: password
+    click_on "Sign in"
+    assert_button "Sign out"
+  end
 end

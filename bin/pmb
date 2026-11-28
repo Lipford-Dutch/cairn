@@ -6,6 +6,7 @@ USAGE = <<~TEXT
   Usage: bin/pmb <command>
 
   Commands:
+    user      Add, list or set the password of people (bin/pmb user for help)
     version   Print the pmb version
     help      Show this help
 TEXT
@@ -15,6 +16,9 @@ when nil, "help", "-h", "--help"
   puts USAGE
 when "version", "-v", "--version"
   puts "pmb #{Pmb::VERSION}"
+when "user"
+  require_relative "../config/environment"
+  exit Pmb::UserCommand.new(ARGV.drop(1)).run
 else
   warn "pmb: unknown command '#{ARGV.first}'\n\n#{USAGE}"
   exit 2

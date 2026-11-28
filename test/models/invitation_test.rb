@@ -1,0 +1,63 @@
+require "test_helper"
+
+class InvitationTest < ActiveSupport::TestCase
+  def details(email = "joiner@example.com")
+    { name: "Jo Joiner", email_address: email, password: "joinerpass", password_confirmation: "joinerpass" }
+  end
+
+  test "the owner issues a link that expires after the lifetime" do
+    invitation = Invitation.issue!(by: members(:owner))
+    assert_equal 32, invitation.token.length
+    assert_in_delta Invitation::LIFETIME.from_now, invitation.expires_at, 5
+    assert invitation.usable?
+  end
+
+  test "only the owner issues and revokes" do
+    assert_raises(NotAllowed) { Invitation.issue!(by: members(:person)) }
+    assert_raises(NotAllowed) { invitations(:open).revoke!(by: members(:person)) }
+    assert invitations(:open).reload.usable?
+  end
+
+  test "an invite is used once" do
+    invitation = invitations(:open)
+    member = invitation.accept!(**details)
+
+    assert member.persisted?
+    assert member.person?
+    assert_not member.owner?
+    assert_equal :used, invitation.reload.status
+    assert_equal member, invitation.used_by
+    assert_raises(Invitation::Unusable) { invitation.accept!(**details("second@example.com")) }
+    assert_not Member.exists?(email_address: "second@example.com")
+  end
+
+  test "an expired invite cannot be used" do
+    assert_equal :expired, invitations(:expired).status
+    assert_raises(Invitation::Unusable) { invitations(:expired).accept!(**details) }
+  end
+
+  test "an invite expires once its lifetime passes" do
+    invitation = Invitation.issue!(by: members(:owner))
+    travel Invitation::LIFETIME + 1.minute do
+      assert_raises(Invitation::Unusable) { invitation.accept!(**details) }
+    end
+  end
+
+  test "a revoked invite cannot be used" do
+    invitation = invitations(:open)
+    invitation.revoke!(by: members(:owner))
+    assert_equal :revoked, invitation.status
+    assert_raises(Invitation::Unusable) { invitation.accept!(**details) }
+  end
+
+  test "invalid details do not use up the invite" do
+    member = invitations(:open).accept!(**details.merge(password_confirmation: "different"))
+    assert_not member.persisted?
+    assert invitations(:open).reload.usable?
+  end
+
+  test "revoking a used invite leaves it used" do
+    invitations(:used).revoke!(by: members(:owner))
+    assert_equal :used, invitations(:used).reload.status
+  end
+end

@@ -1,6 +1,6 @@
 # pmb — Build Plan
 
-Status: **draft**, no code yet (2026-11-28). Written from the original brief, the
+Status: **draft**; M0 and M1 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
@@ -136,6 +136,15 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 
 - **Member**: a person or an agent. An agent has an owner and an allow-list of
   members who may start it working.
+  Decided in M1: one `members` table with a `kind` column (`person` now, `agent`
+  in M8) and a display name; email and password are nullable at the database
+  level because an agent has neither. The first person is the owner
+  (`owner` flag); only the owner invites and removes. Removing a member sets
+  `removed_at` and ends their sessions instead of deleting the row, so their work
+  stays attributed. There is no password reset by email; `bin/pmb user passwd`
+  sets a password on the server.
+- **Invitation**: a link the owner makes; single use, expires after 7 days, and
+  revocable until used. Joining through one is the only way in after setup.
 - **Project** and **Membership**: who is on which project. The membership carries a
   role so client access can be added later without reshaping the data.
 - **Board**, **Column**, **Card**, **Step**: a card belongs to one column and has an
