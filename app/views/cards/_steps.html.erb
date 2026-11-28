@@ -1,0 +1,51 @@
+<%# The checklist inside a card. Ticking, reordering and editing are plain forms. %>
+<section class="card-steps" id="steps" aria-labelledby="steps-heading">
+  <h2 id="steps-heading">Steps <% if total > 0 %><span class="muted" id="steps-progress"><%= done %> of <%= total %> done</span><% end %></h2>
+  <% members = card.assignable_members.to_a %>
+  <ol class="step-list">
+    <% card.steps.includes(:assignee).each_with_index do |step, index| %>
+      <li class="step<%= " step--done" if step.completed? %>" id="<%= dom_id(step) %>">
+        <% if can_change %>
+          <% tick_label = step.completed? ? "Untick #{step.title}" : "Tick #{step.title}" %>
+          <%= button_to step.completed? ? "☑" : "☐", project_step_completion_path(project, step),
+                method: step.completed? ? :delete : :post, class: "step__tick", title: tick_label,
+                aria: { label: tick_label, pressed: step.completed? } %>
+        <% else %>
+          <span class="step__tick" aria-hidden="true"><%= step.completed? ? "☑" : "☐" %></span>
+        <% end %>
+        <span class="step__title"><%= step.title %><span class="visually-hidden"><%= step.completed? ? " (done)" : "" %></span></span>
+        <span class="step__meta muted">
+          <%= step.assignee&.name %><%= " · " if step.assignee && step.due_on %><%= "Due #{l(step.due_on, format: :short)}" if step.due_on %>
+        </span>
+        <% if can_change %>
+          <span class="step__actions">
+            <% if index > 0 %>
+              <%= button_to "↑", project_step_position_path(project, step), method: :patch, params: { position: index - 1 },
+                    class: "button button--quiet", title: "Move #{step.title} up", aria: { label: "Move #{step.title} up" } %>
+            <% end %>
+            <% if index < card.steps.size - 1 %>
+              <%= button_to "↓", project_step_position_path(project, step), method: :patch, params: { position: index + 1 },
+                    class: "button button--quiet", title: "Move #{step.title} down", aria: { label: "Move #{step.title} down" } %>
+            <% end %>
+          </span>
+          <details class="step__edit">
+            <summary>Edit<span class="visually-hidden"> <%= step.title %></span></summary>
+            <%= form_with model: step, url: project_step_path(project, step), class: "form" do |form| %>
+              <%= render "cards/step_fields", form: form, step: step, members: members %>
+              <%= form.submit "Save step", class: "button button--quiet" %>
+            <% end %>
+            <%= button_to "Remove step", project_step_path(project, step), method: :delete, class: "button button--quiet" %>
+          </details>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+  <% if card.steps.none? %><p class="muted">No steps yet.</p><% end %>
+
+  <% if can_change %>
+    <%= form_with model: Step.new, url: project_card_steps_path(project, card), class: "form form--step" do |form| %>
+      <%= render "cards/step_fields", form: form, step: Step.new, members: members %>
+      <%= form.submit "Add step", class: "button" %>
+    <% end %>
+  <% end %>
+</section>

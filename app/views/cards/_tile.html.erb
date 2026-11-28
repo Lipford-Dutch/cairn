@@ -1,0 +1,21 @@
+<%# A card on the board. Its data attributes drive drag and drop and keyboard moves. %>
+<% done, total = card.progress %>
+<li class="card-tile" id="<%= dom_id(card) %>" data-card-id="<%= card.id %>"
+    data-placement-url="<%= project_card_placement_path(project, card, format: :json) %>">
+  <%= link_to card.title, project_card_path(project, card), class: "card-tile__title" %>
+  <div class="card-tile__meta">
+    <% if total > 0 %>
+      <span class="card-tile__progress" aria-label="<%= done %> of <%= total %> steps done"><%= done %> of <%= total %></span>
+    <% end %>
+    <% if card.due_on %>
+      <span class="card-tile__due">Due <%= l(card.due_on, format: :short) %></span>
+    <% end %>
+    <% if card.assignees.any? %>
+      <span class="card-tile__assignees"><%= card.assignees.map(&:name).to_sentence %></span>
+    <% end %>
+  </div>
+  <% if can_change %>
+    <button type="button" class="card-tile__handle" data-action="keydown->board#moveWithKeys"
+            aria-describedby="board-help" aria-label="Move <%= card.title %>" title="Move <%= card.title %>">⠿</button>
+  <% end %>
+</li>

@@ -1,0 +1,42 @@
+# A project's boards: starting one, the board itself, and renaming it.
+class BoardsController < ApplicationController
+  include ProjectScoped
+
+  before_action :set_board, only: %i[ show edit update ]
+
+  def show
+    @columns = @board.columns_for_display
+    @archived_cards = @board.cards.archived.order(archived_at: :desc).limit(50)
+  end
+
+  def new
+    access.change!(@project)
+    @board = Board.new(project: @project)
+  end
+
+  def create
+    @board = Board.start(project: @project, by: Current.member, name: params.expect(board: [ :name ])[:name])
+    if @board.persisted?
+      redirect_to project_board_path(@project, @board), notice: "Board started."
+    else
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def edit
+    access.change!(@board)
+  end
+
+  def update
+    if @board.rename(by: Current.member, name: params.expect(board: [ :name ])[:name])
+      redirect_to project_board_path(@project, @board), notice: "Board renamed."
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  private
+    def set_board
+      @board = Board.where(project: @project).find(params[:id])
+    end
+end

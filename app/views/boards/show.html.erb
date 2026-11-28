@@ -1,0 +1,53 @@
+<% content_for :title, "#{@board.name} · #{@project.name}" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= turbo_stream_from @board %>
+<% can_change = access.change?(@board) %>
+
+<section class="panel panel--wide board-page">
+  <div class="panel__heading">
+    <div>
+      <p class="breadcrumb"><%= link_to @project.name, @project %></p>
+      <h1><%= @board.name %></h1>
+    </div>
+    <% if can_change %>
+      <div class="actions"><%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--quiet" %></div>
+    <% end %>
+  </div>
+
+  <% if @project.archived? %>
+    <p class="flash flash--alert">This project is archived. The board is read-only.</p>
+  <% elsif can_change %>
+    <p class="hint" id="board-help">Drag cards to move them. With the keyboard, focus a card's move handle and use the arrow keys.</p>
+  <% end %>
+
+  <div class="board" id="<%= dom_id(@board) %>"
+       <% if can_change %>data-controller="board" data-board-group-value="<%= dom_id(@board) %>"<% end %>>
+    <% @columns.each_with_index do |column, index| %>
+      <%= render "columns/column", column: column, project: @project, index: index, columns: @columns, can_change: can_change %>
+    <% end %>
+
+    <% if can_change %>
+      <section class="board-column board-column--new" aria-label="Add a column">
+        <%= form_with model: Column.new, url: project_board_columns_path(@project, @board), class: "form" do |form| %>
+          <div class="field">
+            <%= form.label :name, "New column" %>
+            <%= form.text_field :name, required: true, maxlength: 60 %>
+          </div>
+          <%= form.submit "Add column", class: "button button--quiet" %>
+        <% end %>
+      </section>
+    <% end %>
+    <p class="visually-hidden" aria-live="polite" data-board-target="status"></p>
+  </div>
+
+  <% if @archived_cards.any? %>
+    <details class="archived-cards" id="archived-cards">
+      <summary>Archived cards (<%= @archived_cards.size %>)</summary>
+      <ul class="list">
+        <% @archived_cards.each do |card| %>
+          <li class="list__item"><%= link_to card.title, project_card_path(@project, card) %></li>
+        <% end %>
+      </ul>
+    </details>
+  <% end %>
+</section>

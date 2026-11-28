@@ -1,0 +1,22 @@
+# Frame the walls has three steps, the first ticked.
+layout:
+  card: frame_walls
+  title: Lay out the plates
+  position: 0
+  completed_at: <%= 1.hour.ago.to_fs(:db) %>
+
+studs:
+  card: frame_walls
+  title: Cut the studs
+  position: 1
+  assignee: person
+
+raise_walls:
+  card: frame_walls
+  title: Raise the walls
+  position: 2
+
+beta_step:
+  card: beta_card
+  title: Secret step
+  position: 0

@@ -93,6 +93,30 @@ got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' -X PATCH --data-ur
 curl -s -b "$jar" "$base/projects" | grep -q "Live Project" && fail "an archived project is still in the main list"
 echo "M2: projects are members-only and archived ones are read-only"
 
+# M3: a board starts with three columns; a card is added and moved by the same
+#     JSON call the board's drag and drop makes; a member not on the project
+#     gets 404 for the board.
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'project[name]=Live Boards' "$base/projects")"
+board_project="${loc#302 }"
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'board[name]=Live Board' "$board_project/boards")"
+case "$loc" in "302 $board_project/boards/"*) ;; *) fail "starting a board gave '$loc'" ;; esac
+board_url="${loc#302 }"
+columns="$(curl -s -b "$jar" "$board_url" | grep -o 'data-column-id="[0-9]*"' | grep -o '[0-9][0-9]*' | tr '\n' ' ')"
+set -- $columns
+[ "$#" = "3" ] || fail "a new board has $# columns, not 3"
+first_column="$1" second_column="$2"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode 'card[title]=Live Card' "$board_project/columns/$first_column/cards")"
+[ "$got" = "303" ] || fail "adding a card gave $got"
+card_id="$(curl -s -b "$jar" "$board_url" | grep -o 'data-card-id="[0-9]*"' | grep -o '[0-9][0-9]*' | head -n 1)"
+[ -n "$card_id" ] || fail "the new card is not on the board"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH -H 'Content-Type: application/json' \
+  -d "{\"placement\":{\"column_id\":$second_column,\"position\":0}}" "$board_project/cards/$card_id/placement.json")"
+[ "$got" = "204" ] || fail "moving a card gave $got"
+curl -s -b "$jar" "$board_project/cards/$card_id" | grep -q 'id="card-column">Doing<' || fail "the moved card is not in Doing"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$board_url")"
+[ "$got" = "404" ] || fail "a member not on the project got $got for its board, not 404"
+echo "M3: boards, cards and moves work, and boards are members-only"
+
 # M5: a message is posted and read by another member; a draft is not found by
 #     them; script tags and a javascript: link in a body come back neutralised.
 loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'project[name]=Live Writing' "$base/projects")"

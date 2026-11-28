@@ -1,0 +1,15 @@
+# One board per project: alpha's (Pat), beta's (Quinn only), and one in the archived project.
+alpha_board:
+  project: alpha
+  created_by: person
+  name: Build Board
+
+beta_board:
+  project: beta
+  created_by: other
+  name: Secret Board
+
+archived_board:
+  project: archived
+  created_by: person
+  name: Old Board
