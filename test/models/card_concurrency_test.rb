@@ -15,7 +15,13 @@ class CardConcurrencyTest < ActiveSupport::TestCase
     @ids = 24.times.map { |i| @columns[i % 3].add_card(by: @pat, title: "Card #{i}").id }
   end
 
+  # Nothing here is rolled back, so remove what the cards left behind as well:
+  # their events (they would sit in Alpha's activity feed for later tests in
+  # this worker) and their search entries.
   teardown do
+    cards = Card.where(board: @board).to_a
+    Event.where(eventable: cards).delete_all
+    cards.each { |card| SearchEntry.remove(card) }
     Card.where(board: @board).delete_all
     Column.where(board: @board).delete_all
     @board.delete
