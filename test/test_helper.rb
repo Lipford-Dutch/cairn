@@ -4,10 +4,11 @@ require "rails/test_help"
 require_relative "test_helpers/session_test_helper"
 require_relative "test_helpers/install_test_helper"
 require_relative "test_helpers/upload_test_helper"
+require_relative "test_helpers/agent_test_helper"
 
 module ActiveSupport
   class TestCase
-    include InstallTestHelper, UploadTestHelper
+    include InstallTestHelper, UploadTestHelper, AgentTestHelper
 
     # Run tests in parallel with specified workers
     parallelize(workers: :number_of_processors)

@@ -36,6 +36,9 @@ Rails.application.routes.draw do
   # Search across every project you are on (M11).
   draw :search
 
+  # Agents as members, the HTTP API and the MCP endpoint (M8).
+  draw :agents
+
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check

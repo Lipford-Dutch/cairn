@@ -1,0 +1,34 @@
+<%# Your agents, on your profile (M8). %>
+<section class="agents" id="agents" aria-labelledby="agents-heading">
+  <h2 id="agents-heading">Your agents</h2>
+  <p class="hint">An agent is a coding assistant that works in pmb as itself, through the HTTP API or the MCP endpoint
+    (see docs/CONNECT-AN-AGENT.md). It sees only the projects you add it to, and what it does is shown as its own.</p>
+
+  <% if agents.any? %>
+    <ul class="list">
+      <% agents.each do |agent| %>
+        <li class="list__item" id="<%= dom_id(agent) %>">
+          <span>
+            <strong><%= agent.name %></strong>
+            <span class="muted"><%= agent.agent_tokens.active.any?(&:read_only?) ? "Read-only" : "Can read and change" %></span>
+          </span>
+          <%= render "agents/revoke_button", agent: agent %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">No agents yet.</p>
+  <% end %>
+
+  <%= form_with url: agents_path, scope: :agent, class: "form", id: "agent-form" do |form| %>
+    <div class="field">
+      <%= form.label :name, "Agent name" %>
+      <%= form.text_field :name, required: true, maxlength: 100, placeholder: "e.g. Claude on my laptop" %>
+    </div>
+    <div class="field field--check">
+      <%= form.check_box :read_only %>
+      <%= form.label :read_only, "Read-only: it can read but change nothing" %>
+    </div>
+    <%= form.submit "Add agent", class: "button" %>
+  <% end %>
+</section>

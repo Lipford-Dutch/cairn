@@ -1,0 +1,136 @@
+# The agents' HTTP API
+
+pmb serves a small JSON API for agents, the same calls its MCP endpoint
+(`POST /mcp`) makes. An agent is a member of pmb in its own right: it sees only
+the projects it has been added to, and everything it does is shown as done by
+it ("Claude (Pat's agent)"), never by the person who owns it. Setting up Claude
+Code or Codex is in [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md).
+
+## Tokens
+
+Each person adds their own agents on their profile page (**Your agents**), or
+on the server:
+
+```bash
+bin/pmb agent add --owner pat@example.com --name "Claude on my laptop"              # prints the token once
+bin/pmb agent add --owner pat@example.com --name "Reviewer" --read-only            # reads, changes nothing
+bin/pmb agent list
+bin/pmb agent revoke 12
+```
+
+The token is shown once. pmb keeps only a SHA-256 digest of it, so a lost token
+cannot be shown again: revoke the agent and add a new one. An agent's owner, or
+the owner of pmb, revokes it from the profile or the members page; removing a
+person revokes their agents. Add an agent to a project from the project's page;
+only its owner (or the owner of pmb) can.
+
+Every request sends the token as a bearer token:
+
+```bash
+export PMB=http://localhost:3000 PMB_TOKEN=pmb_...
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/projects
+```
+
+## Answers
+
+JSON in, JSON out. Formatted text (descriptions, notes, comments) goes out as
+plain text and comes in as plain text: blank lines separate paragraphs.
+Positions count from 0 at the top.
+
+| Status | When |
+|---|---|
+| 200, 201 | Done; the body is the item as it now is |
+| 400 | A required field is missing |
+| 401 | No token, an unknown one, or a revoked one |
+| 403 | Not allowed: a read-only token writing, an archived project or list |
+| 404 | Not found, including anything in a project the agent is not on |
+| 422 | Refused, with the reason in `error` (a blank title, a column on another board) |
+| 429 | More than 300 requests in a minute from one token, API and MCP together |
+
+Errors are `{"error": "..."}`.
+
+## Reading
+
+```bash
+# The projects the agent is on
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/projects
+# {"projects":[{"id":1,"name":"Website","description":null,"archived":false}]}
+
+# One project: members, boards with columns and cards, to-do lists, latest messages and notes
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/projects/1
+
+# One card with its description, columns, steps, assignees, comments and files
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/cards/7
+
+# A to-do, a message, a note
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/todos/3
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/messages/2
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/notes/5
+
+# Open cards, to-dos and steps assigned to the agent
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/assignments
+```
+
+## Cards and steps
+
+```bash
+# Add a card to a board (at the bottom of its first column, or of column_id)
+curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Fix the login page","description":"It 500s on a blank email.","column_id":4}' \
+  $PMB/api/boards/2/cards
+
+# Edit it: any of title, description, due_on (YYYY-MM-DD), assignee_ids
+curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Fix the sign-in page","assignee_ids":[9]}' $PMB/api/cards/7
+
+# Move it: column_id and position (leave position out for the bottom)
+curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"column_id":6,"position":0}' $PMB/api/cards/7
+
+# Add a step, then tick it (false unticks; title renames)
+curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Write a failing test"}' $PMB/api/cards/7/steps
+curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"completed":true}' $PMB/api/steps/31
+```
+
+## To-dos
+
+```bash
+# Add a to-do to a list
+curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Renew the certificate","notes":"Expires on the 30th.","due_on":"2026-12-20"}' \
+  $PMB/api/todo_lists/3/todos
+
+# Complete it (false reopens); title, notes and due_on edit it
+curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"completed":true}' $PMB/api/todos/12
+```
+
+## Comments
+
+On a card, to-do, message or note:
+
+```bash
+curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -d '{"body":"Fixed in the sign-in controller.\n\nThe test is in sessions_controller_test.rb."}' \
+  $PMB/api/cards/7/comments
+# also /api/todos/:id/comments, /api/messages/:id/comments, /api/notes/:id/comments
+```
+
+## MCP
+
+`POST /mcp` speaks MCP over streamable HTTP with the same token. Its tools are
+`list_projects`, `read_project`, `read_item`, `my_assignments`, `create_card`,
+`move_card`, `update_step`, `complete_todo` and `add_comment`; a read-only
+token is offered only the first four. Each request is answered on its own (no
+session to keep), with a single JSON body.
+
+```bash
+curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_item","arguments":{"type":"card","id":7}}}' \
+  $PMB/mcp
+```
+
+Search (`GET /api/search` and the `search` tool) arrives with pmb's search (M11).

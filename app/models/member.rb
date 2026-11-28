@@ -1,5 +1,5 @@
-# Someone who can act in pmb. A person now; agents arrive in M8 and share this
-# table, told apart by kind. The first person is the owner, who brings in
+# Someone who can act in pmb: a person, or an agent that belongs to a person
+# (see Member::Agency). Both share this table, told apart by kind. The first person is the owner, who brings in
 # everyone else by invitation. Removing a member keeps the row so their work
 # stays attributed; they can no longer sign in.
 class Member < ApplicationRecord
@@ -11,17 +11,19 @@ class Member < ApplicationRecord
   class AlreadySetUp < StandardError; end
 
   has_secure_password
+  # After has_secure_password, whose password check it lifts for agents.
+  include Member::Agency
   has_many :sessions, dependent: :destroy
   has_many :memberships, dependent: :destroy
   has_many :pins, dependent: :destroy
 
-  enum :kind, { person: "person" }, default: "person", validate: true
+  enum :kind, { person: "person", agent: "agent" }, default: "person", validate: true
 
   normalizes :name, with: ->(name) { name.squish }
   normalizes :email_address, with: ->(email) { email.strip.downcase }
 
   validates :name, presence: true, length: { maximum: 100 }
-  validates :email_address, presence: true, uniqueness: true,
+  validates :email_address, presence: true, uniqueness: true, if: :person?,
     format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 255 }
   validates :password, length: { minimum: 8 }, allow_nil: true
 

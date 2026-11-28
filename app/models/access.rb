@@ -18,7 +18,9 @@
 # and changed by its author alone, the install's owner included. A comment is
 # seen by whoever sees what it is on, so a comment on a draft is as private as
 # the draft, and changed by its author alone. A stored file is seen by whoever
-# sees an item it is on; before it is on one, by its uploader alone for a day. Build a
+# sees an item it is on; before it is on one, by its uploader alone for a day.
+# An agent is a member like any other, seeing only the projects it is on; one
+# acting through a read-only token (Member#read_only?) changes nothing. Build a
 # new Access per request or action; it caches roles and does not see
 # membership changes made after it looked.
 class Access
@@ -45,7 +47,7 @@ class Access
 
   def change?(record)
     project = project_of(record)
-    see?(record) && !project.archived? && writer?(project) && !someone_elses_comment?(record)
+    see?(record) && !project.archived? && writer?(project) && !someone_elses_comment?(record) && !@member.read_only?
   end
 
   # A file attached to items is seen through them; a fresh unattached one
@@ -64,7 +66,7 @@ class Access
 
   # Anyone active may upload a file; it is theirs alone until attached.
   def upload?
-    active?
+    active? && !@member.read_only?
   end
 
   # Narrows a scope of writing (messages or notes) to what the member may
@@ -84,14 +86,15 @@ class Access
     change?(record) or raise NotAllowed, "you cannot change that"
   end
 
-  # Anyone active may start a project.
+  # Any active person may start a project. An agent works in the projects it
+  # is added to.
   def create_project?
-    active?
+    active? && @member.person?
   end
 
   # Archiving and restoring are the only changes to an archived project.
   def restore?(project)
-    see?(project) && project.archived? && writer?(project)
+    see?(project) && project.archived? && writer?(project) && !@member.read_only?
   end
 
   private

@@ -65,7 +65,7 @@ class ProjectTest < ActiveSupport::TestCase
     project.add_member!(@quinn, by: @pat)
     assert_includes project.members, @quinn
     assert_no_difference("Membership.count") { project.add_member!(@quinn, by: @pat) }
-    assert_not_includes project.addable_members, @quinn
+    assert_not_includes project.addable_members(by: members(:owner)), @quinn
 
     project.remove_member!(@quinn, by: @pat)
     assert_not_includes project.reload.members, @quinn
@@ -75,7 +75,7 @@ class ProjectTest < ActiveSupport::TestCase
     assert_raises(NotAllowed) { projects(:alpha).add_member!(@quinn, by: @quinn) }
     assert_raises(NotAllowed) { projects(:alpha).remove_member!(@pat, by: @quinn) }
     assert_raises(NotAllowed) { projects(:beta).add_member!(members(:removed), by: @quinn) }
-    assert_not_includes projects(:alpha).addable_members, members(:removed)
+    assert_not_includes projects(:alpha).addable_members(by: members(:owner)), members(:removed)
   end
 
   test "pins are personal and need sight of the project" do

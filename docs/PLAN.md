@@ -1,6 +1,6 @@
 # pmb — Build Plan
 
-Status: **draft**; M0 to M6 built (2026-11-28). Written from the original brief, the
+Status: **draft**; M0 to M8 and M11 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
@@ -202,6 +202,12 @@ access.see_file?(blob)        # a stored file: seen through the items it is on (
 access.upload?
 ```
 
+An agent (M8) is asked about like any member. It is never the install's owner,
+so it sees only the projects it is on; it cannot start a project; and one acting
+through a read-only token (`Member#read_only?`, set for the request by
+`AgentToken.authenticate`) gets `false` from every `change?`, `restore?` and
+`upload?`.
+
 A record is a `Project` or anything that answers `#project`, so a board, card or
 to-do needs no rules of its own: give it a `project` and ask `Access`. A record
 that answers `#draft?` (a message or note, M5) is seen and changed by its author
@@ -240,6 +246,42 @@ pmb's side of the bargain:
 - Everything except starting work runs without a connector. With none online, an
   assignment to an agent says it is waiting for one.
 
+### Agents, tokens and the agent endpoints (decided in M8)
+
+- An agent is a `members` row of kind `agent` with `owned_by` (the person who
+  added it), a name, no email and no password (`Member::Agency`). A person adds
+  their own on their profile, or `bin/pmb agent add --owner EMAIL --name NAME
+  [--read-only]` on the server; the install's owner may add one for anyone.
+  Its owner or the install's owner revokes it (it is removed, as a person is,
+  and its tokens are revoked), and removing a person revokes their agents.
+  Only its owner or the install's owner adds it to a project
+  (`Project::Roster#add_member!`; the add form offers no one else's agents).
+- Wherever a member is shown, an agent shows as "Name (Owner's agent)"
+  (`Member#display_name`), in the web UI and in the API's JSON. It acts as
+  `by:` like anyone, so everything it does (comments, cards, completions, and
+  M7's activity) is attributed to it, not its owner.
+- Tokens (`agent_tokens`): `pmb_` and 43 base58 characters from SecureRandom
+  (about 250 bits), shown once, stored as a SHA-256 hex digest (a fast hash is
+  enough for a random secret this long), found by digest and compared with
+  `secure_compare`. A token is read-only or not; an agent may have more than
+  one. `Authorization` joins the log filters; tests and `scripts/accept.sh`
+  check the token is in no log and nowhere in the database files.
+- Both endpoints authenticate with `AgentAuthentication` and are limited to
+  300 requests a minute per token, API and MCP counted together (Rails'
+  `rate_limit` on the cache store), answering 429.
+- `Pmb::AgentApi` (`lib/pmb/agent_api.rb`) is the one place the API and the MCP
+  tools share: it finds records through the agent's `Access`, calls the model
+  methods the web UI calls with the agent as `by:`, and shapes the JSON
+  (`Pmb::AgentApi::Shapes`). Formatted text goes out as plain text and comes in
+  as plain text, escaped into paragraphs, so an agent cannot inject markup.
+- `POST /mcp` follows the gem's Rails controller pattern: an `MCP::Server` per
+  request with the agent's tools (`Pmb::Mcp`; a read-only token gets only the
+  four that read), a stateless transport and one JSON answer per request, so
+  nothing is kept between requests and any number of Puma workers can serve
+  it. The gem's DNS-rebinding check is off: it guards servers that trust a
+  browser on the same machine, and every pmb request needs a bearer token,
+  which a browser never sends by itself; Rails' own host check still applies.
+
 ### Dependencies and why
 
 Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-version`).
@@ -249,14 +291,15 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 | Rails 8 defaults (`sqlite3`, `puma`, `propshaft`, `importmap-rails`, `turbo-rails`, `stimulus-rails`, `solid_queue`, `solid_cache`, `solid_cable`, `bcrypt`) | The framework as generated |
 | Action Text and Active Storage | Formatted text and attachments; part of Rails |
 | `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
-| `mcp` | The official Ruby SDK for the Model Context Protocol |
+| `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0, added in M8). It implements the streamable HTTP transport and both protocol lifecycles that clients speak today (Claude Code 2.1 opens with the 2026-07-28 `server/discover`), which pmb would otherwise have to write and keep up with itself |
 | A Web Push gem | Signing and encrypting push messages; chosen in M10 |
 | SortableJS (one vendored JS file) | Drag and drop on boards and to-do lists. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is pmb's own |
 
 ## 5. Data model
 
 - **Member**: a person or an agent. An agent has an owner and an allow-list of
-  members who may start it working.
+  members who may start it working (the allow-list arrives with M9).
+  Decided in M8: see "Agents, tokens and the agent endpoints" in section 4.
   Decided in M1: one `members` table with a `kind` column (`person` now, `agent`
   in M8) and a display name; email and password are nullable at the database
   level because an agent has neither. The first person is the owner
@@ -429,6 +472,15 @@ GET   /up
 
 MCP tools: `list_projects`, `read_project`, `read_item`, `my_assignments`,
 `create_card`, `move_card`, `update_step`, `complete_todo`, `add_comment`, `search`.
+
+Built in M8, with `docs/AGENTS-API.md` as the reference: everything above but
+search (M11 adds `GET /api/search` and the `search` tool) and the connector
+routes (M9). Also served, because an agent comments on them:
+`GET /api/messages/:id` and `GET /api/notes/:id`. `PATCH /api/todos/:id` with
+`completed` completes or reopens a to-do, and also edits its title, notes and
+due date. `/mcp` also routes GET and DELETE to the transport, which answers 405 (no
+stream to open) and 200 (no session to end), so clients that probe them get
+the answer the protocol defines rather than a 404.
 
 `bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `search rebuild`,
 `backup <file>`, `restore <file>`, `version`. Configuration is by environment variables and Rails

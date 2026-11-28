@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_221100) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_225542) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -47,6 +47,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_221100) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "agent_tokens", force: :cascade do |t|
+    t.integer "agent_id", null: false
+    t.string "digest", null: false
+    t.boolean "read_only", default: false, null: false
+    t.datetime "last_used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["agent_id"], name: "index_agent_tokens_on_agent_id"
+    t.index ["digest"], name: "index_agent_tokens_on_digest", unique: true
   end
 
   create_table "boards", force: :cascade do |t|
@@ -142,8 +154,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_221100) do
     t.datetime "removed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "owned_by_id"
     t.index ["email_address"], name: "index_members_on_email_address", unique: true
     t.index ["kind"], name: "index_members_on_kind"
+    t.index ["owned_by_id"], name: "index_members_on_owned_by_id"
   end
 
   create_table "memberships", force: :cascade do |t|
@@ -288,6 +302,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_221100) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "agent_tokens", "members", column: "agent_id"
   add_foreign_key "boards", "members", column: "created_by_id"
   add_foreign_key "boards", "projects"
   add_foreign_key "card_assignments", "cards"
@@ -301,6 +316,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_221100) do
   add_foreign_key "events", "projects"
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
+  add_foreign_key "members", "members", column: "owned_by_id"
   add_foreign_key "memberships", "members"
   add_foreign_key "memberships", "projects"
   add_foreign_key "mentions", "members"

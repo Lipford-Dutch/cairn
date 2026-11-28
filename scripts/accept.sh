@@ -286,8 +286,57 @@ got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X DELETE "$base$step_pa
 search "$jar" feldspar | grep -q 'class="search-result"' && fail "search still finds a removed step"
 echo "M11: search finds only what you can see, follows edits and deletes, and rebuilds the same"
 
-# M8: create and move a card through the API with an agent token; a missing
-#     token or a project the agent is not on is refused.
+# M8: an agent added the headless way creates and moves a card through the
+#     API and reads it over MCP; a missing token, a revoked one, a read-only
+#     one writing and a project the agent is not on are refused; the token is
+#     in neither the database files nor the logs.
+pmb_live() { PMB_DATA="$live" bin/pmb "$@"; }
+agent_id() { pmb_live agent list | awk -F '\t' -v name="$1" '$2 == name { print $1 }'; }
+token="$(pmb_live agent add --owner live@example.com --name "Live Agent" 2>/dev/null)"
+case "$token" in pmb_*) ;; *) fail "bin/pmb agent add printed '$token', not a token" ;; esac
+ro_token="$(pmb_live agent add --owner live@example.com --name "Live Reader" --read-only 2>/dev/null)"
+old_token="$(pmb_live agent add --owner live@example.com --name "Live Gone" 2>/dev/null)"
+pmb_live agent revoke "$(agent_id "Live Gone")" >/dev/null
+for name in "Live Agent" "Live Reader"; do
+  got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode "membership[member_id]=$(agent_id "$name")" "$board_project/memberships")"
+  [ "$got" = "303" ] || fail "adding $name to a project gave $got"
+done
+api() { # token, method, path, [json]; prints the status, then the body on the next lines
+  curl -s -w '\n%{http_code}' -X "$2" -H "Authorization: Bearer $1" -H 'Content-Type: application/json' ${4:+-d "$4"} "$base$3" \
+    | ruby -e 'lines = STDIN.read.split("\n"); puts lines.pop; puts lines'
+}
+status_of() { printf '%s\n' "$1" | head -n 1; }
+body_of() { printf '%s\n' "$1" | tail -n +2; }
+got="$(api "$token" GET /api/projects)"
+[ "$(status_of "$got")" = "200" ] || fail "GET /api/projects with a token gave $(status_of "$got")"
+body_of "$got" | grep -q '"Live Boards"' || fail "the agent's projects do not include the one it is on"
+body_of "$got" | grep -q '"Live Project"' && fail "the agent's projects include one it is not on"
+got="$(api "$token" POST "/api/boards/${board_url##*/}/cards" '{"title":"API Card","description":"Made by the agent"}')"
+[ "$(status_of "$got")" = "201" ] || fail "creating a card through the API gave $(status_of "$got")"
+api_card="$(body_of "$got" | ruby -rjson -e 'print JSON.parse(STDIN.read).fetch("id")')"
+got="$(api "$token" PATCH "/api/cards/$api_card" "{\"column_id\":$second_column,\"position\":0}")"
+[ "$(status_of "$got")" = "200" ] || fail "moving a card through the API gave $(status_of "$got")"
+curl -s -b "$jar" "$board_project/cards/$api_card" | grep -q 'id="card-column">Doing<' || fail "the card moved through the API is not in Doing"
+curl -s -b "$jar" "$board_project" | grep -q "Live Agent (Live Owner&#39;s agent)" || fail "the project does not show whose agent it is"
+got="$(curl -s -o /dev/null -w '%{http_code}' "$base/api/projects")"
+[ "$got" = "401" ] || fail "the API without a token gave $got, not 401"
+got="$(api "$old_token" GET /api/projects)"
+[ "$(status_of "$got")" = "401" ] || fail "a revoked agent's token gave $(status_of "$got"), not 401"
+got="$(api "$token" GET "/api/projects/${project_url##*/}")"
+[ "$(status_of "$got")" = "404" ] || fail "a project the agent is not on gave $(status_of "$got"), not 404"
+got="$(api "$ro_token" GET "/api/cards/$api_card")"
+[ "$(status_of "$got")" = "200" ] || fail "a read-only token reading a card gave $(status_of "$got")"
+got="$(api "$ro_token" PATCH "/api/cards/$api_card" "{\"column_id\":$first_column}")"
+[ "$(status_of "$got")" = "403" ] || fail "a read-only token moving a card gave $(status_of "$got"), not 403"
+got="$(curl -s -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"read_item\",\"arguments\":{\"type\":\"card\",\"id\":$api_card}}}" "$base/mcp")"
+echo "$got" | grep -q 'Made by the agent' || fail "reading the card over MCP gave '$got'"
+for secret in "$token" "$ro_token" "$old_token"; do
+  grep -rqF "${secret#pmb_}" "$live" && fail "an agent token is stored in plain form under the data folder"
+  grep -qF "${secret#pmb_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "an agent token is in a log"
+done
+echo "M8: agents create and move cards through the API and read over MCP; bad, revoked, read-only and off-project tokens are refused; tokens are never stored"
+
 # M9: a work request goes from queued to finished through the connector API.
 
 echo "accept: ok"
