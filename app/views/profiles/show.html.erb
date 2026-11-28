@@ -4,6 +4,8 @@
   <h1>Your profile</h1>
   <p class="muted">Signed in as <%= Current.member.email_address %>.</p>
 
+  <p><%= link_to "Notifications", notification_settings_path %>: push on your devices, email, and what you hear about.</p>
+
   <h2>Name</h2>
   <%= form_with model: @member, url: profile_path, method: :patch, class: "form", id: "name-form" do |form| %>
     <%= render "shared/errors", record: @member, only: [ :name ] %>

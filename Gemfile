@@ -61,3 +61,6 @@ end
 
 # The official Ruby SDK for the Model Context Protocol, behind POST /mcp (M8)
 gem "mcp", "~> 1.12"
+
+# Signs (VAPID) and encrypts Web Push messages for notifications (M10)
+gem "web-push", "~> 3.1"

@@ -1,0 +1,7 @@
+<% @notifications.each do |notification| %>
+  <p>
+    <strong><%= link_to notification.title, notification.url %></strong><br>
+    <%= notification.body %>
+  </p>
+<% end %>
+<p><small><%= link_to "Choose what you hear about", URI.join(Pmb::Smtp.app_url, "/settings/notifications").to_s %></small></p>

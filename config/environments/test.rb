@@ -40,6 +40,14 @@ Rails.application.configure do
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: "example.com" }
 
+  # Tests and the live checks push to a local fake push service over http.
+  config.x.push_insecure_endpoints = true
+
+  # Tests queue jobs and run them with perform_enqueued_jobs. scripts/accept.sh
+  # runs the app in this environment and checks what its jobs send, so it sets
+  # PMB_TEST_JOBS=async to run them in the server's own threads.
+  config.active_job.queue_adapter = ENV["PMB_TEST_JOBS"] == "async" ? :async : :test
+
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr
 

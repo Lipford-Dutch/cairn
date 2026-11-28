@@ -149,7 +149,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
     t.string "detail"
     t.datetime "created_at", null: false
     t.integer "work_request_id"
+    t.integer "assignee_id"
     t.index ["actor_id"], name: "index_events_on_actor_id"
+    t.index ["assignee_id"], name: "index_events_on_assignee_id"
     t.index ["eventable_type", "eventable_id"], name: "index_events_on_eventable"
     t.index ["project_id", "id"], name: "index_events_on_project_id_and_id"
     t.index ["work_request_id"], name: "index_events_on_work_request_id"
@@ -241,6 +243,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
     t.index ["project_id"], name: "index_notes_on_project_id"
   end
 
+  create_table "notification_preferences", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.string "kind", null: false
+    t.boolean "push", default: true, null: false
+    t.boolean "email", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id", "kind"], name: "index_notification_preferences_on_member_id_and_kind", unique: true
+  end
+
+  create_table "notifications", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.integer "actor_id"
+    t.string "subject_type"
+    t.integer "subject_id"
+    t.string "kind", null: false
+    t.string "title", null: false
+    t.string "body", null: false
+    t.string "path", null: false
+    t.boolean "email_pending", default: false, null: false
+    t.datetime "emailed_at"
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_notifications_on_actor_id"
+    t.index ["member_id", "email_pending"], name: "index_notifications_on_member_id_and_email_pending"
+    t.index ["member_id", "id"], name: "index_notifications_on_member_id_and_id"
+    t.index ["subject_type", "subject_id"], name: "index_notifications_on_subject"
+  end
+
   create_table "pins", force: :cascade do |t|
     t.integer "member_id", null: false
     t.integer "project_id", null: false
@@ -260,6 +290,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
     t.datetime "updated_at", null: false
     t.index ["archived_at"], name: "index_projects_on_archived_at"
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
+  end
+
+  create_table "push_subscriptions", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.integer "session_id"
+    t.string "endpoint", null: false
+    t.string "p256dh", null: false
+    t.string "auth", null: false
+    t.string "device_name", null: false
+    t.datetime "last_sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["endpoint"], name: "index_push_subscriptions_on_endpoint", unique: true
+    t.index ["member_id"], name: "index_push_subscriptions_on_member_id"
+    t.index ["session_id"], name: "index_push_subscriptions_on_session_id"
   end
 
   create_table "sessions", force: :cascade do |t|
@@ -368,6 +413,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
   add_foreign_key "comments", "members", column: "author_id"
   add_foreign_key "connector_tokens", "members"
   add_foreign_key "events", "members", column: "actor_id"
+  add_foreign_key "events", "members", column: "assignee_id"
   add_foreign_key "events", "projects"
   add_foreign_key "events", "work_requests", on_delete: :cascade
   add_foreign_key "invitations", "members", column: "created_by_id"
@@ -384,9 +430,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
   add_foreign_key "notes", "members", column: "author_id"
   add_foreign_key "notes", "members", column: "last_edited_by_id"
   add_foreign_key "notes", "projects"
+  add_foreign_key "notification_preferences", "members"
+  add_foreign_key "notifications", "members"
+  add_foreign_key "notifications", "members", column: "actor_id"
   add_foreign_key "pins", "members"
   add_foreign_key "pins", "projects"
   add_foreign_key "projects", "members", column: "created_by_id"
+  add_foreign_key "push_subscriptions", "members"
+  add_foreign_key "push_subscriptions", "sessions", on_delete: :cascade
   add_foreign_key "sessions", "members"
   add_foreign_key "steps", "cards"
   add_foreign_key "steps", "members", column: "assignee_id"

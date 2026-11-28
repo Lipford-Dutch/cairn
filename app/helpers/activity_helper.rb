@@ -40,12 +40,23 @@ module ActivityHelper
       when "work_finished" then safe_join([ "finished work on ", item ])
       when "work_failed" then safe_join([ "failed at work on ", item, (": #{detail}" if detail) ].compact)
       when "work_cancelled" then safe_join([ "cancelled work on ", item, (": #{detail}" if detail) ].compact)
+      when "assigned" then assigned_phrase(event, item)
       end
     # pmb itself cancels work whose access was lost; there is no one to name.
     if event.action == "work_cancelled" && event.actor.nil?
       return safe_join([ "Work on ", item, " was cancelled", (": #{detail}" if detail) ].compact)
     end
     safe_join([ tag.strong(event.actor&.display_name || "Someone"), " ", phrase ])
+  end
+
+  # "assigned Pour the footing to Sam", or "gave Sam the step “Rebar” on ..."
+  def assigned_phrase(event, item)
+    name = event.assignee&.display_name || "someone"
+    if event.detail
+      safe_join([ "gave #{name} the step “#{event.detail}” on ", item ])
+    else
+      safe_join([ "assigned ", item, " to #{name}" ])
+    end
   end
 
   def due_label(due_on)

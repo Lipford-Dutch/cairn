@@ -38,7 +38,9 @@ module Todo::Assigning
 
       ids, @staged_assignee_ids = @staged_assignee_ids, nil
       assignments.where.not(member_id: ids).destroy_all
-      (ids - assignments.pluck(:member_id)).each { |member_id| assignments.create!(member_id: member_id) }
+      added = ids - assignments.pluck(:member_id)
+      added.each { |member_id| assignments.create!(member_id: member_id) }
+      record_assignments(added)
       assignments.reset
       assignees.reset
     end

@@ -42,6 +42,9 @@ Rails.application.routes.draw do
   # Work requests and the connector API (M9).
   draw :work
 
+  # The installed web app, and push and email notifications (M10).
+  draw :notifications
+
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check

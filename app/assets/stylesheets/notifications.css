@@ -1,0 +1,45 @@
+/* The notification settings page (M10). */
+.device-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.device {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border, #ddd);
+}
+
+.device__name {
+  font-weight: 600;
+}
+
+.device--this .device__name::after {
+  content: " (this device)";
+  font-weight: normal;
+}
+
+.preferences {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.preferences th,
+.preferences td {
+  padding: 0.4rem 0.25rem;
+  border-bottom: 1px solid var(--border, #ddd);
+  text-align: left;
+}
+
+.preferences td {
+  text-align: center;
+  width: 4rem;
+}
+
+.preferences tbody th {
+  font-weight: normal;
+}

@@ -1,0 +1,108 @@
+require "application_system_test_case"
+
+# Push on a device, in a real browser (M10). The browser's own push service
+# is stood in for (PushManager answers with a subscription on the local fake
+# push service), so no test reaches Google, Mozilla or Apple; pmb's service
+# worker, its page script, the policy and the sending are all real.
+class NotificationsTest < ApplicationSystemTestCase
+  setup do
+    @push = FakePushService.start
+    @browser = @push.browser("this-browser")
+    subscription = { endpoint: @browser.endpoint, expirationTime: nil, keys: { p256dh: @browser.p256dh, auth: @browser.auth } }
+    @stub = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
+      (() => {
+        const saved = () => JSON.parse(sessionStorage.getItem("fake-push") || "null")
+        const wrap = (json) => json && { endpoint: json.endpoint, toJSON: () => json }
+        PushManager.prototype.getSubscription = async function () { return wrap(saved()) }
+        PushManager.prototype.subscribe = async function (options) {
+          if (options.applicationServerKey.byteLength !== 65) throw new Error("not a P-256 key")
+          sessionStorage.setItem("fake-push", JSON.stringify(#{subscription.to_json}))
+          return wrap(saved())
+        }
+        Notification.requestPermission = async () => "granted"
+      })()
+    JS
+  end
+
+  teardown do
+    page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @stub)
+    @push.stop
+  end
+
+  def csp_refusals
+    browser_console_log.map(&:message).grep(/Content Security Policy|Refused to/i)
+  end
+
+  test "turn push on for this device, send a test, and remove the device" do
+    browser_console_log # start from an empty log
+    sign_in members(:person)
+    click_on "Pat Person"
+    click_on "Notifications"
+    assert_text "Push is off for this device."
+    click_on "Turn on push for this device"
+
+    assert_text "Push is on for this device."
+    assert_selector ".device.device--this .device__name", text: "Chrome on Linux"
+    assert page.evaluate_async_script(<<~JS), "pmb's service worker is registered at the root"
+      const done = arguments[arguments.length - 1]
+      navigator.serviceWorker.getRegistration("/").then((r) => done(!!r && r.active?.scriptURL.endsWith("/service-worker.js")))
+    JS
+
+    click_on "Send a test"
+    assert_text "Sent a push to 1 device."
+    perform_enqueued_jobs
+    assert_equal "Test notification. Push works on this device.", JSON.parse(@browser.read(@push.requests_to("this-browser").sole))["body"]
+
+    click_on "Remove Chrome on Linux"
+    assert_text "That device no longer gets push."
+    assert_text "No device gets push yet."
+    assert_equal [], csp_refusals
+  end
+
+  test "choose what you hear about" do
+    sign_in members(:person)
+    visit notification_settings_path
+    uncheck "preferences_mentioned_email"
+    uncheck "preferences_mentioned_push"
+    click_on "Save choices"
+    assert_text "Your choices are saved."
+    assert_no_checked_field "preferences_mentioned_push"
+    assert_checked_field "preferences_assigned_push"
+  end
+
+  # The service worker run against stand-ins for the browser's, so the push
+  # and tap handlers are exercised without a real push.
+  test "a push shows a notification, and tapping it opens the item" do
+    page.driver.browser.navigate.to("about:blank")
+    result = page.evaluate_async_script(<<~JS, File.read(Rails.root.join("app/views/pwa/service-worker.js")))
+      const [source, done] = [arguments[0], arguments[arguments.length - 1]]
+      const listeners = {}, shown = [], opened = [], focused = []
+      const windows = [{ url: "https://pmb.test/projects/1/cards/9", focus: async () => focused.push("card 9") }]
+      const self = {
+        location: { origin: "https://pmb.test" },
+        addEventListener: (type, handler) => { listeners[type] = handler },
+        registration: { showNotification: async (title, options) => { shown.push({ title, ...options }) } },
+        clients: { matchAll: async () => windows, openWindow: async (url) => { opened.push(url) } }
+      }
+      new Function("self", source)(self)
+      const fire = async (type, event) => {
+        let waiting = Promise.resolve()
+        listeners[type]({ ...event, waitUntil: (promise) => { waiting = promise } })
+        await waiting
+      }
+      const tap = (path) => fire("notificationclick", { notification: { close() {}, data: { path } } })
+      ;(async () => {
+        await fire("push", { data: { json: () => ({ title: "Pour the footing", body: "Pat assigned this card to you", path: "/projects/1/cards/2", tag: "/projects/1/cards/2" }) } })
+        await tap("/projects/1/cards/2#comment_3")
+        await tap("/projects/1/cards/9")
+        await tap("https://elsewhere.test/phish")
+        done({ shown, opened, focused })
+      })()
+    JS
+
+    assert_equal [ { "title" => "Pour the footing", "body" => "Pat assigned this card to you", "tag" => "/projects/1/cards/2",
+      "icon" => "/icon.png", "badge" => "/icon.png", "data" => { "path" => "/projects/1/cards/2" } } ], result["shown"]
+    assert_equal [ "https://pmb.test/projects/1/cards/2#comment_3", "https://pmb.test/" ], result["opened"], "a link elsewhere opens pmb instead"
+    assert_equal [ "card 9" ], result["focused"], "a window already on the item is brought forward"
+  end
+end

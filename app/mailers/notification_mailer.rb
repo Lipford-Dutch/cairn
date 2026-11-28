@@ -1,0 +1,23 @@
+# Notification email (M10), sent through the SMTP server in Pmb::Smtp. It is
+# only ever called when email is on (Pmb::Smtp.configured?).
+class NotificationMailer < ApplicationMailer
+  # Several notifications that arrived close together, in one email.
+  def batch(member, notifications)
+    @member = member
+    @notifications = notifications
+    subject = notifications.one? ? "#{notifications.first.title}: #{notifications.first.body}" : "#{notifications.size} updates in pmb"
+    send_to member, subject.truncate(150)
+  end
+
+  # "Send a test" on the settings page.
+  def test_message(member)
+    @member = member
+    send_to member, "Test email from pmb"
+  end
+
+  private
+    def send_to(member, subject)
+      mail to: member.email_address, from: Pmb::Smtp.from, subject: subject,
+        delivery_method: :smtp, delivery_method_options: Pmb::Smtp.settings
+    end
+end
