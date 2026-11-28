@@ -1,0 +1,15 @@
+pat_on_alpha:
+  project: alpha
+  member: person
+
+quinn_on_beta:
+  project: beta
+  member: other
+
+pat_on_archived:
+  project: archived
+  member: person
+
+rory_on_alpha:
+  project: alpha
+  member: removed

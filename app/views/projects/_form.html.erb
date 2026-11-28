@@ -1,0 +1,13 @@
+<%= form_with model: project, class: "form" do |form| %>
+  <%= render "shared/errors", record: project %>
+  <div class="field">
+    <%= form.label :name %>
+    <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
+  </div>
+  <div class="field">
+    <%= form.label :description %>
+    <%= form.text_area :description, rows: 4, maxlength: 2000 %>
+    <p class="hint">Optional. What the project is for.</p>
+  </div>
+  <%= form.submit submit, class: "button" %>
+<% end %>

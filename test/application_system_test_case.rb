@@ -30,6 +30,38 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     options.binary = ENV["CHROME_BIN"] if ENV["CHROME_BIN"].present?
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
+    options.add_option("goog:loggingPrefs", { browser: "ALL" })
+    # Chrome 158 warns that the fixture password is in a data breach after the
+    # first sign-in of a run, and that warning takes the keyboard: typing on
+    # the next page goes nowhere. The tests do not need a password manager.
+    options.add_preference("credentials_enable_service", false)
+    options.add_preference("profile.password_manager_enabled", false)
+    options.add_preference("profile.password_manager_leak_detection", false)
+  end
+
+  # On a failure, print what the browser saw, so a failure on CI explains itself.
+  # The screenshot is saved to tmp/screenshots, which CI keeps as an artifact.
+  def before_teardown
+    print_browser_diagnostics unless passed? || skipped?
+    super
+  end
+
+  def print_browser_diagnostics
+    puts "\n--- browser diagnostics for #{name}"
+    puts "url: #{page.current_url}"
+    puts "focus: #{page.evaluate_script("[document.hasFocus(), document.visibilityState]").inspect}"
+    puts "user agent: #{page.evaluate_script("navigator.userAgent")}"
+    browser_console_log.each { |entry| puts "console #{entry.level}: #{entry.message}" }
+    puts "forms: #{page.evaluate_script("Array.from(document.forms, f => f.outerHTML).join('\\n')").to_s.first(4000)}"
+  rescue => e
+    puts "diagnostics failed: #{e.class}: #{e.message}"
+  end
+
+  # Not every driver keeps the console log.
+  def browser_console_log
+    page.driver.browser.logs.get(:browser)
+  rescue StandardError
+    []
   end
 
   def sign_in(member, password: "password123")

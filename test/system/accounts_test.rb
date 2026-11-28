@@ -2,9 +2,7 @@ require "application_system_test_case"
 
 class AccountsTest < ApplicationSystemTestCase
   test "first run, invite, join, remove" do
-    Session.delete_all
-    Invitation.delete_all
-    Member.delete_all
+    empty_install
 
     visit root_path
     assert_selector "h1", text: "Set up pmb"

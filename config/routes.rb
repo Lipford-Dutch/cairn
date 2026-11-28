@@ -9,9 +9,26 @@ Rails.application.routes.draw do
   resources :members, only: %i[ index destroy ]
   resources :invitations, only: %i[ create destroy ]
 
+  # Projects (M2).
+  get "projects/archived" => "archived_projects#index", as: :archived_projects
+  resources :projects, except: :destroy do
+    scope module: :projects do
+      resource :archive, only: %i[ create destroy ]
+      resource :pin, only: %i[ create destroy ]
+      resources :memberships, only: %i[ create destroy ]
+    end
+  end
+
+  # A project's tools, one routes file each, so they are built side by side
+  # without touching this file: config/routes/boards.rb (M3),
+  # config/routes/todo_lists.rb (M4) and config/routes/messages.rb (M5).
+  draw :boards
+  draw :todo_lists
+  draw :messages
+
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
-  root "home#show"
+  root "projects#index"
 end

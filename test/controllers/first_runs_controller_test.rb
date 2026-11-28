@@ -1,12 +1,6 @@
 require "test_helper"
 
 class FirstRunsControllerTest < ActionDispatch::IntegrationTest
-  def empty_install
-    Session.delete_all
-    Invitation.delete_all
-    Member.delete_all
-  end
-
   def owner_params
     { member: { name: "First Person", email_address: "first@example.com", password: "firstpass", password_confirmation: "firstpass" } }
   end

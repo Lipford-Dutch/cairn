@@ -247,7 +247,9 @@ pre {
   font-weight: 600;
 }
 
-.field input {
+.field input,
+.field textarea,
+.field select {
   width: 100%;
   padding: var(--space-2);
   font: inherit;
@@ -339,4 +341,69 @@ pre {
 .invite-link {
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+/* Projects (M2) */
+.panel__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.panel__heading h1 {
+  margin: 0;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.actions form {
+  display: inline;
+}
+
+a.button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.project-description {
+  white-space: pre-line;
+}
+
+/* Each tool on the project home is one card in this grid. */
+.project-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.project-tool {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.project-tool h2,
+.project-members h2 {
+  margin-top: 0;
+}
+
+.form--inline {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+@media (max-width: 30rem) {
+  .form--inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

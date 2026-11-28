@@ -10,6 +10,8 @@ class Member < ApplicationRecord
 
   has_secure_password
   has_many :sessions, dependent: :destroy
+  has_many :memberships, dependent: :destroy
+  has_many :pins, dependent: :destroy
 
   enum :kind, { person: "person" }, default: "person", validate: true
 

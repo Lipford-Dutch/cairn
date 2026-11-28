@@ -8,7 +8,15 @@ class ApplicationController < ActionController::Base
 
   rescue_from NotAllowed, with: :forbidden
 
+  helper_method :access
+
   private
+    # The one access check for the member signed in. Find records through
+    # access.projects so a project you are not on is a 404, not a 403.
+    def access
+      @access ||= Access.new(Current.member)
+    end
+
     def forbidden
       render plain: "You are not allowed to do that.", status: :forbidden
     end

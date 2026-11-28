@@ -9,9 +9,7 @@ class PmbUserCommandTest < ActiveSupport::TestCase
   end
 
   test "user add on a new install creates the owner, reading the password from stdin" do
-    Session.delete_all
-    Invitation.delete_all
-    Member.delete_all
+    empty_install
 
     status, out, _ = run_user("add", "--name", "Head Less", "--email", "Head@Example.com", stdin: "secretpass\n")
     assert_equal 0, status

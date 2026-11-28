@@ -20,7 +20,8 @@ class HomeTest < ApplicationSystemTestCase
   test "no horizontal scroll at phone width" do
     page.current_window.resize_to(360, 740)
     sign_in members(:owner)
-    [ root_path, members_path, profile_path, new_session_path ].each do |path|
+    [ root_path, members_path, profile_path, new_project_path, project_path(projects(:alpha)),
+      edit_project_path(projects(:alpha)), archived_projects_path, new_session_path ].each do |path|
       visit path
       overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
       assert_operator overflow, :<=, 0, "#{path} scrolls sideways"

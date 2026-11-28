@@ -1,0 +1,30 @@
+<section class="project-members" id="project-members" aria-labelledby="project-members-heading">
+  <h2 id="project-members-heading">Members</h2>
+  <ul class="list">
+    <% memberships.each do |membership| %>
+      <li class="list__item" id="<%= dom_id(membership) %>">
+        <span>
+          <strong><%= membership.member.name %></strong>
+          <span class="muted"><%= membership.role.humanize %><%= " · removed from pmb" unless membership.member.active? %></span>
+        </span>
+        <% if access.change?(project) %>
+          <%= button_to "Remove", project_membership_path(project, membership), method: :delete, class: "button button--quiet",
+                aria: { label: "Remove #{membership.member.name} from the project" } %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <% if memberships.none? %>
+    <p class="muted">No one is on this project. The owner of pmb can still see it.</p>
+  <% end %>
+
+  <% if access.change?(project) && (addable = project.addable_members).any? %>
+    <%= form_with model: Membership.new, url: project_memberships_path(project), class: "form form--inline" do |form| %>
+      <div class="field">
+        <%= form.label :member_id, "Add someone" %>
+        <%= form.collection_select :member_id, addable, :id, :name %>
+      </div>
+      <%= form.submit "Add to project", class: "button" %>
+    <% end %>
+  <% end %>
+</section>

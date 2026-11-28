@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_170208) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_200003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -76,6 +76,38 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_170208) do
     t.index ["kind"], name: "index_members_on_kind"
   end
 
+  create_table "memberships", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "member_id", null: false
+    t.string "role", default: "member", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id"], name: "index_memberships_on_member_id"
+    t.index ["project_id", "member_id"], name: "index_memberships_on_project_id_and_member_id", unique: true
+    t.index ["project_id"], name: "index_memberships_on_project_id"
+  end
+
+  create_table "pins", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.integer "project_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id", "project_id"], name: "index_pins_on_member_id_and_project_id", unique: true
+    t.index ["member_id"], name: "index_pins_on_member_id"
+    t.index ["project_id"], name: "index_pins_on_project_id"
+  end
+
+  create_table "projects", force: :cascade do |t|
+    t.string "name", null: false
+    t.text "description"
+    t.integer "created_by_id", null: false
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["archived_at"], name: "index_projects_on_archived_at"
+    t.index ["created_by_id"], name: "index_projects_on_created_by_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "ip_address"
@@ -89,5 +121,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_170208) do
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
+  add_foreign_key "memberships", "members"
+  add_foreign_key "memberships", "projects"
+  add_foreign_key "pins", "members"
+  add_foreign_key "pins", "projects"
+  add_foreign_key "projects", "members", column: "created_by_id"
   add_foreign_key "sessions", "members"
 end
