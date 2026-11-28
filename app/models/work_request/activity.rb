@@ -1,7 +1,9 @@
 # Each change of state is an event on the item (see Event), naming the work
 # request, so a notification (M10) finds who asked through it. The actor is
 # whoever acted: the requester asking, the agent working, the member
-# cancelling. Every change also refreshes the item for people viewing it.
+# cancelling; none when pmb cancelled it because access was lost (the
+# reason is the detail). Every change also refreshes the item for people
+# viewing it. A request whose item was deleted writes nothing.
 module WorkRequest::Activity
   extend ActiveSupport::Concern
 
@@ -9,8 +11,8 @@ module WorkRequest::Activity
     "failed" => "work_failed", "cancelled" => "work_cancelled" }.freeze
 
   included do
-    after_save :record_event, if: -> { saved_change_to_id? || saved_change_to_status? }
-    after_save { item.announce_work_change }
+    after_save :record_event, if: -> { item && (saved_change_to_id? || saved_change_to_status?) }
+    after_save { item&.announce_work_change }
   end
 
   private
@@ -20,6 +22,6 @@ module WorkRequest::Activity
       when "cancelled" then cancelled_by
       else agent
       end
-      Event.record(ACTIONS.fetch(status), item: item, by: actor, detail: failure, work_request: self)
+      Event.record(ACTIONS.fetch(status), item: item, by: actor, detail: reason, work_request: self)
     end
 end

@@ -5,6 +5,7 @@
 # Access, and is announced to people viewing the project's lists once saved.
 class TodoList < ApplicationRecord
   include Positioned, TodoList::Archiving
+  include TodoList::AgentWork
 
   belongs_to :project
   belongs_to :created_by, class_name: "Member"

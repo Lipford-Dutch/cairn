@@ -336,10 +336,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
     t.string "path", null: false
     t.integer "handouts", default: 0, null: false
     t.datetime "handed_out_at"
+    t.string "claim"
     t.datetime "started_at"
     t.datetime "ended_at"
     t.integer "exit_status"
-    t.string "failure"
+    t.string "reason"
     t.integer "cancelled_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false

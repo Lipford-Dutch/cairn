@@ -12,11 +12,11 @@ class AgentWorkTest < ApplicationSystemTestCase
     assert_selector "#agent-work .work-status", text: "Queued, waiting for a connector", wait: 10
 
     request = WorkRequest.hand_out([ agent.id ])
-    request.start!
+    request.start!(claim: request.claim)
     assert_selector "#agent-work .work-status", text: "Started", wait: 10
     assert_button "Cancel"
 
-    request.finish!(0)
+    request.finish!(0, claim: request.claim)
     assert_selector "#agent-work .work-status", text: "Finished", wait: 10
     assert_no_button "Cancel"
   end

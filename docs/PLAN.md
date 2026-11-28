@@ -300,16 +300,22 @@ pmb's side of the bargain:
   change, and a to-do made with assignees: for each agent newly assigned it
   calls `WorkRequest.ask`, and for each taken off it cancels that agent's
   unfinished request on the item. So the web, the HTTP API and the MCP
-  endpoint all queue work by the same call.
+  endpoint all queue work by the same call. `#start_agent!` (a **Start**
+  button on the item) asks an agent already assigned, for whoever may start
+  it, when an assignment started nothing or to go again; one agent has at
+  most one unfinished request per item that way.
 - `Access#start?(agent)` is who may start an agent: its owner, or an active
   person on its allow-list (`agent_starters`, kept by its owner alone on their
   profile; `Member::Work`). Never another agent, and the install's owner only
   if allowed. When the one assigning may not, the assignment stands, no
   request is made, and the item says "Assigned, not started" and who can
   start it (`AgentWork#agent_work`, which pairs each agent assignee with the
-  request its current assignment made).
+  request its current assignment made, and every unfinished one).
 - A `WorkRequest` holds what is sent, as it was when asked for: the title, the
-  description as plain text (`to_plain_text`) and the path to the item. The
+  description as plain text and the path to the item. The plain text is
+  Action Text's `to_plain_text` after every attachment that is not a mention
+  is removed (`AgentWork#work_description`), since Action Text writes a file
+  as `[filename]` and a file's name is anyone's to choose. The
   connector's `text` is those three, with the path made a full URL from the
   address the connector called. `Pmb::Work::Shapes` adds only the agent, the
   project as `scope`, who asked and the request's own state; a test checks
@@ -319,12 +325,28 @@ pmb's side of the bargain:
   WHERE handed_out_at IS NULL`, so two connectors never get the same request
   (`test/models/work_request_concurrency_test.rb` takes from four processes at
   once). Each report rereads the row in a write transaction; one the state
-  does not allow is `WorkRequest::Conflict` (409). Only the requester cancels.
+  does not allow is `WorkRequest::Conflict` (409). Each hand-out sets a fresh
+  random `claim`, returned only to the connector that took it and required on
+  `started` and `finished`, so a connector whose hand-out expired cannot
+  report on a request handed to another. The requester or the agent's owner
+  cancels.
   Handed out and not started within 2 minutes: back to the queue once, then
   failed; started and not finished within 12 hours: failed
   (`WorkRequest::Expiry`, run on every connector poll and every minute by
-  `ExpireWorkRequestsJob` in `config/recurring.yml`). Revoking an agent fails
-  its unfinished work.
+  `ExpireWorkRequestsJob` in `config/recurring.yml`).
+- **Work stops when access does** (`WorkRequest::Rechecking`). A request may
+  go on only while its agent is active and can see and change the item, the
+  item, its list and its project are not archived, and whoever asked is
+  active, can see the item and may still start the agent. The models that
+  change those things recheck their requests at once and cancel them with a
+  reason: archiving a card (`AgentWork`), a to-do list (`TodoList::AgentWork`)
+  or a project, and taking a member off a project (`Project::AgentWork`);
+  revoking an agent, removing a person and changing an allow-list
+  (`Member::Work`). Handing out rechecks each candidate before it is claimed,
+  and every connector read and report rechecks the request, so a change no
+  callback saw still cannot send text or keep a session running. Deleting an
+  item cancels its unfinished requests and keeps the rows, so a connector
+  reads `cancelled`, not 404.
 - Every change of state writes an `Event` (`work_requested`, `work_started`,
   `work_finished`, `work_failed`, `work_cancelled`) on the item, with
   `events.work_request_id` set, so M10 finds who asked
@@ -338,8 +360,9 @@ pmb's side of the bargain:
   connector checked in; with none in the last 2 minutes, a queued request
   says it is waiting for a connector.
 - `Pmb::Work::ConnectorApi` (`lib/pmb/work/`) is what the connector routes call,
-  checking input with the agent API's `Input` (`Input.integer` was added for
-  `wait` and `exit_status`). The contract is `docs/CONNECTOR-API.md`; techat's
+  checking input with the agent API's `Input` (`Input.integer` was added: `wait`
+  of any size above 25 is taken as 25; `exit_status` must be a JSON whole
+  number in 32 bits). The routes take digits-only ids with no format suffix. The contract is `docs/CONNECTOR-API.md`; techat's
   plan names the same four routes and no shapes yet, so these become the
   shapes its connector speaks.
 - **The bounded wait.** `GET /api/connector/work?wait=` polls the database
@@ -485,7 +508,8 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   card; detail is the step), `published` (message or note, never a draft) and
   `commented` (on the item; detail is the start of the text; not on a draft).
   M9 adds `work_requested`, `work_started`, `work_finished`, `work_failed`
-  (detail is why) and `work_cancelled`, each with `work_request_id`.
+  and `work_cancelled`, each with `work_request_id` and the reason as detail;
+  a cancel pmb made because access was lost has no actor.
   The models write them, inside the change's transaction, through one concern
   each (`Card::Activity`, `Step::Activity`, `Todo::Activity`,
   `Writing::Activity`, `Comment::Activity`): callbacks where the record names
@@ -500,11 +524,11 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 - **Work request**: an item assigned to an agent, with a status (`queued`,
   `started`, `finished`, `failed`, `cancelled`) and how the session ended.
   Decided in M9: `work_requests` has the agent, `requested_by`, the project,
-  the item (polymorphic: a card or to-do), the status, the `title`,
-  `description` (plain text) and `path` that are sent, `handouts` and
-  `handed_out_at`, `started_at`, `ended_at`, `exit_status`, `failure` (why it
-  failed, in words) and `cancelled_by`. Deleting the item deletes its
-  requests and their events. See "Work requests and the connector" in
+  the item (polymorphic: a card or to-do; nil once deleted), the status, the
+  `title`, `description` (plain text) and `path` that are sent, `handouts`,
+  `handed_out_at` and `claim`, `started_at`, `ended_at`, `exit_status`,
+  `reason` (why it failed or was cancelled, in words) and `cancelled_by`.
+  Deleting the item cancels its unfinished requests and keeps them. See "Work requests and the connector" in
   section 4.
 - **Connector** and **push subscription**: a person's connector token; a person's
   browser endpoint and keys.

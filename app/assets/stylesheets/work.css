@@ -19,3 +19,8 @@
   flex-basis: 100%;
   padding-left: var(--space-3);
 }
+
+.agent-work__requests {
+  flex-basis: 100%;
+  padding-left: var(--space-3);
+}

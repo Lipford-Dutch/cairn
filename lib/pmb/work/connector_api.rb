@@ -1,12 +1,14 @@
 module Pmb
   module Work
     # What a connector can do (docs/CONNECTOR-API.md), for the person whose
-    # token it holds: take the next queued request for that person's agents,
-    # report it started and finished, and read it to see a cancel. Work for
-    # anyone else's agents is not found. Input is checked by the agent API's
-    # Input, so the refusals read the same. Refusals are raised:
-    # ActiveRecord::RecordNotFound (404), AgentApi::Invalid (422) and
-    # WorkRequest::Conflict (409).
+    # token it holds: take the next queued request for that person's agents
+    # (with a claim), report it started and finished with that claim, and
+    # read it to see a cancel. Work for anyone else's agents is not found.
+    # Every request is rechecked (WorkRequest::Rechecking) before it is shown
+    # or reported on, so work whose access was lost reads cancelled. Input is
+    # checked by the agent API's Input, so the refusals read the same.
+    # Refusals are raised: ActiveRecord::RecordNotFound (404),
+    # AgentApi::Invalid (422) and WorkRequest::Conflict (409).
     class ConnectorApi
       MAX_WAIT = 25 # seconds
       POLL_EVERY = 1 # second
@@ -20,12 +22,12 @@ module Pmb
         @base_url = base_url
       end
 
-      # The next request, handed to this caller alone, or nil when none came
-      # within wait seconds (at most MAX_WAIT). The wait is a short database
-      # poll; when every waiting slot is taken (Waiting) it looks once and
-      # #cut_short? is true.
+      # The next request, handed to this caller alone with its claim, or nil
+      # when none came within wait seconds (more is taken as MAX_WAIT). The
+      # wait is a short database poll; when every waiting slot is taken
+      # (Waiting) it looks once and #cut_short? is true.
       def next_work(wait)
-        wait = [ Input.integer("wait", wait, min: 0) || 0, MAX_WAIT ].min
+        wait = Input.integer("wait", wait, min: 0, cap: MAX_WAIT) || 0
         return poll(0) if wait.zero?
 
         Waiting.hold { |slot| slot ? poll(wait) : (@cut_short = true) && poll(0) }
@@ -39,25 +41,28 @@ module Pmb
         shape(find(id))
       end
 
-      def started(id)
+      def started(id, claim)
+        claim = Input.text("claim", claim, required: true)
         request = find(id)
-        request.start!
+        request.start!(claim: claim)
         shape(request)
       end
 
-      def finished(id, exit_status)
-        exit_status = Input.integer("exit_status", exit_status, required: true)
+      def finished(id, claim, exit_status)
+        claim = Input.text("claim", claim, required: true)
+        exit_status = Input.integer("exit_status", exit_status, required: true, strings: false)
         request = find(id)
-        request.finish!(exit_status)
+        request.finish!(exit_status, claim: claim)
         shape(request)
       end
 
+      # The request, rechecked: one whose access was lost comes back cancelled.
       def find(id)
-        WorkRequest.for_owner(person).find(Input.id("id", id, required: true))
+        WorkRequest.for_owner(person).find(id).tap(&:recheck!)
       end
 
-      def shape(request)
-        Shapes.work(request, @base_url)
+      def shape(request, claim: false)
+        Shapes.work(request, @base_url, claim: claim)
       end
 
       private
@@ -67,7 +72,7 @@ module Pmb
           loop do
             WorkRequest.expire_overdue
             request = WorkRequest.hand_out(agent_ids)
-            return shape(request) if request
+            return shape(request, claim: true) if request
 
             left = deadline - clock
             return if left <= 0

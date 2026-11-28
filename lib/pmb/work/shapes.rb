@@ -3,13 +3,15 @@ module Pmb
     # The JSON a connector reads: one shape for a work request everywhere.
     # From the item it carries only the title, the description as plain text
     # (inside text) and the link back; the agent, the project as the scope a
-    # connector maps to a folder, and who asked and when. Never a command,
+    # connector maps to a folder, who asked and when, and to the connector
+    # that took it, its claim. Never a command,
     # path on disk, flag or setting.
     module Shapes
       extend self
 
-      def work(request, base_url)
-        {
+      # claim: true only for the connector the request was just handed to.
+      def work(request, base_url, claim: false)
+        shape = {
           id: request.id,
           status: request.status,
           agent: { id: request.agent_id, name: request.agent.name },
@@ -23,8 +25,9 @@ module Pmb
           started_at: request.started_at&.iso8601,
           ended_at: request.ended_at&.iso8601,
           exit_status: request.exit_status,
-          failure: request.failure
+          reason: request.reason
         }
+        claim ? shape.merge(claim: request.claim) : shape
       end
     end
   end

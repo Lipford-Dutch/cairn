@@ -30,22 +30,30 @@ starts the agent there. Everything else in pmb works without a connector.
 Assign the card or to-do to your agent, on its edit page or through the API.
 The item shows the request under **Agent work** and keeps it up to date:
 queued (waiting for a connector, or taken by one), started, finished, failed
-with the reason, or cancelled. While it is queued or started, whoever asked can
-cancel it there; taking the agent off the item cancels it too. Each step is in
-the project's activity.
+with the reason, or cancelled. While it is queued or started, whoever asked,
+and the agent's owner, can cancel it there; taking the agent off the item
+cancels it too. Each step is in the project's activity.
+
+Work also stops by itself, cancelled with the reason, as soon as it may no
+longer go on: the card, its to-do list or its project is archived, the agent
+is taken off the project or revoked, or whoever asked leaves the project or
+pmb or is taken off the agent's allow-list.
 
 By default only you can start your agents. To let someone else, open your
 profile and, under the agent, **Also allow** them by name; remove them the same
 way. When anyone else assigns your agent, the assignment stands, nothing
-starts, and the item says so.
+starts, and the item says so. You (or someone you allow) can then start it
+with **Start** on the item; the same button starts it again after a request
+has ended.
 
 ## The security model, in plain words
 
 - **pmb sends text, never commands.** A request holds the item's title, its
   description as plain text and a link back to it, plus which agent, which
-  project and who asked. Steps, comments, files and everything else stay in
-  pmb. Which folder a project maps to and which command runs are in your
-  connector's config on your machine, and nothing pmb sends can change them.
+  project and who asked. Files in the description are left out, names
+  included; steps, comments and everything else stay in pmb. Which folder a
+  project maps to and which command runs are in your connector's config on
+  your machine, and nothing pmb sends can change them.
 - **Only you, or people you name, can start your agents.** Not other members
   of the project, not the owner of pmb, and not other agents.
 - **Your connector token sees only your agents' work.** It cannot read
@@ -53,7 +61,13 @@ starts, and the item says so.
   requests. It is not an agent token, and neither works in the other's place.
 - **Tokens are shown once and stored as fingerprints.** A copy of the database
   does not reveal them. Revoke a lost one from your profile; leaving pmb revokes
-  all of yours, and revoking an agent fails its unfinished work.
+  all of yours, and revoking an agent cancels its unfinished work.
+- **Work stops when access does.** pmb checks, whenever it hands work out and
+  whenever a connector reports, that the agent can still change the item and
+  whoever asked may still start it; if not, the work is cancelled, so a
+  running session is told to stop.
+- **Each hand-out has its own claim.** Only the connector holding the latest
+  one can report the work started or finished.
 - **The connector only reaches out.** It asks pmb for work over HTTPS; pmb never
   connects to your machine, so it works from behind any home network.
 - **Lost work does not hang forever.** A request taken but not reported started

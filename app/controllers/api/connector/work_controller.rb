@@ -7,7 +7,8 @@ class Api::Connector::WorkController < ActionController::API
   RETRY_AFTER = 5 # seconds, when no waiting slot was free
 
   rescue_from ActiveRecord::RecordNotFound, with: ->(_error) { render_error "Not found.", :not_found }
-  rescue_from Pmb::AgentApi::Invalid, with: ->(error) { render_error error.message.upcase_first, :unprocessable_entity }
+  # Field names stay as sent (exit_status, not Exit_status).
+  rescue_from Pmb::AgentApi::Invalid, with: ->(error) { render_error "#{error.message}.", :unprocessable_entity }
   rescue_from ActionDispatch::Http::Parameters::ParseError,
     with: ->(_error) { render_error "The request body is not valid JSON.", :bad_request }
   rescue_from WorkRequest::Conflict, with: :conflict
@@ -27,11 +28,11 @@ class Api::Connector::WorkController < ActionController::API
   end
 
   def started
-    render json: connector_api.started(params[:id])
+    render json: connector_api.started(params[:id], params[:claim])
   end
 
   def finished
-    render json: connector_api.finished(params[:id], params[:exit_status])
+    render json: connector_api.finished(params[:id], params[:claim], params[:exit_status])
   end
 
   private

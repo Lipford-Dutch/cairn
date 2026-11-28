@@ -1,7 +1,8 @@
 # Requests a connector lost. One handed out and not reported started within
-# START_WITHIN goes back to the queue once, then fails; one started and not
-# finished within FINISH_WITHIN fails. Run on every connector poll and by
-# ExpireWorkRequestsJob, so it happens with or without a connector online.
+# START_WITHIN goes back to the queue once (its claim no longer works), then
+# fails; one started and not finished within FINISH_WITHIN fails. Run on
+# every connector poll and by ExpireWorkRequestsJob, so it happens with or
+# without a connector online.
 module WorkRequest::Expiry
   extend ActiveSupport::Concern
 
@@ -23,9 +24,9 @@ module WorkRequest::Expiry
       next unless queued? && handed_out? && handed_out_at < START_WITHIN.ago
 
       if handouts < HANDOUTS
-        update!(handed_out_at: nil)
+        update!(handed_out_at: nil, claim: nil)
       else
-        update!(status: "failed", failure: "no connector reported it started", ended_at: Time.current)
+        update!(status: "failed", reason: "no connector reported it started", ended_at: Time.current)
       end
     end
   end

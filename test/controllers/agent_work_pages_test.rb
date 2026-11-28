@@ -60,7 +60,46 @@ class AgentWorkPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to project_card_path(@project, @card)
     assert_empty WorkRequest.all
     get project_card_path(@project, @card)
-    assert_select "#agent-work", text: /Assigned, not started:.*only Pat Person, or someone they allow, can start Builder Bot/m
+    assert_select "#agent-work", text: /Assigned, not started:.*only Pat Person, or someone they allow, can start Builder Bot working, with Start here/m
+    assert_select "#agent-work button", text: "Start Builder Bot", count: 0
+
+    sign_in_as @pat
+    get project_card_path(@project, @card)
+    assert_select "#agent-work button", text: "Start Builder Bot"
+    post work_requests_path(item_type: "card", item_id: @card.id, agent_id: @agent.id)
+    assert_redirected_to project_card_path(@project, @card)
+    assert_equal @pat, @card.work_requests.sole.requested_by
+    get project_card_path(@project, @card)
+    assert_select "#agent-work .work-status", text: "Queued, waiting for a connector"
+    assert_select "#agent-work button", text: "Start Builder Bot", count: 0
+  end
+
+  test "starting an agent is refused to someone not allowed, and not found off the project" do
+    assign_agent(@card, by: @sam)
+    sign_in_as @sam
+    post work_requests_path(item_type: "card", item_id: @card.id, agent_id: @agent.id)
+    assert_response :forbidden
+
+    sign_in_as members(:other)
+    post work_requests_path(item_type: "card", item_id: @card.id, agent_id: @agent.id)
+    assert_response :not_found
+    post work_requests_path(item_type: "project", item_id: @project.id, agent_id: @agent.id)
+    assert_response :not_found
+    assert_empty WorkRequest.all
+  end
+
+  test "the agent's owner cancels work someone they allow asked for; the item lists each unfinished request" do
+    @agent.allow_to_start!(@sam, by: @pat)
+    first = assign_agent(@card, by: @sam)
+    second = WorkRequest.ask(agent: @agent, item: @card, by: @sam)
+    sign_in_as @pat
+    get project_card_path(@project, @card)
+    assert_select "#agent-work ##{ActionView::RecordIdentifier.dom_id(first)} button", text: "Cancel"
+    assert_select "#agent-work ##{ActionView::RecordIdentifier.dom_id(second)} button", text: "Cancel"
+
+    post work_request_cancellation_path(first)
+    assert first.reload.cancelled?
+    assert_equal @pat, first.cancelled_by
   end
 
   test "a to-do shows its request too, and its requester alone sees Cancel" do
@@ -91,11 +130,17 @@ class AgentWorkPagesTest < ActionDispatch::IntegrationTest
   test "the activity feed tells the request's story" do
     request = assign_agent(@card)
     WorkRequest.hand_out([ @agent.id ])
-    request.reload.start!
-    request.finish!(1)
+    request.reload.start!(claim: request.claim)
+    request.finish!(1, claim: request.claim)
     sign_in_as @pat
     get project_activity_path(@project)
     assert_select ".event", text: /Pat Person asked Builder Bot to work on Frame the walls/
     assert_select ".event", text: /Builder Bot \(Pat Person's agent\) failed at work on Frame the walls: ended with exit status 1/
+
+    other = assign_agent(cards(:hang_doors))
+    cards(:hang_doors).archive!(by: @pat)
+    assert other.reload.cancelled?
+    get project_activity_path(@project)
+    assert_select ".event", text: /\AWork on Hang the doors was cancelled: its card was archived/
   end
 end

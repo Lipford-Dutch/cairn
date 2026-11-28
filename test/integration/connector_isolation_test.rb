@@ -8,7 +8,7 @@ class ConnectorIsolationTest < ActionDispatch::IntegrationTest
     projects(:alpha).memberships.create!(member: members(:pats_agent))
     request = WorkRequest.ask(agent: members(:pats_agent), item: cards(:frame_walls), by: members(:person))
     WorkRequest.hand_out([ request.agent_id ])
-    request.reload.start!
+    request.reload.start!(claim: request.claim)
     headers = bearer(connector_token_for(members(:teammate)))
 
     routes = Rails.application.routes.routes.filter_map do |route|

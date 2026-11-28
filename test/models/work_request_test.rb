@@ -33,7 +33,7 @@ class WorkRequestTest < ActiveSupport::TestCase
   test "a member not its owner and not allowed assigns it as an ordinary assignment that starts nothing" do
     assert_nil assign_agent(@card, by: @sam)
     assert_includes @card.reload.assignees, @agent
-    assert_equal [ [ @agent, nil ] ], @card.agent_work
+    assert_equal [ [ @agent, [] ] ], @card.agent_work
   end
 
   test "a member its owner allows by name starts it" do
@@ -63,14 +63,14 @@ class WorkRequestTest < ActiveSupport::TestCase
 
     again = assign_agent(@card)
     assert_not_equal request, again
-    assert_equal [ [ @agent, again ] ], @card.agent_work
+    assert_equal [ [ @agent, [ again ] ] ], @card.agent_work
   end
 
   test "reassigned by someone who may not start it, the item shows no earlier request" do
     assign_agent(@card)
     @card.revise(by: @pat, assignee_ids: [])
     assign_agent(@card, by: @sam)
-    assert_equal [ [ @agent, nil ] ], @card.agent_work
+    assert_equal [ [ @agent, [] ] ], @card.agent_work
   end
 
   test "handed out once, started, finished with exit status zero" do
@@ -78,40 +78,67 @@ class WorkRequestTest < ActiveSupport::TestCase
     assert_equal request, WorkRequest.hand_out([ @agent.id ])
     assert_nil WorkRequest.hand_out([ @agent.id ]), "a request is handed out once"
 
-    request.reload.start!
+    request.reload.start!(claim: request.claim)
     assert request.started?
-    request.finish!(0)
+    request.finish!(0, claim: request.claim)
     assert request.finished?
     assert_equal 0, request.exit_status
+  end
+
+  test "a stale claim is refused: a connector that lost the hand-out cannot start or finish it" do
+    request = assign_agent(@card)
+    WorkRequest.hand_out([ @agent.id ])
+    stale = request.reload.claim
+    assert stale.present?
+    travel WorkRequest::START_WITHIN + 1.second
+    WorkRequest.expire_overdue
+    assert_nil request.reload.claim
+    assert_raises(WorkRequest::Conflict) { request.start!(claim: stale) }
+
+    WorkRequest.hand_out([ @agent.id ])
+    fresh = request.reload.claim
+    assert_not_equal stale, fresh
+    assert_raises(WorkRequest::Conflict) { request.start!(claim: stale) }
+    assert_raises(WorkRequest::Conflict) { request.start!(claim: "") }
+    request.start!(claim: fresh)
+    assert_raises(WorkRequest::Conflict) { request.finish!(0, claim: stale) }
+    request.finish!(0, claim: fresh)
+    assert request.finished?
   end
 
   test "a non-zero exit status is failed" do
     request = assign_agent(@card)
     WorkRequest.hand_out([ @agent.id ])
-    request.reload.start!
-    request.finish!(3)
+    request.reload.start!(claim: request.claim)
+    request.finish!(3, claim: request.claim)
     assert request.failed?
-    assert_equal "ended with exit status 3", request.failure
+    assert_equal "ended with exit status 3", request.reason
   end
 
   test "reports out of order are refused and change nothing" do
     request = assign_agent(@card)
-    assert_raises(WorkRequest::Conflict) { request.start! } # not handed out
-    assert_raises(WorkRequest::Conflict) { request.finish!(0) }
+    assert_raises(WorkRequest::Conflict) { request.start!(claim: request.claim) } # not handed out
+    assert_raises(WorkRequest::Conflict) { request.finish!(0, claim: request.claim) }
     WorkRequest.hand_out([ @agent.id ])
     request.reload.cancel!(by: @pat)
-    assert_raises(WorkRequest::Conflict) { request.start! }
-    assert_raises(WorkRequest::Conflict) { request.finish!(0) }
+    assert_raises(WorkRequest::Conflict) { request.start!(claim: request.claim) }
+    assert_raises(WorkRequest::Conflict) { request.finish!(0, claim: request.claim) }
     assert request.reload.cancelled?
   end
 
-  test "only whoever asked cancels, while it is unfinished" do
+  test "only whoever asked, or the agent's owner, cancels, while it is unfinished" do
     request = assign_agent(@card)
     assert_raises(NotAllowed) { request.cancel!(by: @sam) }
     assert_raises(NotAllowed) { request.cancel!(by: members(:owner)) }
     request.cancel!(by: @pat)
     assert request.cancelled?
     assert_raises(WorkRequest::Conflict) { request.cancel!(by: @pat) }
+
+    @agent.allow_to_start!(@sam, by: @pat)
+    @card.revise(by: @pat, assignee_ids: [])
+    asked_by_sam = assign_agent(@card, by: @sam)
+    asked_by_sam.cancel!(by: @pat)
+    assert_equal @pat, asked_by_sam.reload.cancelled_by, "the agent's owner can always cancel its work"
   end
 
   test "handed out and never started: back to the queue once, then failed" do
@@ -126,13 +153,13 @@ class WorkRequestTest < ActiveSupport::TestCase
     travel WorkRequest::START_WITHIN + 1.second
     WorkRequest.expire_overdue
     assert request.reload.failed?
-    assert_equal "no connector reported it started", request.failure
+    assert_equal "no connector reported it started", request.reason
   end
 
   test "started and never finished fails after the longer limit" do
     request = assign_agent(@card)
     WorkRequest.hand_out([ @agent.id ])
-    request.reload.start!
+    request.reload.start!(claim: request.claim)
     travel WorkRequest::START_WITHIN + 1.minute
     WorkRequest.expire_overdue
     assert request.reload.started?, "a started request is not held to the start limit"
@@ -149,18 +176,18 @@ class WorkRequestTest < ActiveSupport::TestCase
     assert request.reload.queued?
   end
 
-  test "revoking the agent fails its unfinished work" do
+  test "revoking the agent cancels its unfinished work" do
     request = assign_agent(@card)
     @agent.revoke!(by: @pat)
-    assert request.reload.failed?
-    assert_equal "its agent was revoked", request.failure
+    assert request.reload.cancelled?
+    assert_equal "its agent was revoked", request.reason
   end
 
   test "each change writes an event naming the request; finished and failed name the agent and whoever asked" do
     request = assign_agent(@card)
     WorkRequest.hand_out([ @agent.id ])
-    request.reload.start!
-    request.finish!(0)
+    request.reload.start!(claim: request.claim)
+    request.finish!(0, claim: request.claim)
 
     events = Event.where(work_request: request).order(:id)
     assert_equal %w[ work_requested work_started work_finished ], events.map(&:action)
@@ -173,11 +200,14 @@ class WorkRequestTest < ActiveSupport::TestCase
     assert_equal "work_failed", Event.where(work_request: failed).last.action
   end
 
-  test "deleting the item deletes its requests and their events" do
+  test "deleting the item cancels its unfinished requests and keeps them" do
     request = assign_agent(@card)
     @card.destroy!
-    assert_not WorkRequest.exists?(request.id)
-    assert_not Event.exists?(work_request_id: request.id)
+
+    request.reload
+    assert request.cancelled?
+    assert_equal [ nil, "its item was deleted" ], [ request.item, request.reason ]
+    assert_not Event.where(eventable_type: "Card", eventable_id: @card.id).exists?, "no event is left pointing at the deleted card"
   end
 
   test "waiting for a connector until one of its owner's connectors has checked in lately" do

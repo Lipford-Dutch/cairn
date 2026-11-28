@@ -14,10 +14,13 @@ class CreateWorkRequests < ActiveRecord::Migration[8.1]
       t.string :path, null: false
       t.integer :handouts, null: false, default: 0
       t.datetime :handed_out_at
+      # Changes with each hand-out; the connector holding it sends it back.
+      t.string :claim
       t.datetime :started_at
       t.datetime :ended_at
       t.integer :exit_status
-      t.string :failure
+      # Why it failed or was cancelled, in words.
+      t.string :reason
       t.references :cancelled_by, foreign_key: { to_table: :members }
 
       t.timestamps
