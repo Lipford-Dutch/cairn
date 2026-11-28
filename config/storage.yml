@@ -1,0 +1,9 @@
+# Attachments live on local disk in the data folder, which PMB_DATA sets
+# (see lib/pmb/data.rb); unset, it is storage/. One folder per environment.
+test:
+  service: Disk
+  root: <%= Pmb::Data.path("files", "test") %>
+
+local:
+  service: Disk
+  root: <%= Pmb::Data.path("files", Rails.env) %>

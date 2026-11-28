@@ -12,6 +12,15 @@ trap 'rm -r "$scratch"' EXIT
 export RAILS_ENV=test PMB_DATA="$scratch/data"
 mkdir -p "$PMB_DATA"
 
+# A clean clone has no gems yet.
+bundle check >/dev/null 2>&1 || bundle install
+
+# System tests run headless Chrome. Use a system Chromium and its driver when
+# present, so Selenium does not download one; otherwise Selenium finds Chrome.
+if [ -z "${CHROME_BIN:-}" ] && [ -x /usr/bin/chromium ] && [ -x /usr/bin/chromedriver ]; then
+  export CHROME_BIN=/usr/bin/chromium CHROMEDRIVER_PATH=/usr/bin/chromedriver
+fi
+
 echo "== gate"
 bin/rubocop
 bin/brakeman --quiet --no-pager
