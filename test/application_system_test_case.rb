@@ -1,5 +1,23 @@
 require "test_helper"
 
+# Capybara 3.40 (the latest) resets a Chrome session with
+# Storage.clearDataForOrigin(origin: "*"), which current Chrome rejects as "not
+# a valid URL", failing every system test. Clear the test server's origin
+# instead, which is the only origin system tests visit. Drop this once a
+# Capybara release fixes it.
+module ClearStorageForTestServer
+  def execute_cdp(cmd, params = {})
+    if cmd == "Storage.clearDataForOrigin" && params[:origin] == "*"
+      server = Capybara.current_session.server
+      return unless server
+
+      params = params.merge(origin: "http://#{server.host}:#{server.port}")
+    end
+    super
+  end
+end
+Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageForTestServer)
+
 # Headless Chrome. CHROME_BIN and CHROMEDRIVER_PATH point at a local Chrome and
 # driver when set (scripts/accept.sh sets them for a system Chromium);
 # otherwise Selenium finds Chrome itself.
