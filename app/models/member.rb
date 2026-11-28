@@ -1,0 +1,58 @@
+# Someone who can act in pmb. A person now; agents arrive in M8 and share this
+# table, told apart by kind. The first person is the owner, who brings in
+# everyone else by invitation. Removing a member keeps the row so their work
+# stays attributed; they can no longer sign in.
+class Member < ApplicationRecord
+  include Member::Removal
+
+  # Raised when someone tries to set up an install that already has an owner.
+  class AlreadySetUp < StandardError; end
+
+  has_secure_password
+  has_many :sessions, dependent: :destroy
+
+  enum :kind, { person: "person" }, default: "person", validate: true
+
+  normalizes :name, with: ->(name) { name.squish }
+  normalizes :email_address, with: ->(email) { email.strip.downcase }
+
+  validates :name, presence: true, length: { maximum: 100 }
+  validates :email_address, presence: true, uniqueness: true,
+    format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 255 }
+  validates :password, length: { minimum: 8 }, allow_nil: true
+
+  scope :active, -> { where(removed_at: nil) }
+  scope :by_name, -> { order(:name, :id) }
+
+  # True on a new install, before anyone exists.
+  def self.first_run?
+    !exists?
+  end
+
+  # Creates the owner on a new install. Refuses once anyone exists.
+  def self.create_owner!(attributes)
+    transaction do
+      raise AlreadySetUp, "pmb already has an owner" unless first_run?
+      create!(attributes.merge(owner: true))
+    end
+  end
+
+  # Adds a person from the command line: the owner on a new install, else a member.
+  def self.add!(attributes)
+    transaction { create!(attributes.merge(owner: first_run?)) }
+  end
+
+  # The active member with this email and password, or nil.
+  def self.sign_in(email_address:, password:)
+    active.authenticate_by(email_address: email_address, password: password)
+  end
+
+  # Changes the password after checking the current one, and signs out every
+  # other session. Returns false with errors when it is refused.
+  def change_password(current:, password:, password_confirmation:, keep: nil)
+    changed = update(password_challenge: current.to_s, password: password,
+      password_confirmation: password_confirmation)
+    sessions.where.not(id: keep&.id).destroy_all if changed
+    changed
+  end
+end

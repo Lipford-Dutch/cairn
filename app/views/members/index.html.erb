@@ -1,0 +1,49 @@
+<% content_for :title, "Members" %>
+
+<section class="panel">
+  <h1>Members</h1>
+
+  <ul class="list">
+    <% @members.each do |member| %>
+      <li class="list__item" id="<%= dom_id(member) %>">
+        <span>
+          <strong><%= member.name %></strong>
+          <span class="muted"><%= member.email_address %><%= " · owner" if member.owner? %></span>
+        </span>
+        <% if Current.member.can_remove?(member) %>
+          <%= button_to "Remove", member_path(member), method: :delete, class: "button button--quiet",
+                form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+
+  <h2>Invitations</h2>
+  <p>An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>.</p>
+  <%= button_to "Make an invitation link", invitations_path, class: "button" %>
+
+  <% if @invitations.any? %>
+    <ul class="list">
+      <% @invitations.each do |invitation| %>
+        <li class="list__item" id="<%= dom_id(invitation) %>">
+          <span>
+            <% case invitation.status %>
+            <% when :open %>
+              <code class="invite-link"><%= join_url(invitation.token) %></code>
+              <span class="muted">Open, expires <%= l(invitation.expires_at, format: :short) %></span>
+            <% when :used %>
+              <span class="muted">Used by <%= invitation.used_by&.name %> on <%= l(invitation.used_at, format: :short) %></span>
+            <% when :revoked %>
+              <span class="muted">Revoked</span>
+            <% when :expired %>
+              <span class="muted">Expired</span>
+            <% end %>
+          </span>
+          <% if invitation.usable? %>
+            <%= button_to "Revoke", invitation_path(invitation), method: :delete, class: "button button--quiet" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

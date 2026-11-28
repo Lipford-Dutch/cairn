@@ -1,0 +1,12 @@
+<%# Lists a record's errors, or only those on the given attributes. %>
+<% messages = local_assigns[:only] ? record.errors.select { |e| only.include?(e.attribute) }.map(&:full_message) : record.errors.full_messages %>
+<% if messages.any? %>
+  <div class="form-errors" role="alert">
+    <p>Please fix:</p>
+    <ul>
+      <% messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
+    </ul>
+  </div>
+<% end %>

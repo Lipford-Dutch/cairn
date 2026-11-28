@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_164853) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_170208) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -49,6 +49,45 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_164853) do
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
+  create_table "invitations", force: :cascade do |t|
+    t.string "token", null: false
+    t.integer "created_by_id", null: false
+    t.integer "used_by_id"
+    t.datetime "expires_at", null: false
+    t.datetime "used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_invitations_on_created_by_id"
+    t.index ["token"], name: "index_invitations_on_token", unique: true
+    t.index ["used_by_id"], name: "index_invitations_on_used_by_id"
+  end
+
+  create_table "members", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "kind", default: "person", null: false
+    t.boolean "owner", default: false, null: false
+    t.string "email_address"
+    t.string "password_digest"
+    t.datetime "removed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["email_address"], name: "index_members_on_email_address", unique: true
+    t.index ["kind"], name: "index_members_on_kind"
+  end
+
+  create_table "sessions", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.string "ip_address"
+    t.string "user_agent"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id"], name: "index_sessions_on_member_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "invitations", "members", column: "created_by_id"
+  add_foreign_key "invitations", "members", column: "used_by_id"
+  add_foreign_key "sessions", "members"
 end

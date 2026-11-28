@@ -221,3 +221,122 @@ pre {
     animation: none !important;
   }
 }
+
+/* Forms (M1) */
+.panel--narrow {
+  max-width: 32rem;
+  margin: 0 auto;
+}
+
+.panel h2 {
+  margin-top: var(--space-4);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  padding: var(--space-2);
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.form-errors {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-alert-bg);
+  color: var(--color-alert-text);
+}
+
+.form-errors p,
+.form-errors ul {
+  margin: 0;
+}
+
+.field_with_errors {
+  display: contents;
+}
+
+.button {
+  justify-self: start;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.button--quiet {
+  color: var(--color-accent);
+  background: transparent;
+}
+
+.link-button {
+  padding: 0;
+  font: inherit;
+  color: var(--color-muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.site-nav form {
+  display: inline;
+}
+
+/* Lists of members and invitations */
+.list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.list__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.list__item > span {
+  display: grid;
+  min-width: 0;
+}
+
+.invite-link {
+  overflow-wrap: anywhere;
+  user-select: all;
+}

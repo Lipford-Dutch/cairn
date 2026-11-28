@@ -6,7 +6,18 @@ set -eu
 
 cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
-trap 'rm -r "$scratch"' EXIT
+server_pid=""
+cleanup() {
+  if [ -n "$server_pid" ]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi
+  rm -r "$scratch"
+}
+trap cleanup EXIT
+
+fail() {
+  echo "accept: FAIL: $*" >&2
+  [ -f "$scratch/server.log" ] && tail -n 40 "$scratch/server.log" >&2
+  exit 1
+}
 
 # Isolate everything that could touch real user data.
 export RAILS_ENV=test PMB_DATA="$scratch/data"
@@ -30,7 +41,35 @@ bin/rails test:system
 bin/pmb version
 
 echo "== live checks"
-# M1: an unauthenticated request to a project is redirected to sign-in.
+# The app on a free port with its own data folder; the owner is made the
+# headless way, with bin/pmb user add.
+live="$scratch/live"
+mkdir -p "$live"
+port="$(ruby -rsocket -e 'puts TCPServer.new("127.0.0.1", 0).addr[1]')"
+base="http://127.0.0.1:$port"
+PMB_DATA="$live" bin/rails db:prepare >/dev/null
+printf 'live-check-pass\n' | PMB_DATA="$live" bin/pmb user add --name "Live Owner" --email live@example.com
+PMB_DATA="$live" bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" >"$scratch/server.log" 2>&1 &
+server_pid=$!
+tries=0
+until curl -fsS -o /dev/null "$base/up" 2>/dev/null; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 60 ] || fail "the app did not start on $base"
+  kill -0 "$server_pid" 2>/dev/null || fail "the app exited"
+  sleep 0.5
+done
+
+# M1: an unauthenticated request to a signed-in page is redirected to sign-in;
+#     after signing in the page loads.
+got="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$base/profile")"
+[ "$got" = "302 $base/session/new" ] || fail "unauthenticated /profile gave '$got', not a redirect to sign-in"
+jar="$scratch/cookies"
+got="$(curl -s -c "$jar" -o /dev/null -w '%{http_code}' --data-urlencode email_address=live@example.com --data-urlencode password=live-check-pass "$base/session")"
+[ "$got" = "302" ] || fail "sign-in gave $got"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$base/profile")"
+[ "$got" = "200" ] || fail "signed-in /profile gave $got"
+echo "M1: sign-in required and working"
+
 # M8: create and move a card through the API with an agent token; a missing
 #     token or a project the agent is not on is refused.
 # M9: a work request goes from queued to finished through the connector API.

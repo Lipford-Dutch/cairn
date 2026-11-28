@@ -1,0 +1,18 @@
+<% password_digest = BCrypt::Password.create("password123", cost: BCrypt::Engine::MIN_COST) %>
+
+owner:
+  name: Olive Owner
+  email_address: owner@example.com
+  password_digest: <%= password_digest %>
+  owner: true
+
+person:
+  name: Pat Person
+  email_address: pat@example.com
+  password_digest: <%= password_digest %>
+
+removed:
+  name: Rory Removed
+  email_address: rory@example.com
+  password_digest: <%= password_digest %>
+  removed_at: <%= 2.days.ago.to_fs(:db) %>

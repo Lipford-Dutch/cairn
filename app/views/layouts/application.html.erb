@@ -29,6 +29,13 @@
         <%= link_to "pmb", root_path, class: "site-name" %>
         <nav class="site-nav" aria-label="Main">
           <%= yield :nav %>
+          <% if authenticated? %>
+            <%= link_to Current.member.name, profile_path, aria: { current: current_page?(profile_path) ? "page" : nil } %>
+            <% if Current.member.owner? %>
+              <%= link_to "Members", members_path, aria: { current: current_page?(members_path) ? "page" : nil } %>
+            <% end %>
+            <%= button_to "Sign out", session_path, method: :delete, class: "link-button" %>
+          <% end %>
         </nav>
       </div>
     </header>
