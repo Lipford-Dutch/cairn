@@ -31,6 +31,10 @@
           <%= yield :nav %>
           <% if authenticated? %>
             <%= link_to "Projects", projects_path, aria: { current: current_page?(projects_path) ? "page" : nil } %>
+            <%= link_to "Next", overview_path, aria: { current: current_page?(overview_path) ? "page" : nil } %>
+            <%= link_to "Mine", assignments_path, aria: { current: current_page?(assignments_path) ? "page" : nil } %>
+            <%= link_to "Mentions", mentions_path, aria: { current: current_page?(mentions_path) ? "page" : nil } %>
+            <%= link_to "Activity", activity_path, aria: { current: current_page?(activity_path) ? "page" : nil } %>
             <%= link_to Current.member.name, profile_path, aria: { current: current_page?(profile_path) ? "page" : nil } %>
             <% if Current.member.owner? %>
               <%= link_to "Members", members_path, aria: { current: current_page?(members_path) ? "page" : nil } %>

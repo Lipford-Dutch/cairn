@@ -319,7 +319,41 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   someone who has since left renders the same way, so a person's name never
   appears in a project they are not on.
 - **Assignment**: a member on a card or to-do.
+  Decided in M7: the two tables stay apart (`card_assignments`,
+  `todo_assignments`) and a step keeps its one `assignee_id`; nothing is
+  folded, since every reader goes through `Assignments` (`app/models/assignments.rb`),
+  which reads all three and is what the web page and `/api/assignments` (M8)
+  share. An item counts until it is done: a to-do until completed, a step until
+  ticked, a card until archived or in its board's finishing column. Items on an
+  archived card or list, or in an archived project, are left out. Each list is
+  grouped by project, overdue first, then by due date, then undated.
+  **Where a column sits in the flow** (`Board::Stage`), by position alone: the
+  first column is waiting, the last is finished once a board has two or more
+  columns, anything between is in progress. Columns have no "done" flag; the
+  default To do, Doing and Done fit this, and a board laid out otherwise reads
+  in order left to right. "What is next" (`Overview`) shows each board's columns
+  with their counts and every in-progress card (five per board, then "and N
+  more") with its next unticked step, one row per active project, pinned first,
+  in a fixed number of queries however many projects there are.
 - **Event**: one line of the activity feed, written whenever something changes.
+  Decided in M7: `events` has the project, the `actor` (the member acting;
+  null only if a change is made with no member), the item (`eventable`: a
+  card, to-do, message or note), an `action` and a short `detail`. The actions:
+  `created` (card, to-do), `moved` (a card to another column; detail is the
+  column), `archived` (card), `completed` (to-do), `completed_step` (on the
+  card; detail is the step), `published` (message or note, never a draft) and
+  `commented` (on the item; detail is the start of the text; not on a draft).
+  The models write them, inside the change's transaction, through one concern
+  each (`Card::Activity`, `Step::Activity`, `Todo::Activity`,
+  `Writing::Activity`, `Comment::Activity`): callbacks where the record names
+  who acted (`created_by`, `completed_by`, `author`), and a prepended wrapper
+  around the method that takes `by:` where it does not (moving and archiving a
+  card, ticking a step). So the HTTP API and MCP endpoint (M8) produce events
+  by calling the same methods. A refused change writes nothing; deleting an
+  item deletes its events. Feeds are read through `Activity`, which looks only
+  in projects from `access.projects` and asks `Access#see?` about each item.
+  Mentions of a member are read through `Mention::Inbox`, which asks the same
+  of each source.
 - **Work request**: an item assigned to an agent, with a status (`queued`,
   `started`, `finished`, `failed`, `cancelled`) and how the session ended.
 - **Connector** and **push subscription**: a person's connector token; a person's

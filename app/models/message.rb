@@ -2,6 +2,7 @@
 # first, with pinned messages above the rest.
 class Message < ApplicationRecord
   include Writing, Message::Pinning
+  include Writing::Activity
 
   scope :newest_first, -> { order(published_at: :desc, id: :desc) }
 end
