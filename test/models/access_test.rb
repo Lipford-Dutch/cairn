@@ -68,4 +68,27 @@ class AccessTest < ActiveSupport::TestCase
   test "any active member may start a project" do
     assert @pat.create_project?
   end
+
+  test "a draft is seen and changed by its author alone, not even the owner" do
+    sam = Access.new(members(:teammate))
+    [ messages(:pats_draft), notes(:pats_draft_note) ].each do |draft|
+      assert @pat.see?(draft)
+      assert @pat.change?(draft)
+      [ sam, @owner ].each do |access|
+        assert_not access.see?(draft)
+        assert_not access.change?(draft)
+      end
+    end
+    assert sam.see?(messages(:kickoff))
+    assert sam.change?(messages(:kickoff))
+  end
+
+  test "readable narrows messages and notes to what the member may see" do
+    alpha = projects(:alpha)
+    assert_includes @pat.readable(alpha.messages), messages(:pats_draft)
+    assert_not_includes Access.new(members(:teammate)).readable(alpha.messages), messages(:pats_draft)
+    assert_not_includes @owner.readable(alpha.notes), notes(:pats_draft_note)
+    assert_includes @owner.readable(alpha.notes), notes(:spec)
+    assert_empty Access.new(members(:removed)).readable(alpha.messages)
+  end
 end

@@ -13,3 +13,7 @@ pat_on_archived:
 rory_on_alpha:
   project: alpha
   member: removed
+
+sam_on_alpha:
+  project: alpha
+  member: teammate

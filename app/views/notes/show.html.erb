@@ -1,0 +1,13 @@
+<% content_for :title, "#{@note.title} · #{@project.name}" %>
+
+<article class="panel writing" id="<%= dom_id(@note) %>">
+  <%= render "writings/back", project: @project, list: [ "Notes", project_notes_path(@project) ] %>
+  <div class="panel__heading">
+    <h1><%= @note.title %></h1>
+    <% if access.change?(@note) %>
+      <div class="actions"><%= link_to "Edit", edit_project_note_path(@project, @note), class: "button button--quiet" %></div>
+    <% end %>
+  </div>
+  <%= render "writings/byline", writing: @note %>
+  <div class="writing__body"><%= @note.body %></div>
+</article>

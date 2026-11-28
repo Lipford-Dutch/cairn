@@ -1,0 +1,31 @@
+# On Alpha: a posted message, a pinned one, and Pat's draft. On Beta and the
+# archived project, one each.
+kickoff:
+  project: alpha
+  author: person
+  title: Kickoff
+  published_at: <%= 2.days.ago.to_fs(:db) %>
+
+rules:
+  project: alpha
+  author: teammate
+  title: Site rules
+  published_at: <%= 3.days.ago.to_fs(:db) %>
+  pinned_at: <%= 1.day.ago.to_fs(:db) %>
+
+pats_draft:
+  project: alpha
+  author: person
+  title: Pat draft message
+
+beta_news:
+  project: beta
+  author: other
+  title: Beta news
+  published_at: <%= 1.day.ago.to_fs(:db) %>
+
+old_news:
+  project: archived
+  author: person
+  title: Old news
+  published_at: <%= 5.days.ago.to_fs(:db) %>

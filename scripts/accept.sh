@@ -93,6 +93,32 @@ got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' -X PATCH --data-ur
 curl -s -b "$jar" "$base/projects" | grep -q "Live Project" && fail "an archived project is still in the main list"
 echo "M2: projects are members-only and archived ones are read-only"
 
+# M5: a message is posted and read by another member; a draft is not found by
+#     them; script tags and a javascript: link in a body come back neutralised.
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'project[name]=Live Writing' "$base/projects")"
+case "$loc" in "302 $base/projects/"*) ;; *) fail "starting a second project gave '$loc'" ;; esac
+writing_url="${loc#302 }"
+curl -s -b "$jar" -o /dev/null --data-urlencode "membership[member_id]=$other_id" "$writing_url/memberships"
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'message[title]=Live hello' \
+  --data-urlencode 'message[body]=<p>Live body</p><script>alert("live-script")</script><a href="javascript:alert(1)">live link</a>' \
+  "$writing_url/messages")"
+case "$loc" in "302 $writing_url/messages/"*) ;; *) fail "posting a message gave '$loc'" ;; esac
+message_url="${loc#302 }"
+page="$(curl -s -b "$other_jar" "$message_url")"
+echo "$page" | grep -q "Live body" || fail "another member cannot read a posted message"
+echo "$page" | grep -q '<script>alert("live-script")' && fail "a script tag in a message body was rendered"
+echo "$page" | grep -qi 'href="javascript:' && fail "a javascript: link in a message body was rendered"
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'note[title]=Live draft' \
+  --data-urlencode 'note[body]=<p>Not yet</p>' --data-urlencode 'draft=Save as draft' "$writing_url/notes")"
+case "$loc" in "302 $writing_url/notes/"*) ;; *) fail "saving a draft note gave '$loc'" ;; esac
+draft_url="${loc#302 }"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$draft_url")"
+[ "$got" = "200" ] || fail "the author got $got for their draft"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$draft_url")"
+[ "$got" = "404" ] || fail "another member got $got for a draft, not 404"
+curl -s -b "$other_jar" "$writing_url/notes" | grep -q "Live draft" && fail "the notes list shows a draft to another member"
+echo "M5: messages and notes are shared, drafts are private and bodies are safe"
+
 # M8: create and move a card through the API with an agent token; a missing
 #     token or a project the agent is not on is refused.
 # M9: a work request goes from queued to finished through the connector API.

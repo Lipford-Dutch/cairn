@@ -7,12 +7,14 @@
 #   access.see!(record)      # the same two, raising NotAllowed instead of false
 #   access.change!(record)
 #   access.projects          # every project they can see, as a scope to find in
+#   access.readable(scope)   # narrows messages or notes to those they can see
 #
 # A record is a Project or anything that answers #project (a board, a card, a
 # to-do). The rules: a removed member, or no member, has no access. The
 # install's owner sees and changes every project. Anyone else sees a project
 # only through a membership on it, and changes it when their role allows and the
-# project is not archived. Build a new Access per request or action; it caches
+# project is not archived. A draft (a record whose #draft? is true) is seen
+# and changed by its author alone, the install's owner included. Build a new Access per request or action; it caches
 # roles and does not see membership changes made after it looked.
 class Access
   def initialize(member)
@@ -31,12 +33,21 @@ class Access
     project = project_of(record)
     return false unless active? && project&.persisted?
 
-    @member.owner? || role_on(project).present?
+    (@member.owner? || role_on(project).present?) && !someone_elses_draft?(record)
   end
 
   def change?(record)
     project = project_of(record)
-    see?(project) && !project.archived? && writer?(project)
+    see?(record) && !project.archived? && writer?(project)
+  end
+
+  # Narrows a scope of writing (messages or notes) to what the member may
+  # see: everything published and their own drafts. Look records up through
+  # it, inside a project found through #projects, so a draft is not found.
+  def readable(scope)
+    return scope.none unless active?
+
+    scope.visible_to(@member)
   end
 
   def see!(record)
@@ -64,6 +75,10 @@ class Access
 
     def project_of(record)
       record.is_a?(Project) ? record : record&.project
+    end
+
+    def someone_elses_draft?(record)
+      record.respond_to?(:draft?) && record.draft? && record.author_id != @member.id
     end
 
     def role_on(project)

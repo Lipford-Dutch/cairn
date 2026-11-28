@@ -21,3 +21,9 @@ other:
   name: Quinn Other
   email_address: quinn@example.com
   password_digest: <%= password_digest %>
+
+# On Alpha beside Pat; used where two members share a project.
+teammate:
+  name: Sam Teammate
+  email_address: sam@example.com
+  password_digest: <%= password_digest %>

@@ -1,0 +1,32 @@
+# On Alpha: three notes in order and Pat's draft. On the archived project, one.
+spec:
+  project: alpha
+  author: person
+  title: Spec
+  position: 0
+  published_at: <%= 3.days.ago.to_fs(:db) %>
+
+decisions:
+  project: alpha
+  author: teammate
+  title: Decisions
+  position: 1
+  published_at: <%= 2.days.ago.to_fs(:db) %>
+
+howto:
+  project: alpha
+  author: person
+  title: How-to
+  position: 2
+  published_at: <%= 1.day.ago.to_fs(:db) %>
+
+pats_draft_note:
+  project: alpha
+  author: person
+  title: Pat draft note
+
+old_note:
+  project: archived
+  author: person
+  title: Old note
+  published_at: <%= 5.days.ago.to_fs(:db) %>

@@ -1,0 +1,7 @@
+<% content_for :title, "Edit #{@message.title_was} · #{@project.name}" %>
+
+<section class="panel">
+  <%= render "writings/back", project: @project, list: [ "Back to the message", project_message_path(@project, @message) ] %>
+  <h1>Edit message</h1>
+  <%= render "writings/form", project: @project, writing: @message, publish_label: "Post message" %>
+</section>

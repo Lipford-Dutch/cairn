@@ -1,4 +1,19 @@
-# one:
-#   record: name_of_fixture (ClassOfFixture)
-#   name: content
-#   body: <p>In a <i>million</i> stars!</p>
+kickoff_body:
+  record: kickoff (Message)
+  name: body
+  body: <p>We start <strong>Monday</strong>.</p>
+
+pats_draft_body:
+  record: pats_draft (Message)
+  name: body
+  body: <p>Secret draft words.</p>
+
+spec_body:
+  record: spec (Note)
+  name: body
+  body: <p>The spec.</p>
+
+pats_draft_note_body:
+  record: pats_draft_note (Note)
+  name: body
+  body: <p>Secret note words.</p>

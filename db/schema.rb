@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_200003) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_200005) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -87,6 +87,38 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_200003) do
     t.index ["project_id"], name: "index_memberships_on_project_id"
   end
 
+  create_table "messages", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "author_id", null: false
+    t.integer "last_edited_by_id"
+    t.string "title", null: false
+    t.datetime "published_at"
+    t.datetime "edited_at"
+    t.datetime "pinned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_messages_on_author_id"
+    t.index ["last_edited_by_id"], name: "index_messages_on_last_edited_by_id"
+    t.index ["project_id", "published_at"], name: "index_messages_on_project_id_and_published_at"
+    t.index ["project_id"], name: "index_messages_on_project_id"
+  end
+
+  create_table "notes", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "author_id", null: false
+    t.integer "last_edited_by_id"
+    t.string "title", null: false
+    t.integer "position", default: 0, null: false
+    t.datetime "published_at"
+    t.datetime "edited_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_notes_on_author_id"
+    t.index ["last_edited_by_id"], name: "index_notes_on_last_edited_by_id"
+    t.index ["project_id", "position"], name: "index_notes_on_project_id_and_position"
+    t.index ["project_id"], name: "index_notes_on_project_id"
+  end
+
   create_table "pins", force: :cascade do |t|
     t.integer "member_id", null: false
     t.integer "project_id", null: false
@@ -123,6 +155,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_200003) do
   add_foreign_key "invitations", "members", column: "used_by_id"
   add_foreign_key "memberships", "members"
   add_foreign_key "memberships", "projects"
+  add_foreign_key "messages", "members", column: "author_id"
+  add_foreign_key "messages", "members", column: "last_edited_by_id"
+  add_foreign_key "messages", "projects"
+  add_foreign_key "notes", "members", column: "author_id"
+  add_foreign_key "notes", "members", column: "last_edited_by_id"
+  add_foreign_key "notes", "projects"
   add_foreign_key "pins", "members"
   add_foreign_key "pins", "projects"
   add_foreign_key "projects", "members", column: "created_by_id"
