@@ -7,9 +7,9 @@
 # a change, a refused restore, a restore with --replace, and the earlier data
 # and file back. Removes its containers, volume and image when done.
 #
-# Too slow for scripts/accept.sh: about 1 minute with Docker's build cache
+# Too slow for scripts/accept.sh: about 1.5 minutes with Docker's build cache
 # warm, 4 to 6 minutes from cold. With --arm64 it also builds the image for
-# linux/arm64 (the Mac Studio), which under emulation takes 15 to 25 minutes.
+# linux/arm64 (the Mac Studio) under emulation: about 9 minutes in all here.
 #
 # Needs a user who can run docker. On a machine where that needs the docker
 # group in a new shell:  newgrp docker <<'EOF'

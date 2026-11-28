@@ -396,6 +396,6 @@ It cannot be undone; take a backup first.
 `scripts/docker-check.sh` builds the image from a checkout, runs it with this
 compose file on a scratch volume and port, and goes through the owner, sign-in,
 a card with a file, a backup, a change and a restore, then removes everything
-it made. It takes about a minute with Docker's cache warm and 4 to 6 minutes
-cold; `--arm64` also builds the image for Apple silicon under emulation, which
-takes 15 to 25 minutes more.
+it made. It takes about a minute and a half with Docker's cache warm and 4 to 6
+minutes cold; `--arm64` also builds the image for Apple silicon under
+emulation, about 9 minutes in all on an x86 machine.
