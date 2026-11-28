@@ -1,0 +1,59 @@
+<% content_for :title, "Notifications" %>
+
+<section class="panel panel--narrow notification-settings">
+  <h1>Notifications</h1>
+  <p class="muted">You are told when a card, step or to-do is given to you, when someone mentions you, and when someone comments on something you are assigned to or wrote. Never about what you did yourself.</p>
+
+  <h2>Push on this device</h2>
+  <div data-controller="push" data-push-key-value="<%= Pmb::Vapid.public_key %>" data-push-url-value="<%= notification_devices_path %>">
+    <p data-push-target="status" class="hint" role="status">Checking whether this browser can get push…</p>
+    <button type="button" class="button" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
+  </div>
+  <p class="hint">On an iPhone or iPad, add pmb to the Home Screen first (Share, then Add to Home Screen) and turn push on from there.</p>
+
+  <h2>Your devices</h2>
+  <% if @devices.any? %>
+    <ul class="device-list" id="devices">
+      <% @devices.each do |device| %>
+        <li class="device" id="<%= dom_id(device) %>" data-endpoint="<%= device.endpoint %>">
+          <span class="device__name"><%= device.device_name %></span>
+          <span class="muted">turned on <%= l(device.created_at.to_date, format: :short) %></span>
+          <%= button_to notification_device_path(device), method: :delete, class: "link-button" do %>Remove<span class="visually-hidden"> <%= device.device_name %></span><% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted" id="devices">No device gets push yet.</p>
+  <% end %>
+
+  <h2>What you hear about</h2>
+  <% unless Pmb::Smtp.configured? %>
+    <p class="hint" id="email-off">Email is off on this install: its owner has not set up a mail server.</p>
+  <% end %>
+  <%= form_with url: notification_settings_path, method: :patch, class: "form", id: "preferences-form" do |form| %>
+    <table class="preferences">
+      <thead>
+        <tr><th scope="col">When</th><th scope="col">Push</th><th scope="col">Email</th></tr>
+      </thead>
+      <tbody>
+        <% Notification::KINDS.each do |kind| %>
+          <% preference = @member.notification_preference(kind) %>
+          <tr>
+            <th scope="row"><%= NotificationPreference::KIND_LABELS.fetch(kind) %></th>
+            <% %w[ push email ].each do |channel| %>
+              <td>
+                <%= hidden_field_tag "preferences[#{kind}][#{channel}]", "0", id: nil %>
+                <%= check_box_tag "preferences[#{kind}][#{channel}]", "1", preference.public_send(channel),
+                  id: "preferences_#{kind}_#{channel}", aria: { label: "#{channel.capitalize}: #{NotificationPreference::KIND_LABELS.fetch(kind)}" } %>
+              </td>
+            <% end %>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    <%= form.submit "Save choices", class: "button" %>
+  <% end %>
+
+  <h2>Try it</h2>
+  <%= button_to "Send a test", notification_test_path, class: "button" %>
+</section>

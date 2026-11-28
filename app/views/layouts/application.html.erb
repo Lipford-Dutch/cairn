@@ -12,6 +12,8 @@
 
     <%= yield :head %>
 
+    <link rel="manifest" href="<%= pwa_manifest_path(format: :json) %>">
+    <meta name="theme-color" content="#1f2937">
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">

@@ -36,5 +36,8 @@ module Pmb
 
     # The largest file anyone may upload, in megabytes (PMB_MAX_FILE_MB).
     config.x.max_file_size = Integer(ENV.fetch("PMB_MAX_FILE_MB", "25")).megabytes
+    # Push endpoints must be https; the test environment also takes http, for
+    # the local fake push service the tests and scripts/accept.sh send to.
+    config.x.push_insecure_endpoints = false
   end
 end

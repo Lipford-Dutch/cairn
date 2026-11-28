@@ -3,7 +3,7 @@
 # everyone else by invitation. Removing a member keeps the row so their work
 # stays attributed; they can no longer sign in.
 class Member < ApplicationRecord
-  include Member::Removal
+  include Member::Removal, Member::Notifications
   # Members can be @mentioned in formatted text (see FormattedText).
   include ActionText::Attachable
 

@@ -1,6 +1,8 @@
-# The events a card writes: created, moved to another column, archived.
-# Moving and archiving take the member acting as by:, so they are recorded
-# around those methods; the event is written in the same transaction.
+# The events a card writes: created, moved to another column, archived, and
+# assigned (to each member newly given the card or one of its steps, M10).
+# Moving, archiving, editing and adding a step take the member acting as by:,
+# so they are recorded around those methods; the event is written in the same
+# transaction.
 module Card::Activity
   extend ActiveSupport::Concern
 
@@ -21,6 +23,24 @@ module Card::Activity
     def archive!(by:)
       transaction do
         super.tap { Event.record(:archived, item: self, by: by) }
+      end
+    end
+
+    def revise(by:, **attributes)
+      transaction do
+        before = card_assignments.pluck(:member_id)
+        super.tap do |saved|
+          added = card_assignments.reload.pluck(:member_id) - before
+          Member.where(id: added).each { |member| Event.record(:assigned, item: self, by: by, assignee: member) } if saved
+        end
+      end
+    end
+
+    def add_step(by:, **attributes)
+      transaction do
+        super.tap do |step|
+          Event.record(:assigned, item: self, by: by, detail: step.title, assignee: step.assignee) if step.persisted? && step.assignee
+        end
       end
     end
   end

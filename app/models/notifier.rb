@@ -1,0 +1,122 @@
+# Decides, for an event or a mention, who is told and what they are told
+# (M10). The one place for the rules:
+# - you were given a card, step or to-do ("assigned" events);
+# - you were @mentioned (Mention rows);
+# - someone commented on something you are assigned to or wrote ("commented"
+#   events), unless the comment mentions you, which is told as a mention.
+# Nobody is told about their own action, agents are never told (only people
+# are), removed members are not, and nobody is told about what Access says
+# they cannot see. How each person hears (push, email or neither) is their
+# NotificationPreference; Notification.deliver sends it.
+class Notifier
+  # Recipients and what to tell them, one per member.
+  Notice = Data.define(:member, :kind, :title, :body, :path)
+
+  EVENT_ACTIONS = %w[ assigned commented ].freeze
+
+  def self.concerns?(source)
+    source.is_a?(Mention) || EVENT_ACTIONS.include?(source.action)
+  end
+
+  def initialize(source)
+    @source = source
+  end
+
+  def notices
+    candidates.uniq { |notice| notice.member.id }.select { |notice| tell?(notice.member) }
+  end
+
+  def notify
+    notices.each do |notice|
+      Notification.deliver(notice, actor: actor)
+    end
+  end
+
+  private
+    attr_reader :source
+
+    def actor
+      source.is_a?(Mention) ? source.mentioned_by : source.actor
+    end
+
+    # What the member would open: the item, or the comment on it.
+    def subject
+      @subject ||= source.is_a?(Mention) ? source.source : (comment || source.eventable)
+    end
+
+    def tell?(member)
+      member.person? && member.active? && member != actor && Access.new(member).see?(subject)
+    end
+
+    def candidates
+      return mention_notices if source.is_a?(Mention)
+
+      case source.action
+      when "assigned" then assigned_notices
+      when "commented" then comment_notices
+      else []
+      end
+    end
+
+    def assigned_notices
+      return [] unless source.assignee
+
+      body = source.detail ? "#{actor_name} gave you the step “#{source.detail}”" : "#{actor_name} assigned this #{kind_name(item)} to you"
+      [ notice(source.assignee, :assigned, body) ]
+    end
+
+    def mention_notices
+      text = source.source.is_a?(Comment) ? "#{actor_name} mentioned you in a comment" : "#{actor_name} mentioned you in this #{kind_name(item)}"
+      [ notice(source.member, :mentioned, text) ]
+    end
+
+    def comment_notices
+      mentioned = comment ? comment.mentions.pluck(:member_id) : []
+      people = (assignees_of(item) + [ writer_of(item) ]).compact.reject { |member| mentioned.include?(member.id) }
+      body = [ "#{actor_name} commented", source.detail ].compact.join(": ")
+      people.map { |member| notice(member, :commented, body) }
+    end
+
+    def notice(member, kind, body)
+      Notice.new(member: member, kind: kind.to_s, title: item.title, body: body.truncate(200), path: path)
+    end
+
+    # The item the event or mention is on: a card, to-do, message or note.
+    def item
+      subject.is_a?(Comment) ? subject.commentable : subject
+    end
+
+    # The comment a "commented" event records: the newest by its author on
+    # the item, written in the same transaction as the event.
+    def comment
+      return if source.is_a?(Mention) || source.action != "commented"
+
+      @comment = source.eventable.comments.where(author_id: source.actor_id).where(created_at: ..source.created_at)
+        .reorder(id: :desc).first unless defined?(@comment)
+      @comment
+    end
+
+    def assignees_of(item)
+      list = item.respond_to?(:assignees) ? item.assignees.to_a : []
+      list += Member.where(id: item.steps.where(completed_at: nil).select(:assignee_id)).to_a if item.is_a?(Card)
+      list
+    end
+
+    def writer_of(item)
+      item.respond_to?(:author) ? item.author : item.created_by
+    end
+
+    def path
+      helpers = Rails.application.routes.url_helpers
+      anchor = ActionView::RecordIdentifier.dom_id(subject) if subject.is_a?(Comment)
+      helpers.polymorphic_path([ item.project, item ], anchor: anchor)
+    end
+
+    def actor_name
+      actor&.name || "Someone"
+    end
+
+    def kind_name(item)
+      ActivityHelper::KIND_NAMES.fetch(item.class.name)
+    end
+end

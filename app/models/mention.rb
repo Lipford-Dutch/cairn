@@ -5,6 +5,8 @@
 # these; ask Access whether the member can still see the source before
 # showing or sending anything.
 class Mention < ApplicationRecord
+  include Notifiable
+
   belongs_to :source, polymorphic: true
   belongs_to :project
   belongs_to :member

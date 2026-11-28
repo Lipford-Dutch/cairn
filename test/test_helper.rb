@@ -6,10 +6,13 @@ require_relative "test_helpers/install_test_helper"
 require_relative "test_helpers/upload_test_helper"
 require_relative "test_helpers/agent_test_helper"
 require_relative "test_helpers/work_test_helper"
+require_relative "test_helpers/notification_test_helper"
 
 module ActiveSupport
   class TestCase
-    include InstallTestHelper, UploadTestHelper, AgentTestHelper, WorkTestHelper
+    include InstallTestHelper, UploadTestHelper, AgentTestHelper, WorkTestHelper, NotificationTestHelper
+    # Jobs are queued, never run behind a test's back; perform_enqueued_jobs runs them.
+    include ActiveJob::TestHelper
 
     # Run tests in parallel with specified workers
     parallelize(workers: :number_of_processors)

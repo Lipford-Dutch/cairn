@@ -40,6 +40,9 @@ Rails.application.configure do
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: "example.com" }
 
+  # Tests and the live checks push to a local fake push service over http.
+  config.x.push_insecure_endpoints = true
+
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr
 
