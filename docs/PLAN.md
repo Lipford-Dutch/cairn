@@ -220,15 +220,18 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   until restored, like an archived project. A to-do belongs to a list (its
   project is the list's, so `Access` needs nothing new) and has a title,
   formatted notes (Action Text), a due date, assignees, and `completed_at` with
-  who completed it. Order is whole-number positions from 0 among the open
-  to-dos of a list (and among a project's active lists), renumbered on each
-  move: lists are short, so this stays simple and needs no fractional keys. A
-  reopened to-do goes to the bottom of the open ones. A to-do moves only
+  who completed it. Order uses `Positioned` (from M3): positions 0..n-1 among
+  the open to-dos of a list and among a project's active lists, with a unique
+  index on [parent, position]. A completed to-do or an archived list gives up
+  its place (position nil, as an archived card does); a reopened to-do or a
+  restored list goes to the bottom. A to-do moves only
   between lists in its own project. Assignees are active members on the
   project, kept in `todo_assignments`, separate from cards' assignees so M3 and
   M4 could be built side by side; M7 reads both.
-  Live updates: after a list or to-do change commits, the app broadcasts a
-  Turbo "refresh" on the project's to-do stream, and every open list page
+  Live updates: every change calls `TodoList#announce_change`, which, like
+  `Board#announce_change`, broadcasts a Turbo "refresh" once the transaction
+  commits, on the project's to-do stream (one stream for all its lists, since a
+  to-do can be dragged between lists on one page), and every open list page
   fetches itself again and morphs in place. The broadcast carries no content,
   so what each viewer sees is decided by `Access` on their own request, never
   by what was rendered for someone else.

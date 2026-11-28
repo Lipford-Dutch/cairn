@@ -1,5 +1,5 @@
 # An archived list leaves the project's lists and is read-only until restored.
-# Only someone who may change the project archives or restores a list.
+# It gives up its place (position nil, see Positioned); restoring puts it last.
 module TodoList::Archiving
   extend ActiveSupport::Concern
 
@@ -14,13 +14,20 @@ module TodoList::Archiving
 
   def archive!(by:)
     check_change!(by)
-    update!(archived_at: Time.current)
+    transaction do
+      update!(archived_at: Time.current, position: nil)
+      TodoList.write_order(TodoList.active.where(project_id: project_id).ordered.ids, project_id: project_id)
+    end
+    announce_change
   end
 
   def restore!(by:)
     Access.new(by).change!(self)
     raise NotAllowed, "this list is not archived" unless archived?
 
-    update!(archived_at: nil, position: self.class.next_position(project))
+    transaction do
+      update!(archived_at: nil, position: TodoList.next_position(project_id: project_id))
+    end
+    announce_change
   end
 end

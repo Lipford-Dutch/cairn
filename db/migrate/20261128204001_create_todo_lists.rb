@@ -4,11 +4,11 @@ class CreateTodoLists < ActiveRecord::Migration[8.1]
       t.references :project, null: false, foreign_key: true
       t.references :created_by, null: false, foreign_key: { to_table: :members }
       t.string :name, null: false
-      t.integer :position, null: false, default: 0
+      t.integer :position # nil while archived; see Positioned
       t.datetime :archived_at
 
       t.timestamps
     end
-    add_index :todo_lists, [ :project_id, :position ]
+    add_index :todo_lists, [ :project_id, :position ], unique: true
   end
 end

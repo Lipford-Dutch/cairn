@@ -22,7 +22,6 @@ sweep:
   todo_list: punch
   created_by: person
   title: Sweep up
-  position: 3
   completed_at: <%= 1.hour.ago.to_fs(:db) %>
   completed_by: person
 

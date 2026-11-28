@@ -1,14 +1,15 @@
 # One thing to do on a to-do list: a title, formatted notes, assignees and a
-# due date. Open to-dos are ordered by hand; completed ones sit apart under
-# the list. Its project is its list's, so Access needs nothing more.
+# due date. Open to-dos are ordered by hand (see Positioned); completed ones
+# give up their place and sit apart under the list. Its project is its list's,
+# so Access needs nothing more.
 class Todo < ApplicationRecord
-  include Todo::Assigning, Todo::Completion, Todo::Moving, TodoList::LiveUpdates
+  include Positioned, Todo::Assigning, Todo::Completion, Todo::Moving
 
   belongs_to :todo_list
   belongs_to :created_by, class_name: "Member"
   has_rich_text :notes
 
-  delegate :project, to: :todo_list
+  delegate :project, :announce_change, to: :todo_list
 
   normalizes :title, with: ->(title) { title.squish }
 
@@ -24,7 +25,7 @@ class Todo < ApplicationRecord
     assignee_ids = attributes.delete(:assignee_ids)
     assign_attributes(attributes.slice(:title, :notes, :due_on))
     assign_to(assignee_ids) unless assignee_ids.nil?
-    save
+    save.tap { |saved| announce_change if saved }
   end
 
   def overdue?

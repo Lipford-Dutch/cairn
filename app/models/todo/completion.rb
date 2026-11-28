@@ -1,5 +1,6 @@
-# Completing a to-do and reopening it. Who completed it, and when, is kept.
-# A reopened to-do goes back to the bottom of the open ones.
+# Completing a to-do and reopening it. Who completed it, and when, is kept. A
+# completed to-do gives up its place among the open ones; reopened, it goes to
+# the bottom of them.
 module Todo::Completion
   extend ActiveSupport::Concern
 
@@ -16,13 +17,22 @@ module Todo::Completion
 
   def complete!(by:)
     todo_list.check_change!(by)
-    update!(completed_at: Time.current, completed_by: by) unless completed?
+    return if completed?
+
+    transaction do
+      update!(completed_at: Time.current, completed_by: by, position: nil)
+      Todo.write_order(Todo.open.where(todo_list_id: todo_list_id).ordered.ids, todo_list_id: todo_list_id)
+    end
+    announce_change
   end
 
   def reopen!(by:)
     todo_list.check_change!(by)
     return unless completed?
 
-    update!(completed_at: nil, completed_by: nil, position: (todo_list.todos.open.maximum(:position) || -1) + 1)
+    transaction do
+      update!(completed_at: nil, completed_by: nil, position: Todo.next_position(todo_list_id: todo_list_id))
+    end
+    announce_change
   end
 end

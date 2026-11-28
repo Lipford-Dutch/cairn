@@ -16,7 +16,6 @@ shelved:
   project: alpha
   created_by: person
   name: Shelved
-  position: 2
   archived_at: <%= 1.day.ago.to_fs(:db) %>
 
 old:

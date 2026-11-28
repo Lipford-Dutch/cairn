@@ -223,12 +223,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
     t.integer "project_id", null: false
     t.integer "created_by_id", null: false
     t.string "name", null: false
-    t.integer "position", default: 0, null: false
+    t.integer "position"
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["created_by_id"], name: "index_todo_lists_on_created_by_id"
-    t.index ["project_id", "position"], name: "index_todo_lists_on_project_id_and_position"
+    t.index ["project_id", "position"], name: "index_todo_lists_on_project_id_and_position", unique: true
     t.index ["project_id"], name: "index_todo_lists_on_project_id"
   end
 
@@ -236,7 +236,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
     t.integer "todo_list_id", null: false
     t.integer "created_by_id", null: false
     t.string "title", null: false
-    t.integer "position", default: 0, null: false
+    t.integer "position"
     t.date "due_on"
     t.datetime "completed_at"
     t.integer "completed_by_id"
@@ -244,7 +244,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
     t.datetime "updated_at", null: false
     t.index ["completed_by_id"], name: "index_todos_on_completed_by_id"
     t.index ["created_by_id"], name: "index_todos_on_created_by_id"
-    t.index ["todo_list_id", "position"], name: "index_todos_on_todo_list_id_and_position"
+    t.index ["todo_list_id", "position"], name: "index_todos_on_todo_list_id_and_position", unique: true
     t.index ["todo_list_id"], name: "index_todos_on_todo_list_id"
   end
 

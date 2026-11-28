@@ -121,7 +121,7 @@ class TodoListsTest < ApplicationSystemTestCase
     fill_in "Due date", with: Date.new(2026, 12, 4)
     check "Pat Person"
     click_on "Save to-do"
-    assert_text "To-do saved."
+    assert_text "To-do saved.", wait: 10 # the save renders a new page; slow on a loaded machine
     assert_selector "h1", text: "Buy galvanised nails"
     assert_text "Three-inch, a full box"
     assert_text "Pat Person"

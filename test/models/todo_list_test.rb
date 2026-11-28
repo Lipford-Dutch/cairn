@@ -40,6 +40,8 @@ class TodoListTest < ActiveSupport::TestCase
     list = todo_lists(:punch)
     list.archive!(by: @pat)
     assert list.archived?
+    assert_nil list.position
+    assert_equal [ [ "Later", 0 ] ], TodoList.active.where(project: @alpha).ordered.pluck(:name, :position)
     assert_not_includes TodoList.active, list
 
     assert_raises(NotAllowed) { list.rename(by: @pat, name: "No") }
@@ -80,7 +82,7 @@ class TodoListTest < ActiveSupport::TestCase
     todo = todo_lists(:punch).add_todo(by: @pat, title: "Caulk", notes: "<p>Clear <b>silicone</b></p>",
       due_on: "2026-12-05", assignee_ids: [ @pat.id.to_s, "" ])
     assert todo.persisted?
-    assert_equal 4, todo.position
+    assert_equal 3, todo.position
     assert_equal Date.new(2026, 12, 5), todo.due_on
     assert_equal [ @pat ], todo.assignees
     assert_includes todo.notes.to_s, "<b>silicone</b>"

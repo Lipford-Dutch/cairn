@@ -27,6 +27,18 @@ class TodoTest < ActiveSupport::TestCase
     assert_raises(NotAllowed) { todo.complete!(by: @quinn) }
   end
 
+  test "open to-dos keep positions 0..n-1; a completed one gives up its place" do
+    todos(:nails).complete!(by: @pat)
+    assert_nil todos(:nails).reload.position
+    assert_equal [ 0, 1 ], todo_lists(:punch).todos.open.ordered.pluck(:position)
+
+    todos(:nails).reopen!(by: @pat)
+    assert_equal [ 0, 1, 2 ], todo_lists(:punch).todos.open.ordered.pluck(:position)
+    todos(:paint).move(by: @pat, to: todo_lists(:later), position: 0)
+    assert_equal [ 0, 1 ], todo_lists(:punch).todos.open.ordered.pluck(:position)
+    assert_equal [ 0, 1 ], todo_lists(:later).todos.open.ordered.pluck(:position)
+  end
+
   test "move reorders within a list" do
     todos(:trim).move(by: @pat, position: 0)
     assert_equal [ "Fit the trim", "Buy nails", "Paint the door" ], open_titles(todo_lists(:punch))
@@ -83,7 +95,7 @@ class TodoTest < ActiveSupport::TestCase
   end
 
   test "a change is broadcast as a refresh to the project's lists" do
-    stream = TodoList::LiveUpdates.stream(projects(:alpha))
+    stream = TodoList.stream(projects(:alpha))
     refreshes = capture_turbo_stream_broadcasts(stream) { todos(:nails).complete!(by: @pat) }
     assert_equal [ "refresh" ], refreshes.map { |stream_tag| stream_tag["action"] }
     assert_turbo_stream_broadcasts(stream, count: 1) { todo_lists(:punch).rename(by: @pat, name: "Snags") }
