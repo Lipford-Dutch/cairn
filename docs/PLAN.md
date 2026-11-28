@@ -1,0 +1,260 @@
+# pmb — Build Plan
+
+Status: **draft**, no code yet (2026-11-28). Written from Keith's brief and his
+answers the same day (section 9) and the research in `docs/RESEARCH.md`, which says
+what was checked and what was not.
+
+## 1. Goal
+
+A self-hosted project manager for a few people who run many projects, some of them
+for clients, and work with coding agents. A project holds **boards** of cards,
+**to-do lists**, and **messages and notes**, with comments and attachments on all of
+them. A cross-project view shows what is assigned to you and what is next.
+
+Agents are members. An agent reads a project, comments, moves cards and ticks
+to-dos through an MCP endpoint and an HTTP API the app serves itself. Assigning a
+card or to-do to your agent starts a session on your own machine, through a
+connector, and the agent reports back on the card.
+
+It exists because Basecamp caps projects and users by plan (3 projects on $29 a
+month, 8 on $79, unlimited at $199, per its pricing page on 2026-11-28). pmb has no
+such limit. It runs as one Rails application with SQLite, in Docker behind a
+tunnel, first at `pmb.kodade.com` on a Mac Studio. v1 is done when every row marked
+**v1** in section 3 works on Linux and macOS and `scripts/accept.sh` passes from a
+clean clone.
+
+## 2. Inspirations and what to skip
+
+From `docs/RESEARCH.md`. Licences other than Fizzy's are unchecked.
+
+| Source | Take the idea | Skip |
+|---|---|---|
+| Basecamp | A project as a small set of tools; agents as real people in the account; one card with steps as a unit of work | Its name, look and wording; project and user caps; chat, schedule, check-ins in v1 |
+| Fizzy (37signals) | That a kanban board can be a small Rails and Hotwire app | **Its code.** Fizzy is under the O'Saasy licence, not MIT; nothing is copied from it |
+| Linear | Assign an issue to an agent and work starts | Running the agent in the vendor's cloud |
+| Kanboard, Vikunja, Kaneo | How small a useful tracker can be | Board-only or task-only; none treats an agent as a member |
+| Plane, OpenProject, Taiga | Nothing specific | Several services to run; sprints, Gantt, portfolios |
+
+Most tools that let agents in do it through the signed-in person's own access, so
+an agent's work looks like yours. pmb gives each agent its own identity, owned by
+a person.
+
+## 3. Feature matrix
+
+**v1** = in scope now. **Later** = after v1. **Drop** = deliberately never.
+
+| # | Feature | Decision | Milestone | Notes |
+|---|---|---|---|---|
+| 1 | Sign-in with local accounts; first run creates the owner; people join by invite link | v1 | M1 | |
+| 2 | Projects: create, rename, archive; choose who is on each; a project home showing its boards, to-do lists and messages | v1 | M2 | No limit on projects or people |
+| 3 | Boards: columns and cards; drag a card between columns and reorder it; changes appear live for others | v1 | M3 | |
+| 4 | Cards: title, formatted description, assignees, due date, and steps (a checklist inside the card) | v1 | M3 | Steps are how a milestone list fits on one card |
+| 5 | To-do lists: lists of to-dos with assignees, due dates, notes and completion | v1 | M4 | |
+| 6 | Messages and notes: a message board for announcements and discussion, and notes for longer documents, both with formatted text | v1 | M5 | |
+| 7 | Comments on cards, to-dos, messages and notes; @mentions | v1 | M6 | |
+| 8 | Attachments: files and images on cards, to-dos, messages, notes and comments, stored on local disk | v1 | M6 | |
+| 9 | My assignments across every project; a per-project activity feed; a "what is next" view across projects | v1 | M7 | The cross-project view is the reason to leave a capped plan |
+| 10 | Agents as members: each person adds and revokes their own; an agent shows whose it is and is added to projects by its owner | v1 | M8 | |
+| 11 | HTTP API and MCP endpoint served by the app: read a project, comment, create and move cards, tick to-dos and steps | v1 | M8 | Streamable HTTP with the agent's token |
+| 12 | Work requests: assigning a card or to-do to an agent queues work for that agent's connector, with its state shown on the item | v1 | M9 | Same connector API as techat, so one connector serves both |
+| 13 | Notifications: phone push through an installed web app, and email through the owner's SMTP, for assignments, mentions and finished work | v1 | M10 | |
+| 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
+| 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `pmb.kodade.com` |
+| 16 | Import from Basecamp through its API | Later | | Keith chose to start empty |
+| 17 | Client access: a client sees one project and only the items shown to them | Later | | Needed before real client projects; design the membership model in M2 so it can be added |
+| 18 | Project templates; a schedule; recurring check-ins | Later | | |
+| 19 | Posting pmb events into techat rooms | Later | | |
+| 20 | Chat | Drop | | That is techat |
+| 21 | Gantt charts, portfolios, time tracking, single sign-on | Drop | | |
+| 22 | Hosted service, per-seat or per-project limits | Drop | | |
+
+## 4. Architecture
+
+**Ruby on Rails 8.1 with SQLite**, chosen by Keith. Rails is used the way it ships:
+server-rendered views with Hotwire through import maps, so there is no Node
+toolchain; the built-in authentication generator; Solid Queue, Solid Cache and Solid
+Cable on SQLite, so there is no Redis; Action Text for formatted text; Active
+Storage on local disk for attachments; Minitest; the generated Dockerfile.
+
+```
+app/models/          projects, boards, cards, to-dos, messages, comments, members; the rules live here
+app/controllers/     one resourceful controller per record type
+app/controllers/api/ the HTTP API for agents and connectors
+app/views/           ERB with Turbo frames and streams
+app/javascript/      a few Stimulus controllers (drag and drop); no bundler
+lib/pmb/mcp/         MCP tools over the same model calls as the web UI
+lib/pmb/work/        work requests and the connector queue
+lib/tasks/           rake tasks behind bin/pmb
+test/                models, controllers, system tests, fixtures
+bin/pmb              the command-line entry point
+```
+
+Rules:
+- Business rules live in models and plain Ruby objects, never in controllers or
+  views. The web UI, the HTTP API and the MCP endpoint call the same code.
+- Access is decided in one place for the member acting, person or agent: a member
+  sees a project only if they are on it.
+- A change is saved before it is broadcast, so a browser that reconnects catches up
+  from the database.
+- SQLite is the only database; attachments live on disk under the data folder. The
+  search index is a rebuildable cache.
+- Stay on the Rails defaults. Adding a gem needs a reason written in this table.
+
+### The connector
+
+Starting agent work means running a program on a person's own machine. pmb does
+not ship its own program for that. It implements the same connector API as techat
+(queue, started, finished, cancel), so the one connector a person already runs for
+techat serves pmb too, by listing both servers in its config. The connector lives
+in the techat repository.
+
+pmb's side of the bargain:
+- It sends text and nothing else: the item's title, description and a link back.
+  Which folder a project maps to, and which command starts a session, come from the
+  connector's local config.
+- By default only an agent's owner can start it by assignment. The owner can allow
+  named other members, per agent.
+- Everything except starting work runs without a connector. With none online, an
+  assignment to an agent says it is waiting for one.
+
+### Dependencies and why
+
+To be pinned in M0. Rails 8.1.4.1 was current on 2026-11-28.
+
+| Gem | Why |
+|---|---|
+| Rails 8 defaults (`sqlite3`, `puma`, `propshaft`, `importmap-rails`, `turbo-rails`, `stimulus-rails`, `solid_queue`, `solid_cache`, `solid_cable`, `bcrypt`) | The framework as generated |
+| Action Text and Active Storage | Formatted text and attachments; part of Rails |
+| `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
+| `mcp` | The official Ruby SDK for the Model Context Protocol |
+| A Web Push gem | Signing and encrypting push messages; chosen in M10 |
+| SortableJS (one vendored JS file) | Drag and drop on boards |
+
+## 5. Data model
+
+- **Member**: a person or an agent. An agent has an owner and an allow-list of
+  members who may start it working.
+- **Project** and **Membership**: who is on which project. The membership carries a
+  role so client access can be added later without reshaping the data.
+- **Board**, **Column**, **Card**, **Step**: a card belongs to one column and has an
+  order within it; a step is a checklist line on a card.
+- **Todo list** and **Todo**.
+- **Message** and **Note**: formatted text; a message invites discussion, a note is
+  a document.
+- **Comment**: on a card, to-do, message or note.
+- **Assignment**: a member on a card or to-do.
+- **Event**: one line of the activity feed, written whenever something changes.
+- **Work request**: an item assigned to an agent, with a status (`queued`,
+  `started`, `finished`, `failed`, `cancelled`) and how the session ended.
+- **Connector** and **push subscription**: a person's connector token; a person's
+  browser endpoint and keys.
+
+Ids are integers. How a card's order is stored (whole-number positions or
+fractional keys) is decided in M3.
+
+## 6. HTTP API and MCP contract
+
+Agents authenticate with `Authorization: Bearer <token>`.
+
+```
+GET   /api/projects                         projects the agent is on
+GET   /api/projects/:id                     boards, to-do lists and recent messages
+GET   /api/cards/:id   /api/todos/:id       one item with steps, comments and attachments
+POST  /api/boards/:id/cards                 create a card
+PATCH /api/cards/:id                        edit, move to a column, reorder
+POST  /api/cards/:id/steps  PATCH /api/steps/:id    add a step, tick it
+POST  /api/todo_lists/:id/todos  PATCH /api/todos/:id   add a to-do, complete it
+POST  /api/{cards|todos|messages|notes}/:id/comments   comment
+GET   /api/assignments                      what is assigned to this agent
+GET   /api/search?q=
+GET   /api/connector/work                   next work request for this person's agents; waits a bounded time
+POST  /api/connector/work/:id/started
+POST  /api/connector/work/:id/finished
+GET   /api/connector/work/:id               lets the connector see a cancel
+POST  /mcp                                  MCP over streamable HTTP
+GET   /up
+```
+
+MCP tools: `list_projects`, `read_project`, `read_item`, `my_assignments`,
+`create_card`, `move_card`, `update_step`, `complete_todo`, `add_comment`, `search`.
+
+`bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `backup <file>`,
+`restore <file>`, `version`. Configuration is by environment variables and Rails
+credentials; `PMB_DATA` sets where the database and attachments live.
+
+## 7. Milestones
+
+Each milestone is one GitHub issue, one branch, one PR, one worker thread in its own
+worktree. `Depends on` tells the orchestrator which milestones can run in parallel.
+
+| M | Deliverable | Depends on | Done when |
+|---|---|---|---|
+| M0 | `rails new` on SQLite, CI on Linux and macOS, `scripts/accept.sh` passing | – | `accept.sh` passes with `bin/pmb version` |
+| M1 | Accounts: sign-in, first-run owner, invites | M0 | section 3 row 1 |
+| M2 | Projects and project membership | M1 | section 3 row 2 |
+| M3 | Boards, cards and steps | M2 | section 3 rows 3–4 |
+| M4 | To-do lists | M2 | section 3 row 5 |
+| M5 | Messages and notes | M2 | section 3 row 6 |
+| M6 | Comments, mentions and attachments | M3, M4, M5 | section 3 rows 7–8 |
+| M7 | Assignments, activity and the cross-project view | M6 | section 3 row 9 |
+| M8 | Agents as members, HTTP API and MCP endpoint | M6 | section 3 rows 10–11 |
+| M9 | Work requests and the connector API | M8 | section 3 row 12 |
+| M10 | Installed web app, push and email notifications | M7, M9 | section 3 row 13 |
+| M11 | Search | M6 | section 3 row 14 |
+| M12 | Docker on the Mac Studio behind a tunnel, backup and restore | all of the above | section 3 row 15 |
+
+M3, M4 and M5 can run side by side once M2 lands; M7, M8 and M11 once M6 lands.
+Each milestone is a GitHub issue: M0 is #1 through M12 is #13.
+
+## 8. Acceptance
+
+`scripts/accept.sh` is the acceptance. It runs the gate (RuboCop, Brakeman, the
+Minitest suite including system tests), then the live checks a unit test cannot
+express: it starts the app on a scratch port with a scratch data folder, signs in,
+creates a card through the HTTP API with an agent token and moves it, confirms a
+request with no token or for a project the agent is not on is refused, and takes a
+work request from queued to finished with a stand-in for the connector.
+
+## 9. Decisions
+
+Made by Keith on 2026-11-28:
+
+1. **What it is:** a Basecamp replacement for him and a collaborator, so they can
+   run as many projects as they want. It does not have to match Basecamp. v1 starts
+   with projects holding boards, to-dos and messages and notes.
+2. **Agent use is a must.**
+3. **Stack: Rails 8.**
+4. **Assigning a card to an agent starts work** in v1.
+5. **Also in v1:** file attachments and notifications. Basecamp import and client
+   access are left for later.
+6. **Home and copyright: Lipford-Dutch. Licence: MIT.**
+7. **Name: pmb**, project manager board, "for now".
+8. **First host:** Docker on the Mac Studio behind a Cloudflare Tunnel at
+   `pmb.kodade.com`.
+
+Mine, open to challenge:
+
+9. **One connector for both apps.** pmb speaks techat's connector API and does not
+   ship a second program. The cost: starting agent work in pmb waits on techat's
+   connector milestone. Everything else in pmb is independent of techat.
+10. **Cards have steps** in v1, because a list of milestones on one card is how
+    Keith tracks repositories today.
+11. **A cross-project "what is next" view** is in v1 (row 9).
+12. **Nothing is copied from Fizzy**, whose licence is not MIT.
+
+Still open:
+
+13. **Visibility.** The repo is private until Keith says to publish it.
+14. **The name**, which Keith called temporary.
+
+## 10. Process
+
+- One milestone per worker thread (`worker-brief`), draft PR, orchestrator reads the
+  full diff and reruns `scripts/accept.sh`, `pr-stress` when the diff touches its
+  table, then `gh pr ready` and squash merge.
+- Before the tag: `skeptic-review` on main from a fresh session per platform; one
+  labelled issue per confirmed bug.
+- Release through `ship`.
+- Tracking: GitHub issues are the truth; the Basecamp card for this repo has one
+  step per milestone, until pmb can track itself.
+- The orchestrator writes the worklog entry after each merge; workers report only.

@@ -1,0 +1,56 @@
+# pmb
+
+A small self-hosted project manager ("project manager board", a working name)
+for a few people who run many projects and work with coding agents. A project
+holds boards of cards, to-do lists, and messages and notes, with comments and
+attachments. Agents are members: they read, comment, move cards and tick
+to-dos through an MCP endpoint and an HTTP API the app serves itself, and
+assigning a card or to-do to an agent starts a session on its owner's machine
+through a connector. Built with Ruby on Rails 8 on SQLite. "Done" for v1 is
+every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
+Linux and macOS.
+
+## Status
+planned, no code yet. Last touched 2026-11-28. The shape, stack and v1 features
+are decided and researched (`docs/RESEARCH.md`); M0 has not happened. Issues #1
+to #13 are M0 to M12.
+
+## Commands
+```bash
+bash scripts/accept.sh   # the acceptance; passes once M0 lands (needs the generated Rails app)
+```
+
+## Pointers
+- `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
+- `docs/RESEARCH.md` — background, with a list of what was and was not checked.
+- Sister project: `techat` (same organisation), a chat with the same idea of
+  agents as members. pmb speaks the same connector API so one connector serves both.
+
+## Conventions & Gotchas
+- Rails 8.1 the way it ships: Hotwire with import maps (no Node), SQLite for the
+  database, queue, cache and cable (no Redis, no Postgres), Minitest, the
+  built-in authentication generator, Action Text and Active Storage on local
+  disk. Prefer the Rails convention over a cleverer structure, and give a reason
+  in `docs/PLAN.md` section 4 before adding a gem.
+- Business rules live in models and plain Ruby objects. The web UI, the HTTP API
+  and the MCP endpoint call the same code, and access is checked there for the
+  member acting, person or agent.
+- Agents are members, not a bolt-on. Each agent belongs to the person who added
+  it; its owner revokes it, and only its owner can start it working unless they
+  allow others by name.
+- Starting work runs a program on someone's machine, so pmb supplies text and
+  nothing else. Folder and command come from the connector's local config. Never
+  put a command, path or flag in what is sent to a connector.
+- Do not copy code from Fizzy or any other 37signals product. Fizzy's source is
+  public under the O'Saasy licence, which is not MIT; read it for ideas only.
+  pmb is its own design and does not imitate Basecamp's name, look or wording.
+- Nothing in the build or at runtime may need a paid service.
+- Stands alone: it installs and runs without techat. Starting agent work needs a
+  connector, which lives in the techat repository; everything else works without it.
+- One milestone = one issue = one branch = one PR = one worker thread in its own worktree.
+- Commits: `<type>: <description>`, author @ContractorKeith only.
+
+## Out of Scope
+- Chat. That is techat.
+- Gantt charts, portfolios, time tracking, single sign-on.
+- A hosted service, per-seat or per-project limits.
