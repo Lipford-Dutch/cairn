@@ -1,0 +1,13 @@
+<%# A page of events grouped by day, with a link to the next older page. %>
+<% if events.none? %>
+  <p class="muted">Nothing has happened yet.</p>
+<% end %>
+<% events.group_by { |event| event.created_at.to_date }.each do |day, list| %>
+  <h2 class="feed__day"><%= day == Date.current ? "Today" : day == Date.yesterday ? "Yesterday" : l(day, format: :long) %></h2>
+  <ol class="feed">
+    <%= render partial: "events/event", collection: list, locals: { show_project: show_project } %>
+  </ol>
+<% end %>
+<% if feed.older %>
+  <p><%= link_to "Older", older_path.call(feed.older), class: "button button--quiet", rel: "next" %></p>
+<% end %>

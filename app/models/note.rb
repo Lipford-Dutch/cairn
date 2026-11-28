@@ -2,4 +2,5 @@
 # how-tos. Notes keep the order the project's members give them.
 class Note < ApplicationRecord
   include Writing, Note::Ordering
+  include Writing::Activity
 end

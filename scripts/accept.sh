@@ -236,6 +236,25 @@ got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' --data-urlencode '
 [ "$got" = "404" ] || fail "another member commenting on a draft got $got, not 404"
 echo "M6: files are members-only and cannot run, uploads are limited, pages load nothing from elsewhere, and comments on drafts are private"
 
+# M7: the card moved above shows as in progress on what is next and in the
+#     activity feed; assigned to its mover it is in their assignments; someone
+#     not on the project sees none of it.
+owner_id="$(PMB_DATA="$live" bin/rails runner 'print Member.find_by!(email_address: "live@example.com").id')"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'card[title]=Live Card' \
+  --data-urlencode "card[assignee_ids][]=$owner_id" "$card_url")"
+[ "$got" = "303" ] || fail "assigning the card gave $got"
+page="$(curl -s -b "$jar" "$base/next")"
+echo "$page" | grep -q 'Doing <b>1</b>' || fail "what is next does not count the card in Doing"
+echo "$page" | grep -q '>Live Card<' || fail "what is next does not list the card in progress"
+curl -s -b "$jar" "$base/assignments" | grep -q '>Live Card<' || fail "the assigned card is not in my assignments"
+curl -s -b "$jar" "$base/activity" | grep -q 'moved <a[^>]*>Live Card</a> to Doing' || fail "the activity feed does not show the move"
+for path in next assignments activity mentions; do
+  curl -s -b "$other_jar" "$base/$path" | grep -q 'Live Card' && fail "/$path shows a card to someone not on its project"
+done
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$board_project/activity")"
+[ "$got" = "404" ] || fail "a member not on the project got $got for its activity, not 404"
+echo "M7: what is next, assignments and activity show your projects and no others"
+
 # M8: create and move a card through the API with an agent token; a missing
 #     token or a project the agent is not on is refused.
 # M9: a work request goes from queued to finished through the connector API.

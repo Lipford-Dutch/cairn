@@ -1,0 +1,41 @@
+require "application_system_test_case"
+
+# What is next, my assignments, mentions and activity in a browser.
+class OverviewTest < ApplicationSystemTestCase
+  setup do
+    cards(:frame_walls).move_to(columns(:alpha_doing), position: 0, by: members(:teammate))
+    cards(:frame_walls).comment(by: members(:teammate), body: "<p>Studs are in, #{mention(members(:person))}</p>")
+  end
+
+  test "read what is next, follow it to a card, and see what is mine" do
+    sign_in members(:person)
+    click_on "Next"
+    within "#next_#{ActionView::RecordIdentifier.dom_id(projects(:alpha))}" do
+      assert_selector ".next-column", text: "Doing 2"
+      assert_selector ".next-card", text: /Frame the walls\s*next: Cut the studs/
+      click_on "Frame the walls"
+    end
+    assert_selector "h1", text: "Frame the walls"
+
+    click_on "Mine"
+    assert_link "Cut the studs"
+    assert_link "Paint the door"
+
+    click_on "Mentions"
+    assert_selector ".mention-line", text: "Sam Teammate mentioned you in a comment on a card"
+
+    click_on "Activity"
+    assert_selector ".event", text: "Sam Teammate commented on Frame the walls: “Studs are in, @Pat Person”"
+    assert_selector ".event", text: "Sam Teammate moved Frame the walls to Doing"
+  end
+
+  test "the pages across projects fit a phone" do
+    page.current_window.resize_to(360, 740)
+    sign_in members(:person)
+    [ overview_path, assignments_path, mentions_path, activity_path, project_activity_path(projects(:alpha)) ].each do |path|
+      visit path
+      overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+      assert_operator overflow, :<=, 0, "#{path} scrolls sideways"
+    end
+  end
+end

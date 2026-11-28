@@ -4,6 +4,7 @@
 # deletes it, while the item still takes comments.
 class Comment < ApplicationRecord
   include FormattedText
+  include Comment::Activity
 
   belongs_to :commentable, polymorphic: true
   belongs_to :author, class_name: "Member"

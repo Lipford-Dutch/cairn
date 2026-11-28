@@ -1,0 +1,72 @@
+<% content_for :title, "What is next" %>
+
+<section class="panel overview">
+  <div class="panel__heading">
+    <h1>What is next</h1>
+    <span class="muted" id="overview-summary">
+      <%= pluralize(@rows.size, "project") %> ·
+      <%= pluralize(@rows.sum { |row| row.boards.sum { |line| line.cards.size + line.more } }, "card") %> in progress
+    </span>
+  </div>
+  <p class="muted">Every project you are on: each board's columns with their card counts, and the next unticked step of each card in progress.</p>
+
+  <% if @rows.none? %>
+    <p class="muted">No projects yet.</p>
+  <% end %>
+
+  <ol class="next-rows">
+    <% @rows.each do |row| %>
+      <li class="next-row" id="next_<%= dom_id(row.project) %>">
+        <div class="next-row__project">
+          <%= link_to row.project.name, row.project, class: "next-row__name" %>
+          <% if row.pinned %><span class="kind">Pinned</span><% end %>
+          <% if row.open_todos > 0 %>
+            <span class="muted next-row__todos"><%= pluralize(row.open_todos, "open to-do") %><% if row.overdue_todos > 0 %>, <span class="due due--overdue"><%= row.overdue_todos %> overdue</span><% end %></span>
+          <% end %>
+        </div>
+
+        <div class="next-row__boards">
+          <% if row.boards.none? %>
+            <span class="muted">No boards.</span>
+          <% end %>
+          <% row.boards.each do |line| %>
+            <div class="next-board" id="next_<%= dom_id(line.board) %>">
+              <div class="next-board__head">
+                <%= link_to line.board.name, project_board_path(row.project, line.board), class: "next-board__name" %>
+                <ul class="next-columns" aria-label="Cards in each column of <%= line.board.name %>">
+                  <% line.columns.each do |count| %>
+                    <li class="next-column next-column--<%= count.stage.to_s.dasherize %><%= " next-column--empty" if count.count.zero? %>">
+                      <%= count.column.name %> <b><%= count.count %></b>
+                    </li>
+                  <% end %>
+                </ul>
+              </div>
+              <% if line.cards.any? %>
+                <ul class="next-cards">
+                  <% line.cards.each do |card_line| %>
+                    <li class="next-card" id="next_<%= dom_id(card_line.card) %>">
+                      <%= link_to card_line.card.title, project_card_path(row.project, card_line.card), class: "next-card__title" %>
+                      <% if card_line.next_step %>
+                        <span class="next-card__step"><span class="muted">next:</span> <%= card_line.next_step.title %><% if card_line.next_step.assignee %> <span class="muted">(<%= card_line.next_step.assignee.name %>)</span><% end %></span>
+                      <% elsif card_line.total > 0 %>
+                        <span class="next-card__step muted">all steps ticked</span>
+                      <% end %>
+                      <% meta = [ ("#{card_line.done} of #{card_line.total} steps" if card_line.total > 0),
+                                  (card_line.column.name if line.columns.count { |count| count.stage == :in_progress } > 1),
+                                  card_line.card.assignees.map(&:name).to_sentence.presence ].compact %>
+                      <% if meta.any? %><span class="next-card__meta muted"><%= meta.join(" · ") %></span><% end %>
+                      <%= due_label(card_line.card.due_on) %>
+                    </li>
+                  <% end %>
+                  <% if line.more > 0 %>
+                    <li class="next-card muted"><%= link_to "and #{line.more} more in progress", project_board_path(row.project, line.board) %></li>
+                  <% end %>
+                </ul>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ol>
+</section>

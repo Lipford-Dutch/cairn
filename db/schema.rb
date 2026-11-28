@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_220002) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_220003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -104,6 +104,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_220002) do
     t.datetime "updated_at", null: false
     t.index ["author_id"], name: "index_comments_on_author_id"
     t.index ["commentable_type", "commentable_id", "created_at"], name: "index_comments_on_commentable_and_created_at"
+  end
+
+  create_table "events", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "actor_id"
+    t.string "eventable_type", null: false
+    t.integer "eventable_id", null: false
+    t.string "action", null: false
+    t.string "detail"
+    t.datetime "created_at", null: false
+    t.index ["actor_id"], name: "index_events_on_actor_id"
+    t.index ["eventable_type", "eventable_id"], name: "index_events_on_eventable"
+    t.index ["project_id", "id"], name: "index_events_on_project_id_and_id"
   end
 
   create_table "invitations", force: :cascade do |t|
@@ -284,6 +297,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_220002) do
   add_foreign_key "cards", "members", column: "created_by_id"
   add_foreign_key "columns", "boards"
   add_foreign_key "comments", "members", column: "author_id"
+  add_foreign_key "events", "members", column: "actor_id"
+  add_foreign_key "events", "projects"
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
   add_foreign_key "memberships", "members"

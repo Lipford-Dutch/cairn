@@ -1,0 +1,49 @@
+# Links to items and the sentences of the activity feed, the assignments and
+# the mentions pages (M7).
+module ActivityHelper
+  KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note", "Step" => "step" }.freeze
+
+  # The page an item lives on: a step's is its card's, a comment's is its
+  # item's, scrolled to the comment.
+  def item_path_for(item)
+    case item
+    when Comment then polymorphic_path([ item.project, item.commentable ], anchor: dom_id(item))
+    when Step then project_card_path(item.project, item.card)
+    else polymorphic_path([ item.project, item ])
+    end
+  end
+
+  def item_title(item)
+    item.is_a?(Comment) ? item_title(item.commentable) : item.title
+  end
+
+  def item_kind(item)
+    item.is_a?(Comment) ? "a comment on a #{item_kind(item.commentable)}" : KIND_NAMES.fetch(item.class.name)
+  end
+
+  # "Pat moved Pour the footing to Doing", the item linked.
+  def event_sentence(event)
+    item = link_to(event.eventable.title, item_path_for(event.eventable), class: "event__item")
+    kind = KIND_NAMES.fetch(event.eventable_type)
+    detail = event.detail
+    phrase =
+      case event.action
+      when "created" then safe_join([ "added the #{kind} ", item ])
+      when "moved" then safe_join([ "moved ", item, " to #{detail}" ])
+      when "archived" then safe_join([ "archived ", item ])
+      when "completed" then safe_join([ "completed ", item ])
+      when "completed_step" then safe_join([ "ticked “#{detail}” on ", item ])
+      when "published" then safe_join([ event.eventable.is_a?(Message) ? "posted " : "published the note ", item ])
+      when "commented" then safe_join([ "commented on ", item, (": “#{detail}”" if detail) ].compact)
+      end
+    safe_join([ tag.strong(event.actor&.name || "Someone"), " ", phrase ])
+  end
+
+  def due_label(due_on)
+    return unless due_on
+
+    overdue = due_on < Date.current
+    tag.span(overdue ? "Overdue · #{l(due_on, format: :short)}" : "Due #{l(due_on, format: :short)}",
+      class: [ "due", ("due--overdue" if overdue) ])
+  end
+end

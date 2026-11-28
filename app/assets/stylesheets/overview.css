@@ -1,0 +1,173 @@
+/* What is next, assignments, mentions and activity (M7). */
+
+.kind {
+  display: inline-block;
+  margin-right: var(--space-1);
+  padding: 0 var(--space-2);
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+}
+
+.due {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.due--overdue {
+  color: var(--color-alert-text);
+  font-weight: 600;
+}
+
+/* What is next: one row per project, its boards beside it. */
+.next-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.next-row {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) 1fr;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.next-row__project {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+
+.next-row__name {
+  font-weight: 700;
+}
+
+.next-row__todos {
+  flex-basis: 100%;
+  font-size: 0.9rem;
+}
+
+.next-row__boards {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.next-board__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.next-board__name {
+  font-weight: 600;
+}
+
+.next-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.next-column {
+  padding: 0 var(--space-2);
+  font-size: 0.9rem;
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.next-column b {
+  font-variant-numeric: tabular-nums;
+}
+
+.next-column--in-progress {
+  background: var(--color-notice-bg);
+  color: var(--color-notice-text);
+}
+
+.next-column--empty {
+  color: var(--color-muted);
+}
+
+.next-cards {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0 0 0 var(--space-3);
+  border-left: 2px solid var(--color-border);
+}
+
+.next-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  font-size: 0.95rem;
+}
+
+.next-card__title {
+  font-weight: 600;
+}
+
+.next-card__meta {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 40rem) {
+  .next-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Assignments */
+.assignment-group h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* Activity feeds */
+.feed__day {
+  font-size: 1rem;
+  color: var(--color-muted);
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.feed {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.event {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.event__text {
+  min-width: 0;
+}
+
+.event__meta {
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.feed--compact .event {
+  font-size: 0.9rem;
+}

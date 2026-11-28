@@ -4,6 +4,7 @@
 # column, so restoring puts it back at the bottom.
 class Card < ApplicationRecord
   include Positioned, Card::Placement, Card::Archiving, FormattedText, Commentable
+  include Card::Activity
 
   belongs_to :board
   belongs_to :column
