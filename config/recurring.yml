@@ -18,3 +18,7 @@ production:
     class: PurgeUnattachedFilesJob
     schedule: every hour at minute 37
 
+  # Work requests no connector reported on in time (M9, WorkRequest::Expiry).
+  expire_work_requests:
+    class: ExpireWorkRequestsJob
+    schedule: every minute

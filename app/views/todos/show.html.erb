@@ -30,6 +30,8 @@
     <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? @todo.due_on.strftime("%B %-d, %Y") : "No due date" %></dd>
   </dl>
 
+  <%= render "work_requests/work", item: @todo %>
+
   <% if @todo.notes.present? %>
     <div class="todo-notes"><%= @todo.notes %></div>
   <% end %>

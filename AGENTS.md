@@ -11,7 +11,7 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M8 and M11 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; search. Last touched 2026-11-28. M9 is next. Issues #1 to #13 are M0 to M12.
+M0 to M9 and M11 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; search. Last touched 2026-11-28. M10 is next. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash

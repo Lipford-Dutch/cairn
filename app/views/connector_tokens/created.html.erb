@@ -1,0 +1,10 @@
+<% content_for :title, "Connector token made" %>
+
+<section class="panel panel--narrow">
+  <h1>Connector token “<%= @connector_token.name %>”</h1>
+  <p>Copy it now: it is shown this once and pmb keeps only a fingerprint of it. It lets a connector on your machine take
+    the work you and the people you allow give your agents, and nothing else.</p>
+  <p><code class="agent-token" id="connector-token"><%= @token %></code></p>
+  <p class="hint">Put it in the connector's config for this server. docs/STARTING-AGENT-WORK.md has the setup.</p>
+  <%= link_to "Back to your profile", profile_path, class: "button" %>
+</section>

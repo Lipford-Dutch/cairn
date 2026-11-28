@@ -9,6 +9,7 @@
 #   access.projects          # every project they can see, as a scope to find in
 #   access.readable(scope)   # narrows messages or notes to those they can see
 #   access.see_file?(blob)   # may they fetch this stored file?
+#   access.start?(agent)     # may they start this agent working by assigning it?
 #
 # A record is a Project or anything that answers #project (a board, a card, a
 # to-do). The rules: a removed member, or no member, has no access. The
@@ -90,6 +91,13 @@ class Access
   # is added to.
   def create_project?
     active? && @member.person?
+  end
+
+  # Starting an agent runs a program on its owner's machine (M9), so only its
+  # owner, or a person its owner allows by name, starts it by assigning it.
+  # Never another agent, the install's owner included only if allowed.
+  def start?(agent)
+    active? && @member.person? && agent&.agent? && agent.active? && agent.startable_by?(@member)
   end
 
   # Archiving and restoring are the only changes to an archived project.

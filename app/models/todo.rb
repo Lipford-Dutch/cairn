@@ -7,6 +7,7 @@ class Todo < ApplicationRecord
   include Positioned, Todo::Assigning, Todo::Completion, Todo::Moving, FormattedText, Commentable
   include Todo::Activity
   include Searchable
+  include AgentWork
 
   belongs_to :todo_list
   belongs_to :created_by, class_name: "Member"

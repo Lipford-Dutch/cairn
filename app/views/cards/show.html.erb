@@ -33,6 +33,8 @@
     <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? @card.assignees.map(&:display_name).to_sentence : "No one" %></dd>
   </dl>
 
+  <%= render "work_requests/work", item: @card %>
+
   <% if @card.description.present? %>
     <div class="card-description"><%= @card.description %></div>
   <% end %>

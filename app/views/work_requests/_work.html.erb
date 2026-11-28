@@ -1,0 +1,28 @@
+<%# Agent work on a card or to-do (M9): each agent assigned and what became of the request. It refreshes with the item. %>
+<% work = item.agent_work %>
+<% if work.any? %>
+  <section class="agent-work" id="agent-work" aria-labelledby="agent-work-heading">
+    <h2 id="agent-work-heading">Agent work</h2>
+    <ul class="list">
+      <% work.each do |agent, request| %>
+        <li class="list__item" id="<%= dom_id(agent, :work) %>">
+          <span>
+            <strong><%= agent.display_name %></strong>
+            <% if request %>
+              <span class="work-status work-status--<%= request.status %>"><%= work_status(request) %></span>
+              <span class="muted">asked by <%= request.requested_by.display_name %>,
+                <%= time_ago_in_words(request.created_at) %> ago</span>
+            <% else %>
+              <span class="work-status work-status--none">Assigned, not started:</span>
+              <span class="muted">only <%= agent.owned_by.name %>, or someone they allow, can start <%= agent.name %> working.</span>
+            <% end %>
+          </span>
+          <% if request&.unfinished? && request.requested_by_id == Current.member.id %>
+            <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--quiet",
+                  aria: { label: "Cancel the request to #{agent.name}" } %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

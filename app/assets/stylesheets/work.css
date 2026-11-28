@@ -1,0 +1,21 @@
+/* Agent work on cards and to-dos, and who may start an agent (M9) */
+.agent-work {
+  margin: var(--space-3) 0;
+}
+
+.work-status {
+  font-weight: 600;
+}
+
+.work-status--failed {
+  color: var(--color-alert-text);
+}
+
+.work-status--finished {
+  color: var(--color-notice-text);
+}
+
+.agent-starters {
+  flex-basis: 100%;
+  padding-left: var(--space-3);
+}

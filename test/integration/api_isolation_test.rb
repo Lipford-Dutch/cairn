@@ -2,7 +2,8 @@ require "test_helper"
 
 # Walks every /api route that names a record and asks for one in a project
 # the agent is not on: each must be 404, so a route added later is checked
-# too. (The web routes are walked by project_isolation_test.rb.)
+# too. (The web routes are walked by project_isolation_test.rb, the
+# connector routes, which take a connector token, by connector_isolation_test.rb.)
 class ApiIsolationTest < ActionDispatch::IntegrationTest
   setup do
     @headers = bearer(agent_token_on(projects(:alpha)))
@@ -21,7 +22,7 @@ class ApiIsolationTest < ActionDispatch::IntegrationTest
   test "every API route naming a record is 404 for a project the agent is not on" do
     routes = Rails.application.routes.routes.filter_map do |route|
       path = route.path.spec.to_s.delete_suffix("(.:format)")
-      [ route.verb, path ] if path.start_with?("/api/") && path.include?(":")
+      [ route.verb, path ] if path.start_with?("/api/") && !path.start_with?("/api/connector/") && path.include?(":")
     end
     assert_operator routes.size, :>=, 12
 
