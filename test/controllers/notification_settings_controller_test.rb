@@ -19,7 +19,7 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller=push][data-push-key-value=?]", Pmb::Vapid.public_key
     assert_select "#devices", text: "No device gets push yet."
     assert_select "#email-off"
-    assert_select "input[type=checkbox][checked]", 6, "push and email on for every kind by default"
+    assert_select "input[type=checkbox][checked]", 8, "push and email on for every kind by default"
   end
 
   test "turning push on for a device lists it, named from its browser" do
@@ -63,9 +63,10 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
 
   test "choosing push, email or neither for each kind" do
     patch notification_settings_path, params: { preferences: {
-      assigned: { push: "1", email: "0" }, mentioned: { push: "0", email: "0" }, commented: { push: "0", email: "1" } } }
+      assigned: { push: "1", email: "0" }, mentioned: { push: "0", email: "0" }, commented: { push: "0", email: "1" },
+      work: { push: "0", email: "0" } } }
     assert_redirected_to notification_settings_path
-    assert_equal [ [ "assigned", true, false ], [ "commented", false, true ], [ "mentioned", false, false ] ],
+    assert_equal [ [ "assigned", true, false ], [ "commented", false, true ], [ "mentioned", false, false ], [ "work", false, false ] ],
       @pat.notification_preferences.order(:kind).pluck(:kind, :push, :email)
 
     get notification_settings_path

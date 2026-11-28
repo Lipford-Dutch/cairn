@@ -123,10 +123,12 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
       perform_enqueued_jobs do
         cards(:frame_walls).revise(by: @pat, assignee_ids: [ agent.id ])
         cards(:hang_doors).comment(by: @pat, body: "<p>For #{mention(agent)}</p>")
+        cards(:frame_walls).comment(by: @sam, body: "<p>On the card the agent is assigned to</p>")
       end
     end
-    assert_empty @push.requests
-    assert_empty @smtp.messages
+    assert_equal 1, @push.requests_to("pat-laptop").size, "Pat, who wrote the card, hears of Sam's comment"
+    assert_empty @push.requests.reject { |request| request.path == "/push/pat-laptop" }
+    assert_equal [ [ "pat@example.com" ] ], @smtp.messages.map(&:to)
     assert_empty Notification.where(member: agent)
 
     session = Session.new(member: agent)
@@ -143,6 +145,45 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
     assert_equal "Test notification. Push works on this device.", pushes_to(@push, "sam-phone", @sam_phone).sole["body"]
     assert_equal [ [ "sam@example.com" ] ], @smtp.messages.map(&:to)
     assert_equal "Test email from pmb", @smtp.messages.sole.mail.subject
+  end
+
+  test "someone taken off the project after the event, before the send, is told nothing" do
+    with_env(@smtp.env) do
+      perform_enqueued_jobs(only: NotifyJob) { cards(:frame_walls).revise(by: @pat, assignee_ids: [ @sam.id ]) }
+      assert_equal 1, @sam.notifications.email_pending.count, "Sam could see the card when it was given to him"
+
+      memberships(:sam_on_alpha).destroy
+      perform_enqueued_jobs
+    end
+    assert_empty @push.requests_to("sam-phone")
+    assert_empty @smtp.messages
+    assert_equal 0, @sam.notifications.email_pending.count, "the waiting email is dropped, not kept for later"
+  end
+
+  test "an item deleted before the send tells no one about it" do
+    card = cards(:hang_doors)
+    with_env(@smtp.env) do
+      perform_enqueued_jobs(only: NotifyJob) { card.revise(by: @pat, assignee_ids: [ @sam.id ]) }
+      card.destroy!
+      perform_enqueued_jobs
+    end
+    assert_empty @push.requests_to("sam-phone")
+    assert_empty @smtp.messages
+  end
+
+  test "a comment on a draft tells no one but its author, even with a mention in it" do
+    draft = messages(:pats_draft)
+    with_env(@smtp.env) do
+      perform_enqueued_jobs { draft.comment(by: @pat, body: "<p>Thoughts #{mention(@sam)}</p>") }
+      assert_empty Mention.where(member: @sam)
+
+      # A mention row written anyway (by a bug, say) still reaches no one who cannot see the draft.
+      comment = draft.comments.last
+      perform_enqueued_jobs { Mention.create!(source: comment, project: draft.project, member: @sam, mentioned_by: @pat) }
+    end
+    assert_empty @push.requests
+    assert_empty @smtp.messages
+    assert_equal 0, Notification.count
   end
 
   test "signing out of the session that turned push on stops push to that device" do

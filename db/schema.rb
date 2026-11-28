@@ -256,6 +256,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
   create_table "notifications", force: :cascade do |t|
     t.integer "member_id", null: false
     t.integer "actor_id"
+    t.string "subject_type"
+    t.integer "subject_id"
     t.string "kind", null: false
     t.string "title", null: false
     t.string "body", null: false
@@ -266,6 +268,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_230604) do
     t.index ["actor_id"], name: "index_notifications_on_actor_id"
     t.index ["member_id", "email_pending"], name: "index_notifications_on_member_id_and_email_pending"
     t.index ["member_id", "id"], name: "index_notifications_on_member_id_and_id"
+    t.index ["subject_type", "subject_id"], name: "index_notifications_on_subject"
   end
 
   create_table "pins", force: :cascade do |t|

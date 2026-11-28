@@ -2,9 +2,11 @@
 
 pmb is a web app you can install to a phone's home screen or a computer's
 dock, and it can tell you, by push and by email, when a card, step or to-do
-is given to you, when someone @mentions you, and when someone comments on
-something you are assigned to or wrote. It never tells you about what you did
-yourself. Choose push, email or neither for each of these on your
+is given to you, when someone @mentions you, when someone comments on
+something you are assigned to or wrote, and when work you asked an agent for
+finishes or fails (cancelled work tells no one). It never tells you about what
+you did yourself, and never about anything you can no longer see. Agents are
+never sent notifications. Choose push, email or neither for each of these on your
 **Notifications** page (your name at the top, then Notifications).
 
 Push needs pmb served over https at a real address, which is how M12's tunnel

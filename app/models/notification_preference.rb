@@ -5,7 +5,8 @@ class NotificationPreference < ApplicationRecord
   KIND_LABELS = {
     "assigned" => "A card, step or to-do is given to you",
     "mentioned" => "Someone @mentions you",
-    "commented" => "A comment on something you are assigned to or wrote"
+    "commented" => "A comment on something you are assigned to or wrote",
+    "work" => "Work you asked an agent for finishes or fails"
   }.freeze
 
   belongs_to :member

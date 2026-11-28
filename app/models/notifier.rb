@@ -3,16 +3,20 @@
 # - you were given a card, step or to-do ("assigned" events);
 # - you were @mentioned (Mention rows);
 # - someone commented on something you are assigned to or wrote ("commented"
-#   events), unless the comment mentions you, which is told as a mention.
+#   events), unless the comment mentions you, which is told as a mention;
+# - work you asked an agent for finished or failed ("work_finished" and
+#   "work_failed" events, M9; whoever asked is on the work request). Cancelled
+#   work tells no one.
 # Nobody is told about their own action, agents are never told (only people
 # are), removed members are not, and nobody is told about what Access says
 # they cannot see. How each person hears (push, email or neither) is their
-# NotificationPreference; Notification.deliver sends it.
+# NotificationPreference; Notification.deliver sends it, and asks Access
+# again just before each push and email goes out.
 class Notifier
   # Recipients and what to tell them, one per member.
-  Notice = Data.define(:member, :kind, :title, :body, :path)
+  Notice = Data.define(:member, :kind, :subject, :title, :body, :path)
 
-  EVENT_ACTIONS = %w[ assigned commented ].freeze
+  EVENT_ACTIONS = %w[ assigned commented work_finished work_failed ].freeze
 
   def self.concerns?(source)
     source.is_a?(Mention) || EVENT_ACTIONS.include?(source.action)
@@ -54,6 +58,7 @@ class Notifier
       case source.action
       when "assigned" then assigned_notices
       when "commented" then comment_notices
+      when "work_finished", "work_failed" then work_notices
       else []
       end
     end
@@ -77,8 +82,20 @@ class Notifier
       people.map { |member| notice(member, :commented, body) }
     end
 
+    def work_notices
+      request = source.work_request
+      return [] unless request
+
+      body = if source.action == "work_finished"
+        "#{actor_name} finished the work you asked for"
+      else
+        [ "#{actor_name} could not finish the work you asked for", source.detail ].compact.join(": ")
+      end
+      [ notice(request.requested_by, :work, body) ]
+    end
+
     def notice(member, kind, body)
-      Notice.new(member: member, kind: kind.to_s, title: item.title, body: body.truncate(200), path: path)
+      Notice.new(member: member, kind: kind.to_s, subject: subject, title: item.title, body: body.truncate(200), path: path)
     end
 
     # The item the event or mention is on: a card, to-do, message or note.

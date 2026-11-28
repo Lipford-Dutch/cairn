@@ -387,8 +387,17 @@ pmb's side of the bargain:
   less anyone the comment mentions, who hears it once, as a mention. Nobody is
   told about their own action, only people are told (`Member#person?`; an
   agent never is), removed members are not, and nobody is told about anything
-  `Access#see?` says they cannot see. Work an agent finished or failed is
-  added once M9's events exist.
+  `Access#see?` says they cannot see. For M9's `work_finished` and
+  `work_failed` events, whoever asked (the work request's `requested_by`) is
+  told, with the reason when it failed; `work_cancelled`, `work_requested` and
+  `work_started` tell no one.
+- **Asked again at the send.** A notification keeps its `subject` (the item,
+  or the comment on it). `Notification#deliverable?` asks `Access#see?` again
+  right before each push (`PushJob`) and each email batch, so someone taken off
+  the project, or an item deleted, between the event and the send is told
+  nothing, and a waiting email about it is dropped. A comment on a draft
+  writes no event and no mention for anyone but its author, and a stray
+  mention row would still fail the check.
 - **Assignments are events.** M7 wrote no event for them, so M10 adds an
   `assigned` action with an `assignee` (the member given the card, step or
   to-do; a step's is recorded on its card with the step's title as detail).
@@ -396,7 +405,8 @@ pmb's side of the bargain:
   all produce it, and it shows in the activity feed ("assigned X to Sam").
   Only newly added assignees are recorded, so saving a card again tells no one.
 - **How each person hears.** `NotificationPreference` holds push and email on or
-  off per kind (`assigned`, `mentioned`, `commented`); no row means both on.
+  off per kind (`assigned`, `mentioned`, `commented`, `work`); no row means
+  both on.
   `Notification.deliver` writes a `notifications` row (title, a one-line body,
   the item's path) only when the member hears about it somewhere, queues a
   `PushJob` per device, and marks it `email_pending`.
@@ -606,7 +616,8 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   Decided in M10 (see "Notifications" in section 4): `push_subscriptions`
   (member, session, endpoint, `p256dh`, `auth`, device name, last sent),
   `notification_preferences` (member, kind, push, email) and `notifications`
-  (member, actor, kind, title, body, path, `email_pending`, `emailed_at`).
+  (member, actor, subject, kind, title, body, path, `email_pending`,
+  `emailed_at`).
   Events gain `assigned` with an `assignee`.
 
 Ids are integers.

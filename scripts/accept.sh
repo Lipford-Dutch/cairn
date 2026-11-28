@@ -404,7 +404,8 @@ echo "M9: a work request goes from queued to finished through the connector API,
 #      this install's VAPID key is made in the data folder, private; a device
 #      turns push on; an assignment is pushed to the assignee and not to the
 #      member who made it; a subscription the push service reports as gone is
-#      removed; "send a test" emails through the owner's mail server.
+#      removed; work the owner asked an agent for fails and their device is
+#      told; "send a test" emails through the owner's mail server.
 manifest="$(curl -s -w '\n%{http_code} %{content_type}' "$base/manifest.json")"
 echo "$manifest" | tail -n 1 | grep -q '^200 application/json' || fail "the manifest gave '$(echo "$manifest" | tail -n 1)'"
 echo "$manifest" | grep -q '"display": "standalone"' || fail "the manifest does not make an installable app"
@@ -449,11 +450,24 @@ sleep 1
 [ "$(sent 'push /push/owner-laptop')" = "0" ] || fail "the owner was pushed about their own assignment"
 curl -s -b "$other_jar" "$base/settings/notifications" | grep -q '/push/gone' && fail "a subscription the push service reported gone is still listed"
 curl -s -b "$other_jar" "$base/settings/notifications" | grep -q '/push/other-phone' || fail "the working device is no longer listed"
+# Work the owner asked their agent for fails: the owner's device is told.
+curl -s -b "$jar" -o /dev/null -X PATCH --data-urlencode 'card[title]=Live work' --data-urlencode 'card[assignee_ids][]=' "$card_url"
+curl -s -b "$jar" -o /dev/null -X PATCH --data-urlencode 'card[title]=Live work' \
+  --data-urlencode "card[assignee_ids][]=$(agent_id "Live Agent")" "$card_url"
+work="$(body_of "$(api "$connector" GET '/api/connector/work?wait=0')")"
+work_id="$(json_field "$work" id)" claim="$(json_field "$work" claim)"
+api "$connector" POST "/api/connector/work/$work_id/started" "{\"claim\":\"$claim\"}" >/dev/null
+api "$connector" POST "/api/connector/work/$work_id/finished" "{\"claim\":\"$claim\",\"exit_status\":1}" >/dev/null
+wait_for_sent "push /push/owner-laptop 201"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST "$base/settings/notifications/test")"
 [ "$got" = "303" ] || fail "sending a test gave $got"
 wait_for_sent "mail live@example.com Test email from pmb"
-wait_for_sent "push /push/owner-laptop 201"
-echo "M10: pmb installs, pushes to the right device and not for your own actions, drops expired subscriptions, and emails through SMTP"
-
+tries=0
+until [ "$(sent 'push /push/owner-laptop 201')" -ge 2 ]; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 40 ] || fail "the test push did not reach the owner's device"
+  sleep 0.25
+done
+echo "M10: pmb installs, pushes to the right device and not for your own actions, tells you when agent work ends, drops expired subscriptions, and emails through SMTP"
 
 echo "accept: ok"
