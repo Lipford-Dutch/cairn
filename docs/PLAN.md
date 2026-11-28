@@ -121,12 +121,16 @@ access.see?(record)           # may they read it?
 access.change?(record)        # may they edit it? false in an archived project
 access.see!(record)           # the same two, raising NotAllowed
 access.change!(record)
+access.readable(scope)        # messages or notes they can see: published, and their own drafts
 access.restore?(project)      # the one change allowed on an archived project
 access.create_project?
 ```
 
 A record is a `Project` or anything that answers `#project`, so a board, card or
-to-do needs no rules of its own: give it a `project` and ask `Access`. The rules: a
+to-do needs no rules of its own: give it a `project` and ask `Access`. A record
+that answers `#draft?` (a message or note, M5) is seen and changed by its author
+alone while it is a draft; list such records through `access.readable(scope)` so
+someone else's draft is not found. The rules: a
 removed member has no access; the install's owner sees and changes everything;
 anyone else sees a project through a membership on it and changes it when their
 role allows and the project is not archived.
@@ -204,6 +208,17 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 - **Todo list** and **Todo**.
 - **Message** and **Note**: formatted text; a message invites discussion, a note is
   a document.
+  Decided in M5: both have a title, an Action Text body, an author, `published_at`
+  (empty for a draft) and who last edited them and when (`last_edited_by`,
+  `edited_at`); there is no edit history. Their shared rules live in the
+  `Writing` concern. A draft is seen and changed only by its author, the
+  install's owner included, and publishing cannot be undone. A message lists
+  newest first by `published_at`; `pinned_at` puts it above the rest, and any
+  member who may change the project pins or unpins a published message. A note
+  has a whole-number `position` among the project's published notes, joins the
+  end when published, and moves one place up or down at a time (the list is
+  renumbered from 0 on each move). Bodies go through Action Text's sanitiser
+  when rendered, so script, event handlers and `javascript:` links are dropped.
 - **Comment**: on a card, to-do, message or note.
 - **Assignment**: a member on a card or to-do.
 - **Event**: one line of the activity feed, written whenever something changes.

@@ -1,0 +1,12 @@
+<%# Who wrote a message or note, when, and who last edited it. %>
+<p class="byline muted">
+  <% if writing.draft? %>
+    <span class="badge badge--draft">Draft</span> only you can see this ·
+    started <%= l(writing.created_at, format: :short) %>
+  <% else %>
+    By <%= writing.author.name %> · <%= l(writing.published_at, format: :short) %>
+  <% end %>
+  <% if writing.edited? %>
+    <span class="byline__edited">· Last edited by <%= writing.last_edited_by.name %>, <%= l(writing.edited_at, format: :short) %></span>
+  <% end %>
+</p>

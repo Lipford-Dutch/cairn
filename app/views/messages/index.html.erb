@@ -1,0 +1,27 @@
+<% content_for :title, "Messages · #{@project.name}" %>
+
+<section class="panel">
+  <%= render "writings/back", project: @project %>
+  <div class="panel__heading">
+    <h1>Messages</h1>
+    <% if access.change?(@project) %>
+      <div class="actions"><%= link_to "New message", new_project_message_path(@project), class: "button" %></div>
+    <% end %>
+  </div>
+
+  <% if @pinned.any? %>
+    <h2>Pinned</h2>
+    <ul class="list" id="pinned-messages"><%= render partial: "messages/message", collection: @pinned %></ul>
+  <% end %>
+
+  <% if @pinned.any? && @messages.any? %><h2>Latest</h2><% end %>
+  <ul class="list" id="messages"><%= render partial: "messages/message", collection: @messages %></ul>
+  <% if @pinned.none? && @messages.none? %>
+    <p class="muted">No messages yet.</p>
+  <% end %>
+
+  <% if @drafts.any? %>
+    <h2>Your drafts</h2>
+    <ul class="list" id="message-drafts"><%= render partial: "messages/message", collection: @drafts %></ul>
+  <% end %>
+</section>

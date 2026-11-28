@@ -1,0 +1,24 @@
+<%# The form for a message or a note. A new one can be saved as a draft; a
+    draft can be saved again or published; publishing cannot be undone. %>
+<%= form_with model: [ project, writing ], class: "form writing-form" do |form| %>
+  <%= render "shared/errors", record: writing %>
+  <div class="field">
+    <%= form.label :title %>
+    <%= form.text_field :title, required: true, maxlength: 200, autofocus: writing.new_record? %>
+  </div>
+  <div class="field">
+    <%= form.label :body %>
+    <%= form.rich_textarea :body %>
+  </div>
+  <div class="actions">
+    <% if writing.new_record? %>
+      <%= form.submit publish_label, class: "button" %>
+      <%= form.submit "Save as draft", name: "draft", class: "button button--quiet" %>
+    <% elsif writing.draft? %>
+      <%= form.submit "Publish", name: "publish", class: "button" %>
+      <%= form.submit "Save draft", class: "button button--quiet" %>
+    <% else %>
+      <%= form.submit "Save changes", class: "button" %>
+    <% end %>
+  </div>
+<% end %>

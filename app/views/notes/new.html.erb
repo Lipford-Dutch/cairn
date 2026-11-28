@@ -1,0 +1,7 @@
+<% content_for :title, "New note · #{@project.name}" %>
+
+<section class="panel">
+  <%= render "writings/back", project: @project, list: [ "Notes", project_notes_path(@project) ] %>
+  <h1>New note</h1>
+  <%= render "writings/form", project: @project, writing: @note, publish_label: "Save note" %>
+</section>

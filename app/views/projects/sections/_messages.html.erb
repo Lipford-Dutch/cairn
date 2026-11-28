@@ -1,5 +1,34 @@
-<%# Messages and notes on the project home. M5 replaces the placeholder below. %>
+<%# Messages and notes on the project home (M5): pinned and latest messages,
+    the first notes in their order, and the member's own drafts counted. %>
+<% messages = access.readable(project.messages).includes(:author) %>
+<% notes = access.readable(project.notes).includes(:author) %>
+<% shown_messages = messages.published.pinned.newest_first.to_a + messages.published.unpinned.newest_first.limit(3).to_a %>
+<% shown_notes = notes.published.ordered.limit(5).to_a %>
+<% drafts = messages.drafts.count + notes.drafts.count %>
 <section class="project-tool" id="project-messages" aria-labelledby="project-messages-heading">
   <h2 id="project-messages-heading">Messages and notes</h2>
-  <p class="muted">No messages or notes yet.</p>
+
+  <h3><%= link_to "Messages", project_messages_path(project) %></h3>
+  <% if shown_messages.any? %>
+    <ul class="list"><%= render partial: "messages/message", collection: shown_messages %></ul>
+  <% else %>
+    <p class="muted">No messages yet.</p>
+  <% end %>
+
+  <h3><%= link_to "Notes", project_notes_path(project) %></h3>
+  <% if shown_notes.any? %>
+    <ol class="list"><%= render partial: "notes/note", collection: shown_notes %></ol>
+  <% else %>
+    <p class="muted">No notes yet.</p>
+  <% end %>
+
+  <% if drafts.positive? %>
+    <p class="muted"><%= pluralize(drafts, "draft") %> only you can see.</p>
+  <% end %>
+  <% if access.change?(project) %>
+    <div class="actions">
+      <%= link_to "New message", new_project_message_path(project), class: "button button--quiet" %>
+      <%= link_to "New note", new_project_note_path(project), class: "button button--quiet" %>
+    </div>
+  <% end %>
 </section>

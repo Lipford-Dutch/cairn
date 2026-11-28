@@ -2,7 +2,7 @@
 # (M3 to M5), and the members who can see them. Who may see or change a project
 # is decided by Access, never here or in a controller.
 class Project < ApplicationRecord
-  include Project::Archiving, Project::Roster, Project::Pinning
+  include Project::Archiving, Project::Roster, Project::Pinning, Project::Writings
 
   belongs_to :created_by, class_name: "Member"
 
