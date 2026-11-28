@@ -132,14 +132,31 @@ same container.
 Until pmb has an owner, the first visitor gets a page to become the owner. That
 is fine on your own computer and wrong on the internet: whoever opens the
 address first would own your install. So make the owner here, from the
-terminal, before the tunnel is started. It asks for the password twice and
-does not show it.
+terminal, before the tunnel is started. In an ssh session with a terminal it
+asks for the password twice and does not show it:
 
 ```zsh
 cd ~/pmb
 docker compose exec pmb bin/pmb user add --name "Your Name" --email you@example.org
 docker compose exec pmb bin/pmb user list
 ```
+
+Without a terminal (`ssh host 'command'`, or a script) there is no prompt:
+the password is read as one line from standard input instead, which needs
+`exec -T`. Put it in a file only you can read, never on the command line
+(where it would land in the shell history and the process list), pipe the
+file in, and remove it:
+
+```zsh
+cd ~/pmb
+umask 077
+read -rs 'pw?Owner password: '; echo; print -r -- "$pw" > ~/.pmb-owner-password; unset pw
+docker compose exec -T pmb bin/pmb user add --name "Your Name" --email you@example.org < ~/.pmb-owner-password
+rm ~/.pmb-owner-password
+```
+
+(Write the file however suits you, so long as it is mode 600; the `read`
+line above is one way that keeps the password off the screen.)
 
 It prints `Added Your Name <you@example.org> as the owner`, and the list shows
 you with `owner`. (Moving an install from another machine instead? Restore its
@@ -178,12 +195,17 @@ grep -c '^TUNNEL_TOKEN=eyJ' .env
 The last line prints `1`. Now start the tunnel:
 
 ```zsh
-docker compose up -d cloudflared
-sleep 10
+docker compose up -d --wait cloudflared
+docker compose ps
 docker compose logs cloudflared | grep -i 'registered tunnel connection' | head -n 2
 ```
 
-At least one `Registered tunnel connection` line means the tunnel is up. Then,
+`.env` changed, and pmb reads it too, so this also recreates the `pmb`
+container. That is harmless (its data is in the volume), but it restarts pmb:
+`--wait` waits until pmb is healthy again, and `docker compose ps` must show
+`pmb` as `healthy` before you test anything. At least one `Registered tunnel
+connection` line means the tunnel is up (if there is none yet, wait ten
+seconds and run the `logs` line again). Then,
 from this machine or any other:
 
 ```zsh
@@ -195,6 +217,51 @@ The first prints `200`, the second `302 https://pmb.example.org/session/new`.
 A `403` there means `PMB_URL` in `.env` does not name `pmb.example.org`; fix
 it and run `docker compose up -d --wait`. A `502` or `1033` page from Cloudflare means the
 public hostname's URL is not `127.0.0.1:3000` or pmb is not running.
+A `403` whose body is `error code: 1010` is Cloudflare's Browser Integrity
+Check, not pmb; see the next part.
+
+### Let agents and connectors through
+
+Agents, connectors and scripts are not browsers, and Cloudflare's **Browser
+Integrity Check**, on by default, stops many of them before they reach pmb:
+they get `403` with the body `error code: 1010`, and nothing appears in pmb's
+log. Browsers are not affected, so the web app looks fine while every agent
+fails. Turn the check off for pmb's address only.
+
+**In the Cloudflare dashboard**, at the time of writing: open the domain
+(`example.org`), then **Rules**, then **Configuration Rules**, and create a
+rule:
+
+1. Name it `pmb: no browser check`.
+2. Under "If incoming requests match", choose **Custom filter expression**:
+   field **Hostname**, operator **equals**, value `pmb.example.org`.
+3. Under "Then the settings are", add **Browser Integrity Check** and set it
+   to **Off**.
+4. **Deploy**.
+
+pmb still refuses every API and MCP request without a working token; the
+browser check adds nothing for those. Then check from any machine, with a
+made-up token, the way an agent calls:
+
+```zsh
+curl -sS -A 'Python-urllib/3.12' -w '\n%{http_code}\n' -H 'Authorization: Bearer pmb_not-a-real-token' https://pmb.example.org/api/projects
+```
+
+It must print pmb's own refusal and `401`:
+
+```
+{"error":"A working agent token is needed: Authorization: Bearer <token>."}
+401
+```
+
+`error code: 1010` and `403` mean the rule is not in effect yet: check the
+hostname in it, and wait a minute after deploying.
+
+The tunnel, its public hostname, its DNS record and this rule can also be made
+with Cloudflare's API instead of the dashboard, by someone holding an API token
+with rights to the account's tunnels and the zone's DNS and configuration
+rules; Cloudflare's API documentation for Cloudflare Tunnel and Configuration
+Rules has the calls. This guide uses the dashboard.
 
 Open `https://pmb.example.org` in a browser and sign in.
 
