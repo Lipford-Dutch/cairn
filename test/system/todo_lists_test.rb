@@ -11,6 +11,8 @@ class TodoListsTest < ApplicationSystemTestCase
   # SortableJS, in its mouse-event fallback mode, checks where the pointer is
   # every 50ms, so the pointer rests a little at each step.
   def drag(handle, onto)
+    # Centre the handle first, so a target below it is inside the window too.
+    execute_script("arguments[0].scrollIntoView({ block: 'center' })", handle)
     from = handle.native.rect
     to = onto.native.rect
     dx = (to.x + 12 - (from.x + from.width / 2)).round
