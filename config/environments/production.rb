@@ -24,6 +24,11 @@ Rails.application.configure do
   # Store uploaded files on the local file system (see config/storage.yml for options).
   config.active_storage.service = :local
 
+  # pmb's own production settings come from the environment (M12, see
+  # lib/pmb/deployment.rb and docs/DEPLOY.md). There is no master key and no
+  # credentials file: SECRET_KEY_BASE signs cookies.
+  config.secret_key_base = Pmb::Deployment.secret_key_base unless Pmb::Deployment.building?
+
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
   config.assume_ssl = true
 
@@ -58,7 +63,7 @@ Rails.application.configure do
   # config.action_mailer.raise_delivery_errors = false
 
   # Set host to be used by links generated in mailer templates.
-  config.action_mailer.default_url_options = { host: "example.com" }
+  config.action_mailer.default_url_options = { host: Pmb::Deployment.hosts.first || "localhost", protocol: "https" }
 
   # Specify outgoing SMTP server. Remember to add smtp/* credentials via bin/rails credentials:edit.
   # config.action_mailer.smtp_settings = {
@@ -79,12 +84,8 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # Answer only to PMB_URL's host and PMB_HOSTS (M12). The health check is
+  # exempt, so Docker can ask on localhost.
+  config.hosts = Pmb::Deployment.hosts
+  config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 end

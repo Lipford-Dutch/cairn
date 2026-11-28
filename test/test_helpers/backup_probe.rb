@@ -1,0 +1,56 @@
+# Run by test/lib/pmb_backup_test.rb with `bin/rails runner` against a data
+# folder of its own: makes data with a stored file, backs it up while another
+# thread keeps writing, changes and loses things, restores, and prints what
+# came back as JSON. A subprocess because a test's transaction would hide its
+# data from the backup's own connection.
+require "json"
+
+backup = ARGV.fetch(0)
+owner = Member.add!(name: "Backup Owner", email_address: "backup@example.org", password: "backup-pass-1", password_confirmation: "backup-pass-1")
+project = Project.start(by: owner, name: "Backed up")
+board = Board.start(project: project, by: owner, name: "Board")
+column_id = board.columns.first.id
+card = Column.find(column_id).add_card(by: owner, title: "Before the backup")
+bytes = "the plan, in bytes\n" * 500
+blob = Upload.start(by: owner, filename: "plan.txt", byte_size: bytes.bytesize,
+  checksum: OpenSSL::Digest::MD5.base64digest(bytes), content_type: "text/plain")
+blob.upload_without_unfurling(StringIO.new(bytes))
+card.comment(by: owner, body: %(<p>See the plan</p><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+File.write(Pmb::Data.path("vapid.json"), JSON.generate(public_key: "before", private_key: "before"))
+
+writer = Thread.new do
+  40.times { |i| Column.find(column_id).add_card(by: Member.find(owner.id), title: "Written during #{i}") }
+end
+counts = Pmb::Backup.write(backup)
+writer.join
+
+card.update_column(:title, "Changed after the backup")
+Column.find(column_id).add_card(by: owner, title: "Added after the backup")
+blob.service.delete(blob.key)
+File.write(Pmb::Data.path("vapid.json"), JSON.generate(public_key: "after", private_key: "after"))
+
+refused = begin
+  Pmb::Restore.run(backup)
+  nil
+rescue Pmb::Restore::Refused => e
+  e.message
+end
+after_refusal = Card.find(card.id).title
+result = Pmb::Restore.run(backup, replace: true)
+
+restored_blob = ActiveStorage::Blob.find(blob.id)
+puts JSON.generate(
+  counts: counts,
+  refused: refused,
+  title_after_refusal: after_refusal,
+  safety_copy: result[:safety_copy],
+  safety_copy_size: File.size(result[:safety_copy]),
+  title: Card.find(card.id).title,
+  added_after: Card.where(title: "Added after the backup").count,
+  written_during: Card.where("title LIKE 'Written during%'").count,
+  file: restored_blob.download == bytes,
+  file_on_card: card.reload.comments.first.body.body.attachables.include?(restored_blob),
+  keys: JSON.parse(File.read(Pmb::Data.path("vapid.json")))["public_key"],
+  integrity: ActiveRecord::Base.connection.select_value("PRAGMA integrity_check"),
+  search: Search.new(owner, "before backup").results.map { |r| r.record.title }
+)

@@ -44,7 +44,9 @@ bin/pmb version
 
 echo "== live checks"
 # The app on a free port with its own data folder; the owner is made the
-# headless way, with bin/pmb user add.
+# headless way, with bin/pmb user add. It runs as behind the tunnel
+# (PMB_TUNNEL=cloudflare), which only matters to requests that carry
+# CF-Connecting-IP (M12).
 live="$scratch/live"
 mkdir -p "$live"
 port="$(ruby -rsocket -e 'puts TCPServer.new("127.0.0.1", 0).addr[1]')"
@@ -63,7 +65,7 @@ until [ -s "$scratch/fake-ports" ]; do
   sleep 0.25
 done
 read -r push_port smtp_port < "$scratch/fake-ports"
-PMB_DATA="$live" PMB_TEST_JOBS=async PMB_SMTP_HOST=127.0.0.1 PMB_SMTP_PORT="$smtp_port" PMB_SMTP_TLS=none PMB_SMTP_FROM=pmb@example.test PMB_URL="$base" \
+PMB_DATA="$live" PMB_TUNNEL=cloudflare PMB_TEST_JOBS=async PMB_SMTP_HOST=127.0.0.1 PMB_SMTP_PORT="$smtp_port" PMB_SMTP_TLS=none PMB_SMTP_FROM=pmb@example.test PMB_URL="$base" \
   bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" >"$scratch/server.log" 2>&1 &
 server_pid=$!
 tries=0
@@ -469,5 +471,30 @@ until [ "$(sent 'push /push/owner-laptop 201')" -ge 2 ]; do
   sleep 0.25
 done
 echo "M10: pmb installs, pushes to the right device and not for your own actions, tells you when agent work ends, drops expired subscriptions, and emails through SMTP"
+# M12: behind the tunnel each visitor has their own sign-in limit, by the
+#      address Cloudflare saw; a backup taken while the app runs is restored
+#      over changed data (refused without --replace, with a safety copy kept),
+#      and the earlier card and its file are back.
+tunnel_sign_in() { # visitor address, password; prints the page signed in to or the flash
+  curl -s -L -b "$scratch/tunnel-$1" -c "$scratch/tunnel-$1" -H "CF-Connecting-IP: $1" --data-urlencode email_address=live@example.com --data-urlencode "password=$2" "$base/session"
+}
+i=0
+while [ "$i" -lt 10 ]; do tunnel_sign_in 203.0.113.10 wrong >/dev/null; i=$((i + 1)); done
+tunnel_sign_in 203.0.113.10 live-check-pass | grep -q "Too many attempts" || fail "eleven sign-ins from one visitor through the tunnel were not limited"
+tunnel_sign_in 203.0.113.11 live-check-pass | grep -q "Too many attempts" && fail "another visitor through the tunnel shared the first one's sign-in limit"
+pmb_live backup "$scratch/live-backup.tar.gz" 2>/dev/null || fail "bin/pmb backup failed while the app runs"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'card[title]=Live after backup' "$card_url")"
+[ "$got" = "303" ] || fail "renaming the card after the backup gave $got"
+pmb_live restore "$scratch/live-backup.tar.gz" 2>"$scratch/restore.err" && fail "a restore over existing data went ahead without --replace"
+grep -q "add --replace" "$scratch/restore.err" || fail "the refused restore said: $(cat "$scratch/restore.err")"
+curl -s -b "$jar" "$card_url" | grep -q "Live after backup" || fail "a refused restore changed the data"
+pmb_live restore "$scratch/live-backup.tar.gz" --replace 2>/dev/null || fail "bin/pmb restore --replace failed"
+ls "$live"/safety/before-restore-*.tar.gz >/dev/null 2>&1 || fail "the restore kept no safety copy"
+card_page="$(curl -s -b "$jar" "$card_url")"
+echo "$card_page" | grep -q "Live work" || fail "the card's title from before the backup is not back"
+echo "$card_page" | grep -q "Live after backup" && fail "the card still has the title from after the backup"
+got="$(curl -s -b "$jar" "$photo_url" | cmp -s - test/fixtures/files/photo.png && echo same)"
+[ "$got" = "same" ] || fail "the card's photo is not back after the restore"
+echo "M12: visitors through the tunnel are limited apart, and a backup made while running restores the earlier data and files"
 
 echo "accept: ok"

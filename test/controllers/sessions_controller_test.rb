@@ -18,6 +18,20 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert cookies[:session_id].present?
   end
 
+  test "the session cookie expires with the session, and moves on with use" do
+    post session_path, params: { email_address: @member.email_address, password: "password123" }
+    assert_match(/expires=#{Regexp.escape(30.days.from_now.utc.strftime("%a, %d %b %Y"))}/i, response.headers["Set-Cookie"].to_s)
+
+    travel 20.days
+    get profile_path
+    assert_response :success
+    assert_match(/session_id=.*expires=#{Regexp.escape(30.days.from_now.utc.strftime("%a, %d %b %Y"))}/i, response.headers["Set-Cookie"].to_s)
+
+    travel 31.days
+    get profile_path
+    assert_redirected_to new_session_path
+  end
+
   test "wrong password does not sign in" do
     post session_path, params: { email_address: @member.email_address, password: "wrong" }
 

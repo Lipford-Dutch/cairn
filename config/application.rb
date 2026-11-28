@@ -8,6 +8,8 @@ Bundler.require(*Rails.groups)
 
 require_relative "../lib/pmb/version"
 require_relative "../lib/pmb/data"
+require_relative "../lib/pmb/client_ip"
+require_relative "../lib/pmb/deployment"
 
 module Pmb
   class Application < Rails::Application
@@ -17,7 +19,7 @@ module Pmb
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks pmb/version.rb pmb/data.rb])
+    config.autoload_lib(ignore: %w[assets tasks pmb/version.rb pmb/data.rb pmb/client_ip.rb pmb/deployment.rb])
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -39,5 +41,12 @@ module Pmb
     # Push endpoints must be https; the test environment also takes http, for
     # the local fake push service the tests and scripts/accept.sh send to.
     config.x.push_insecure_endpoints = false
+
+    # Behind a proxy or tunnel (M12): trust only this machine and
+    # PMB_TRUSTED_PROXIES to say who the visitor is, and with
+    # PMB_TUNNEL=cloudflare take Cloudflare's CF-Connecting-IP from a local
+    # cloudflared. See lib/pmb/client_ip.rb.
+    config.action_dispatch.trusted_proxies = Pmb::ClientIp.trusted_proxies
+    config.middleware.insert_before ActionDispatch::RemoteIp, Pmb::ClientIp
   end
 end
