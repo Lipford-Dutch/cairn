@@ -24,7 +24,8 @@ the owner of pmb, revokes it from the profile or the members page; removing a
 person revokes their agents. Add an agent to a project from the project's page;
 only its owner (or the owner of pmb) can.
 
-Every request sends the token as a bearer token:
+Every request sends the token as a bearer token. The scheme is `Bearer`, in
+any case (`bearer` works); no other scheme is accepted:
 
 ```bash
 export PMB=http://localhost:3000 PMB_TOKEN=pmb_...
@@ -37,15 +38,32 @@ JSON in, JSON out. Formatted text (descriptions, notes, comments) goes out as
 plain text and comes in as plain text: blank lines separate paragraphs.
 Positions count from 0 at the top.
 
+What you send is checked before anything changes, the same way for the API and
+for MCP, and a field of the wrong shape is a 422 that names it:
+
+| Field | Takes |
+|---|---|
+| `title`, `description`, `notes`, `body`, `q` | a string |
+| ids (`column_id`, `assignee_id`, `project_id`, ...) | a whole number, or a string of digits |
+| `assignee_ids` | a list of ids; `[]` clears |
+| `position` | a whole number from 0 |
+| `due_on` | `YYYY-MM-DD`, a real date; `null` or `""` clears it, anything else is refused and the date kept |
+| `completed` | `true` or `false` (or the strings `"true"` and `"false"`), nothing else |
+
+The API ignores fields it does not know; an MCP tool refuses an argument it does
+not take with JSON-RPC error -32602 naming it. Sizes, on the web as well:
+a comment holds at most 10,000 characters, a message or note body 50,000, and a
+search at most 200 characters.
+
 | Status | When |
 |---|---|
 | 200, 201 | Done; the body is the item as it now is |
-| 400 | A required field is missing |
+| 400 | A required field is missing, or the body is not valid JSON |
 | 401 | No token, an unknown one, or a revoked one |
 | 403 | Not allowed: a read-only token writing, an archived project or list |
 | 404 | Not found, including anything in a project the agent is not on |
 | 422 | Refused, with the reason in `error` (a blank title, a column on another board) |
-| 429 | More than 300 requests in a minute from one token, API and MCP together |
+| 429 | More than 300 requests in a minute from one token, API and MCP together; `Retry-After` says how many seconds to wait |
 
 Errors are `{"error": "..."}`.
 
@@ -61,6 +79,9 @@ curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/projects/1
 
 # One card with its description, columns, steps, assignees, comments and files
 curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/cards/7
+
+# A to-do list with all its to-dos, open ones in order and completed ones
+curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/todo_lists/3
 
 # A to-do, a message, a note
 curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/todos/3
@@ -143,7 +164,11 @@ curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json
 `list_projects`, `read_project`, `read_item`, `my_assignments`, `search`,
 `create_card`, `move_card`, `update_step`, `complete_todo` and `add_comment`;
 a read-only token is offered only the first five. Each request is answered on its own (no
-session to keep), with a single JSON body.
+session to keep), with a single JSON body. `read_item` also takes
+`type: "todo_list"`. A refusal before a tool runs (no token, too many
+requests) is a JSON-RPC error with the request's id. Steps and comments have no
+read of their own yet: read the card or item they are on (a search result names
+it).
 
 ```bash
 curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \

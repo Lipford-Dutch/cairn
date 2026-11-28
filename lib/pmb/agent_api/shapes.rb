@@ -43,6 +43,22 @@ module Pmb
           open_todos: list.open_todos.map { |todo| { id: todo.id, title: todo.title, due_on: todo.due_on } } }
       end
 
+      # A to-do list with every to-do on it, open ones in order then completed
+      # ones, most recently completed first.
+      def todo_list_detail(list)
+        list.todos.includes(:completed_by).load
+        { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
+          done: list.progress.done, total: list.progress.total,
+          open_todos: list.open_todos.map { |todo| todo_line(todo) },
+          completed_todos: list.completed_todos.map { |todo| todo_line(todo) },
+          path: url_helpers.project_todo_list_path(list.project, list) }
+      end
+
+      def todo_line(todo)
+        { id: todo.id, title: todo.title, due_on: todo.due_on, position: todo.position, completed: todo.completed?,
+          completed_at: todo.completed_at, completed_by: todo.completed_by && member(todo.completed_by) }
+      end
+
       # One card with everything an agent needs to work on it, including the
       # board's columns, so it can be moved.
       def card(card)

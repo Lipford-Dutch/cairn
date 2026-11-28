@@ -8,8 +8,8 @@ module Pmb
         input_schema(properties: {})
         writes false
 
-        def self.call(server_context:)
-          answer(server_context, &:assignments)
+        def self.run(api)
+          api.assignments
         end
       end
     end

@@ -17,8 +17,8 @@ module Pmb
         )
         writes
 
-        def self.call(board_id:, title:, server_context:, **details)
-          answer(server_context) { |api| api.create_card(board_id: board_id, title: title, **details.slice(:description, :column_id, :due_on)) }
+        def self.run(api, board_id:, title:, **details)
+          api.create_card(board_id: board_id, title: title, **details)
         end
       end
     end

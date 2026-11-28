@@ -274,6 +274,16 @@ pmb's side of the bargain:
   methods the web UI calls with the agent as `by:`, and shapes the JSON
   (`Pmb::AgentApi::Shapes`). Formatted text goes out as plain text and comes in
   as plain text, escaped into paragraphs, so an agent cannot inject markup.
+- Input is checked in one place, `Pmb::AgentApi::Input`, before any model
+  is called, so the API and the MCP tools refuse the same shapes with the same
+  messages (422 naming the field; -32602 for an argument a tool does not take).
+  The models the web shares are safe on their own too: an unreadable due date
+  is an error that keeps the saved one (`DueDate`, on cards, steps and to-dos),
+  assignees must be ids, `Search` ignores malformed filters, and comments
+  (10,000 characters), message and note bodies (50,000) and search queries
+  (200) are capped. The API accepts only the `Bearer` scheme, in any case, and
+  a 429 carries `Retry-After`. A failing MCP tool is logged by name and error
+  class only.
 - `POST /mcp` follows the gem's Rails controller pattern: an `MCP::Server` per
   request with the agent's tools (`Pmb::Mcp`; a read-only token gets only the
   five that read), a stateless transport and one JSON answer per request, so
@@ -478,7 +488,9 @@ the connector routes (M9). `GET /api/search` (with M11's `project_id` and
 `kind`) and the `search` tool call `Search` for the agent; `/api/assignments`
 and `my_assignments` read M7's `Assignments`, so the web and the agent agree on
 what is still to do. Also served, because an agent comments on them:
-`GET /api/messages/:id` and `GET /api/notes/:id`. `PATCH /api/todos/:id` with
+`GET /api/messages/:id`, `GET /api/notes/:id` and `GET /api/todo_lists/:id`
+(every to-do, completed ones included; `read_item` with `type: "todo_list"`).
+Steps and comments have no read by id yet; they are read on their item. `PATCH /api/todos/:id` with
 `completed` completes or reopens a to-do, and also edits its title, notes and
 due date. `/mcp` also routes GET and DELETE to the transport, which answers 405 (no
 stream to open) and 200 (no session to end), so clients that probe them get

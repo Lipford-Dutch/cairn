@@ -9,8 +9,8 @@ module Pmb
           required: %w[ project_id ])
         writes false
 
-        def self.call(project_id:, server_context:)
-          answer(server_context) { |api| api.read_project(project_id) }
+        def self.run(api, project_id:)
+          api.read_project(project_id)
         end
       end
     end

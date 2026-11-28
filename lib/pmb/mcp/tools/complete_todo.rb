@@ -14,8 +14,8 @@ module Pmb
         )
         writes
 
-        def self.call(todo_id:, server_context:, completed: true)
-          answer(server_context) { |api| api.update_todo(todo_id, completed: completed) }
+        def self.run(api, todo_id:, completed: true)
+          api.update_todo(todo_id, completed: completed)
         end
       end
     end

@@ -16,8 +16,8 @@ module Pmb
         )
         writes false
 
-        def self.call(query:, server_context:, project_id: nil, kind: nil)
-          answer(server_context) { |api| api.search(query, project_id: project_id, kind: kind) }
+        def self.run(api, query:, project_id: nil, kind: nil)
+          api.search(query, project_id: project_id, kind: kind)
         end
       end
     end

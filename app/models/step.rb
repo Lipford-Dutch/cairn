@@ -1,6 +1,7 @@
 # A checklist line inside a card, with an optional assignee and due date.
 class Step < ApplicationRecord
   include Positioned
+  include DueDate
   include Step::Activity
   include Searchable
 

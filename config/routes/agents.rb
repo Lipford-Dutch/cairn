@@ -13,7 +13,7 @@ namespace :api, defaults: { format: :json } do
     resources :steps, only: :create
   end
   resources :steps, only: :update
-  resources :todo_lists, only: [] do
+  resources :todo_lists, only: :show do
     resources :todos, only: :create
   end
   resources :todos, only: %i[ show update ]

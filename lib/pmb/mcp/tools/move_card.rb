@@ -16,8 +16,8 @@ module Pmb
         )
         writes
 
-        def self.call(card_id:, column_id:, server_context:, position: nil)
-          answer(server_context) { |api| api.move_card(card_id, column_id: column_id, position: position) }
+        def self.run(api, card_id:, column_id:, position: nil)
+          api.move_card(card_id, column_id: column_id, position: position)
         end
       end
     end

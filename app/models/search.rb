@@ -13,15 +13,19 @@ class Search
   KINDS = %w[ card step todo message note comment ].freeze
   LIMIT = 50
   MAX_WORDS = 12
+  # The longest query taken, in characters; a longer one is refused (#error).
+  MAX_LENGTH = 200
 
   attr_reader :query, :project_id, :kind
 
   def initialize(member, query, project_id: nil, kind: nil, limit: LIMIT)
     @member = member
     @access = Access.new(member)
-    @query = query.to_s.squish
-    @project_id = project_id.presence&.to_i
-    @kind = kind.presence_in(KINDS)
+    # Anything but text for the query, or a whole number for the project, is
+    # treated as not given, so a malformed request cannot reach the index.
+    @query = query.is_a?(String) ? query.squish : ""
+    @project_id = project_id.to_i if project_id.is_a?(Integer) || (project_id.is_a?(String) && project_id.match?(/\A\d+\z/))
+    @kind = kind.presence_in(KINDS) if kind.is_a?(String)
     @limit = limit
   end
 
@@ -30,8 +34,13 @@ class Search
     @access.projects.order(:name, :id)
   end
 
+  # Why the search cannot be run, or nil.
+  def error
+    "The search is too long (at most #{MAX_LENGTH} characters)" if query.length > MAX_LENGTH
+  end
+
   def results
-    @results ||= match_expression ? Search::Result.load(hits, @access) : []
+    @results ||= match_expression && !error ? Search::Result.load(hits, @access) : []
   end
 
   private

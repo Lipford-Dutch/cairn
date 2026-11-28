@@ -16,8 +16,8 @@ module Pmb
         )
         writes
 
-        def self.call(type:, id:, body:, server_context:)
-          answer(server_context) { |api| api.add_comment(type, id, body: body) }
+        def self.run(api, type:, id:, body:)
+          api.add_comment(type, id, body: body)
         end
       end
     end

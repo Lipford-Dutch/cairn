@@ -15,8 +15,8 @@ module Pmb
         )
         writes
 
-        def self.call(step_id:, server_context:, completed: nil, title: nil)
-          answer(server_context) { |api| api.update_step(step_id, completed: completed, title: title) }
+        def self.run(api, step_id:, completed: nil, title: nil)
+          api.update_step(step_id, completed: completed, title: title)
         end
       end
     end
