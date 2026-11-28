@@ -1,0 +1,21 @@
+#!/usr/bin/env ruby
+# pmb's command-line entry point. `version` and `help` run without loading Rails.
+require_relative "../lib/pmb/version"
+
+USAGE = <<~TEXT
+  Usage: bin/pmb <command>
+
+  Commands:
+    version   Print the pmb version
+    help      Show this help
+TEXT
+
+case ARGV.first
+when nil, "help", "-h", "--help"
+  puts USAGE
+when "version", "-v", "--version"
+  puts "pmb #{Pmb::VERSION}"
+else
+  warn "pmb: unknown command '#{ARGV.first}'\n\n#{USAGE}"
+  exit 2
+end

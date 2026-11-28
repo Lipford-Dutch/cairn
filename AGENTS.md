@@ -11,13 +11,21 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-planned, no code yet. Last touched 2026-11-28. The shape, stack and v1 features
-are decided and researched (`docs/RESEARCH.md`); M0 has not happened. Issues #1
-to #13 are M0 to M12.
+M0 done: the Rails 8.1 app, CI and a passing `scripts/accept.sh`. Last touched
+2026-11-28. The shape, stack and v1 features are decided and researched
+(`docs/RESEARCH.md`); M1 is next. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
-bash scripts/accept.sh   # the acceptance; passes once M0 lands (needs the generated Rails app)
+bin/setup                # install gems, prepare the database, then start bin/dev
+bin/setup --skip-server  # the same without starting the server
+bin/dev                  # serve on localhost:3000 (bin/dev -p PORT for another port)
+bin/rails test           # unit, controller and integration tests
+bin/rails test:system    # system tests in headless Chrome
+bin/rubocop              # lint
+bin/brakeman             # security scan
+bin/pmb version          # the command-line entry point
+bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ```
 
 ## Pointers
@@ -32,6 +40,8 @@ bash scripts/accept.sh   # the acceptance; passes once M0 lands (needs the gener
   built-in authentication generator, Action Text and Active Storage on local
   disk. Prefer the Rails convention over a cleverer structure, and give a reason
   in `docs/PLAN.md` section 4 before adding a gem.
+- `.ruby-version` is the Ruby for CI and production. A local Ruby 3.4.x older
+  than it is acceptable for running tests only.
 - Business rules live in models and plain Ruby objects. The web UI, the HTTP API
   and the MCP endpoint call the same code, and access is checked there for the
   member acting, person or agent.

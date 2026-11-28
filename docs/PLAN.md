@@ -121,7 +121,7 @@ pmb's side of the bargain:
 
 ### Dependencies and why
 
-To be pinned in M0. Rails 8.1.4.1 was current on 2026-11-28.
+Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-version`).
 
 | Gem | Why |
 |---|---|
@@ -191,7 +191,7 @@ worktree. `Depends on` shows which milestones can run in parallel.
 
 | M | Deliverable | Depends on | Done when |
 |---|---|---|---|
-| M0 | `rails new` on SQLite, CI on Linux and macOS, `scripts/accept.sh` passing | – | `accept.sh` passes with `bin/pmb version` |
+| M0 | `rails new` on SQLite, CI on Linux (macOS by manual dispatch), `scripts/accept.sh` passing | – | `accept.sh` passes with `bin/pmb version` |
 | M1 | Accounts: sign-in, first-run owner, invites | M0 | section 3 row 1 |
 | M2 | Projects and project membership | M1 | section 3 row 2 |
 | M3 | Boards, cards and steps | M2 | section 3 rows 3–4 |
