@@ -1,7 +1,7 @@
 # pmb — Build Plan
 
-Status: **draft**, no code yet (2026-11-28). Written from Keith's brief and his
-answers the same day (section 9) and the research in `docs/RESEARCH.md`, which says
+Status: **draft**, no code yet (2026-11-28). Written from the original brief, the
+decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
 ## 1. Goal
@@ -41,7 +41,7 @@ a person.
 
 ## 3. Feature matrix
 
-**v1** = in scope now. **Later** = after v1. **Drop** = deliberately never.
+**v1** = in scope now. **Later** = not in v1, and not ruled out. **Drop** = deliberately never.
 
 | # | Feature | Decision | Milestone | Notes |
 |---|---|---|---|---|
@@ -60,17 +60,19 @@ a person.
 | 13 | Notifications: phone push through an installed web app, and email through the owner's SMTP, for assignments, mentions and finished work | v1 | M10 | |
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
 | 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `pmb.kodade.com` |
-| 16 | Import from Basecamp through its API | Later | | Keith chose to start empty |
+| 16 | Import from Basecamp through its API | Later | | v1 starts empty |
 | 17 | Client access: a client sees one project and only the items shown to them | Later | | Needed before real client projects; design the membership model in M2 so it can be added |
 | 18 | Project templates; a schedule; recurring check-ins | Later | | |
 | 19 | Posting pmb events into techat rooms | Later | | |
-| 20 | Chat | Drop | | That is techat |
-| 21 | Gantt charts, portfolios, time tracking, single sign-on | Drop | | |
-| 22 | Hosted service, per-seat or per-project limits | Drop | | |
+| 20 | A hosted or managed service | Later | | Not ruled out. The licence lets anyone offer one |
+| 21 | A native mobile or desktop app | Later | | Not ruled out. In v1 the installed web app is the client |
+| 22 | Gantt charts, portfolios, time tracking, single sign-on | Later | | No need seen yet |
+| 23 | Chat | Drop | | That is techat |
+| 24 | Per-seat or per-project limits | Drop | | The reason pmb exists |
 
 ## 4. Architecture
 
-**Ruby on Rails 8.1 with SQLite**, chosen by Keith. Rails is used the way it ships:
+**Ruby on Rails 8.1 with SQLite.** Rails is used the way it ships:
 server-rendered views with Hotwire through import maps, so there is no Node
 toolchain; the built-in authentication generator; Solid Queue, Solid Cache and Solid
 Cable on SQLite, so there is no Redis; Action Text for formatted text; Active
@@ -185,7 +187,7 @@ credentials; `PMB_DATA` sets where the database and attachments live.
 ## 7. Milestones
 
 Each milestone is one GitHub issue, one branch, one PR, one worker thread in its own
-worktree. `Depends on` tells the orchestrator which milestones can run in parallel.
+worktree. `Depends on` shows which milestones can run in parallel.
 
 | M | Deliverable | Depends on | Done when |
 |---|---|---|---|
@@ -217,44 +219,43 @@ work request from queued to finished with a stand-in for the connector.
 
 ## 9. Decisions
 
-Made by Keith on 2026-11-28:
+Decided on 2026-11-28:
 
-1. **What it is:** a Basecamp replacement for him and a collaborator, so they can
-   run as many projects as they want. It does not have to match Basecamp. v1 starts
-   with projects holding boards, to-dos and messages and notes.
+1. **What it is:** a Basecamp replacement for a few people, so they can run as
+   many projects as they want. It does not have to match Basecamp. v1 starts with
+   projects holding boards, to-dos and messages and notes.
 2. **Agent use is a must.**
 3. **Stack: Rails 8.**
 4. **Assigning a card to an agent starts work** in v1.
 5. **Also in v1:** file attachments and notifications. Basecamp import and client
    access are left for later.
-6. **Home and copyright: Lipford-Dutch. Licence: MIT.**
-7. **Name: pmb**, project manager board, "for now".
-8. **First host:** Docker on the Mac Studio behind a Cloudflare Tunnel at
+6. **Licence: MIT, copyright Lipford-Dutch.**
+7. **Name: pmb**, project manager board, a working name.
+8. **First host:** Docker on a Mac Studio behind a Cloudflare Tunnel at
    `pmb.kodade.com`.
 
-Mine, open to challenge:
+Proposed in planning, open to challenge:
 
 9. **One connector for both apps.** pmb speaks techat's connector API and does not
    ship a second program. The cost: starting agent work in pmb waits on techat's
    connector milestone. Everything else in pmb is independent of techat.
-10. **Cards have steps** in v1, because a list of milestones on one card is how
-    Keith tracks repositories today.
+10. **Cards have steps** in v1, because a list of milestones on one card is a
+    common way to track a piece of work.
 11. **A cross-project "what is next" view** is in v1 (row 9).
 12. **Nothing is copied from Fizzy**, whose licence is not MIT.
 
 Still open:
 
-13. **Visibility.** The repo is private until Keith says to publish it.
-14. **The name**, which Keith called temporary.
+13. **Visibility.** The repo is private until the maintainers publish it.
+14. **The name**, which is temporary.
 
 ## 10. Process
 
-- One milestone per worker thread (`worker-brief`), draft PR, orchestrator reads the
-  full diff and reruns `scripts/accept.sh`, `pr-stress` when the diff touches its
-  table, then `gh pr ready` and squash merge.
-- Before the tag: `skeptic-review` on main from a fresh session per platform; one
-  labelled issue per confirmed bug.
-- Release through `ship`.
-- Tracking: GitHub issues are the truth; the Basecamp card for this repo has one
-  step per milestone, until pmb can track itself.
-- The orchestrator writes the worklog entry after each merge; workers report only.
+- One milestone per worker session in its own worktree, delivered as a draft PR. A
+  maintainer reads the full diff and reruns `scripts/accept.sh` before the PR is
+  marked ready and squash-merged.
+- A diff that touches input handling, concurrency, permissions or stored data gets
+  a short edge-case test pass from someone who did not write it.
+- Before a release tag: a sceptical review of main from a fresh session on each
+  shipping platform, one labelled issue per confirmed bug, each fixed with a test.
+- GitHub issues are the record of what is planned and what is done.

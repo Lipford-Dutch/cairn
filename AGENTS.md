@@ -45,12 +45,18 @@ bash scripts/accept.sh   # the acceptance; passes once M0 lands (needs the gener
   public under the O'Saasy licence, which is not MIT; read it for ideas only.
   pmb is its own design and does not imitate Basecamp's name, look or wording.
 - Nothing in the build or at runtime may need a paid service.
-- Stands alone: it installs and runs without techat. Starting agent work needs a
+- Stands alone: it installs and runs without techat or any other project. Starting agent work needs a
   connector, which lives in the techat repository; everything else works without it.
 - One milestone = one issue = one branch = one PR = one worker thread in its own worktree.
-- Commits: `<type>: <description>`, author @ContractorKeith only.
+- Commits: `<type>: <description>`. The author is the person who ran the
+  session; no tool credits and no co-author trailers.
 
-## Out of Scope
-- Chat. That is techat.
+## Not in v1
+None of these is ruled out for good; each is simply not part of the first version.
+- A hosted or managed service.
+- A native mobile or desktop app. In v1 the installed web app is the client.
 - Gantt charts, portfolios, time tracking, single sign-on.
-- A hosted service, per-seat or per-project limits.
+
+## Never
+- Chat. That is techat.
+- Per-seat or per-project limits.
