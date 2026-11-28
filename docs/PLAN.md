@@ -1,6 +1,6 @@
 # pmb — Build Plan
 
-Status: **draft**; M0 and M1 built (2026-11-28). Written from the original brief, the
+Status: **draft**; M0, M1 and M2 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
@@ -95,12 +95,53 @@ Rules:
 - Business rules live in models and plain Ruby objects, never in controllers or
   views. The web UI, the HTTP API and the MCP endpoint call the same code.
 - Access is decided in one place for the member acting, person or agent: a member
-  sees a project only if they are on it.
+  sees a project only if they are on it. That place is `Access`
+  (`app/models/access.rb`, from M2); see "The access check" below.
+- Each project tool adds itself without editing shared lines: its routes go in its
+  own `config/routes/<tool>.rb` (drawn from `config/routes.rb`) and its part of the
+  project home in `app/views/projects/sections/_<tool>.html.erb`. M2 made both
+  files for boards, to-do lists and messages; M3 to M5 fill in their own.
 - A change is saved before it is broadcast, so a browser that reconnects catches up
   from the database.
 - SQLite is the only database; attachments live on disk under the data folder. The
   search index is a rebuildable cache.
 - Stay on the Rails defaults. Adding a gem needs a reason written in this table.
+
+### The access check
+
+`Access` is a plain Ruby object and the only place that decides who may see or
+change what. The web controllers use it now; the HTTP API and the MCP endpoint
+(M8) must use it the same way, with the agent as the member. Do not write a
+second check.
+
+```ruby
+access = Access.new(member)   # a person or an agent; nil means no access
+access.projects               # scope of projects they can see: find records through it
+access.see?(record)           # may they read it?
+access.change?(record)        # may they edit it? false in an archived project
+access.see!(record)           # the same two, raising NotAllowed
+access.change!(record)
+access.restore?(project)      # the one change allowed on an archived project
+access.create_project?
+```
+
+A record is a `Project` or anything that answers `#project`, so a board, card or
+to-do needs no rules of its own: give it a `project` and ask `Access`. The rules: a
+removed member has no access; the install's owner sees and changes everything;
+anyone else sees a project through a membership on it and changes it when their
+role allows and the project is not archived.
+
+How callers use it:
+- Look records up through `access.projects` (or a project found that way), so a
+  project you are not on is *not found* (404), never confirmed to exist.
+- Model methods that change things take `by:` and call `Access.new(by).change!`
+  themselves, so every caller gets the check. `NotAllowed` becomes 403 on the web
+  and should become 403 in the API.
+- Build a new `Access` per request; it caches roles for its lifetime.
+- `test/controllers/project_isolation_test.rb` walks every route with a
+  `:project_id`, so a nested route added later is checked for 404 automatically.
+  A shallow route (`/cards/:id`) must find its record through `access.projects`
+  and get its own isolation test.
 
 ### The connector
 
@@ -147,6 +188,17 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   revocable until used. Joining through one is the only way in after setup.
 - **Project** and **Membership**: who is on which project. The membership carries a
   role so client access can be added later without reshaping the data.
+  Decided in M2: a project has a name, a plain-text description, its creator and
+  `archived_at`; the creator is its first member; anyone on a project chooses who
+  else is, and only active members can be added. A membership's `role` is a string
+  enum, `member` for now. Archiving leaves the row in place and makes the project
+  read-only until restored. **Pin**: a member's own shortlist of projects, shown
+  first on the projects list.
+  How a client role slots in (row 17): add `client` to the role enum (no
+  migration, the column is a string); in `Access`, `writer?` already admits only
+  `member`, so a client sees but cannot change; for "only the items shown to
+  them", add a `shown_to_clients` flag on items and have `Access#see?` require it
+  when the role is `client`. Nothing else reads the role.
 - **Board**, **Column**, **Card**, **Step**: a card belongs to one column and has an
   order within it; a step is a checklist line on a card.
 - **Todo list** and **Todo**.

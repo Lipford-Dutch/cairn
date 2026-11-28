@@ -1,0 +1,173 @@
+require "test_helper"
+
+class ProjectsControllerTest < ActionDispatch::IntegrationTest
+  include ActionView::RecordIdentifier
+
+  test "the projects list is the home page, inside the layout" do
+    sign_in_as members(:person)
+    get root_path
+    assert_response :success
+    assert_select "a.skip-link[href='#main']"
+    assert_select "main#main h1", "Projects"
+    assert_select ".site-nav a", text: "Members", count: 0
+    assert_select ".site-nav a[href='#{projects_path}']", "Projects"
+  end
+
+  test "the owner's nav links to members" do
+    sign_in_as members(:owner)
+    get root_path
+    assert_select ".site-nav a[href='#{members_path}']", "Members"
+  end
+
+  test "the home page needs a session" do
+    get root_path
+    assert_redirected_to new_session_path
+  end
+
+  test "health check returns 200" do
+    get rails_health_check_path
+    assert_response :success
+  end
+
+  test "a member's list shows only their active projects" do
+    sign_in_as members(:person)
+    get projects_path
+    assert_select "##{dom_id(projects(:alpha))}", /Alpha Build/
+    assert_select "##{dom_id(projects(:beta))}", count: 0
+    assert_select "##{dom_id(projects(:archived))}", count: 0
+    assert_select "body", text: /Beta Secret/, count: 0
+  end
+
+  test "the owner's list shows every active project" do
+    sign_in_as members(:owner)
+    get projects_path
+    assert_select "##{dom_id(projects(:alpha))}"
+    assert_select "##{dom_id(projects(:beta))}"
+    assert_select "##{dom_id(projects(:archived))}", count: 0
+  end
+
+  test "archived projects are listed separately" do
+    sign_in_as members(:person)
+    get archived_projects_path
+    assert_select "#archived-projects ##{dom_id(projects(:archived))}"
+    assert_select "##{dom_id(projects(:alpha))}", count: 0
+  end
+
+  test "pinned projects come first in their own list" do
+    sign_in_as members(:person)
+    post project_pin_path(projects(:alpha))
+    get projects_path
+    assert_select "#pinned-projects ##{dom_id(projects(:alpha))}"
+    delete project_pin_path(projects(:alpha))
+    get projects_path
+    assert_select "#pinned-projects", count: 0
+  end
+
+  test "start a project" do
+    sign_in_as members(:other)
+    assert_difference("Project.count") do
+      post projects_path, params: { project: { name: "Shed", description: "Out back" } }
+    end
+    project = Project.order(:id).last
+    assert_redirected_to project_path(project)
+    assert_equal [ members(:other) ], project.members
+  end
+
+  test "a bad name re-renders the form" do
+    sign_in_as members(:other)
+    assert_no_difference("Project.count") { post projects_path, params: { project: { name: " " } } }
+    assert_response :unprocessable_entity
+    assert_select ".form-errors"
+  end
+
+  test "the project home has a place for each tool and its member list" do
+    sign_in_as members(:person)
+    get project_path(projects(:alpha))
+    assert_response :success
+    assert_select "h1", "Alpha Build"
+    assert_select "#project-boards h2", "Boards"
+    assert_select "#project-todo_lists h2", "To-do lists"
+    assert_select "#project-messages h2", "Messages and notes"
+    assert_select "#project-members ##{dom_id(memberships(:pat_on_alpha))}", /Pat Person/
+    assert_select "#project-members select option", text: "Quinn Other"
+  end
+
+  test "rename and describe" do
+    sign_in_as members(:person)
+    get edit_project_path(projects(:alpha))
+    assert_response :success
+    patch project_path(projects(:alpha)), params: { project: { name: "Alpha Renamed", description: "" } }
+    assert_redirected_to project_path(projects(:alpha))
+    assert_equal "Alpha Renamed", projects(:alpha).reload.name
+    assert_nil projects(:alpha).description
+  end
+
+  test "archive, then restore" do
+    sign_in_as members(:person)
+    post project_archive_path(projects(:alpha))
+    assert_redirected_to project_path(projects(:alpha))
+    assert projects(:alpha).reload.archived?
+
+    delete project_archive_path(projects(:alpha))
+    assert_not projects(:alpha).reload.archived?
+  end
+
+  test "an archived project is read-only by every route" do
+    project = projects(:archived)
+    sign_in_as members(:person)
+
+    get project_path(project)
+    assert_response :success
+    assert_select "#archived-notice"
+    assert_select "a", text: "Edit", count: 0
+    assert_select "#project-members form", count: 0
+    assert_select "button", text: "Restore"
+
+    get edit_project_path(project)
+    assert_response :forbidden
+    patch project_path(project), params: { project: { name: "Changed" } }
+    assert_response :forbidden
+    post project_archive_path(project)
+    assert_response :forbidden
+    post project_memberships_path(project), params: { membership: { member_id: members(:other).id } }
+    assert_response :forbidden
+    delete project_membership_path(project, memberships(:pat_on_archived))
+    assert_response :forbidden
+
+    assert_equal "Old Job", project.reload.name
+    assert_equal [ members(:person) ], project.members
+  end
+
+  test "add and remove a member" do
+    sign_in_as members(:person)
+    post project_memberships_path(projects(:alpha)), params: { membership: { member_id: members(:other).id } }
+    assert_redirected_to project_path(projects(:alpha))
+    assert_includes projects(:alpha).members, members(:other)
+
+    membership = projects(:alpha).memberships.find_by!(member: members(:other))
+    delete project_membership_path(projects(:alpha), membership)
+    assert_not_includes projects(:alpha).reload.members, members(:other)
+  end
+
+  test "removed members cannot be added" do
+    sign_in_as members(:other)
+    post project_memberships_path(projects(:beta)), params: { membership: { member_id: members(:removed).id } }
+    assert_response :not_found
+    assert_not_includes projects(:beta).members, members(:removed)
+  end
+
+  test "removing yourself leads back to the list" do
+    sign_in_as members(:other)
+    delete project_membership_path(projects(:beta), memberships(:quinn_on_beta))
+    assert_redirected_to projects_path
+    get project_path(projects(:beta))
+    assert_response :not_found
+  end
+
+  test "the owner reaches a project without being on it" do
+    sign_in_as members(:owner)
+    get project_path(projects(:beta))
+    assert_response :success
+    assert_select "#project-members", /Quinn Other/
+  end
+end

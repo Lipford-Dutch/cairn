@@ -16,3 +16,8 @@ removed:
   email_address: rory@example.com
   password_digest: <%= password_digest %>
   removed_at: <%= 2.days.ago.to_fs(:db) %>
+
+other:
+  name: Quinn Other
+  email_address: quinn@example.com
+  password_digest: <%= password_digest %>

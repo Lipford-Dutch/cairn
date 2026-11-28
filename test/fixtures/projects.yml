@@ -1,0 +1,14 @@
+# alpha: Pat is on it. beta: only Quinn. archived: Pat, archived.
+alpha:
+  name: Alpha Build
+  description: The first project.
+  created_by: person
+
+beta:
+  name: Beta Secret
+  created_by: other
+
+archived:
+  name: Old Job
+  created_by: person
+  archived_at: <%= 3.days.ago.to_fs(:db) %>

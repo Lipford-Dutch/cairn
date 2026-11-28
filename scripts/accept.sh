@@ -70,6 +70,29 @@ got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$base/profile")"
 [ "$got" = "200" ] || fail "signed-in /profile gave $got"
 echo "M1: sign-in required and working"
 
+# M2: a project is visible to its members only, and read-only once archived.
+#     (The test environment skips CSRF tokens, so plain form posts work here.)
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'project[name]=Live Project' "$base/projects")"
+case "$loc" in "302 $base/projects/"*) ;; *) fail "starting a project gave '$loc'" ;; esac
+project_url="${loc#302 }"
+printf 'live-other-pass\n' | PMB_DATA="$live" bin/pmb user add --name "Live Other" --email other@example.com >/dev/null
+other_jar="$scratch/other-cookies"
+curl -s -c "$other_jar" -o /dev/null --data-urlencode email_address=other@example.com --data-urlencode password=live-other-pass "$base/session"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$project_url")"
+[ "$got" = "404" ] || fail "a member not on the project got $got for it, not 404"
+curl -s -b "$other_jar" "$base/projects" | grep -q "Live Project" && fail "the projects list shows a project to someone not on it"
+other_id="$(PMB_DATA="$live" bin/rails runner 'print Member.find_by!(email_address: "other@example.com").id')"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode "membership[member_id]=$other_id" "$project_url/memberships")"
+[ "$got" = "303" ] || fail "adding a member gave $got"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$project_url")"
+[ "$got" = "200" ] || fail "a member added to the project got $got for it"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST "$project_url/archive")"
+[ "$got" = "303" ] || fail "archiving gave $got"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'project[name]=Changed' "$project_url")"
+[ "$got" = "403" ] || fail "renaming an archived project gave $got, not 403"
+curl -s -b "$jar" "$base/projects" | grep -q "Live Project" && fail "an archived project is still in the main list"
+echo "M2: projects are members-only and archived ones are read-only"
+
 # M8: create and move a card through the API with an agent token; a missing
 #     token or a project the agent is not on is refused.
 # M9: a work request goes from queued to finished through the connector API.

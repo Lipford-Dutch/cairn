@@ -30,6 +30,7 @@
         <nav class="site-nav" aria-label="Main">
           <%= yield :nav %>
           <% if authenticated? %>
+            <%= link_to "Projects", projects_path, aria: { current: current_page?(projects_path) ? "page" : nil } %>
             <%= link_to Current.member.name, profile_path, aria: { current: current_page?(profile_path) ? "page" : nil } %>
             <% if Current.member.owner? %>
               <%= link_to "Members", members_path, aria: { current: current_page?(members_path) ? "page" : nil } %>

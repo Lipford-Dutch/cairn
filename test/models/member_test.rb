@@ -5,12 +5,6 @@ class MemberTest < ActiveSupport::TestCase
     { name: "New Person", email_address: "new@example.com", password: "longenough", password_confirmation: "longenough" }.merge(overrides)
   end
 
-  def empty_install
-    Session.delete_all
-    Invitation.delete_all
-    Member.delete_all
-  end
-
   test "normalizes email and name" do
     member = Member.new(name: "  Ada   Lovelace ", email_address: " ADA@EXAMPLE.COM ")
     assert_equal "ada@example.com", member.email_address
