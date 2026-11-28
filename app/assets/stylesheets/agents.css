@@ -1,0 +1,18 @@
+/* Agents on the profile page (M8) */
+.agents {
+  margin-top: var(--space-4);
+}
+
+.field--check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agent-token {
+  display: block;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

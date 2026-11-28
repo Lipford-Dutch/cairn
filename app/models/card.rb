@@ -4,6 +4,7 @@
 # column, so restoring puts it back at the bottom.
 class Card < ApplicationRecord
   include Positioned, Card::Placement, Card::Archiving, FormattedText, Commentable
+  include DueDate
   include Card::Activity
   include Searchable
 
@@ -30,7 +31,12 @@ class Card < ApplicationRecord
     Access.new(by).change!(self)
     attributes = attributes.slice(:title, :description, :due_on, :assignee_ids)
     if attributes.key?(:assignee_ids)
-      ids = Array(attributes.delete(:assignee_ids)).compact_blank.map(&:to_i)
+      ids = Array(attributes.delete(:assignee_ids)).compact_blank
+      unless ids.all? { |id| id.is_a?(Integer) || id.to_s.match?(/\A\d+\z/) }
+        errors.add(:assignees, "must be given as member ids")
+        return false
+      end
+      ids = ids.map(&:to_i)
       attributes[:assignees] = assignable_members.where(id: ids).to_a
       if attributes[:assignees].size != ids.uniq.size
         errors.add(:assignees, "must be people on this project")

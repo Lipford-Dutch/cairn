@@ -19,12 +19,15 @@ module Todo::Assigning
 
   # Stages the assignees, given as member ids; an empty list clears them.
   def assign_to(member_ids)
-    @staged_assignee_ids = Array(member_ids).compact_blank.map(&:to_i).uniq
+    ids = Array(member_ids).compact_blank
+    @assignees_unreadable = !ids.all? { |id| id.is_a?(Integer) || id.to_s.match?(/\A\d+\z/) }
+    @staged_assignee_ids = @assignees_unreadable ? [] : ids.map(&:to_i).uniq
   end
 
   private
     def assignees_must_be_on_project
       return if @staged_assignee_ids.nil?
+      return errors.add(:assignees, "must be given as member ids") if @assignees_unreadable
 
       unknown = @staged_assignee_ids - assignable_members.ids
       errors.add(:assignees, "must be active members of the project") if unknown.any?

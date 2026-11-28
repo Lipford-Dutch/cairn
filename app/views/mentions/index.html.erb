@@ -9,7 +9,7 @@
     <% @mentions.each do |mention| %>
       <li class="list__item mention-line" id="<%= dom_id(mention) %>">
         <span>
-          <span><strong><%= mention.mentioned_by&.name || "Someone" %></strong> mentioned you in <%= mention.source.is_a?(Comment) ? item_kind(mention.source) : "the #{item_kind(mention.source)}" %>
+          <span><strong><%= mention.mentioned_by&.display_name || "Someone" %></strong> mentioned you in <%= mention.source.is_a?(Comment) ? item_kind(mention.source) : "the #{item_kind(mention.source)}" %>
             <%= link_to item_title(mention.source), item_path_for(mention.source) %></span>
           <span class="muted"><%= link_to mention.project.name, mention.project %> ·
             <time datetime="<%= mention.created_at.iso8601 %>"><%= time_ago_in_words(mention.created_at) %> ago</time></span>

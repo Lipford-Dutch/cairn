@@ -7,10 +7,12 @@
     <% @members.each do |member| %>
       <li class="list__item" id="<%= dom_id(member) %>">
         <span>
-          <strong><%= member.name %></strong>
-          <span class="muted"><%= member.email_address %><%= " · owner" if member.owner? %></span>
+          <strong><%= member.display_name %></strong>
+          <span class="muted"><%= member.agent? ? "Agent" : member.email_address %><%= " · owner" if member.owner? %></span>
         </span>
-        <% if Current.member.can_remove?(member) %>
+        <% if Current.member.manages_agent?(member) %>
+          <%= render "agents/revoke_button", agent: member %>
+        <% elsif Current.member.can_remove?(member) %>
           <%= button_to "Remove", member_path(member), method: :delete, class: "button button--quiet",
                 form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } %>
         <% end %>

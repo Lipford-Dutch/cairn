@@ -30,7 +30,7 @@
   <dl class="card-facts">
     <dt>Column</dt><dd id="card-column"><%= @card.column.name %></dd>
     <dt>Due</dt><dd><%= @card.due_on ? l(@card.due_on, format: :long) : "No due date" %></dd>
-    <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? @card.assignees.map(&:name).to_sentence : "No one" %></dd>
+    <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? @card.assignees.map(&:display_name).to_sentence : "No one" %></dd>
   </dl>
 
   <% if @card.description.present? %>

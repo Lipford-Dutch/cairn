@@ -4,7 +4,7 @@
     <% memberships.each do |membership| %>
       <li class="list__item" id="<%= dom_id(membership) %>">
         <span>
-          <strong><%= membership.member.name %></strong>
+          <strong><%= membership.member.display_name %></strong>
           <span class="muted"><%= membership.role.humanize %><%= " · removed from pmb" unless membership.member.active? %></span>
         </span>
         <% if access.change?(project) %>
@@ -18,11 +18,11 @@
     <p class="muted">No one is on this project. The owner of pmb can still see it.</p>
   <% end %>
 
-  <% if access.change?(project) && (addable = project.addable_members).any? %>
+  <% if access.change?(project) && (addable = project.addable_members(by: Current.member)).any? %>
     <%= form_with model: Membership.new, url: project_memberships_path(project), class: "form form--inline" do |form| %>
       <div class="field">
         <%= form.label :member_id, "Add someone" %>
-        <%= form.collection_select :member_id, addable, :id, :name %>
+        <%= form.collection_select :member_id, addable, :id, :display_name %>
       </div>
       <%= form.submit "Add to project", class: "button" %>
     <% end %>

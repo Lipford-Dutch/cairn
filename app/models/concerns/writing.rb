@@ -6,13 +6,16 @@
 module Writing
   extend ActiveSupport::Concern
 
+  # The most characters a message's or note's body may hold.
+  MAX_LENGTH = 50_000
+
   included do
     include FormattedText, Commentable
 
     belongs_to :project
     belongs_to :author, class_name: "Member"
     belongs_to :last_edited_by, class_name: "Member", optional: true
-    has_formatted_text :body
+    has_formatted_text :body, max: Writing::MAX_LENGTH
 
     normalizes :title, with: ->(title) { title.squish }
     validates :title, presence: true, length: { maximum: 200 }

@@ -3,7 +3,7 @@ class MembersController < ApplicationController
   before_action :require_owner
 
   def index
-    @members = Member.active.by_name
+    @members = Member.active.by_name.includes(:owned_by)
     @invitations = Invitation.newest_first.includes(:used_by).limit(20)
   end
 

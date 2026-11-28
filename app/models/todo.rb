@@ -3,6 +3,7 @@
 # give up their place and sit apart under the list. Its project is its list's,
 # so Access needs nothing more.
 class Todo < ApplicationRecord
+  include DueDate
   include Positioned, Todo::Assigning, Todo::Completion, Todo::Moving, FormattedText, Commentable
   include Todo::Activity
   include Searchable

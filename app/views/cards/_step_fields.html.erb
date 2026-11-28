@@ -5,7 +5,7 @@
 </div>
 <div class="field">
   <%= form.label :assignee_id, "Assigned to", for: "#{key}_assignee" %>
-  <%= form.collection_select :assignee_id, members, :id, :name, { include_blank: "No one" }, id: "#{key}_assignee" %>
+  <%= form.collection_select :assignee_id, members, :id, :display_name, { include_blank: "No one" }, id: "#{key}_assignee" %>
 </div>
 <div class="field">
   <%= form.label :due_on, "Due", for: "#{key}_due_on" %>

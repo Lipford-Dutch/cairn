@@ -58,3 +58,6 @@ group :test do
   gem "capybara"
   gem "selenium-webdriver"
 end
+
+# The official Ruby SDK for the Model Context Protocol, behind POST /mcp (M8)
+gem "mcp", "~> 1.12"

@@ -42,7 +42,7 @@ class Board < ApplicationRecord
   # The columns with their cards, assignees and steps, in a fixed number of
   # queries however many cards there are.
   def columns_for_display
-    columns.includes(active_cards: [ :assignees, :steps ])
+    columns.includes(active_cards: [ { assignees: :owned_by }, :steps ])
   end
 
   # Tells everyone viewing the board to refresh, after the current

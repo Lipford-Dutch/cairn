@@ -11,7 +11,7 @@
       <span class="card-tile__due">Due <%= l(card.due_on, format: :short) %></span>
     <% end %>
     <% if card.assignees.any? %>
-      <span class="card-tile__assignees"><%= card.assignees.map(&:name).to_sentence %></span>
+      <span class="card-tile__assignees"><%= card.assignees.map(&:display_name).to_sentence %></span>
     <% end %>
   </div>
   <% if can_change %>

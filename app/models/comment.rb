@@ -3,13 +3,16 @@
 # comment on a draft is as private as the draft); its author alone edits or
 # deletes it, while the item still takes comments.
 class Comment < ApplicationRecord
+  # The most characters a comment may hold.
+  MAX_LENGTH = 10_000
+
   include FormattedText
   include Comment::Activity
   include Searchable
 
   belongs_to :commentable, polymorphic: true
   belongs_to :author, class_name: "Member"
-  has_formatted_text :body
+  has_formatted_text :body, max: MAX_LENGTH
 
   delegate :project, to: :commentable
 

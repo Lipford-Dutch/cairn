@@ -36,7 +36,7 @@ module ActivityHelper
       when "published" then safe_join([ event.eventable.is_a?(Message) ? "posted " : "published the note ", item ])
       when "commented" then safe_join([ "commented on ", item, (": “#{detail}”" if detail) ].compact)
       end
-    safe_join([ tag.strong(event.actor&.name || "Someone"), " ", phrase ])
+    safe_join([ tag.strong(event.actor&.display_name || "Someone"), " ", phrase ])
   end
 
   def due_label(due_on)

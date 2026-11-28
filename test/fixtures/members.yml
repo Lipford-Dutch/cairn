@@ -27,3 +27,9 @@ teammate:
   name: Sam Teammate
   email_address: sam@example.com
   password_digest: <%= password_digest %>
+
+# Pat's agent. On no project unless a test adds it; tokens are issued in tests.
+pats_agent:
+  name: Builder Bot
+  kind: agent
+  owned_by: person

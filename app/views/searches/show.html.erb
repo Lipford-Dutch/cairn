@@ -19,7 +19,9 @@
     </div>
   <% end %>
 
-  <% if @search.query.present? %>
+  <% if @search.error %>
+    <p class="flash flash--alert" id="search-error" role="alert"><%= @search.error %>.</p>
+  <% elsif @search.query.present? %>
     <% results = @search.results %>
     <p class="muted" id="search-count" role="status">
       <%= results.empty? ? "Nothing found." : pluralize(results.size, "result") %>

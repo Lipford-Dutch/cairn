@@ -11,7 +11,7 @@ class Mention::Inbox
 
   def mentions(limit: LIMIT)
     list = Mention.where(member: @member, project_id: @access.projects.select(:id))
-      .newest_first.limit(limit).includes(:project, :mentioned_by, :source).to_a
+      .newest_first.limit(limit).includes(:project, { mentioned_by: :owned_by }, :source).to_a
     ItemProjects.preload(list.map(&:source))
     list.select { |mention| @access.see?(mention.source) }
   end

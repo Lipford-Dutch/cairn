@@ -26,9 +26,12 @@ module FormattedText
   end
 
   class_methods do
-    def has_formatted_text(name)
+    # max: the most characters of text it may hold (its markup may be up to
+    # ten times that), checked on save from the web and the API alike.
+    def has_formatted_text(name, max: nil)
       has_rich_text name
       self.formatted_text_name = name
+      validate { formatted_text_within(max) } if max
     end
   end
 
@@ -54,6 +57,13 @@ module FormattedText
   end
 
   private
+    def formatted_text_within(max)
+      html = formatted_text&.body&.to_html.to_s
+      return if html.bytesize <= max * 10 && formatted_text.to_plain_text.length <= max
+
+      errors.add(formatted_text_name, "is too long (at most #{max.to_fs(:delimited)} characters)")
+    end
+
     def clean_formatted_text
       text = formatted_text
       return unless text&.body.present? && (text.new_record? || text.changed?)

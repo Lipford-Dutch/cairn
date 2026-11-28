@@ -8,9 +8,11 @@ module Project::Roster
     has_many :members, through: :memberships
   end
 
-  # Active members not on the project yet, for the add form.
-  def addable_members
-    Member.active.where.not(id: memberships.select(:member_id)).by_name
+  # Active members not on the project yet that this member may add, for the
+  # add form: every person, and only the agents they manage.
+  def addable_members(by:)
+    Member.active.where.not(id: memberships.select(:member_id)).by_name.includes(:owned_by)
+      .select { |member| member.person? || by.manages_agent?(member) }
   end
 
   # Who can be @mentioned in the project's formatted text.
@@ -21,6 +23,7 @@ module Project::Roster
   def add_member!(member, by:)
     Access.new(by).change!(self)
     raise NotAllowed, "a removed member cannot be added" unless member.active?
+    raise NotAllowed, "only its owner adds an agent to a project" if member.agent? && !by.manages_agent?(member)
 
     memberships.find_or_create_by!(member: member)
   end

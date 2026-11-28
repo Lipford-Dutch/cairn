@@ -21,11 +21,11 @@
         <span class="<%= "todo__overdue" if todo.overdue? %>">Due <%= todo.due_on.strftime("%b %-d") %></span>
       <% end %>
       <% if todo.assignees.any? %>
-        <span><%= todo.assignees.map(&:name).to_sentence %></span>
+        <span><%= todo.assignees.map(&:display_name).to_sentence %></span>
       <% end %>
       <% if todo.notes.present? %><span>Has notes</span><% end %>
       <% if todo.completed? %>
-        <span>Done <%= todo.completed_at.strftime("%b %-d") %><%= " by #{todo.completed_by.name}" if todo.completed_by %></span>
+        <span>Done <%= todo.completed_at.strftime("%b %-d") %><%= " by #{todo.completed_by.display_name}" if todo.completed_by %></span>
       <% end %>
     </span>
   </span>

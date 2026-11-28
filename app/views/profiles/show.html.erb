@@ -32,4 +32,6 @@
     </div>
     <%= form.submit "Change password", class: "button" %>
   <% end %>
+
+  <%= render "agents/agents", agents: Current.member.agents.active.by_name %>
 </section>

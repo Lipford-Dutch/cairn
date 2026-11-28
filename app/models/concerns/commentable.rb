@@ -20,7 +20,7 @@ module Commentable
   # The comments with everything their display needs, in a fixed number of
   # queries however many there are (see Attachables).
   def comments_for_display
-    comments.includes(:author, rich_text_body: { embeds_attachments: :blob }).to_a.tap do |list|
+    comments.includes({ author: :owned_by }, rich_text_body: { embeds_attachments: :blob }).to_a.tap do |list|
       Attachables.preload(list)
     end
   end
