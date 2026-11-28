@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_220003) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_221100) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -325,4 +325,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_220003) do
   add_foreign_key "todos", "members", column: "completed_by_id"
   add_foreign_key "todos", "members", column: "created_by_id"
   add_foreign_key "todos", "todo_lists"
+
+  # Virtual tables defined in this database.
+  # Note that virtual tables may not work with other database engines. Be careful if changing database.
+  create_virtual_table "search_entries", "fts5", ["title", "body", "searchable_type UNINDEXED", "searchable_id UNINDEXED", "project_id UNINDEXED", "private_to_id UNINDEXED", "tokenize='unicode61 remove_diacritics 2'"]
 end

@@ -7,6 +7,7 @@ USAGE = <<~TEXT
 
   Commands:
     user      Add, list or set the password of people (bin/pmb user for help)
+    search    Rebuild the search index (bin/pmb search rebuild)
     version   Print the pmb version
     help      Show this help
 TEXT
@@ -19,6 +20,9 @@ when "version", "-v", "--version"
 when "user"
   require_relative "../config/environment"
   exit Pmb::UserCommand.new(ARGV.drop(1)).run
+when "search"
+  require_relative "../config/environment"
+  exit Pmb::SearchCommand.new(ARGV.drop(1)).run
 else
   warn "pmb: unknown command '#{ARGV.first}'\n\n#{USAGE}"
   exit 2

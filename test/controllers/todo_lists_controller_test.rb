@@ -75,7 +75,7 @@ class TodoListsControllerTest < ActionDispatch::IntegrationTest
     project = projects(:archived)
     get project_todo_list_path(project, todo_lists(:old))
     assert_response :success
-    assert_select "form", count: 1 # only "Sign out"
+    assert_select "main form", count: 0 # the header keeps search and "Sign out"
 
     post project_todo_completion_path(project, todos(:stale))
     assert_response :forbidden
