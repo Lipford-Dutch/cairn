@@ -26,7 +26,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     Selenium::WebDriver::Chrome::Service.driver_path = ENV["CHROMEDRIVER_PATH"]
   end
 
-  driven_by :selenium, using: :headless_chrome, screen_size: [ 1280, 900 ] do |options|
+  SCREEN_SIZE = [ 1280, 900 ]
+
+  driven_by :selenium, using: :headless_chrome, screen_size: SCREEN_SIZE do |options|
     options.binary = ENV["CHROME_BIN"] if ENV["CHROME_BIN"].present?
     options.add_argument("--no-sandbox")
     options.add_argument("--disable-dev-shm-usage")
@@ -38,6 +40,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     options.add_preference("profile.password_manager_enabled", false)
     options.add_preference("profile.password_manager_leak_detection", false)
   end
+
+  # The browser is shared between tests, so a test that resizes the window
+  # (the phone-width check) would leave it small for whichever runs next.
+  setup { page.current_window.resize_to(*SCREEN_SIZE) }
 
   # On a failure, print what the browser saw, so a failure on CI explains itself.
   # The screenshot is saved to tmp/screenshots, which CI keeps as an artifact.
