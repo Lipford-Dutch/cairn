@@ -43,7 +43,7 @@ step() { echo "== $*"; }
 
 cat > "$PMB_ENV_FILE" <<EOF
 SECRET_KEY_BASE=$(ruby -rsecurerandom -e 'print SecureRandom.hex(64)')
-PMB_URL=$base
+PMB_URL=https://localhost:$PMB_PORT
 EOF
 
 if [ -n "$arm64" ]; then
@@ -112,16 +112,29 @@ file_url="$base$(curl -s -b "$jar" "$card_url" | grep -o '/files/[^"]*/plan.txt'
 [ "$file_url" != "$base" ] || fail "the card does not link its file"
 curl -s -b "$jar" "$file_url" | cmp -s - "$file" || fail "the file fetched is not the file sent"
 
+step "the installed web app: manifest, service worker and icon"
+got="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/manifest.json")"
+case "$got" in "200 application/json"*) ;; *) fail "the manifest gave '$got'" ;; esac
+got="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/service-worker.js")"
+case "$got" in "200 text/javascript"*) ;; *) fail "the service worker gave '$got'" ;; esac
+got="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/icon.png")"
+[ "$got" = "200 image/png" ] || fail "the icon gave '$got'"
+
 step "the live-update socket opens for a signed-in browser"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --max-time 3 --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
   -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: ZG9ja2VyLWNoZWNrLWtleQ==' -H "Origin: https://localhost:$PMB_PORT" "$base/cable" || true)"
 [ "$got" = "101" ] || fail "opening /cable gave $got, not 101"
 
 step "back up while running, then change things"
+push_key() { compose exec -T pmb bin/rails runner 'print Pmb::Vapid.public_key' 2>/dev/null; }
+key="$(push_key)"
+[ -n "$key" ] || fail "no push key was made in the data folder"
 compose exec -T pmb bin/pmb backup - > "$scratch/backup.tar.gz"
 tar -tzf "$scratch/backup.tar.gz" | grep -q '^files/' || fail "the backup holds no files"
+tar -tzf "$scratch/backup.tar.gz" | grep -q '^vapid.json$' || fail "the backup does not hold the push keys"
 compose exec -T pmb bin/pmb backup /data/kept.tar.gz
 compose exec -T pmb test -s /data/kept.tar.gz || fail "a backup written in the volume is missing"
+compose exec -T pmb rm /data/vapid.json
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH -H "X-CSRF-Token: $csrf" \
   --data-urlencode 'card[title]=Changed after the backup' "$card_url")"
 [ "$got" = "303" ] || fail "renaming the card gave $got"
@@ -144,6 +157,7 @@ echo "$page" | grep -q 'Before the backup' || fail "the card's earlier title is 
 echo "$page" | grep -q 'Changed after the backup' && fail "the card still has the title from after the backup"
 echo "$page" | grep -q 'Added after the backup' && fail "a card added after the backup is still there"
 curl -s -b "$jar" "$file_url" | cmp -s - "$file" || fail "the file is not back"
+[ "$(push_key)" = "$key" ] || fail "the push keys changed across the restore"
 
 docker stats --no-stream --format 'memory in use: {{.MemUsage}}' "$(compose ps -q pmb)"
 echo "docker-check: ok"

@@ -54,8 +54,24 @@ class ProductionSettingsTest < ActiveSupport::TestCase
     assert_match(/; expires=/i, cookie)
     assert_equal "203.0.113.5", seen["session_ip"]
 
+    assert_equal [ 200, "application/json; charset=utf-8", [ "/", "/", "standalone" ] ], seen["manifest"]
+    status, type, policy, body = seen["service_worker"]
+    assert_equal [ 200, true ], [ status, body ], "the service worker is served from the image"
+    assert_match %r{\Atext/javascript}, type
+    assert_match(/default-src 'self'/, policy)
+    assert_equal [ 200, "image/png" ], seen["icon"], "the app icon is a precompiled public file"
+
     assert_equal 403, seen["other_host"], "a Host other than PMB_URL's is refused"
     assert_equal 200, seen["health_on_localhost"], "the health check answers on any host"
+  end
+
+  test "an http:// PMB_URL, for trying pmb on localhost, turns https off; anything else keeps it on" do
+    script = "print [ Rails.application.config.assume_ssl, Rails.application.config.force_ssl ].inspect"
+    out, err, status = rails("runner", script, env: @env.merge("PMB_URL" => "http://localhost:3000"))
+    assert status.success?, err
+    assert_equal "[false, false]", out.lines.last
+    out, _, _ = rails("runner", script)
+    assert_equal "[true, true]", out.lines.last
   end
 
   test "the image takes everything from the environment: no credentials file" do

@@ -11,7 +11,7 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M11 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; the installed web app with push and email notifications; search. Last touched 2026-11-28. M12 is next. Issues #1 to #13 are M0 to M12.
+M0 to M12 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; the installed web app with push and email notifications; search; the Docker image, compose file and tunnel guide, with backup and restore. Last touched 2026-11-28. v1 is built; the first real deployment is next. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
@@ -26,6 +26,9 @@ bin/pmb version          # the command-line entry point
 bin/pmb user add --name NAME --email EMAIL  # add a person (the first is the owner); password on stdin
 bin/pmb search rebuild   # drop and refill the search index from the records
 bin/pmb agent add --owner EMAIL --name NAME [--read-only]  # add an agent; prints its token once
+bin/pmb backup FILE      # databases, files and push keys in one .tar.gz (- for stdout)
+bin/pmb restore FILE [--replace]  # restore one (- for stdin); a safety copy is kept
+bash scripts/docker-check.sh  # build and prove the Docker image (slow; not in CI)
 bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ```
 

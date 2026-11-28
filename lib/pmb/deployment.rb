@@ -23,6 +23,13 @@ module Pmb
       key
     end
 
+    # Is pmb reached over https? Yes unless PMB_URL says http://, which is for
+    # trying the image on your own computer (http://localhost:3000). Then
+    # cookies are not marked secure and links and redirects say http.
+    def self.https?(env = ENV)
+      building?(env) || !env["PMB_URL"].to_s.strip.match?(%r{\Ahttp://}i)
+    end
+
     # The host names the app answers to: PMB_URL's, and any in PMB_HOSTS
     # (comma-separated). Every other Host header is refused.
     def self.hosts(env = ENV)

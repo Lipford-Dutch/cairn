@@ -16,7 +16,14 @@ jar = cookies.(page).map { |c| c.split(";").first }.join("; ")
 signed_in = app.post("http://pmb.example.org/session", tunnel.merge("HTTP_COOKIE" => jar,
   params: { authenticity_token: token, email_address: "probe@example.org", password: "probe-password-1" }))
 
+manifest = app.get("http://pmb.example.org/manifest.json", tunnel)
+worker = app.get("http://pmb.example.org/service-worker.js", tunnel)
+icon = app.get("http://pmb.example.org/icon.png", tunnel)
+
 puts JSON.generate(
+  manifest: [ manifest.status, manifest.headers["content-type"], JSON.parse(manifest.body).values_at("start_url", "scope", "display") ],
+  service_worker: [ worker.status, worker.headers["content-type"], worker.headers["content-security-policy"].to_s, worker.body.include?("showNotification") ],
+  icon: [ icon.status, icon.headers["content-type"] ],
   sign_in_page: page.status,
   hsts: page.headers["strict-transport-security"],
   page_cookies: cookies.(page),
