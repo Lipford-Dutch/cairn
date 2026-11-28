@@ -1,0 +1,39 @@
+# Bearer tokens for connectors on /api/connector: `Authorization: Bearer
+# <connector token>` (see ConnectorToken), answered 401 without a working
+# one. An agent token is not a connector token, so it gets 401 here, as a
+# connector token does on the agent API. Requests are limited per token.
+module ConnectorAuthentication
+  extend ActiveSupport::Concern
+
+  RATE_LIMIT = 120 # requests per token
+  RATE_WINDOW = 1.minute
+
+  included do
+    before_action :authenticate_connector
+    rate_limit to: RATE_LIMIT, within: RATE_WINDOW, by: -> { @connector_token.id }, scope: "connector-api",
+      with: :too_many_requests
+  end
+
+  private
+    def authenticate_connector
+      token = request.authorization.to_s[AgentAuthentication::BEARER, 1]
+      @connector_token = ConnectorToken.authenticate(token)
+      return if @connector_token
+
+      response.headers["WWW-Authenticate"] = %(Bearer realm="pmb connector")
+      render_error "A working connector token is needed: Authorization: Bearer <token>.", :unauthorized
+    end
+
+    def too_many_requests
+      response.headers["Retry-After"] = RATE_WINDOW.to_i.to_s
+      render_error "Too many requests; wait a minute and try again.", :too_many_requests
+    end
+
+    def connector_api
+      @connector_api ||= Pmb::Work::ConnectorApi.new(@connector_token.member, base_url: request.base_url)
+    end
+
+    def render_error(message, status)
+      render json: { error: message }, status: status
+    end
+end

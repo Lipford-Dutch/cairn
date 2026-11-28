@@ -9,6 +9,7 @@ module Pmb
       extend self
 
       ID = /\A[0-9]{1,18}\z/
+      INTEGER = /\A-?[0-9]+\z/
       DATE = /\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/
 
       def text(name, value, required: false)
@@ -50,6 +51,22 @@ module Pmb
         Date.iso8601(value).iso8601
       rescue Date::Error
         refuse(name, "must be a real date as YYYY-MM-DD")
+      end
+
+      # A whole number, negative or not: a JSON number, or its digits unless
+      # strings: false. With cap:, a larger one of any size is taken as cap;
+      # without, it must fit in 32 bits.
+      def integer(name, value, required: false, min: nil, cap: nil, strings: true)
+        return refuse(name, "is required") if required && blank_scalar?(value)
+        return if blank_scalar?(value)
+
+        number = strings && value.is_a?(String) && value.match?(INTEGER) ? value.to_i : value
+        return refuse(name, "must be a whole number") unless number.is_a?(Integer)
+        return refuse(name, "must be #{min} or more") if min && number < min
+        return [ number, cap ].min if cap
+        return refuse(name, "must be a whole number that fits in 32 bits") unless number.abs < 2**31
+
+        number
       end
 
       def boolean(name, value)

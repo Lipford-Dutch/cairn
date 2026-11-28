@@ -1,0 +1,25 @@
+<%# Who besides you may start one of your agents by assigning it (M9). %>
+<div class="agent-starters" id="<%= dom_id(agent, :starters) %>">
+  <p class="hint">Assigning <%= agent.name %> to a card or to-do starts it on your machine when you assign it<%= agent.starters.any? ? ", or when one of these people does:" : ". No one else can start it." %></p>
+  <% if agent.starters.any? %>
+    <ul class="list">
+      <% agent.starters.by_name.each do |member| %>
+        <li class="list__item">
+          <span><%= member.name %></span>
+          <%= button_to "Remove", agent_starter_path(agent, member), method: :delete, class: "button button--quiet",
+                aria: { label: "Stop #{member.name} starting #{agent.name}" } %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+  <% choices = Member.person.active.by_name.where.not(id: [ agent.owned_by_id, *agent.starter_ids ]) %>
+  <% if choices.any? %>
+    <%= form_with url: agent_starters_path(agent), scope: :starter, class: "form form--inline" do |form| %>
+      <div class="field">
+        <%= form.label :member_id, "Also allow", for: dom_id(agent, :starter_member) %>
+        <%= form.collection_select :member_id, choices, :id, :name, {}, id: dom_id(agent, :starter_member) %>
+      </div>
+      <%= form.submit "Allow", class: "button button--quiet" %>
+    <% end %>
+  <% end %>
+</div>

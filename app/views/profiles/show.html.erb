@@ -34,4 +34,6 @@
   <% end %>
 
   <%= render "agents/agents", agents: Current.member.agents.active.by_name %>
+
+  <%= render "connector_tokens/connector_tokens", tokens: Current.member.connector_tokens.active.order(:name, :id) %>
 </section>

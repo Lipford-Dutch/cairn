@@ -35,7 +35,16 @@ module ActivityHelper
       when "completed_step" then safe_join([ "ticked “#{detail}” on ", item ])
       when "published" then safe_join([ event.eventable.is_a?(Message) ? "posted " : "published the note ", item ])
       when "commented" then safe_join([ "commented on ", item, (": “#{detail}”" if detail) ].compact)
+      when "work_requested" then safe_join([ "asked #{event.work_request&.agent&.name || "an agent"} to work on ", item ])
+      when "work_started" then safe_join([ "started work on ", item ])
+      when "work_finished" then safe_join([ "finished work on ", item ])
+      when "work_failed" then safe_join([ "failed at work on ", item, (": #{detail}" if detail) ].compact)
+      when "work_cancelled" then safe_join([ "cancelled work on ", item, (": #{detail}" if detail) ].compact)
       end
+    # pmb itself cancels work whose access was lost; there is no one to name.
+    if event.action == "work_cancelled" && event.actor.nil?
+      return safe_join([ "Work on ", item, " was cancelled", (": #{detail}" if detail) ].compact)
+    end
     safe_join([ tag.strong(event.actor&.display_name || "Someone"), " ", phrase ])
   end
 

@@ -1,0 +1,33 @@
+<%# Your connector tokens, on your profile (M9). %>
+<section class="agents" id="connectors" aria-labelledby="connectors-heading">
+  <h2 id="connectors-heading">Your connectors</h2>
+  <p class="hint">A connector is a small program on your own machine (it comes with techat) that starts your agents when they are
+    asked to work. pmb sends it only an item's title, description and a link; your connector's own config decides the
+    folder and the command (see docs/STARTING-AGENT-WORK.md). A token sees work for your agents only.</p>
+
+  <% if tokens.any? %>
+    <ul class="list">
+      <% tokens.each do |token| %>
+        <li class="list__item" id="<%= dom_id(token) %>">
+          <span>
+            <strong><%= token.name %></strong>
+            <span class="muted"><%= token.last_used_at ? "Last checked in #{time_ago_in_words(token.last_used_at)} ago" : "Never used" %></span>
+          </span>
+          <%= button_to "Revoke", connector_token_path(token), method: :delete, class: "button button--quiet",
+                aria: { label: "Revoke the connector token #{token.name}" },
+                form: { data: { turbo_confirm: "Revoke #{token.name}? A connector using it stops getting work at once." } } %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">No connector tokens yet.</p>
+  <% end %>
+
+  <%= form_with url: connector_tokens_path, scope: :connector_token, class: "form", id: "connector-token-form" do |form| %>
+    <div class="field">
+      <%= form.label :name, "Connector name" %>
+      <%= form.text_field :name, required: true, maxlength: 100, placeholder: "e.g. My laptop" %>
+    </div>
+    <%= form.submit "Make a connector token", class: "button" %>
+  <% end %>
+</section>

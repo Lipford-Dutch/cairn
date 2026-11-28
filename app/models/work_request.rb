@@ -1,0 +1,70 @@
+# Work for an agent: an item (a card or a to-do) assigned to it by someone
+# allowed to start it (Access#start?), queued for its owner's connector. It
+# holds what is sent, as it was when asked for: the item's title, its
+# description as plain text and the path back to it. Nothing else about the
+# item is ever sent. States: queued, started, finished, failed, cancelled
+# (WorkRequest::Reporting moves between them; WorkRequest::Expiry fails the
+# ones a connector lost; WorkRequest::Rechecking cancels the ones whose
+# access was lost).
+class WorkRequest < ApplicationRecord
+  # A report the request's state does not allow, such as finishing one that
+  # was cancelled, or one sent with a stale claim. The request is left as it was.
+  class Conflict < StandardError; end
+
+  include WorkRequest::Reporting, WorkRequest::Expiry, WorkRequest::Rechecking, WorkRequest::Activity
+
+  STATUSES = %w[ queued started finished failed cancelled ].freeze
+  UNFINISHED = %w[ queued started ].freeze
+
+  belongs_to :agent, class_name: "Member"
+  belongs_to :requested_by, class_name: "Member"
+  belongs_to :project
+  # Nil once the item is deleted; its requests are kept, cancelled.
+  belongs_to :item, polymorphic: true, optional: true
+  belongs_to :cancelled_by, class_name: "Member", optional: true
+
+  enum :status, STATUSES.index_by(&:itself), default: "queued", validate: true
+
+  scope :unfinished, -> { where(status: UNFINISHED) }
+  # Work for the agents this person owns: what their connector may see.
+  scope :for_owner, ->(person) { where(agent_id: Member.agent.where(owned_by: person).select(:id)) }
+
+  # Asks agent to work on item, for by. Returns the queued request, or nil
+  # when by may not start the agent, or the agent could not work on the item:
+  # the assignment then stands and nothing starts.
+  def self.ask(agent:, item:, by:)
+    return unless Access.new(by).start?(agent) && item.agent_work_blocker(agent).nil?
+
+    create!(agent: agent, requested_by: by, project: item.project, item: item,
+      title: item.title, description: item.work_description, path: item.work_path)
+  end
+
+  # What the agent's session is given: the title, the description as plain
+  # text and the link back, in that order.
+  def text(base_url)
+    [ title, description.presence, url(base_url) ].compact.join("\n\n")
+  end
+
+  def url(base_url)
+    base_url.to_s.chomp("/") + path
+  end
+
+  def unfinished?
+    status.in?(UNFINISHED)
+  end
+
+  def handed_out?
+    handed_out_at.present?
+  end
+
+  # Whoever asked, and the agent's owner, may cancel it while it is unfinished.
+  def cancellable_by?(member)
+    unfinished? && member.present? && member.active? && member.person? &&
+      (member.id == requested_by_id || member.id == agent.owned_by_id)
+  end
+
+  # Queued while none of its owner's connectors has checked in lately.
+  def waiting_for_connector?
+    queued? && !ConnectorToken.checked_in_for?(agent.owned_by)
+  end
+end

@@ -7,6 +7,7 @@ class Card < ApplicationRecord
   include DueDate
   include Card::Activity
   include Searchable
+  include AgentWork
 
   belongs_to :board
   belongs_to :column

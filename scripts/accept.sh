@@ -341,6 +341,48 @@ for secret in "$token" "$ro_token" "$old_token"; do
 done
 echo "M8: agents create, move, find and read cards through the API and MCP; bad, revoked, read-only and off-project tokens are refused; tokens are never stored"
 
-# M9: a work request goes from queued to finished through the connector API.
+# M9: the owner makes a connector token on their profile and assigns their
+#     agent the card; a stand-in connector (curl) takes the request once,
+#     with only the title, plain description and link in its text, reports
+#     it started and finished with its claim (a wrong claim is refused), and
+#     the card says so. Agent and connector tokens do not work on each
+#     other's routes, and another person's connector cannot see the request.
+connector_token() { # cookie jar; prints the token the profile shows once
+  curl -s -b "$1" --data-urlencode 'connector_token[name]=Live connector' "$base/connector_tokens" | grep -o 'pmbc_[1-9A-HJ-NP-Za-km-z]*' | head -n 1
+}
+connector="$(connector_token "$jar")"
+[ -n "$connector" ] || fail "making a connector token showed no token"
+other_connector="$(connector_token "$other_jar")"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'card[title]=Live work' \
+  --data-urlencode "card[assignee_ids][]=$(agent_id "Live Agent")" "$card_url")"
+[ "$got" = "303" ] || fail "assigning the agent the card gave $got"
+curl -s -b "$jar" "$card_url" | grep -q 'Queued, waiting for a connector' || fail "the card does not say its request waits for a connector"
+got="$(api "$connector" GET '/api/connector/work?wait=0')"
+[ "$(status_of "$got")" = "200" ] || fail "taking work gave $(status_of "$got")"
+work="$(body_of "$got")"
+work_id="$(json_field "$work" id)"
+claim="$(json_field "$work" claim)"
+[ "$(json_field "$work" status)" = "queued" ] || fail "the work taken is not queued: $work"
+expected="$(printf 'Live work\n\nLive quartzite slab\n\n%s' "$card_url")"
+[ "$(json_field "$work" text)" = "$expected" ] || fail "the text sent was '$(json_field "$work" text)'"
+got="$(api "$connector" GET '/api/connector/work?wait=0')"
+[ "$(status_of "$got")" = "204" ] || fail "a second take gave $(status_of "$got"), not 204"
+[ "$(status_of "$(api "$token" GET '/api/connector/work?wait=0')")" = "401" ] || fail "an agent token was taken by the connector API"
+[ "$(status_of "$(api "$connector" GET /api/projects)")" = "401" ] || fail "a connector token was taken by the agent API"
+[ "$(status_of "$(api "$other_connector" GET "/api/connector/work/$work_id")")" = "404" ] || fail "another person's connector can see the request"
+got="$(api "$connector" POST "/api/connector/work/$work_id/started" '{"claim":"stale"}')"
+[ "$(status_of "$got")" = "409" ] || fail "reporting started with a wrong claim gave $(status_of "$got"), not 409"
+got="$(api "$connector" POST "/api/connector/work/$work_id/started" "{\"claim\":\"$claim\"}")"
+[ "$(json_field "$(body_of "$got")" status)" = "started" ] || fail "reporting started gave '$got'"
+curl -s -b "$jar" "$card_url" | grep -q 'class="work-status work-status--started">Started' || fail "the card does not say its request started"
+got="$(api "$connector" POST "/api/connector/work/$work_id/finished" "{\"claim\":\"$claim\",\"exit_status\":0}")"
+[ "$(json_field "$(body_of "$got")" status)" = "finished" ] || fail "reporting finished gave '$got'"
+[ "$(json_field "$(body_of "$(api "$connector" GET "/api/connector/work/$work_id")")" status)" = "finished" ] || fail "the request does not read as finished"
+curl -s -b "$jar" "$card_url" | grep -q 'class="work-status work-status--finished">Finished' || fail "the card does not say its request finished"
+for secret in "$connector" "$other_connector"; do
+  grep -rqF "${secret#pmbc_}" "$live" && fail "a connector token is stored in plain form under the data folder"
+  grep -qF "${secret#pmbc_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "a connector token is in a log"
+done
+echo "M9: a work request goes from queued to finished through the connector API, sending only the item's text"
 
 echo "accept: ok"

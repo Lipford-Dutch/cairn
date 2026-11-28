@@ -1,0 +1,43 @@
+<%# Agent work on a card or to-do (M9): each agent assigned, its unfinished requests and the latest one, and a Start for whoever may start it. It refreshes with the item. %>
+<% work = item.agent_work %>
+<% if work.any? %>
+  <% kind = item.class.name.underscore %>
+  <section class="agent-work" id="agent-work" aria-labelledby="agent-work-heading">
+    <h2 id="agent-work-heading">Agent work</h2>
+    <ul class="list">
+      <% work.each do |agent, requests| %>
+        <% can_start = requests.none?(&:unfinished?) && access.change?(item) && access.start?(agent) && item.agent_work_blocker(agent).nil? %>
+        <li class="list__item agent-work__agent" id="<%= dom_id(agent, :work) %>">
+          <strong><%= agent.display_name %></strong>
+          <% if requests.empty? %>
+            <span>
+              <span class="work-status work-status--none">Assigned, not started:</span>
+              <span class="muted">only <%= agent.owned_by.name %>, or someone they allow, can start <%= agent.name %> working, with Start here.</span>
+            </span>
+          <% end %>
+          <% if can_start %>
+            <%= button_to "Start #{agent.name}", work_requests_path(item_type: kind, item_id: item.id, agent_id: agent.id),
+                  class: "button button--quiet" %>
+          <% end %>
+          <% if requests.any? %>
+            <ul class="list agent-work__requests">
+              <% requests.each do |request| %>
+                <li class="list__item" id="<%= dom_id(request) %>">
+                  <span>
+                    <span class="work-status work-status--<%= request.status %>"><%= work_status(request) %></span>
+                    <span class="muted">asked by <%= request.requested_by.display_name %>,
+                      <%= time_ago_in_words(request.created_at) %> ago</span>
+                  </span>
+                  <% if request.cancellable_by?(Current.member) %>
+                    <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--quiet",
+                          aria: { label: "Cancel the request to #{agent.name}" } %>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
