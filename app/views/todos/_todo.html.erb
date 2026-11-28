@@ -1,0 +1,32 @@
+<li class="todo<%= " todo--done" if todo.completed? %>" id="<%= dom_id(todo) %>"
+    <% if changeable && !todo.completed? %>data-sortable-url="<%= project_todo_position_path(project, todo) %>"<% end %>>
+  <% if changeable && !todo.completed? %>
+    <span class="drag-handle" data-todo-handle title="Drag to reorder" aria-hidden="true">⠿</span>
+  <% end %>
+  <% if changeable %>
+    <% if todo.completed? %>
+      <%= button_to "☑", project_todo_completion_path(project, todo), method: :delete, class: "todo__check",
+            title: "Reopen", aria: { label: "Reopen #{todo.title}" } %>
+    <% else %>
+      <%= button_to "☐", project_todo_completion_path(project, todo), class: "todo__check",
+            title: "Mark done", aria: { label: "Mark #{todo.title} done" } %>
+    <% end %>
+  <% else %>
+    <span class="todo__check" aria-label="<%= todo.completed? ? "Done" : "Not done" %>"><%= todo.completed? ? "☑" : "☐" %></span>
+  <% end %>
+  <span class="todo__body">
+    <%= link_to todo.title, project_todo_path(project, todo), class: "todo__title" %>
+    <span class="todo__meta muted">
+      <% if todo.due_on %>
+        <span class="<%= "todo__overdue" if todo.overdue? %>">Due <%= todo.due_on.strftime("%b %-d") %></span>
+      <% end %>
+      <% if todo.assignees.any? %>
+        <span><%= todo.assignees.map(&:name).to_sentence %></span>
+      <% end %>
+      <% if todo.notes.present? %><span>Has notes</span><% end %>
+      <% if todo.completed? %>
+        <span>Done <%= todo.completed_at.strftime("%b %-d") %><%= " by #{todo.completed_by.name}" if todo.completed_by %></span>
+      <% end %>
+    </span>
+  </span>
+</li>

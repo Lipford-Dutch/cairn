@@ -1,0 +1,32 @@
+# punch: Alpha's open list. later: Alpha's second list. shelved: archived.
+# old: in the archived project.
+punch:
+  project: alpha
+  created_by: person
+  name: Punch list
+  position: 0
+
+later:
+  project: alpha
+  created_by: person
+  name: Later
+  position: 1
+
+shelved:
+  project: alpha
+  created_by: person
+  name: Shelved
+  position: 2
+  archived_at: <%= 1.day.ago.to_fs(:db) %>
+
+old:
+  project: archived
+  created_by: person
+  name: Old list
+  position: 0
+
+secret:
+  project: beta
+  created_by: other
+  name: Secret list
+  position: 0

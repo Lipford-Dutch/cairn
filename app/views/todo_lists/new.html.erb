@@ -1,0 +1,7 @@
+<% content_for :title, "New to-do list · #{@project.name}" %>
+
+<section class="panel panel--narrow">
+  <h1>New to-do list</h1>
+  <%= render "form", todo_list: @todo_list, url: project_todo_lists_path(@project), submit: "Start the list" %>
+  <p><%= link_to "Back to the lists", project_todo_lists_path(@project) %></p>
+</section>

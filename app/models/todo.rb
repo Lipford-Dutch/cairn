@@ -1,0 +1,33 @@
+# One thing to do on a to-do list: a title, formatted notes, assignees and a
+# due date. Open to-dos are ordered by hand; completed ones sit apart under
+# the list. Its project is its list's, so Access needs nothing more.
+class Todo < ApplicationRecord
+  include Todo::Assigning, Todo::Completion, Todo::Moving, TodoList::LiveUpdates
+
+  belongs_to :todo_list
+  belongs_to :created_by, class_name: "Member"
+  has_rich_text :notes
+
+  delegate :project, to: :todo_list
+
+  normalizes :title, with: ->(title) { title.squish }
+
+  validates :title, presence: true, length: { maximum: 200 }
+
+  # Every to-do in a project's lists, archived ones included.
+  scope :in_project, ->(project) { joins(:todo_list).where(todo_lists: { project_id: project }) }
+
+  # Changes any of title, notes, due date and assignees. Returns false with
+  # errors when invalid.
+  def revise(by:, **attributes)
+    todo_list.check_change!(by)
+    assignee_ids = attributes.delete(:assignee_ids)
+    assign_attributes(attributes.slice(:title, :notes, :due_on))
+    assign_to(assignee_ids) unless assignee_ids.nil?
+    save
+  end
+
+  def overdue?
+    due_on.present? && !completed? && due_on < Date.current
+  end
+end

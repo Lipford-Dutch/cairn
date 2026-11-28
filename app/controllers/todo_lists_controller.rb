@@ -1,0 +1,49 @@
+# A project's to-do lists: all of them on one page, one list on its own,
+# starting a list and renaming it.
+class TodoListsController < ApplicationController
+  include TodoListScoped
+
+  before_action :set_todo_list, only: %i[ show edit update ]
+
+  def index
+    @todo_lists = project_todo_lists.active.ordered.includes(todos: :assignees)
+  end
+
+  def show
+  end
+
+  def new
+    access.change!(@project)
+    @todo_list = TodoList.new
+  end
+
+  def create
+    @todo_list = TodoList.start(project: @project, by: Current.member, name: todo_list_params[:name])
+    if @todo_list.persisted?
+      redirect_to project_todo_list_path(@project, @todo_list), notice: "List started.", status: :see_other
+    else
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def edit
+    @todo_list.check_change!(Current.member)
+  end
+
+  def update
+    if @todo_list.rename(by: Current.member, name: todo_list_params[:name])
+      redirect_to project_todo_list_path(@project, @todo_list), notice: "List renamed.", status: :see_other
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  private
+    def set_todo_list
+      @todo_list = find_todo_list(params[:id])
+    end
+
+    def todo_list_params
+      params.expect(todo_list: [ :name ])
+    end
+end

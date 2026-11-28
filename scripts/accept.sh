@@ -117,6 +117,30 @@ got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$board_url")"
 [ "$got" = "404" ] || fail "a member not on the project got $got for its board, not 404"
 echo "M3: boards, cards and moves work, and boards are members-only"
 
+# M4: a to-do list in a project: add a to-do, complete it and see the
+#     progress; someone off the project cannot reach the list; the list is
+#     read-only once its project is archived.
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'project[name]=Live Todos' "$base/projects")"
+case "$loc" in "302 $base/projects/"*) ;; *) fail "starting the to-do project gave '$loc'" ;; esac
+todo_project_url="${loc#302 }"
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'todo_list[name]=Live List' "$todo_project_url/todo_lists")"
+case "$loc" in "303 $todo_project_url/todo_lists/"*) ;; *) fail "starting a to-do list gave '$loc'" ;; esac
+list_url="${loc#303 }"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode 'todo[title]=Live todo' "$list_url/todos")"
+[ "$got" = "303" ] || fail "adding a to-do gave $got"
+completion_path="$(curl -s -b "$jar" "$list_url" | grep -oE '/projects/[0-9]+/todos/[0-9]+/completion' | head -n 1)"
+[ -n "$completion_path" ] || fail "the list page has no to-do to complete"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST "$base$completion_path")"
+[ "$got" = "303" ] || fail "completing a to-do gave $got"
+curl -s -b "$jar" "$list_url" | grep -q "1 of 1 done" || fail "the list does not show the completed to-do in its progress"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$list_url")"
+[ "$got" = "404" ] || fail "a member not on the project got $got for its to-do list, not 404"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST "$todo_project_url/archive")"
+[ "$got" = "303" ] || fail "archiving the to-do project gave $got"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X DELETE "$base$completion_path")"
+[ "$got" = "403" ] || fail "reopening a to-do in an archived project gave $got, not 403"
+echo "M4: to-do lists add, complete and show progress, members-only and read-only once archived"
+
 # M5: a message is posted and read by another member; a draft is not found by
 #     them; script tags and a javascript: link in a body come back neutralised.
 loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'project[name]=Live Writing' "$base/projects")"

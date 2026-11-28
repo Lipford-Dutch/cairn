@@ -2,6 +2,7 @@
 module InstallTestHelper
   def empty_install
     [ ActionText::RichText, Step, CardAssignment, Card, Column, Board ].each(&:delete_all)
+    [ Todo::Assignment, Todo, TodoList ].each(&:delete_all)
     [ Message, Note, Pin, Membership, Project, Session, Invitation, Member ].each(&:delete_all)
   end
 end

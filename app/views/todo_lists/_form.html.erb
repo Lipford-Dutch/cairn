@@ -1,0 +1,8 @@
+<%= form_with model: todo_list, url: url, class: "form" do |form| %>
+  <%= render "shared/errors", record: todo_list %>
+  <div class="field">
+    <%= form.label :name %>
+    <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
+  </div>
+  <%= form.submit submit, class: "button" %>
+<% end %>
