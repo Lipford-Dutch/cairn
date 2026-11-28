@@ -376,6 +376,73 @@ pmb's side of the bargain:
   Raising `RAILS_MAX_THREADS` (the database pool follows it) carries more.
 
 
+### Notifications (decided in M10)
+
+- **Driven from events and mentions.** `Event` and `Mention` each include
+  `Notifiable`, which queues `NotifyJob` once the row commits; nothing else in
+  the models calls out. `Notifier` (`app/models/notifier.rb`) is the one place
+  that decides, for an event or a mention, who is told and what: the assignee
+  of an `assigned` event; the member a `Mention` names; for a `commented`
+  event, the item's assignees (a card's step assignees too) and its writer,
+  less anyone the comment mentions, who hears it once, as a mention. Nobody is
+  told about their own action, only people are told (`Member#person?`; an
+  agent never is), removed members are not, and nobody is told about anything
+  `Access#see?` says they cannot see. Work an agent finished or failed is
+  added once M9's events exist.
+- **Assignments are events.** M7 wrote no event for them, so M10 adds an
+  `assigned` action with an `assignee` (the member given the card, step or
+  to-do; a step's is recorded on its card with the step's title as detail).
+  The Activity concerns write it, so the web, the HTTP API and the MCP endpoint
+  all produce it, and it shows in the activity feed ("assigned X to Sam").
+  Only newly added assignees are recorded, so saving a card again tells no one.
+- **How each person hears.** `NotificationPreference` holds push and email on or
+  off per kind (`assigned`, `mentioned`, `commented`); no row means both on.
+  `Notification.deliver` writes a `notifications` row (title, a one-line body,
+  the item's path) only when the member hears about it somewhere, queues a
+  `PushJob` per device, and marks it `email_pending`.
+- **Email** goes through `NotificationMailer` with the SMTP settings in
+  `Pmb::Smtp` (`PMB_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`,
+  `_TLS` = starttls, tls or none), read on every send. With no
+  `PMB_SMTP_HOST`, email is off: nothing is marked pending or queued and the
+  settings page says so. **Batching:** the first notification waiting for
+  email queues `EmailBatchJob` two minutes out (`Notification::EMAIL_WAIT`);
+  whatever else arrives for that member meanwhile joins the same email. Jobs
+  run on Solid Queue in production.
+- **Push.** A `push_subscriptions` row is one browser: endpoint, `p256dh` and
+  `auth` keys, a device name from the user agent, and the session that turned
+  it on, so signing out, changing the password or being removed stops push to
+  it. Endpoints must be https (the test environment also takes http, for the
+  local fake push service). The web-push gem encrypts (aes128gcm) and signs
+  (VAPID); pmb sends the request itself (`PushSubscription::Delivery`), so the
+  answer decides: 2xx sent, 404 or 410 removes the subscription, 429 or 5xx
+  is tried again (five attempts), anything else is logged and dropped.
+- **VAPID keys** (`Pmb::Vapid`) are made on first use as `vapid.json` in the
+  data folder, mode 0600, put in place by a hard link so two processes starting
+  at once agree on one pair. They are never in the repository; losing them
+  means every device has to turn push on again. The VAPID subject is
+  `PMB_URL` when it is https, else `mailto:` the sender; Apple refuses a
+  subject of localhost, so set `PMB_URL` on a real install. `PMB_URL` also
+  makes the links in email.
+- **The installed app.** Rails' generated `manifest.json` and
+  `service-worker.js` (`app/views/pwa/`) are served at the root to anyone. The
+  service worker shows a push as a notification (its `tag` is the item's path,
+  so a second push about the same item replaces the first) and, when tapped,
+  focuses a pmb window already on the item or opens it; it opens only pmb's
+  own pages and fetches and caches nothing. The page policy needed no change:
+  the manifest and the worker come from `'self'`, and the browser's own push
+  service is not fetched by the page. The settings page
+  (`/settings/notifications`) turns push on for this device, lists and
+  removes devices, sets the choices and sends a test push and email.
+- **Tests never reach a real service.** `FakePushService` and
+  `FakeSmtpServer` (`test/test_helpers/`) listen on free local ports; the push
+  fake decrypts what it gets with the browser's keys and the tests check the
+  VAPID signature. `scripts/accept.sh` runs both through
+  `scripts/fake_services.rb` and runs the live app's jobs in its own threads
+  (`PMB_TEST_JOBS=async`, test environment only). How to install pmb and turn
+  push on for iPhone, Android and desktop is in `docs/notifications.md`.
+
+### Dependencies and why
+
 Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-version`).
 
 | Gem | Why |
@@ -384,7 +451,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 | Action Text and Active Storage | Formatted text and attachments; part of Rails |
 | `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
 | `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0, added in M8). It implements the streamable HTTP transport and both protocol lifecycles that clients speak today (Claude Code 2.1 opens with the 2026-07-28 `server/discover`), which pmb would otherwise have to write and keep up with itself |
-| A Web Push gem | Signing and encrypting push messages; chosen in M10 |
+| `web-push` | Encrypting push messages for each browser (RFC 8291, aes128gcm) and signing them with the install's VAPID keys (RFC 8292), which pmb would otherwise write and keep correct itself. Checked on RubyGems on 2026-11-28: `web-push` 3.1.0 (2025-12-18, MIT, the pushpad fork, repository active in October 2026, about 7.7 million downloads, depends only on `jwt` and `openssl`) against `webpush` 1.1.0, whose last release was 2020-11-16. Added in M10 |
 | SortableJS (one vendored JS file) | Drag and drop on boards and to-do lists. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is pmb's own |
 
 ## 5. Data model
@@ -510,6 +577,8 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   M9 adds `work_requested`, `work_started`, `work_finished`, `work_failed`
   and `work_cancelled`, each with `work_request_id` and the reason as detail;
   a cancel pmb made because access was lost has no actor.
+  M10 adds `assigned` (to a card or to-do, or a step on its card, with the
+  `assignee`).
   The models write them, inside the change's transaction, through one concern
   each (`Card::Activity`, `Step::Activity`, `Todo::Activity`,
   `Writing::Activity`, `Comment::Activity`): callbacks where the record names
@@ -534,6 +603,11 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   browser endpoint and keys.
   Decided in M9: `connector_tokens` has the person, a name, the digest,
   `last_used_at` (when its connector last checked in) and `revoked_at`.
+  Decided in M10 (see "Notifications" in section 4): `push_subscriptions`
+  (member, session, endpoint, `p256dh`, `auth`, device name, last sent),
+  `notification_preferences` (member, kind, push, email) and `notifications`
+  (member, actor, kind, title, body, path, `email_pending`, `emailed_at`).
+  Events gain `assigned` with an `assignee`.
 
 Ids are integers.
 
@@ -594,9 +668,12 @@ the answer the protocol defines rather than a 404.
 `bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `search rebuild`,
 `backup <file>`, `restore <file>`, `version`. Configuration is by environment variables and Rails
 credentials; `PMB_DATA` sets where the database and attachments live, and
-`PMB_MAX_FILE_MB` the largest file anyone may upload (default 25), and
+`PMB_MAX_FILE_MB` the largest file anyone may upload (default 25),
 `PMB_CONNECTOR_WAITS` how many connectors may wait at once per server process
-(default `RAILS_MAX_THREADS` less one).
+(default `RAILS_MAX_THREADS` less one). Email
+(M10) is `PMB_SMTP_HOST`, `PMB_SMTP_PORT`, `PMB_SMTP_USERNAME`,
+`PMB_SMTP_PASSWORD`, `PMB_SMTP_FROM` and `PMB_SMTP_TLS`, off with no host;
+`PMB_URL` is the install's own address, for links in email and push.
 
 ## 7. Milestones
 

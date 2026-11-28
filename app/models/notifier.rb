@@ -113,7 +113,7 @@ class Notifier
     end
 
     def actor_name
-      actor&.name || "Someone"
+      actor&.display_name || "Someone"
     end
 
     def kind_name(item)

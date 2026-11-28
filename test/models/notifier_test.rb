@@ -94,6 +94,14 @@ class NotifierTest < ActiveSupport::TestCase
     assert_not_includes Notifier.new(last_event(:commented)).notices.map(&:member), agent
   end
 
+  test "what an agent does tells the people it concerns, naming the agent and its owner" do
+    agent = members(:pats_agent)
+    projects(:alpha).memberships.create!(member: agent)
+    cards(:frame_walls).revise(by: agent, assignee_ids: [ @sam.id ])
+    notice = Notifier.new(last_event(:assigned)).notices.sole
+    assert_equal [ @sam, "#{agent.name} (Pat Person's agent) assigned this card to you" ], [ notice.member, notice.body ]
+  end
+
   test "removed members and members who can no longer see the item are not told" do
     cards(:frame_walls).revise(by: @pat, assignee_ids: [ @sam.id ])
     event = last_event(:assigned)

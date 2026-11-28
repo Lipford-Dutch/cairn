@@ -7,6 +7,7 @@ require "socket"
 #   smtp = FakeSmtpServer.start
 #   smtp.env                 # PMB_SMTP_* pointing pmb at it
 #   smtp.messages            # [{ from:, to: [...], data: }] in the order received
+#   smtp.on_message { |message| }  # called as each one arrives
 class FakeSmtpServer
   Message = Data.define(:from, :to, :data) do
     def mail
@@ -36,6 +37,10 @@ class FakeSmtpServer
     @thread&.join(2)
   end
 
+  def on_message(&block)
+    @listener = block
+  end
+
   def env
     { "PMB_SMTP_HOST" => "127.0.0.1", "PMB_SMTP_PORT" => port.to_s, "PMB_SMTP_TLS" => "none",
       "PMB_SMTP_FROM" => "pmb@example.test" }
@@ -60,7 +65,9 @@ class FakeSmtpServer
           while (body_line = socket.gets) && body_line != ".\r\n"
             data << body_line.sub(/\A\./, "")
           end
-          @lock.synchronize { @messages << Message.new(from: from, to: to, data: data) }
+          message = Message.new(from: from, to: to, data: data)
+          @lock.synchronize { @messages << message }
+          @listener&.call(message)
           from, to = nil, []
           socket.write("250 OK\r\n")
         when /\AQUIT/i then socket.write("221 bye\r\n"); break

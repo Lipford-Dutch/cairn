@@ -1,4 +1,7 @@
 require "socket"
+require "openssl"
+require "base64"
+require "securerandom"
 
 # A push service on a free local port, for tests and scripts/accept.sh: it
 # takes the POSTs a real one (FCM, Mozilla, Apple) would, records them, and
@@ -10,6 +13,7 @@ require "socket"
 #   service.answer("pat-phone", 410)
 #   service.requests                         # [{ path:, headers:, body: }]
 #   browser.read(request)                    # the decrypted message
+#   service.on_request { |request, status| } # called as each one arrives
 class FakePushService
   Request = Data.define(:path, :headers, :body)
 
@@ -78,6 +82,10 @@ class FakePushService
     "http://127.0.0.1:#{port}/push/#{name}"
   end
 
+  def on_request(&block)
+    @listener = block
+  end
+
   def browser(name)
     Browser.new(url(name))
   end
@@ -103,10 +111,12 @@ class FakePushService
         headers[name.downcase] = value.strip
       end
       body = socket.read(headers.fetch("content-length", "0").to_i).to_s
+      request = Request.new(path: path, headers: headers, body: body)
       status = @lock.synchronize do
-        @requests << Request.new(path: path, headers: headers, body: body)
+        @requests << request
         @answers.fetch(path, 201)
       end
+      @listener&.call(request, status)
       socket.write("HTTP/1.1 #{status} Fake\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
     rescue IOError, SystemCallError
       nil

@@ -7,8 +7,10 @@ set -eu
 cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
 server_pid=""
+fakes_pid=""
 cleanup() {
   if [ -n "$server_pid" ]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi
+  if [ -n "$fakes_pid" ]; then kill "$fakes_pid" 2>/dev/null || true; wait "$fakes_pid" 2>/dev/null || true; fi
   rm -r "$scratch"
 }
 trap cleanup EXIT
@@ -49,7 +51,20 @@ port="$(ruby -rsocket -e 'puts TCPServer.new("127.0.0.1", 0).addr[1]')"
 base="http://127.0.0.1:$port"
 PMB_DATA="$live" bin/rails db:prepare >/dev/null
 printf 'live-check-pass\n' | PMB_DATA="$live" bin/pmb user add --name "Live Owner" --email live@example.com
-PMB_DATA="$live" bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" >"$scratch/server.log" 2>&1 &
+# A fake push service and mail server (M10), so the live checks see what pmb
+# sends: the push service answers 410 for /push/gone, as for an expired
+# subscription. The app's email goes to the fake mail server.
+ruby scripts/fake_services.rb "$scratch/sent.log" "$scratch/fake-ports" gone=410 &
+fakes_pid=$!
+tries=0
+until [ -s "$scratch/fake-ports" ]; do
+  tries=$((tries + 1))
+  [ "$tries" -lt 40 ] || fail "the fake push service and mail server did not start"
+  sleep 0.25
+done
+read -r push_port smtp_port < "$scratch/fake-ports"
+PMB_DATA="$live" PMB_TEST_JOBS=async PMB_SMTP_HOST=127.0.0.1 PMB_SMTP_PORT="$smtp_port" PMB_SMTP_TLS=none PMB_SMTP_FROM=pmb@example.test PMB_URL="$base" \
+  bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" >"$scratch/server.log" 2>&1 &
 server_pid=$!
 tries=0
 until curl -fsS -o /dev/null "$base/up" 2>/dev/null; do
@@ -384,5 +399,61 @@ for secret in "$connector" "$other_connector"; do
   grep -qF "${secret#pmbc_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "a connector token is in a log"
 done
 echo "M9: a work request goes from queued to finished through the connector API, sending only the item's text"
+
+# M10: the app installs (manifest, service worker under the page policy);
+#      this install's VAPID key is made in the data folder, private; a device
+#      turns push on; an assignment is pushed to the assignee and not to the
+#      member who made it; a subscription the push service reports as gone is
+#      removed; "send a test" emails through the owner's mail server.
+manifest="$(curl -s -w '\n%{http_code} %{content_type}' "$base/manifest.json")"
+echo "$manifest" | tail -n 1 | grep -q '^200 application/json' || fail "the manifest gave '$(echo "$manifest" | tail -n 1)'"
+echo "$manifest" | grep -q '"display": "standalone"' || fail "the manifest does not make an installable app"
+headers="$(curl -s -D - -o "$scratch/sw.js" "$base/service-worker.js" | tr -d '\r' | tr 'A-Z' 'a-z')"
+echo "$headers" | grep -q '^content-type: text/javascript' || fail "the service worker is not served as JavaScript"
+echo "$headers" | grep -q "^content-security-policy: default-src 'self'" || fail "the service worker is served without the page policy"
+grep -q 'notificationclick' "$scratch/sw.js" || fail "the service worker does not open items when a notification is tapped"
+curl -s -b "$jar" -D "$scratch/settings-headers" "$base/settings/notifications" > "$scratch/settings.html"
+tr -d '\r' < "$scratch/settings-headers" | grep -i '^content-security-policy:' | grep -qiE 'https?://' && fail "the page policy names another site"
+key="$(grep -o 'data-push-key-value="[^"]*"' "$scratch/settings.html" | sed 's/.*="\(.*\)"/\1/')"
+[ -n "$key" ] || fail "the notification settings page has no push key"
+[ -f "$live/vapid.json" ] || fail "the VAPID keys are not in the data folder"
+mode="$(ruby -e 'printf "%o", File.stat(ARGV[0]).mode & 0777' "$live/vapid.json")"
+[ "$mode" = "600" ] || fail "the VAPID keys file is mode $mode, not 600"
+[ "$key" = "$(ruby -rjson -e 'print JSON.parse(File.read(ARGV[0]))["public_key"]' "$live/vapid.json")" ] || fail "the page's push key is not the install's"
+git ls-files | grep -q 'vapid\.json$' && fail "VAPID keys are in the repository"
+push_on() { # cookie jar, endpoint name; turns push on for a new fake browser
+  keys="$(ruby -ropenssl -rbase64 -e 'k = OpenSSL::PKey::EC.generate("prime256v1"); print Base64.urlsafe_encode64(k.public_key.to_octet_string(:uncompressed), padding: false), " ", Base64.urlsafe_encode64(Random.bytes(16), padding: false)')"
+  got="$(curl -s -b "$1" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+    -d "{\"endpoint\":\"http://127.0.0.1:$push_port/push/$2\",\"keys\":{\"p256dh\":\"${keys% *}\",\"auth\":\"${keys#* }\"}}" "$base/settings/notifications/devices")"
+  [ "$got" = "201" ] || fail "turning push on for $2 gave $got"
+}
+push_on "$other_jar" other-phone
+push_on "$other_jar" gone
+push_on "$jar" owner-laptop
+sent() { grep -c "$1" "$scratch/sent.log" 2>/dev/null || true; }
+wait_for_sent() { # pattern; waits until the fake services have seen it
+  tries=0
+  until [ "$(sent "$1")" -gt 0 ]; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 40 ] || fail "nothing matching '$1' was sent"
+    sleep 0.25
+  done
+}
+loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'todo_list[name]=Live Alerts' "$writing_url/todo_lists")"
+alert_list="${loc#303 }"
+curl -s -b "$jar" -o /dev/null --data-urlencode 'todo[title]=Live mine' --data-urlencode "todo[assignee_ids][]=$owner_id" "$alert_list/todos"
+curl -s -b "$jar" -o /dev/null --data-urlencode 'todo[title]=Live yours' --data-urlencode "todo[assignee_ids][]=$other_id" "$alert_list/todos"
+wait_for_sent "push /push/other-phone 201"
+wait_for_sent "push /push/gone 410"
+sleep 1
+[ "$(sent 'push /push/owner-laptop')" = "0" ] || fail "the owner was pushed about their own assignment"
+curl -s -b "$other_jar" "$base/settings/notifications" | grep -q '/push/gone' && fail "a subscription the push service reported gone is still listed"
+curl -s -b "$other_jar" "$base/settings/notifications" | grep -q '/push/other-phone' || fail "the working device is no longer listed"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST "$base/settings/notifications/test")"
+[ "$got" = "303" ] || fail "sending a test gave $got"
+wait_for_sent "mail live@example.com Test email from pmb"
+wait_for_sent "push /push/owner-laptop 201"
+echo "M10: pmb installs, pushes to the right device and not for your own actions, drops expired subscriptions, and emails through SMTP"
+
 
 echo "accept: ok"

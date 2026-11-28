@@ -51,7 +51,7 @@ module ActivityHelper
 
   # "assigned Pour the footing to Sam", or "gave Sam the step “Rebar” on ..."
   def assigned_phrase(event, item)
-    name = event.assignee&.name || "someone"
+    name = event.assignee&.display_name || "someone"
     if event.detail
       safe_join([ "gave #{name} the step “#{event.detail}” on ", item ])
     else
