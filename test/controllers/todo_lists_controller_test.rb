@@ -1,0 +1,88 @@
+require "test_helper"
+
+class TodoListsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @alpha = projects(:alpha)
+    sign_in_as members(:person)
+  end
+
+  test "the project home shows each list with its progress" do
+    get project_path(@alpha)
+    assert_select "#project-todo_lists", text: /Punch list/
+    assert_select "#project-todo_lists", text: /1 of 4 done/
+    assert_select "#project-todo_lists", text: /Shelved/, count: 0
+    assert_select ".project-tools > #project-boards + #project-todo_lists + #project-messages"
+  end
+
+  test "the lists page and a list's page show its to-dos and listen for changes" do
+    get project_todo_lists_path(@alpha)
+    assert_response :success
+    assert_select "#todo-lists article", 2
+    assert_select "turbo-cable-stream-source"
+    assert_select "meta[name=turbo-refresh-method][content=morph]"
+
+    get project_todo_list_path(@alpha, todo_lists(:punch))
+    assert_select "#todos_todo_list_#{todo_lists(:punch).id} li", 3
+    assert_select "#completed_todo_list_#{todo_lists(:punch).id}", text: /Sweep up/
+  end
+
+  test "start, rename, archive and restore a list" do
+    post project_todo_lists_path(@alpha), params: { todo_list: { name: "Inspection" } }
+    list = TodoList.find_by!(name: "Inspection")
+    assert_redirected_to project_todo_list_path(@alpha, list)
+
+    patch project_todo_list_path(@alpha, list), params: { todo_list: { name: "" } }
+    assert_response :unprocessable_entity
+
+    post project_todo_list_archive_path(@alpha, list)
+    assert list.reload.archived?
+    get project_archived_todo_lists_path(@alpha)
+    assert_select "#archived-todo-lists", text: /Inspection/
+
+    delete project_todo_list_archive_path(@alpha, list)
+    assert_not list.reload.archived?
+  end
+
+  test "add, complete, reopen, edit and move to-dos" do
+    post project_todo_list_todos_path(@alpha, todo_lists(:punch)), params: { todo: { title: "Hang doors" } }
+    todo = Todo.find_by!(title: "Hang doors")
+
+    post project_todo_completion_path(@alpha, todo)
+    assert todo.reload.completed?
+    delete project_todo_completion_path(@alpha, todo)
+    assert_not todo.reload.completed?
+
+    patch project_todo_path(@alpha, todo), params: { todo: { title: "Hang doors", due_on: "2026-12-10", assignee_ids: [ "", members(:person).id ] } }
+    assert_redirected_to project_todo_path(@alpha, todo)
+    assert_equal [ members(:person) ], todo.reload.assignees
+
+    patch project_todo_position_path(@alpha, todo), params: { todo_list_id: todo_lists(:later).id, position: 0 }, as: :json
+    assert_response :no_content
+    assert_equal [ todo, todos(:someday) ], todo_lists(:later).reload.open_todos
+  end
+
+  test "a to-do or list from another project is not found through this one" do
+    get project_todo_path(@alpha, todos(:hidden))
+    assert_response :not_found
+    get project_todo_list_path(@alpha, todo_lists(:secret))
+    assert_response :not_found
+    patch project_todo_position_path(@alpha, todos(:nails)), params: { todo_list_id: todo_lists(:secret).id }, as: :json
+    assert_response :not_found
+    assert_equal todo_lists(:punch), todos(:nails).reload.todo_list
+  end
+
+  test "an archived project's lists can be read but not changed" do
+    project = projects(:archived)
+    get project_todo_list_path(project, todo_lists(:old))
+    assert_response :success
+    assert_select "form", count: 1 # only "Sign out"
+
+    post project_todo_completion_path(project, todos(:stale))
+    assert_response :forbidden
+    post project_todo_list_todos_path(project, todo_lists(:old)), params: { todo: { title: "Late" } }
+    assert_response :forbidden
+    get edit_project_todo_list_path(project, todo_lists(:old))
+    assert_response :forbidden
+    assert_not todos(:stale).reload.completed?
+  end
+end

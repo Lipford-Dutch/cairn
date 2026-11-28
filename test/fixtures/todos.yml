@@ -1,0 +1,44 @@
+# Punch list: nails, paint, trim open in that order; sweep done.
+nails:
+  todo_list: punch
+  created_by: person
+  title: Buy nails
+  position: 0
+
+paint:
+  todo_list: punch
+  created_by: person
+  title: Paint the door
+  position: 1
+  due_on: <%= 3.days.from_now.to_date.to_fs(:db) %>
+
+trim:
+  todo_list: punch
+  created_by: person
+  title: Fit the trim
+  position: 2
+
+sweep:
+  todo_list: punch
+  created_by: person
+  title: Sweep up
+  completed_at: <%= 1.hour.ago.to_fs(:db) %>
+  completed_by: person
+
+someday:
+  todo_list: later
+  created_by: person
+  title: Plan the deck
+  position: 0
+
+stale:
+  todo_list: old
+  created_by: person
+  title: Old task
+  position: 0
+
+hidden:
+  todo_list: secret
+  created_by: other
+  title: Hidden task
+  position: 0

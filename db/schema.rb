@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_200006) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -209,6 +209,45 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_200006) do
     t.index ["card_id"], name: "index_steps_on_card_id"
   end
 
+  create_table "todo_assignments", force: :cascade do |t|
+    t.integer "todo_id", null: false
+    t.integer "member_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id"], name: "index_todo_assignments_on_member_id"
+    t.index ["todo_id", "member_id"], name: "index_todo_assignments_on_todo_id_and_member_id", unique: true
+    t.index ["todo_id"], name: "index_todo_assignments_on_todo_id"
+  end
+
+  create_table "todo_lists", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "name", null: false
+    t.integer "position"
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_todo_lists_on_created_by_id"
+    t.index ["project_id", "position"], name: "index_todo_lists_on_project_id_and_position", unique: true
+    t.index ["project_id"], name: "index_todo_lists_on_project_id"
+  end
+
+  create_table "todos", force: :cascade do |t|
+    t.integer "todo_list_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "title", null: false
+    t.integer "position"
+    t.date "due_on"
+    t.datetime "completed_at"
+    t.integer "completed_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["completed_by_id"], name: "index_todos_on_completed_by_id"
+    t.index ["created_by_id"], name: "index_todos_on_created_by_id"
+    t.index ["todo_list_id", "position"], name: "index_todos_on_todo_list_id_and_position", unique: true
+    t.index ["todo_list_id"], name: "index_todos_on_todo_list_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "boards", "members", column: "created_by_id"
@@ -235,4 +274,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_200006) do
   add_foreign_key "sessions", "members"
   add_foreign_key "steps", "cards"
   add_foreign_key "steps", "members", column: "assignee_id"
+  add_foreign_key "todo_assignments", "members"
+  add_foreign_key "todo_assignments", "todos"
+  add_foreign_key "todo_lists", "members", column: "created_by_id"
+  add_foreign_key "todo_lists", "projects"
+  add_foreign_key "todos", "members", column: "completed_by_id"
+  add_foreign_key "todos", "members", column: "created_by_id"
+  add_foreign_key "todos", "todo_lists"
 end

@@ -1,0 +1,22 @@
+<% content_for :title, "Archived lists · #{@project.name}" %>
+
+<section class="panel">
+  <div class="panel__heading">
+    <h1>Archived lists</h1>
+    <%= link_to "To-do lists", project_todo_lists_path(@project), class: "button button--quiet" %>
+  </div>
+  <% if @todo_lists.none? %>
+    <p class="muted">No archived lists.</p>
+  <% else %>
+    <ul class="list" id="archived-todo-lists">
+      <% @todo_lists.each do |todo_list| %>
+        <li class="list__item">
+          <span>
+            <%= link_to todo_list.name, project_todo_list_path(@project, todo_list) %>
+            <span class="muted"><%= todo_list.progress %> · archived <%= l(todo_list.archived_at, format: :short) %></span>
+          </span>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

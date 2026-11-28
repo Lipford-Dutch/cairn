@@ -1,0 +1,46 @@
+<% content_for :title, "#{@todo.title} · #{@project.name}" %>
+<%= render "todo_lists/live", project: @project %>
+<% changeable = @todo.todo_list.changeable?(access) %>
+
+<section class="panel todo-page" id="<%= dom_id(@todo) %>">
+  <p class="breadcrumb">
+    <%= link_to @project.name, project_path(@project) %> ›
+    <%= link_to @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) %>
+  </p>
+  <div class="panel__heading">
+    <h1 class="<%= "todo--done" if @todo.completed? %>"><%= @todo.title %></h1>
+    <div class="actions">
+      <% if changeable %>
+        <% if @todo.completed? %>
+          <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--quiet" %>
+        <% else %>
+          <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
+        <% end %>
+        <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--quiet" %>
+      <% end %>
+    </div>
+  </div>
+
+  <dl class="todo-facts">
+    <dt>Status</dt>
+    <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :short)}#{" by #{@todo.completed_by.name}" if @todo.completed_by}" : "Open" %></dd>
+    <dt>Assigned to</dt>
+    <dd><%= @todo.assignees.any? ? @todo.assignees.map(&:name).to_sentence : "No one" %></dd>
+    <dt>Due</dt>
+    <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? @todo.due_on.strftime("%B %-d, %Y") : "No due date" %></dd>
+  </dl>
+
+  <% if @todo.notes.present? %>
+    <div class="todo-notes"><%= @todo.notes %></div>
+  <% end %>
+
+  <% if changeable && (others = TodoList.where(project: @project).active.ordered.where.not(id: @todo.todo_list_id)).any? %>
+    <%= form_with url: project_todo_position_path(@project, @todo), method: :patch, class: "form form--inline", id: "move-todo" do |form| %>
+      <div class="field">
+        <%= form.label :todo_list_id, "Move to another list" %>
+        <%= form.collection_select :todo_list_id, others, :id, :name %>
+      </div>
+      <%= form.submit "Move", class: "button button--quiet" %>
+    <% end %>
+  <% end %>
+</section>

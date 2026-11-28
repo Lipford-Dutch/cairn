@@ -1,0 +1,5 @@
+<% progress = todo_list.progress %>
+<div class="todo-progress">
+  <progress max="<%= [ progress.total, 1 ].max %>" value="<%= progress.done %>" aria-label="Progress of <%= todo_list.name %>"><%= progress.percent %>%</progress>
+  <span class="muted todo-progress__text"><%= progress %></span>
+</div>

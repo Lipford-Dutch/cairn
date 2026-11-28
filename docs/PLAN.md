@@ -1,6 +1,6 @@
 # pmb — Build Plan
 
-Status: **draft**; M0 to M3 built (2026-11-28). Written from the original brief, the
+Status: **draft**; M0 to M5 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
@@ -175,7 +175,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 | `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
 | `mcp` | The official Ruby SDK for the Model Context Protocol |
 | A Web Push gem | Signing and encrypting push messages; chosen in M10 |
-| SortableJS (one vendored JS file) | Drag and drop on boards. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is pmb's own |
+| SortableJS (one vendored JS file) | Drag and drop on boards and to-do lists. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is pmb's own |
 
 ## 5. Data model
 
@@ -215,6 +215,26 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   to take them, at its bottom in their order. Card assignees are their own table
   for now; M7 may fold them and to-do assignees into one **Assignment**.
 - **Todo list** and **Todo**.
+  Decided in M4: a list belongs to a project, has a name, a hand-set order and
+  `archived_at`; an archived list leaves the project's lists and is read-only
+  until restored, like an archived project. A to-do belongs to a list (its
+  project is the list's, so `Access` needs nothing new) and has a title,
+  formatted notes (Action Text), a due date, assignees, and `completed_at` with
+  who completed it. Order uses `Positioned` (from M3): positions 0..n-1 among
+  the open to-dos of a list and among a project's active lists, with a unique
+  index on [parent, position]. A completed to-do or an archived list gives up
+  its place (position nil, as an archived card does); a reopened to-do or a
+  restored list goes to the bottom. A to-do moves only
+  between lists in its own project. Assignees are active members on the
+  project, kept in `todo_assignments`, separate from cards' assignees so M3 and
+  M4 could be built side by side; M7 reads both.
+  Live updates: every change calls `TodoList#announce_change`, which, like
+  `Board#announce_change`, broadcasts a Turbo "refresh" once the transaction
+  commits, on the project's to-do stream (one stream for all its lists, since a
+  to-do can be dragged between lists on one page), and every open list page
+  fetches itself again and morphs in place. The broadcast carries no content,
+  so what each viewer sees is decided by `Access` on their own request, never
+  by what was rendered for someone else.
 - **Message** and **Note**: formatted text; a message invites discussion, a note is
   a document.
   Decided in M5: both have a title, an Action Text body, an author, `published_at`

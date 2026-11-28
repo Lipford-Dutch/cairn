@@ -1,0 +1,44 @@
+<%# One list with its to-dos. Open ones can be dragged within and between lists; completed ones fold away below. %>
+<% changeable = todo_list.changeable?(access) %>
+<article class="todo-list" id="<%= dom_id(todo_list) %>" aria-labelledby="<%= dom_id(todo_list, :heading) %>"
+         data-sortable-url="<%= project_todo_list_position_path(project, todo_list) %>">
+  <header class="todo-list__header">
+    <% if changeable && local_assigns[:draggable] %>
+      <span class="drag-handle" data-list-handle title="Drag to reorder lists" aria-hidden="true">⠿</span>
+    <% end %>
+    <h2 id="<%= dom_id(todo_list, :heading) %>">
+      <%= local_assigns[:link] ? link_to(todo_list.name, project_todo_list_path(project, todo_list)) : todo_list.name %>
+    </h2>
+    <%= render "todo_lists/progress", todo_list: todo_list %>
+  </header>
+
+  <ul class="todos" id="<%= dom_id(todo_list, :todos) %>" data-todo-list-id="<%= todo_list.id %>"
+      <% if changeable %>data-controller="todo-sortable" data-todo-sortable-group-value="todos" data-todo-sortable-handle-value="[data-todo-handle]"<% end %>>
+    <%= render partial: "todos/todo", collection: todo_list.open_todos, locals: { project: project, changeable: changeable } %>
+  </ul>
+  <% if todo_list.open_todos.none? %>
+    <p class="muted todo-list__empty">Nothing left to do.</p>
+  <% end %>
+
+  <% if changeable %>
+    <%= form_with model: Todo.new, url: project_todo_list_todos_path(project, todo_list),
+          id: dom_id(todo_list, :new_todo), class: "form form--inline todo-add",
+          data: { turbo_permanent: true, controller: "todo-add", action: "turbo:submit-end->todo-add#reset" } do |form| %>
+      <div class="field">
+        <%= form.label :title, "Add a to-do", for: dom_id(todo_list, :new_todo_title) %>
+        <%= form.text_field :title, id: dom_id(todo_list, :new_todo_title), required: true, maxlength: 200,
+              autocomplete: "off", data: { todo_add_target: "title" } %>
+      </div>
+      <%= form.submit "Add", class: "button" %>
+    <% end %>
+  <% end %>
+
+  <% if (completed = todo_list.completed_todos).any? %>
+    <details class="todos-completed" id="<%= dom_id(todo_list, :completed) %>">
+      <summary><%= pluralize(completed.size, "completed to-do") %></summary>
+      <ul class="todos">
+        <%= render partial: "todos/todo", collection: completed, locals: { project: project, changeable: changeable } %>
+      </ul>
+    </details>
+  <% end %>
+</article>

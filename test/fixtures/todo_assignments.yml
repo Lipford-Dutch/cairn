@@ -1,0 +1,6 @@
+_fixture:
+  model_class: Todo::Assignment
+
+pat_on_paint:
+  todo: paint
+  member: person
