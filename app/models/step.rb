@@ -2,6 +2,7 @@
 class Step < ApplicationRecord
   include Positioned
   include Step::Activity
+  include Searchable
 
   belongs_to :card
   belongs_to :assignee, class_name: "Member", optional: true

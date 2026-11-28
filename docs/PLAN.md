@@ -152,6 +152,35 @@ comments attach files one way. pmb serves them itself; nothing new is added.
   recurring job runs wherever Solid Queue's supervisor runs (in production,
   `SOLID_QUEUE_IN_PUMA` or `bin/jobs`); M12 decides which.
 
+### Search (decided in M11)
+
+- One SQLite FTS5 table, `search_entries`, made by a migration with Rails'
+  `create_virtual_table`, which `db/schema.rb` dumps and loads (FTS5's own
+  shadow tables are left out of the dump), so there is no `structure.sql`.
+  It holds one row per card, step, to-do, message, note and comment: the
+  title and the plain text of its formatted text (Action Text's
+  `to_plain_text`, never the HTML), with the item's type, id, project and,
+  for a draft or a comment on one, the draft's author as unsearched columns.
+- The `Searchable` concern (one `include` per model) rewrites an item's row
+  on every save and removes it on destroy, inside the same transaction, so an
+  edit is found by its new text only and a deleted item (with the steps and
+  comments it takes with it) is not found. Publishing a draft rewrites the
+  rows of its comments too. Positions are written with `update_all` and touch
+  no text, so they skip the index.
+- `Search.new(member, query, project_id:, kind:)` is the one way in, for the
+  web page now and the HTTP API and MCP endpoint (M8) later. It narrows rows
+  to `Access#projects` and to drafts of the member's own, then loads every hit
+  and keeps only what `Access#see?` allows, so a stale row cannot leak.
+  Results are best first (FTS5's bm25), at most 50.
+- Each word typed becomes a quoted prefix term (`"depl"*`), all of them
+  required, so nothing typed is read as FTS5 syntax. The tokenizer is
+  `unicode61` with diacritics folded; no stemming, since FTS5's Porter stemmer
+  stems prefix terms too and then "deploy" misses "deployments".
+- The index is a cache: `bin/pmb search rebuild` drops it, creates it from
+  `SearchEntry::COLUMNS` (a test keeps that equal to the migration) and fills
+  it from the records. Run it after a restore from a backup that predates
+  M11. Files attached to items are not searched.
+
 ### The access check
 
 `Access` is a plain Ruby object and the only place that decides who may see or
@@ -401,8 +430,8 @@ GET   /up
 MCP tools: `list_projects`, `read_project`, `read_item`, `my_assignments`,
 `create_card`, `move_card`, `update_step`, `complete_todo`, `add_comment`, `search`.
 
-`bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `backup <file>`,
-`restore <file>`, `version`. Configuration is by environment variables and Rails
+`bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `search rebuild`,
+`backup <file>`, `restore <file>`, `version`. Configuration is by environment variables and Rails
 credentials; `PMB_DATA` sets where the database and attachments live, and
 `PMB_MAX_FILE_MB` the largest file anyone may upload (default 25).
 

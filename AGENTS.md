@@ -11,7 +11,7 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M7 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view. Last touched 2026-11-28. Issues #1 to #13 are M0 to M12.
+M0 to M7 and M11 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; search. Last touched 2026-11-28. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
@@ -24,6 +24,7 @@ bin/rubocop              # lint
 bin/brakeman             # security scan
 bin/pmb version          # the command-line entry point
 bin/pmb user add --name NAME --email EMAIL  # add a person (the first is the owner); password on stdin
+bin/pmb search rebuild   # drop and refill the search index from the records
 bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ```
 

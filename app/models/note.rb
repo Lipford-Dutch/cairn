@@ -3,4 +3,5 @@
 class Note < ApplicationRecord
   include Writing, Note::Ordering
   include Writing::Activity
+  include Searchable
 end

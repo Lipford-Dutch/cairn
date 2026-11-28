@@ -5,6 +5,7 @@
 class Card < ApplicationRecord
   include Positioned, Card::Placement, Card::Archiving, FormattedText, Commentable
   include Card::Activity
+  include Searchable
 
   belongs_to :board
   belongs_to :column

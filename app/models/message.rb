@@ -3,6 +3,7 @@
 class Message < ApplicationRecord
   include Writing, Message::Pinning
   include Writing::Activity
+  include Searchable
 
   scope :newest_first, -> { order(published_at: :desc, id: :desc) }
 end

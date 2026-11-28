@@ -255,6 +255,37 @@ got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$board_project/ac
 [ "$got" = "404" ] || fail "a member not on the project got $got for its activity, not 404"
 echo "M7: what is next, assignments and activity show your projects and no others"
 
+# M11: search finds a card by the plain text of its description, with the
+#      match marked, for someone who can see it and not for someone off its
+#      project; an edit is found by its new text only; a deleted step is not
+#      found; bin/pmb search rebuild drops and refills the index with the same
+#      results.
+search() { # cookie jar, query; prints the results list
+  curl -s -b "$1" --get --data-urlencode "q=$2" "$base/search" | sed -n '/id="search-results"/,/<\/ol>/p'
+}
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'card[title]=Live zircon' \
+  --data-urlencode 'card[description]=<p>Live <strong>quartzite</strong> slab</p>' "$card_url")"
+[ "$got" = "303" ] || fail "editing the card gave $got"
+curl -s -b "$jar" -o /dev/null --data-urlencode 'step[title]=Live feldspar step' "$card_url/steps"
+search "$jar" quartzite | grep -q "<mark>quartzite</mark>" || fail "search does not find the card by its description"
+search "$jar" strong | grep -q 'class="search-result"' && fail "search found the HTML of formatted text"
+search "$other_jar" quartzite | grep -q 'class="search-result"' && fail "search showed a card to a member not on its project"
+search "$other_jar" "live hello" | grep -q 'id="search_message_' || fail "search does not find a message for a member of its project"
+search "$jar" feldspar | grep -q 'class="search-result"' || fail "search does not find a step"
+curl -s -b "$jar" -o /dev/null -X PATCH --data-urlencode 'card[title]=Live garnet' "$card_url"
+search "$jar" zircon | grep -q 'class="search-result"' && fail "search still finds a card by its old title"
+search "$jar" garnet | grep -q "<mark>garnet</mark>" || fail "search does not find a card by its new title"
+before="$(search "$jar" live | grep -o 'id="[a-z_]*_[0-9]*"' | tr '\n' ' ')"
+[ -n "$before" ] || fail "search for 'live' found nothing"
+PMB_DATA="$live" bin/pmb search rebuild | grep -q "^Indexed [0-9]* items$" || fail "bin/pmb search rebuild did not report what it indexed"
+after="$(search "$jar" live | grep -o 'id="[a-z_]*_[0-9]*"' | tr '\n' ' ')"
+[ "$before" = "$after" ] || fail "results changed after rebuilding the index: '$before' then '$after'"
+step_path="$(curl -s -b "$jar" "$card_url" | grep -oE '/projects/[0-9]+/steps/[0-9]+' | head -n 1)"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X DELETE "$base$step_path")"
+[ "$got" = "303" ] || fail "removing the step gave $got"
+search "$jar" feldspar | grep -q 'class="search-result"' && fail "search still finds a removed step"
+echo "M11: search finds only what you can see, follows edits and deletes, and rebuilds the same"
+
 # M8: create and move a card through the API with an agent token; a missing
 #     token or a project the agent is not on is refused.
 # M9: a work request goes from queued to finished through the connector API.

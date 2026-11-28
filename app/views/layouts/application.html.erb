@@ -30,6 +30,9 @@
         <nav class="site-nav" aria-label="Main">
           <%= yield :nav %>
           <% if authenticated? %>
+            <%= form_with url: search_path, method: :get, class: "site-search", role: "search" do |form| %>
+              <%= form.search_field :q, id: "site-search-q", value: (params[:q] if controller_name == "searches"), placeholder: "Search", aria: { label: "Search" } %>
+            <% end %>
             <%= link_to "Projects", projects_path, aria: { current: current_page?(projects_path) ? "page" : nil } %>
             <%= link_to "Next", overview_path, aria: { current: current_page?(overview_path) ? "page" : nil } %>
             <%= link_to "Mine", assignments_path, aria: { current: current_page?(assignments_path) ? "page" : nil } %>

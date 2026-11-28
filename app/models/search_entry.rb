@@ -1,0 +1,80 @@
+# The search index: one row per searchable item in the FTS5 table
+# search_entries (see the migration). It is a cache of the records, so it can
+# be dropped and rebuilt at any time (`bin/pmb search rebuild`). Each row keeps
+# the item's project and, for a draft or a comment on one, the one member who
+# may find it; Search narrows by both and then asks Access about every hit.
+class SearchEntry < ApplicationRecord
+  # Plain text in a row never holds these, so they can mark matches safely.
+  MARK_START, MARK_END = "\u0002", "\u0003"
+
+  # Must match db/migrate/*_create_search_entries.rb (a test checks it).
+  COLUMNS = [
+    "title", "body",
+    "searchable_type UNINDEXED", "searchable_id UNINDEXED",
+    "project_id UNINDEXED", "private_to_id UNINDEXED",
+    "tokenize='unicode61 remove_diacritics 2'"
+  ].freeze
+
+  # The models that include Searchable, in the order a rebuild visits them.
+  MODELS = %w[ Card Step Todo Message Note Comment ].freeze
+
+  class << self
+    # Rewrites the item's row from its current title and text.
+    def refresh(record)
+      remove(record)
+      execute_sql(<<~SQL, *row_for(record))
+        INSERT INTO search_entries (title, body, searchable_type, searchable_id, project_id, private_to_id)
+        VALUES (?, ?, ?, ?, ?, ?)
+      SQL
+      # Publishing a draft lets everyone find the comments on it.
+      record.comments.each { |comment| refresh(comment) } if publishing?(record)
+      true
+    end
+
+    def remove(record)
+      execute_sql("DELETE FROM search_entries WHERE searchable_type = ? AND searchable_id = ?",
+        record.class.name, record.id)
+    end
+
+    # Drops the index and fills it again from the records. Returns the number
+    # of items indexed.
+    def rebuild!
+      transaction do
+        connection.drop_table :search_entries, if_exists: true
+        connection.create_virtual_table :search_entries, :fts5, COLUMNS
+        MODELS.sum do |name|
+          count = 0
+          name.constantize.find_each { |record| refresh(record) && count += 1 }
+          count
+        end
+      end
+    end
+
+    private
+      def execute_sql(sql, *binds)
+        connection.execute(sanitize_sql_array([ sql, *binds ]))
+      end
+
+      def row_for(record)
+        [ plain(record.try(:title)), plain(record.try(:formatted_text)&.to_plain_text),
+          record.class.name, record.id, record.project.id, private_to_id(record) ]
+      end
+
+      # A draft, or a comment on one, is found by the draft's author alone.
+      def private_to_id(record)
+        return unless record.try(:draft?)
+
+        (record.try(:commentable) || record).author_id
+      end
+
+      def publishing?(record)
+        record.respond_to?(:comments) && record.has_attribute?(:published_at) &&
+          record.saved_change_to_published_at? && !record.draft?
+      end
+
+      # One line of text with no control characters.
+      def plain(text)
+        text.to_s.gsub(/[[:cntrl:]]/, " ").squish
+      end
+  end
+end

@@ -5,6 +5,7 @@
 class Comment < ApplicationRecord
   include FormattedText
   include Comment::Activity
+  include Searchable
 
   belongs_to :commentable, polymorphic: true
   belongs_to :author, class_name: "Member"
