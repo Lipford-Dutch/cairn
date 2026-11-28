@@ -13,6 +13,11 @@ module Project::Roster
     Member.active.where.not(id: memberships.select(:member_id)).by_name
   end
 
+  # Who can be @mentioned in the project's formatted text.
+  def mentionable_members
+    members.active.by_name
+  end
+
   def add_member!(member, by:)
     Access.new(by).change!(self)
     raise NotAllowed, "a removed member cannot be added" unless member.active?

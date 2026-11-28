@@ -1,0 +1,86 @@
+require "test_helper"
+
+class UploadTest < ActiveSupport::TestCase
+  setup do
+    @pat = members(:person)
+  end
+
+  test "a file over the configured limit is refused before any bytes are sent" do
+    with_limit(1.kilobyte) do
+      error = assert_raises(Upload::TooBig) do
+        Upload.start(by: @pat, filename: "big.bin", byte_size: 1.kilobyte + 1, checksum: "x", content_type: "application/octet-stream")
+      end
+      assert_equal "big.bin is larger than the 1 KB limit", error.message
+      assert Upload.start(by: @pat, filename: "ok.bin", byte_size: 1.kilobyte, checksum: "x").persisted?
+    end
+  end
+
+  test "the limit comes from configuration" do
+    assert_equal Rails.configuration.x.max_file_size, Upload.limit
+    assert_equal 25.megabytes, Upload.limit
+  end
+
+  test "a removed member cannot upload" do
+    assert_raises(NotAllowed) { Upload.start(by: members(:removed), filename: "a.txt", byte_size: 1, checksum: "x") }
+    assert_raises(NotAllowed) { Upload.start(by: nil, filename: "a.txt", byte_size: 1, checksum: "x") }
+  end
+
+  test "an unattached file is the uploader's alone; once on an item, it is whoever sees the item's" do
+    blob = upload_file("notes.txt", by: @pat)
+    assert Access.new(@pat).see_file?(blob)
+    assert_not Access.new(members(:teammate)).see_file?(blob)
+    assert_not Access.new(members(:owner)).see_file?(blob)
+
+    messages(:kickoff).comment(by: @pat, body: embed(blob))
+    assert Access.new(members(:teammate)).see_file?(blob)
+    assert Access.new(members(:owner)).see_file?(blob)
+    assert_not Access.new(members(:other)).see_file?(blob)
+    assert_not Access.new(members(:removed)).see_file?(blob)
+  end
+
+  test "a file from one project cannot be carried into another by its signed id" do
+    blob = upload_file("notes.txt", by: members(:other))
+    cards(:beta_card).revise(by: members(:other), description: embed(blob))
+
+    card = cards(:frame_walls)
+    assert_not card.revise(by: @pat, description: "<p>Mine now</p>#{embed(blob)}")
+    assert_match "cannot be attached here", card.errors.full_messages.to_sentence
+    comment = messages(:kickoff).comment(by: @pat, body: embed(blob))
+    assert_not comment.persisted?
+  end
+
+  test "someone else's fresh upload cannot be attached by a member who cannot see it" do
+    blob = upload_file("notes.txt", by: members(:other))
+    assert_not messages(:kickoff).comment(by: @pat, body: embed(blob)).persisted?
+  end
+
+  test "a file can move between items of the same project" do
+    blob = upload_file("photo.png", by: @pat)
+    assert cards(:frame_walls).revise(by: @pat, description: embed(blob))
+    assert todos(:nails).revise(by: members(:teammate), notes: embed(blob))
+  end
+
+  test "images are shown inline only when their bytes agree; everything else is a download" do
+    png = upload_file("photo.png", by: @pat)
+    assert_equal [ "image/png", "inline" ], serving(png)
+    %w[ page.html drawing.svg notes.txt ].each do |name|
+      assert_equal [ "application/octet-stream", "attachment" ], serving(upload_file(name, by: @pat)), name
+    end
+    disguised = upload_file("page.html", by: @pat, content_type: "image/png")
+    assert_equal [ "application/octet-stream", "attachment" ], serving(disguised)
+  end
+
+  private
+    def serving(blob)
+      serving = Upload::Serving.new(blob)
+      [ serving.content_type, serving.disposition ]
+    end
+
+    def with_limit(bytes)
+      before = Rails.configuration.x.max_file_size
+      Rails.configuration.x.max_file_size = bytes
+      yield
+    ensure
+      Rails.configuration.x.max_file_size = before
+    end
+end

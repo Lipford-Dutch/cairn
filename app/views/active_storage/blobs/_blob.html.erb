@@ -1,14 +1,18 @@
-<figure class="attachment attachment--<%= blob.representable? ? "preview" : "file" %> attachment--<%= blob.filename.extension %>">
-  <% if blob.representable? %>
-    <%= image_tag blob.representation(resize_to_limit: local_assigns[:in_gallery] ? [ 800, 600 ] : [ 1024, 768 ]) %>
-  <% end %>
-
-  <figcaption class="attachment__caption">
-    <% if caption = blob.try(:caption) %>
-      <%= caption %>
-    <% else %>
-      <span class="attachment__name"><%= blob.filename %></span>
-      <span class="attachment__size"><%= number_to_human_size blob.byte_size %></span>
+<%# A file in formatted text, linked through FilesController, which asks
+    Access first. Images show inline; anything else is a named download. %>
+<% url = rails_service_blob_path(blob.signed_id, blob.filename.to_s) %>
+<% if Upload::Serving.image?(blob) %>
+  <figure class="attachment attachment--preview">
+    <a href="<%= url %>"><img src="<%= url %>" alt="<%= blob.filename %>"></a>
+    <% if caption = blob.try(:caption).presence %>
+      <figcaption class="attachment__caption"><%= caption %></figcaption>
     <% end %>
-  </figcaption>
-</figure>
+  </figure>
+<% else %>
+  <figure class="attachment attachment--file">
+    <figcaption class="attachment__caption">
+      <a class="attachment__name" href="<%= url %>"><%= blob.filename %></a>
+      <span class="attachment__size"><%= number_to_human_size blob.byte_size %></span>
+    </figcaption>
+  </figure>
+<% end %>

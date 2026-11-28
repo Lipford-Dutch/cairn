@@ -26,5 +26,15 @@ module Pmb
     #
     # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
+
+    # Attachments (M6). pmb serves stored files itself, through FilesController,
+    # after asking Access; Active Storage's own routes, which serve any signed
+    # id to anyone, are not drawn (config/routes/files.rb draws the few that
+    # uploads need). No previews or variants are made on the server.
+    config.active_storage.draw_routes = false
+    config.active_storage.previewers = []
+
+    # The largest file anyone may upload, in megabytes (PMB_MAX_FILE_MB).
+    config.x.max_file_size = Integer(ENV.fetch("PMB_MAX_FILE_MB", "25")).megabytes
   end
 end

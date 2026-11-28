@@ -7,10 +7,12 @@ module Writing
   extend ActiveSupport::Concern
 
   included do
+    include FormattedText, Commentable
+
     belongs_to :project
     belongs_to :author, class_name: "Member"
     belongs_to :last_edited_by, class_name: "Member", optional: true
-    has_rich_text :body
+    has_formatted_text :body
 
     normalizes :title, with: ->(title) { title.squish }
     validates :title, presence: true, length: { maximum: 200 }
@@ -27,7 +29,7 @@ module Writing
     # the record, unsaved with errors when the details are invalid.
     def write(project:, by:, title:, body: nil, draft: false)
       Access.new(by).change!(project)
-      record = new(project: project, author: by, title: title, body: body)
+      record = new(project: project, author: by, title: title, body: body, edited_by: by)
       record.published_at = Time.current unless draft
       record.save
       record
@@ -45,12 +47,17 @@ module Writing
     body_before = body&.body&.to_html
     assign_attributes(attributes.slice(:title, :body))
     edited = changed? || body&.body&.to_html != body_before
+    publishing = publish && draft?
     self.published_at ||= Time.current if publish
+    self.edited_by = by
     if edited
       self.last_edited_by = by
       self.edited_at = Time.current
     end
-    save
+    save.tap do |saved|
+      # Mentions in comments on a draft are recorded once others can see them.
+      comments.each(&:record_mentions) if saved && publishing
+    end
   end
 
   def edited?

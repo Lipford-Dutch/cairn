@@ -3,7 +3,7 @@
 # Card::Placement). An archived card leaves the column's order but keeps its
 # column, so restoring puts it back at the bottom.
 class Card < ApplicationRecord
-  include Positioned, Card::Placement, Card::Archiving
+  include Positioned, Card::Placement, Card::Archiving, FormattedText, Commentable
 
   belongs_to :board
   belongs_to :column
@@ -11,7 +11,7 @@ class Card < ApplicationRecord
   has_many :card_assignments, dependent: :destroy
   has_many :assignees, through: :card_assignments, source: :member
   has_many :steps, -> { ordered }, dependent: :destroy
-  has_rich_text :description
+  has_formatted_text :description
 
   delegate :project, to: :board
 
@@ -35,6 +35,7 @@ class Card < ApplicationRecord
         return false
       end
     end
+    self.edited_by = by
     saved = transaction { update(attributes) }
     board.announce_change if saved
     saved

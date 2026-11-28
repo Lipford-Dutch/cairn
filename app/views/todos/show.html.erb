@@ -43,4 +43,6 @@
       <%= form.submit "Move", class: "button button--quiet" %>
     <% end %>
   <% end %>
+
+  <%= render "comments/comments", commentable: @todo, project: @project %>
 </section>

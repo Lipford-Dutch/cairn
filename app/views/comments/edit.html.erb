@@ -1,0 +1,17 @@
+<% content_for :title, "Edit comment · #{@project.name}" %>
+<% item = polymorphic_path([ @project, @comment.commentable ], anchor: dom_id(@comment)) %>
+
+<section class="panel panel--narrow">
+  <h1>Edit comment</h1>
+  <%= form_with model: @comment, url: project_comment_path(@project, @comment), class: "form comment-form" do |form| %>
+    <%= render "shared/errors", record: @comment %>
+    <div class="field">
+      <%= form.label :body, "Comment" %>
+      <%= formatted_text_field form, :body, project: @project %>
+    </div>
+    <div class="actions">
+      <%= form.submit "Save comment", class: "button" %>
+      <%= link_to "Cancel", item, class: "button button--quiet" %>
+    </div>
+  <% end %>
+</section>

@@ -1,0 +1,50 @@
+# Something people discuss: a card, a to-do, a message or a note. Comments
+# list oldest first, so the newest is last, and everyone viewing the item sees
+# a new, edited or deleted comment without reloading. Deleting the item
+# deletes its comments and their files.
+module Commentable
+  extend ActiveSupport::Concern
+
+  included do
+    has_many :comments, -> { order(:created_at, :id) }, as: :commentable, dependent: :destroy, inverse_of: :commentable
+  end
+
+  # Adds a comment. Returns it, unsaved with errors when invalid.
+  def comment(by:, body:)
+    check_commenting!(by)
+    comment = comments.new(author: by, body: body, edited_by: by)
+    comment.save.tap { |saved| announce_comments if saved }
+    comment
+  end
+
+  # The comments with everything their display needs, in a fixed number of
+  # queries however many there are (see Attachables).
+  def comments_for_display
+    comments.includes(:author, rich_text_body: { embeds_attachments: :blob }).to_a.tap do |list|
+      Attachables.preload(list)
+    end
+  end
+
+  # May this member comment here? The same as changing the item.
+  def commenting_allowed?(access)
+    access.change?(self)
+  end
+
+  def check_commenting!(by)
+    Access.new(by).change!(self)
+  end
+
+  # The stream a page showing this item's comments listens on.
+  def comments_stream
+    [ self, :comments ]
+  end
+
+  # Tells everyone viewing the item to refresh once the change is saved. The
+  # broadcast carries no content; each page fetches itself as its own member.
+  def announce_comments
+    stream = comments_stream
+    ActiveRecord.after_all_transactions_commit do
+      Turbo::StreamsChannel.broadcast_refresh_to(*stream)
+    end
+  end
+end
