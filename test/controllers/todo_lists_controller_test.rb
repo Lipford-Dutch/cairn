@@ -11,6 +11,7 @@ class TodoListsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#project-todo_lists", text: /Punch list/
     assert_select "#project-todo_lists", text: /1 of 4 done/
     assert_select "#project-todo_lists", text: /Shelved/, count: 0
+    assert_select ".project-tools > #project-boards + #project-todo_lists + #project-messages"
   end
 
   test "the lists page and a list's page show its to-dos and listen for changes" do
