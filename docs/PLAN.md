@@ -134,6 +134,23 @@ comments attach files one way. pmb serves them itself; nothing new is added.
   before any bytes are sent, and the bytes sent must match the declared size.
 - No previews or variants are made (`previewers = []`); images show at their
   own size, scaled down by CSS.
+- Formatted text never makes a reader's browser fetch from elsewhere. On save
+  (`FormattedText::Cleaning`) every `<img>` and every attachment that is not a
+  stored file or a member is dropped, including Action Text's "remote image"
+  from a `url` attribute; on render (`FormattedText::Scrubber`) an image is
+  kept only if it is a `/files/...` path, an attachment's `url` and `href` are
+  dropped, and remote images render nothing. Pages carry a
+  Content-Security-Policy (`config/initializers/content_security_policy.rb`):
+  everything from `'self'`, images also from `data:` and `blob:` (Trix's
+  previews), scripts by a per-session nonce, inline styles allowed (Trix and
+  Turbo add them).
+- An upload's size must be a positive whole number. A file on no item is its
+  uploader's alone for a day (`Upload::UNATTACHED_FOR`), after which no one can
+  fetch or attach it and `PurgeUnattachedFilesJob` (hourly, in
+  `config/recurring.yml`) removes it. Files of a deleted item or comment are
+  purged straight away when jobs run, and fall to the same rule if not. The
+  recurring job runs wherever Solid Queue's supervisor runs (in production,
+  `SOLID_QUEUE_IN_PUMA` or `bin/jobs`); M12 decides which.
 
 ### The access check
 
@@ -297,6 +314,10 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   at that moment; so nothing is recorded for a draft, or a comment on one, until
   it is published. M7 and M10 read this table and must still ask `Access`
   whether the member can see the source before showing or sending anything.
+  Only members of the project can be mentioned: on save, a mention of anyone
+  else becomes the plain text "@(not on this project)", and a stored mention of
+  someone who has since left renders the same way, so a person's name never
+  appears in a project they are not on.
 - **Assignment**: a member on a card or to-do.
 - **Event**: one line of the activity feed, written whenever something changes.
 - **Work request**: an item assigned to an agent, with a status (`queued`,

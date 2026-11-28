@@ -171,7 +171,9 @@ echo "M5: messages and notes are shared, drafts are private and bodies are safe"
 #     and put in a comment on a card; a member not on the project and anyone
 #     signed out cannot fetch it; Active Storage's own routes serve nothing;
 #     an uploaded HTML file comes back as a download that cannot run; a file
-#     over the limit is refused; a comment on a draft is not found by others.
+#     over the limit or with no real size is refused; images from other sites
+#     are dropped and refused by the page's policy; a comment on a draft is
+#     not found by others.
 upload() { # file, content type; prints the upload's JSON once its bytes are sent
   size="$(wc -c < "$1" | tr -d ' ')"
   sum="$(ruby -rdigest -e 'print Digest::MD5.base64digest(File.binread(ARGV[0]))' "$1")"
@@ -213,6 +215,17 @@ echo "$headers" | grep -q '^content-security-policy: .*sandbox' || fail "an uplo
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
   -d '{"blob":{"filename":"huge.bin","byte_size":999999999999,"checksum":"x","content_type":"application/octet-stream"}}' "$base/uploads")"
 [ "$got" = "422" ] || fail "an upload over the size limit gave $got, not 422"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d '{"blob":{"filename":"less.bin","byte_size":-5,"checksum":"x","content_type":"application/octet-stream"}}' "$base/uploads")"
+[ "$got" = "422" ] || fail "an upload with a negative size gave $got, not 422"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' \
+  --data-urlencode 'comment[body]=<p>Live tracker</p><img src="https://tracker.example/x.png"><action-text-attachment url="https://tracker.example/y.png" content-type="image/png"></action-text-attachment>' \
+  "$card_url/comments")"
+[ "$got" = "303" ] || fail "commenting with outside images gave $got"
+card_page="$(curl -s -b "$jar" -D "$scratch/card-headers" "$card_url")"
+echo "$card_page" | grep -q "Live tracker" || fail "the comment with outside images is missing"
+echo "$card_page" | grep -q "tracker.example" && fail "a page shows an image from another site"
+tr -d '\r' < "$scratch/card-headers" | grep -qi "^content-security-policy: .*img-src 'self' data: blob:" || fail "pages have no image-limiting Content-Security-Policy"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode 'comment[body]=<p>Live draft talk</p>' "$draft_url/comments")"
 [ "$got" = "303" ] || fail "commenting on your own draft gave $got"
 edit_path="$(curl -s -b "$jar" "$draft_url" | grep -oE '/projects/[0-9]+/comments/[0-9]+/edit' | head -n 1)"
@@ -221,7 +234,7 @@ got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$base$edit_path")
 [ "$got" = "404" ] || fail "another member got $got for a comment on a draft, not 404"
 got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' --data-urlencode 'comment[body]=<p>Hi</p>' "$draft_url/comments")"
 [ "$got" = "404" ] || fail "another member commenting on a draft got $got, not 404"
-echo "M6: files are members-only and cannot run, uploads are limited, and comments on drafts are private"
+echo "M6: files are members-only and cannot run, uploads are limited, pages load nothing from elsewhere, and comments on drafts are private"
 
 # M8: create and move a card through the API with an agent token; a missing
 #     token or a project the agent is not on is refused.

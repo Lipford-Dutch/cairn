@@ -4,6 +4,9 @@
 #
 #   has_formatted_text :description
 #
+# Saving cleans the text first (FormattedText::Cleaning): no images from
+# anywhere but a stored file, no remote attachments, no names of people not
+# on the project.
 # Files: each one in the text must be allowed on the item (Upload.allowed_on?).
 # Mentions: saved as Mention rows for every mentioned member who can see the
 # item, so a mention in a draft is recorded only once it is published. Set
@@ -17,6 +20,7 @@ module FormattedText
 
     has_many :mentions, as: :source, dependent: :delete_all
 
+    before_validation :clean_formatted_text
     validate :files_allowed_here
     after_save :record_mentions, if: :mentions_may_change?
   end
@@ -50,6 +54,14 @@ module FormattedText
   end
 
   private
+    def clean_formatted_text
+      text = formatted_text
+      return unless text&.body.present? && (text.new_record? || text.changed?)
+
+      cleaned = FormattedText::Cleaning.new(project).clean(text.body)
+      text.body = cleaned if cleaned != text.body.to_html
+    end
+
     # The text changed, or a draft was just published (so others can see it).
     def mentions_may_change?
       text = formatted_text

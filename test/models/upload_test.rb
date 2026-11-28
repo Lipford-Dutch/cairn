@@ -15,6 +15,20 @@ class UploadTest < ActiveSupport::TestCase
     end
   end
 
+  test "a size must be a positive whole number" do
+    [ -1, 0, "-3", "x", "2.5", nil ].each do |size|
+      assert_raises(Upload::Refused, size.inspect) { Upload.start(by: @pat, filename: "a.txt", byte_size: size, checksum: "x") }
+    end
+    assert_equal 12, Upload.start(by: @pat, filename: "a.txt", byte_size: "12", checksum: "x").byte_size
+  end
+
+  test "an unattached file older than a day is no one's, and cannot be attached" do
+    blob = upload_file("notes.txt", by: @pat)
+    blob.update_column(:created_at, 25.hours.ago)
+    assert_not Access.new(@pat).see_file?(blob)
+    assert_not messages(:kickoff).comment(by: @pat, body: embed(blob)).persisted?
+  end
+
   test "the limit comes from configuration" do
     assert_equal Rails.configuration.x.max_file_size, Upload.limit
     assert_equal 25.megabytes, Upload.limit

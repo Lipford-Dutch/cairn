@@ -3,7 +3,7 @@ require "test_helper"
 # Starting an upload, the way the editor does: signed in, under the limit.
 class UploadsControllerTest < ActionDispatch::IntegrationTest
   def blob_params(byte_size: 25, **extra)
-    { blob: { filename: "notes.txt", byte_size: byte_size, checksum: OpenSSL::Digest::MD5.base64digest("x" * byte_size),
+    { blob: { filename: "notes.txt", byte_size: byte_size, checksum: OpenSSL::Digest::MD5.base64digest("x" * byte_size.to_i.clamp(0, 100)),
       content_type: "text/plain", **extra } }
   end
 
@@ -35,6 +35,17 @@ class UploadsControllerTest < ActionDispatch::IntegrationTest
     end
     assert_response :unprocessable_content
     assert_match "limit", response.parsed_body["error"]
+  end
+
+  test "a size that is not a positive whole number is refused" do
+    sign_in_as members(:person)
+    [ -5, 0, "abc", "12abc", "1.5", "" ].each do |size|
+      assert_no_difference -> { ActiveStorage::Blob.count } do
+        post rails_direct_uploads_path, params: blob_params(byte_size: size), as: :json
+      end
+      assert_response :unprocessable_content, size.inspect
+      assert_match "no size", response.parsed_body["error"]
+    end
   end
 
   test "without a session nothing is uploaded" do

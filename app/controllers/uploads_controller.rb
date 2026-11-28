@@ -5,7 +5,7 @@ class UploadsController < ActiveStorage::DirectUploadsController
   include Authentication
 
   rescue_from(NotAllowed) { |error| render json: { error: error.message }, status: :forbidden }
-  rescue_from(Upload::TooBig) { |error| render json: { error: error.message }, status: :unprocessable_content }
+  rescue_from(Upload::Refused) { |error| render json: { error: error.message }, status: :unprocessable_content }
 
   def create
     blob = Upload.start(by: Current.member, **blob_args.slice(:filename, :byte_size, :checksum, :content_type))

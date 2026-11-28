@@ -16,4 +16,14 @@ module FormattedTextHelper
       ])
     end
   end
+
+  # Whether a mentioned member is on the project being shown. The ids are
+  # loaded once per request, however many mentions a page renders.
+  def mention_on_project?(member)
+    return false unless @project
+
+    Current.mentionable_ids ||= {}
+    ids = Current.mentionable_ids[@project.id] ||= @project.mentionable_members.ids.to_set
+    ids.include?(member.id)
+  end
 end

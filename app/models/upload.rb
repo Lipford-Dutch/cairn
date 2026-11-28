@@ -4,10 +4,16 @@
 # uploader, then attached when the item is saved. These are the rules the web
 # UI, and later the HTTP API, share; who may fetch a file is Access#see_file?.
 module Upload
-  # Raised when a file is over the size limit.
-  class TooBig < StandardError; end
+  # Raised when an upload is refused: a size that is not a positive whole
+  # number, or one over the limit (TooBig).
+  class Refused < StandardError; end
+  class TooBig < Refused; end
 
   UPLOADER_KEY = "uploaded_by_id".freeze
+
+  # How long a file may wait unattached: its uploader alone sees it meanwhile,
+  # and PurgeUnattachedFilesJob removes it after.
+  UNATTACHED_FOR = 1.day
 
   # The largest file allowed, in bytes (PMB_MAX_FILE_MB, see config/application.rb).
   def self.limit
@@ -19,11 +25,13 @@ module Upload
   # match it (Active Storage refuses any other length).
   def self.start(by:, filename:, byte_size:, checksum:, content_type: nil)
     raise NotAllowed, "you cannot upload files" unless Access.new(by).upload?
-    if byte_size.to_i > limit
+    size = byte_size.is_a?(Integer) ? byte_size : Integer(byte_size.to_s, 10, exception: false)
+    raise Refused, "#{filename} has no size" unless size&.positive?
+    if size > limit
       raise TooBig, "#{filename} is larger than the #{ActiveSupport::NumberHelper.number_to_human_size(limit)} limit"
     end
 
-    ActiveStorage::Blob.create_before_direct_upload!(filename: filename, byte_size: byte_size.to_i,
+    ActiveStorage::Blob.create_before_direct_upload!(filename: filename, byte_size: size,
       checksum: checksum, content_type: content_type, metadata: { UPLOADER_KEY => by.id })
   end
 
@@ -40,6 +48,17 @@ module Upload
     blob.metadata[UPLOADER_KEY]
   end
 
+  # A file uploaded recently and not on any item yet: its uploader's alone.
+  def self.fresh?(blob)
+    blob.attachments.empty? && blob.created_at > UNATTACHED_FOR.ago
+  end
+
+  # Files on no item that have waited longer than UNATTACHED_FOR: uploads
+  # never saved into anything, and files whose item or comment was deleted.
+  def self.abandoned
+    ActiveStorage::Blob.unattached.where(created_at: ...UNATTACHED_FOR.ago)
+  end
+
   # May this file go into this item's formatted text? Yes when it is already
   # on the item, or on another item of the same project, or when it is new
   # and its uploader can see the item. So a signed id seen once cannot carry
@@ -48,7 +67,7 @@ module Upload
     items = items(blob)
     if items.empty?
       uploader = Member.find_by(id: uploader_id(blob))
-      uploader.present? && blob.byte_size <= limit && Access.new(uploader).see?(item)
+      uploader.present? && fresh?(blob) && blob.byte_size <= limit && Access.new(uploader).see?(item)
     else
       items.any? { |other| other == item || other.project == item.project }
     end
