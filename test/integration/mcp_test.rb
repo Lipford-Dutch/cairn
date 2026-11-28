@@ -3,8 +3,8 @@ require "test_helper"
 # The MCP endpoint over streamable HTTP, driven the way an MCP client does:
 # initialize, list the tools, then call them through a card's life.
 class McpTest < ActionDispatch::IntegrationTest
-  ALL_TOOLS = %w[ list_projects read_project read_item my_assignments create_card move_card update_step complete_todo add_comment ].freeze
-  READ_TOOLS = %w[ list_projects read_project read_item my_assignments ].freeze
+  ALL_TOOLS = %w[ list_projects read_project read_item my_assignments search create_card move_card update_step complete_todo add_comment ].freeze
+  READ_TOOLS = %w[ list_projects read_project read_item my_assignments search ].freeze
 
   setup do
     @agent = members(:pats_agent)

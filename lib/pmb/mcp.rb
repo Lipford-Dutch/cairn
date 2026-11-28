@@ -5,6 +5,7 @@ module Pmb
   module Mcp
     TOOLS = [
       Tools::ListProjects, Tools::ReadProject, Tools::ReadItem, Tools::MyAssignments,
+      Tools::Search,
       Tools::CreateCard, Tools::MoveCard, Tools::UpdateStep, Tools::CompleteTodo, Tools::AddComment
     ].freeze
 

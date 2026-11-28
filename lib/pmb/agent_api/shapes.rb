@@ -104,6 +104,19 @@ module Pmb
           edited: comment.edited? }
       end
 
+      # A search hit, with the matched words in **bold** and, for a step or a
+      # comment, the item it is on (which read_item reads).
+      def search_result(result)
+        parent = result.parent
+        item = parent || result.record
+        {
+          kind: result.kind, id: result.record.id, title: marked(result.title), excerpt: marked(result.excerpt),
+          project: project(result.project),
+          item: { type: item.class.name.underscore, id: item.id, title: item.title },
+          path: url_helpers.polymorphic_path([ item.project, item ])
+        }
+      end
+
       # Says whose an agent is, so a reader never mistakes it for its owner.
       def member(member)
         { id: member.id, name: member.display_name, kind: member.kind }
@@ -134,6 +147,10 @@ module Pmb
           texts.flat_map { |rich| rich.body&.attachables.to_a }.grep(ActiveStorage::Blob).uniq.map do |blob|
             { filename: blob.filename.to_s, content_type: blob.content_type, byte_size: blob.byte_size }
           end
+        end
+
+        def marked(text)
+          text.to_s.gsub(SearchEntry::MARK_START, "**").gsub(SearchEntry::MARK_END, "**")
         end
 
         def url_helpers

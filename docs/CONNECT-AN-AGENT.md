@@ -59,9 +59,10 @@ bearer_token_env_var = "PMB_TOKEN"
 
 ## What the agent sees
 
-The tools tell the agent how to work: read a card before changing it, comment
-on progress, tick steps as they are done, and move the card when it is
-finished. Everything it does is shown as done by it, with your name beside it
+The tools tell the agent how to work: find work with `my_assignments` or
+`search`, read a card before changing it, comment on progress, tick steps as
+they are done, and move the card when it is finished. Search finds only what
+the agent could open itself. Everything it does is shown as done by it, with your name beside it
 ("Claude on my laptop (Pat's agent)").
 
 To stop an agent, revoke it on your profile; its token stops working at once.

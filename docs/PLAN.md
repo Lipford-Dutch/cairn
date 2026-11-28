@@ -276,7 +276,7 @@ pmb's side of the bargain:
   as plain text, escaped into paragraphs, so an agent cannot inject markup.
 - `POST /mcp` follows the gem's Rails controller pattern: an `MCP::Server` per
   request with the agent's tools (`Pmb::Mcp`; a read-only token gets only the
-  four that read), a stateless transport and one JSON answer per request, so
+  five that read), a stateless transport and one JSON answer per request, so
   nothing is kept between requests and any number of Puma workers can serve
   it. The gem's DNS-rebinding check is off: it guards servers that trust a
   browser on the same machine, and every pmb request needs a bearer token,
@@ -474,8 +474,10 @@ MCP tools: `list_projects`, `read_project`, `read_item`, `my_assignments`,
 `create_card`, `move_card`, `update_step`, `complete_todo`, `add_comment`, `search`.
 
 Built in M8, with `docs/AGENTS-API.md` as the reference: everything above but
-search (M11 adds `GET /api/search` and the `search` tool) and the connector
-routes (M9). Also served, because an agent comments on them:
+the connector routes (M9). `GET /api/search` (with M11's `project_id` and
+`kind`) and the `search` tool call `Search` for the agent; `/api/assignments`
+and `my_assignments` read M7's `Assignments`, so the web and the agent agree on
+what is still to do. Also served, because an agent comments on them:
 `GET /api/messages/:id` and `GET /api/notes/:id`. `PATCH /api/todos/:id` with
 `completed` completes or reopens a to-do, and also edits its title, notes and
 due date. `/mcp` also routes GET and DELETE to the transport, which answers 405 (no

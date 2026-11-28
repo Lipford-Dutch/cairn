@@ -23,6 +23,7 @@ namespace :api, defaults: { format: :json } do
     post "#{type}s/:item_id/comments" => "comments#create", defaults: { type: type }, as: "#{type}_comments"
   end
   resources :assignments, only: :index
+  get "search" => "searches#show"
 end
 
 match "mcp" => "mcp#handle", via: %i[ get post delete ]

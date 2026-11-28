@@ -113,19 +113,24 @@ module Pmb
       Shapes.comment(comment)
     end
 
-    # Open cards, to-dos and steps given to this agent, in projects it is on.
+    # What is given to this agent and still to be done, from the same
+    # Assignments the web page shows (M7).
     def assignments
-      cards = Card.active.joins(:card_assignments, :board)
-        .where(card_assignments: { member_id: agent.id }, boards: { project_id: project_ids })
-      todos = Todo.open.joins(:assignments, :todo_list)
-        .where(todo_assignments: { member_id: agent.id }, todo_lists: { project_id: project_ids, archived_at: nil })
-      steps = Step.where(assignee_id: agent.id, completed_at: nil).joins(card: :board)
-        .where(boards: { project_id: project_ids }, cards: { archived_at: nil })
+      items = Assignments.new(agent).items.group_by(&:kind)
       {
-        cards: cards.includes(:column, board: :project).order(:id).map { |card| Shapes.card_summary(card) },
-        todos: todos.includes(todo_list: :project).order(:id).map { |todo| Shapes.todo_summary(todo) },
-        steps: steps.includes(card: :board).order(:id).map { |step| Shapes.step(step) }
+        cards: items.fetch(:card, []).map { |item| Shapes.card_summary(item.record) },
+        todos: items.fetch(:todo, []).map { |item| Shapes.todo_summary(item.record) },
+        steps: items.fetch(:step, []).map { |item| Shapes.step(item.record) }
       }
+    end
+
+    # Full-text search through the same Search the web page uses (M11):
+    # only what the agent can see, optionally in one project or of one kind.
+    def search(query, project_id: nil, kind: nil)
+      raise Invalid, "kind must be one of #{Search::KINDS.join(", ")}" if kind.present? && !kind.in?(Search::KINDS)
+
+      search = Search.new(agent, query, project_id: project_id, kind: kind)
+      { query: search.query, results: search.results.map { |result| Shapes.search_result(result) } }
     end
 
     private

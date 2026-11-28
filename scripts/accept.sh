@@ -331,11 +331,15 @@ got="$(api "$ro_token" PATCH "/api/cards/$api_card" "{\"column_id\":$first_colum
 got="$(curl -s -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"read_item\",\"arguments\":{\"type\":\"card\",\"id\":$api_card}}}" "$base/mcp")"
 echo "$got" | grep -q 'Made by the agent' || fail "reading the card over MCP gave '$got'"
+got="$(curl -s -G -H "Authorization: Bearer $token" --data-urlencode 'q=agent' "$base/api/search")"
+echo "$got" | grep -q "\"id\":$api_card" || fail "an agent's search does not find the card it made"
+curl -s -G -H "Authorization: Bearer $token" --data-urlencode 'q=live hello' "$base/api/search" | grep -q '"results":\[\]' \
+  || fail "an agent's search finds a message in a project it is not on"
 for secret in "$token" "$ro_token" "$old_token"; do
   grep -rqF "${secret#pmb_}" "$live" && fail "an agent token is stored in plain form under the data folder"
   grep -qF "${secret#pmb_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "an agent token is in a log"
 done
-echo "M8: agents create and move cards through the API and read over MCP; bad, revoked, read-only and off-project tokens are refused; tokens are never stored"
+echo "M8: agents create, move, find and read cards through the API and MCP; bad, revoked, read-only and off-project tokens are refused; tokens are never stored"
 
 # M9: a work request goes from queued to finished through the connector API.
 

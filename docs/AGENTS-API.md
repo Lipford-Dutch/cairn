@@ -67,8 +67,27 @@ curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/todos/3
 curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/messages/2
 curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/notes/5
 
-# Open cards, to-dos and steps assigned to the agent
+# What is assigned to the agent and still to be done: cards (not archived, not
+# in the board's last column), unticked steps and open to-dos, as on the web
+# page "My assignments"
 curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/assignments
+```
+
+## Search
+
+The same search as the web page, over what the agent can see: cards, steps,
+to-dos, messages, notes and comments in the projects it is on, never someone
+else's draft. Each word matches as a prefix and every word must match.
+`project_id` and `kind` (`card`, `step`, `todo`, `message`, `note`,
+`comment`) narrow it. Matched words come back in `**bold**`; `item` is what to
+read with `/api/cards/:id` and the like (for a step or a comment, the item it
+is on).
+
+```bash
+curl -s -G -H "Authorization: Bearer $PMB_TOKEN" --data-urlencode "q=sign-in bug" \
+  --data-urlencode kind=card $PMB/api/search
+# {"query":"sign-in bug","results":[{"kind":"card","id":7,"title":"Fix the **sign**-**in** page",
+#   "excerpt":"It 500s ... **bug** ...","project":{...},"item":{"type":"card","id":7,...},"path":"/projects/1/cards/7"}]}
 ```
 
 ## Cards and steps
@@ -121,9 +140,9 @@ curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json
 ## MCP
 
 `POST /mcp` speaks MCP over streamable HTTP with the same token. Its tools are
-`list_projects`, `read_project`, `read_item`, `my_assignments`, `create_card`,
-`move_card`, `update_step`, `complete_todo` and `add_comment`; a read-only
-token is offered only the first four. Each request is answered on its own (no
+`list_projects`, `read_project`, `read_item`, `my_assignments`, `search`,
+`create_card`, `move_card`, `update_step`, `complete_todo` and `add_comment`;
+a read-only token is offered only the first five. Each request is answered on its own (no
 session to keep), with a single JSON body.
 
 ```bash
@@ -132,5 +151,3 @@ curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_item","arguments":{"type":"card","id":7}}}' \
   $PMB/mcp
 ```
-
-Search (`GET /api/search` and the `search` tool) arrives with pmb's search (M11).
