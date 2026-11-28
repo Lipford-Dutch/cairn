@@ -1,0 +1,24 @@
+alpha_todo:
+  board: alpha_board
+  name: To do
+  position: 0
+
+alpha_doing:
+  board: alpha_board
+  name: Doing
+  position: 1
+
+alpha_done:
+  board: alpha_board
+  name: Done
+  position: 2
+
+beta_todo:
+  board: beta_board
+  name: To do
+  position: 0
+
+archived_todo:
+  board: archived_board
+  name: To do
+  position: 0

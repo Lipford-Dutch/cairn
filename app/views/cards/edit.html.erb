@@ -1,0 +1,29 @@
+<% content_for :title, "Edit #{@card.title}" %>
+<section class="panel">
+  <h1>Edit card</h1>
+  <%= form_with model: @card, url: project_card_path(@project, @card), class: "form" do |form| %>
+    <%= render "shared/errors", record: @card %>
+    <div class="field">
+      <%= form.label :title %>
+      <%= form.text_field :title, required: true, maxlength: 200 %>
+    </div>
+    <div class="field">
+      <%= form.label :description %>
+      <%= form.rich_textarea :description %>
+    </div>
+    <div class="field">
+      <%= form.label :due_on, "Due date" %>
+      <%= form.date_field :due_on %>
+    </div>
+    <fieldset class="field">
+      <legend>Assigned to</legend>
+      <%= form.collection_check_boxes :assignee_ids, @card.assignable_members, :id, :name do |box| %>
+        <span class="checkbox"><%= box.check_box %> <%= box.label %></span>
+      <% end %>
+    </fieldset>
+    <div class="actions">
+      <%= form.submit "Save card", class: "button" %>
+      <%= link_to "Cancel", project_card_path(@project, @card), class: "button button--quiet" %>
+    </div>
+  <% end %>
+</section>

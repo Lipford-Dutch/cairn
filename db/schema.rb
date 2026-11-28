@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_200005) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_200006) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -47,6 +47,52 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_200005) do
     t.bigint "blob_id", null: false
     t.string "variation_digest", null: false
     t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
+  end
+
+  create_table "boards", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_boards_on_created_by_id"
+    t.index ["project_id"], name: "index_boards_on_project_id"
+  end
+
+  create_table "card_assignments", force: :cascade do |t|
+    t.integer "card_id", null: false
+    t.integer "member_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_id", "member_id"], name: "index_card_assignments_on_card_id_and_member_id", unique: true
+    t.index ["card_id"], name: "index_card_assignments_on_card_id"
+    t.index ["member_id"], name: "index_card_assignments_on_member_id"
+  end
+
+  create_table "cards", force: :cascade do |t|
+    t.integer "board_id", null: false
+    t.integer "column_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "title", null: false
+    t.date "due_on"
+    t.integer "position"
+    t.datetime "archived_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["board_id"], name: "index_cards_on_board_id"
+    t.index ["column_id", "position"], name: "index_cards_on_column_id_and_position", unique: true
+    t.index ["column_id"], name: "index_cards_on_column_id"
+    t.index ["created_by_id"], name: "index_cards_on_created_by_id"
+  end
+
+  create_table "columns", force: :cascade do |t|
+    t.integer "board_id", null: false
+    t.string "name", null: false
+    t.integer "position", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["board_id", "position"], name: "index_columns_on_board_id_and_position", unique: true
+    t.index ["board_id"], name: "index_columns_on_board_id"
   end
 
   create_table "invitations", force: :cascade do |t|
@@ -149,8 +195,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_200005) do
     t.index ["member_id"], name: "index_sessions_on_member_id"
   end
 
+  create_table "steps", force: :cascade do |t|
+    t.integer "card_id", null: false
+    t.integer "assignee_id"
+    t.string "title", null: false
+    t.integer "position", null: false
+    t.date "due_on"
+    t.datetime "completed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["assignee_id"], name: "index_steps_on_assignee_id"
+    t.index ["card_id", "position"], name: "index_steps_on_card_id_and_position", unique: true
+    t.index ["card_id"], name: "index_steps_on_card_id"
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "boards", "members", column: "created_by_id"
+  add_foreign_key "boards", "projects"
+  add_foreign_key "card_assignments", "cards"
+  add_foreign_key "card_assignments", "members"
+  add_foreign_key "cards", "boards"
+  add_foreign_key "cards", "columns"
+  add_foreign_key "cards", "members", column: "created_by_id"
+  add_foreign_key "columns", "boards"
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
   add_foreign_key "memberships", "members"
@@ -165,4 +233,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_200005) do
   add_foreign_key "pins", "projects"
   add_foreign_key "projects", "members", column: "created_by_id"
   add_foreign_key "sessions", "members"
+  add_foreign_key "steps", "cards"
+  add_foreign_key "steps", "members", column: "assignee_id"
 end

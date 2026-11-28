@@ -1,0 +1,69 @@
+# A unit of work on a board: a title, a formatted description, assignees, a due
+# date and steps. It sits in one column at a position (see Positioned and
+# Card::Placement). An archived card leaves the column's order but keeps its
+# column, so restoring puts it back at the bottom.
+class Card < ApplicationRecord
+  include Positioned, Card::Placement, Card::Archiving
+
+  belongs_to :board
+  belongs_to :column
+  belongs_to :created_by, class_name: "Member"
+  has_many :card_assignments, dependent: :destroy
+  has_many :assignees, through: :card_assignments, source: :member
+  has_many :steps, -> { ordered }, dependent: :destroy
+  has_rich_text :description
+
+  delegate :project, to: :board
+
+  normalizes :title, with: ->(title) { title.squish }
+  validates :title, presence: true, length: { maximum: 200 }
+  validate :column_on_same_board
+
+  scope :in_project, ->(project) { joins(:board).where(boards: { project_id: project.id }) }
+
+  # Edits the details; give any of title, description, due_on, assignee_ids.
+  # Assignees must be active members of the project. Returns false with errors
+  # when invalid.
+  def revise(by:, **attributes)
+    Access.new(by).change!(self)
+    attributes = attributes.slice(:title, :description, :due_on, :assignee_ids)
+    if attributes.key?(:assignee_ids)
+      ids = Array(attributes.delete(:assignee_ids)).compact_blank.map(&:to_i)
+      attributes[:assignees] = assignable_members.where(id: ids).to_a
+      if attributes[:assignees].size != ids.uniq.size
+        errors.add(:assignees, "must be people on this project")
+        return false
+      end
+    end
+    saved = transaction { update(attributes) }
+    board.announce_change if saved
+    saved
+  end
+
+  # Who may be assigned: active members of the project.
+  def assignable_members
+    Member.active.where(id: project.memberships.select(:member_id)).by_name
+  end
+
+  # Ticked steps out of all steps, for the board ("3 of 7"). Uses loaded steps
+  # when they are there, so a board needs no query per card.
+  def progress
+    [ steps.count(&:completed?), steps.size ]
+  end
+
+  def add_step(by:, title:, assignee_id: nil, due_on: nil)
+    Access.new(by).change!(self)
+    step = steps.new(title: title, due_on: due_on, assignee_id: assignee_id.presence)
+    transaction do
+      step.position = Step.next_position(card_id: id)
+      step.save
+    end
+    board.announce_change if step.persisted?
+    step
+  end
+
+  private
+    def column_on_same_board
+      errors.add(:column, "must be on the card's board") if column && board_id && column.board_id != board_id
+    end
+end

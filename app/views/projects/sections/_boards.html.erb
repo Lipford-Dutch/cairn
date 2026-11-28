@@ -1,5 +1,17 @@
-<%# Boards on the project home. M3 replaces the placeholder below. %>
+<%# Boards on the project home (M3). %>
+<% boards = Board.where(project: project).by_name %>
 <section class="project-tool" id="project-boards" aria-labelledby="project-boards-heading">
   <h2 id="project-boards-heading">Boards</h2>
-  <p class="muted">No boards yet.</p>
+  <% if boards.any? %>
+    <ul class="list">
+      <% boards.each do |board| %>
+        <li class="list__item" id="<%= dom_id(board) %>"><%= link_to board.name, project_board_path(project, board) %></li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">No boards yet.</p>
+  <% end %>
+  <% if access.change?(project) %>
+    <p><%= link_to "New board", new_project_board_path(project), class: "button button--quiet" %></p>
+  <% end %>
 </section>

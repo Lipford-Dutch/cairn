@@ -1,0 +1,5 @@
+<% content_for :title, "New board" %>
+<section class="panel panel--narrow">
+  <h1>New board in <%= link_to @project.name, @project %></h1>
+  <%= render "form", board: @board, submit: "Start the board" %>
+</section>

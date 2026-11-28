@@ -1,0 +1,5 @@
+<% content_for :title, "Rename #{@board.name}" %>
+<section class="panel panel--narrow">
+  <h1>Rename board</h1>
+  <%= render "form", board: @board, submit: "Save board" %>
+</section>

@@ -1,6 +1,6 @@
 # pmb — Build Plan
 
-Status: **draft**; M0, M1 and M2 built (2026-11-28). Written from the original brief, the
+Status: **draft**; M0 to M3 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
@@ -175,7 +175,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 | `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
 | `mcp` | The official Ruby SDK for the Model Context Protocol |
 | A Web Push gem | Signing and encrypting push messages; chosen in M10 |
-| SortableJS (one vendored JS file) | Drag and drop on boards |
+| SortableJS (one vendored JS file) | Drag and drop on boards. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is pmb's own |
 
 ## 5. Data model
 
@@ -205,6 +205,15 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   when the role is `client`. Nothing else reads the role.
 - **Board**, **Column**, **Card**, **Step**: a card belongs to one column and has an
   order within it; a step is a checklist line on a card.
+  Decided in M3: a board starts with To do, Doing and Done columns. A card has a
+  title, an Action Text description, a due date and assignees (`card_assignments`,
+  active members of the project); it also stores its `board_id`, so it is found
+  through its project in one join. Archiving a card sets `archived_at` and takes
+  it out of its column's order; restoring puts it at the bottom. A step has a
+  title, an optional assignee (one member of the project), a due date and
+  `completed_at`. Removing a column with cards needs another column on the board
+  to take them, at its bottom in their order. Card assignees are their own table
+  for now; M7 may fold them and to-do assignees into one **Assignment**.
 - **Todo list** and **Todo**.
 - **Message** and **Note**: formatted text; a message invites discussion, a note is
   a document.
@@ -227,8 +236,21 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 - **Connector** and **push subscription**: a person's connector token; a person's
   browser endpoint and keys.
 
-Ids are integers. How a card's order is stored (whole-number positions or
-fractional keys) is decided in M3.
+Ids are integers.
+
+**Order (decided in M3): whole-number positions.** Columns on a board, cards in a
+column and steps on a card each have a `position` from 0 with no gaps, and a
+unique index on `[parent, position]`. A move reads the current order and
+rewrites the positions of the column it leaves and the column it joins in one
+transaction (`Positioned#write_order`: two `UPDATE`s per column, so 500 cards are
+still cheap). Why not fractional keys: SQLite has one writer and Rails begins
+its transactions `IMMEDIATE`, so concurrent moves already run one after another,
+and the cost fractional keys avoid (rewriting a column) is small at the size of
+these boards. In return, positions are plain numbers an agent or the API can
+read and send ("place 2 in Doing"), there is no key growth or rebalancing to
+handle, and the unique index makes two cards in one place impossible rather than
+unlikely. `test/models/card_concurrency_test.rb` runs moves from four processes
+at once and checks every card is present once in a gapless order.
 
 ## 6. HTTP API and MCP contract
 

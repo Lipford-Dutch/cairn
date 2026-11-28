@@ -1,0 +1,229 @@
+/* Boards, cards and steps (M3). */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.breadcrumb {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.board {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.board-column {
+  flex: 0 0 17rem;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+
+.board-column--new {
+  border-style: dashed;
+}
+
+.board-column__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.board-column__header h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.card-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  min-height: 2.5rem; /* an empty column still takes a dropped card */
+}
+
+.card-tile {
+  position: relative;
+  padding: var(--space-2) 2rem var(--space-2) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: grab;
+  touch-action: manipulation;
+}
+
+.card-tile--ghost {
+  opacity: 0.4;
+}
+
+.card-tile--chosen {
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+.card-tile__title {
+  display: block;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+
+.card-tile__title:hover {
+  text-decoration: underline;
+}
+
+.card-tile__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.card-tile__handle {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  cursor: grab;
+}
+
+.card-tile__handle:focus-visible {
+  outline: 2px solid var(--color-focus);
+}
+
+.form--compact {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.form--compact input[type="text"] {
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.column-menu summary,
+.step__edit summary,
+.archived-cards summary {
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.column-menu[open] {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.card-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+}
+
+.card-facts dt {
+  color: var(--color-muted);
+}
+
+.card-facts dd {
+  margin: 0;
+}
+
+.card-description {
+  margin: var(--space-3) 0;
+}
+
+.step-list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.step form {
+  margin: 0;
+}
+
+.step--done .step__title {
+  text-decoration: line-through;
+  color: var(--color-muted);
+}
+
+.step__tick {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.step__title {
+  flex: 1 1 12rem;
+}
+
+.step__meta {
+  font-size: 0.85rem;
+}
+
+.step__actions {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.step__edit {
+  flex-basis: 100%;
+}
+
+.checkbox {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  margin-right: var(--space-3);
+}
+
+.form--step {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+@media (max-width: 40rem) {
+  .form--step {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,28 @@
+# Moving a card to a column and a place in it: drag and drop, the keyboard and
+# the API all come here. The move reads the current order inside its
+# transaction and rewrites the positions of both columns, so two people moving
+# cards at once never lose one or put two in one place.
+module Card::Placement
+  extend ActiveSupport::Concern
+
+  # Puts the card in the column at this position (0 is the top; past the end
+  # means the bottom). The column must be on the card's board.
+  def move_to(column, position:, by:)
+    Access.new(by).change!(self)
+    raise ArgumentError, "a card moves only within its board" unless column.board_id == board_id
+
+    transaction do
+      reload
+      raise ArgumentError, "an archived card cannot be moved" if archived?
+
+      from = column_id
+      ids = Card.active.where(column_id: column.id).where.not(id: id).ordered.ids
+      ids.insert(position.to_i.clamp(0, ids.size), id)
+      Card.write_order(ids, column_id: column.id)
+      Card.write_order(Card.active.where(column_id: from).ordered.ids, column_id: from) unless from == column.id
+      touch
+    end
+    board.announce_change
+    reload
+  end
+end

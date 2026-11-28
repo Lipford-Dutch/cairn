@@ -1,0 +1,45 @@
+<% content_for :title, "#{@card.title} · #{@card.board.name}" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= turbo_stream_from @card.board %>
+<% can_change = access.change?(@card) %>
+<% done, total = @card.progress %>
+
+<section class="panel card-page">
+  <div class="panel__heading">
+    <div>
+      <p class="breadcrumb"><%= link_to @project.name, @project %> › <%= link_to @card.board.name, project_board_path(@project, @card.board) %></p>
+      <h1><%= @card.title %></h1>
+    </div>
+    <% if can_change %>
+      <div class="actions">
+        <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--quiet" %>
+        <% if @card.archived? %>
+          <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--quiet" %>
+        <% else %>
+          <%= button_to "Archive", project_card_archive_path(@project, @card), class: "button button--quiet",
+                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if @card.archived? %>
+    <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :short) %>. It is off the board until restored.</p>
+  <% end %>
+
+  <dl class="card-facts">
+    <dt>Column</dt><dd id="card-column"><%= @card.column.name %></dd>
+    <dt>Due</dt><dd><%= @card.due_on ? l(@card.due_on, format: :long) : "No due date" %></dd>
+    <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? @card.assignees.map(&:name).to_sentence : "No one" %></dd>
+  </dl>
+
+  <% if @card.description.present? %>
+    <div class="card-description"><%= @card.description %></div>
+  <% end %>
+
+  <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
+
+  <% if can_change && !@card.archived? %>
+    <%= render "cards/move", card: @card, project: @project %>
+  <% end %>
+</section>

@@ -1,0 +1,123 @@
+require "application_system_test_case"
+
+class BoardsTest < ApplicationSystemTestCase
+  setup do
+    @project = projects(:alpha)
+    @board = boards(:alpha_board)
+  end
+
+  def column(name)
+    find(".board-column", text: name, match: :first) { |section| section.find("h2").text == name }
+  end
+
+  def titles_in(name)
+    column(name).all(".card-tile__title").map(&:text)
+  end
+
+  # SortableJS runs in pointer (fallback) mode, so a press, a few moves and a
+  # release drag a card the way a mouse or finger would.
+  def drag(card_title, onto:)
+    source = find(".card-tile", text: card_title).native
+    page.driver.browser.action
+      .click_and_hold(source).move_by(0, 8).pause(duration: 0.1)
+      .move_to(onto.native).pause(duration: 0.2).move_by(0, 2).pause(duration: 0.2)
+      .release.perform
+  end
+
+  test "start a board, add a card, edit it, add and tick steps" do
+    sign_in members(:person)
+    visit project_path(@project)
+    click_on "New board"
+    fill_in "Name", with: "Punch list"
+    click_on "Start the board"
+    assert_selector "h1", text: "Punch list"
+    assert_equal [ "To do", "Doing", "Done" ], all(".board-column h2").map(&:text)
+
+    within(column("To do")) do
+      fill_in "New card in To do", with: "Fix the gate latch"
+      click_on "Add card"
+    end
+    assert_equal [ "Fix the gate latch" ], titles_in("To do")
+
+    click_on "Fix the gate latch"
+    click_on "Edit"
+    fill_in_rich_textarea "Description", with: "The latch sticks in the cold."
+    fill_in "Due date", with: Date.new(2026, 12, 18)
+    check "Pat Person"
+    click_on "Save card"
+    assert_text "Card saved."
+    assert_text "The latch sticks in the cold."
+    assert_selector "#card-assignees", text: "Pat Person"
+
+    [ "Buy a latch", "Fit it", "Test it" ].each do |step|
+      fill_in "New step", with: step
+      click_on "Add step"
+      assert_selector ".step__title", text: step
+    end
+    click_on "Tick Buy a latch"
+    assert_selector "#steps-progress", text: "1 of 3 done"
+    click_on "Tick Fit it"
+    assert_selector "#steps-progress", text: "2 of 3 done"
+    click_on "Untick Buy a latch"
+    assert_selector "#steps-progress", text: "1 of 3 done"
+
+    click_on "Punch list"
+    assert_selector ".card-tile", text: "Fix the gate latch"
+    assert_selector ".card-tile__progress", text: "1 of 3"
+  end
+
+  test "drag a card to another column, and reorder within one" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+
+    drag "Hang the doors", onto: find(".card-tile", text: "Frame the walls")
+    assert_equal [ "Hang the doors", "Frame the walls" ], titles_in("To do")
+
+    drag "Frame the walls", onto: column("Done").find(".card-list")
+    assert_equal [ "Frame the walls" ], titles_in("Done")
+    assert_selector "[aria-live]", text: "Moved Frame the walls to Done", visible: :all
+
+    visit current_path
+    assert_equal [ "Hang the doors" ], titles_in("To do")
+    assert_equal [ "Frame the walls" ], titles_in("Done")
+    assert_equal [ [ "Hang the doors", 0 ] ], Card.active.where(column: columns(:alpha_todo)).pluck(:title, :position)
+  end
+
+  test "move a card with the keyboard" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+
+    handle = find_button("Move Frame the walls")
+    handle.send_keys(:arrow_down)
+    assert_equal [ "Hang the doors", "Frame the walls" ], titles_in("To do")
+    find_button("Move Frame the walls").send_keys(:arrow_right)
+    assert_equal [ "Pour the footing", "Frame the walls" ], titles_in("Doing")
+    assert_equal "Move Frame the walls", page.evaluate_script("document.activeElement.getAttribute('aria-label')")
+
+    visit current_path
+    assert_equal [ "Hang the doors" ], titles_in("To do")
+    assert_equal [ "Pour the footing", "Frame the walls" ], titles_in("Doing")
+  end
+
+  test "move a card from its page, without dragging" do
+    sign_in members(:person)
+    visit project_card_path(@project, cards(:frame_walls))
+    select "Done", from: "Column"
+    click_on "Move card"
+    assert_text "Card moved."
+    assert_selector "#card-column", text: "Done"
+  end
+
+  test "remove a column, choosing where its cards go" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    within(column("To do")) do
+      find("summary", text: "Column options").click
+      select "Done", from: "Move its cards to"
+      click_on "Remove column"
+    end
+    assert_text "Column removed."
+    assert_equal [ "Doing", "Done" ], all(".board-column h2").map(&:text)
+    assert_equal [ "Frame the walls", "Hang the doors" ], titles_in("Done")
+  end
+end

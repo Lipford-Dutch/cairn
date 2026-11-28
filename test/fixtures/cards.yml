@@ -1,0 +1,43 @@
+# alpha: two cards in To do, one in Doing, one archived.
+frame_walls:
+  board: alpha_board
+  column: alpha_todo
+  created_by: person
+  title: Frame the walls
+  position: 0
+
+hang_doors:
+  board: alpha_board
+  column: alpha_todo
+  created_by: person
+  title: Hang the doors
+  position: 1
+
+pour_footing:
+  board: alpha_board
+  column: alpha_doing
+  created_by: person
+  title: Pour the footing
+  position: 0
+  due_on: <%= 3.days.from_now.to_date.to_fs(:db) %>
+
+old_permit:
+  board: alpha_board
+  column: alpha_done
+  created_by: person
+  title: Old permit
+  archived_at: <%= 1.day.ago.to_fs(:db) %>
+
+beta_card:
+  board: beta_board
+  column: beta_todo
+  created_by: other
+  title: Secret card
+  position: 0
+
+archived_card:
+  board: archived_board
+  column: archived_todo
+  created_by: person
+  title: Long done
+  position: 0

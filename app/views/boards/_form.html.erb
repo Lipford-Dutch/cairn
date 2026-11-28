@@ -1,0 +1,9 @@
+<%= form_with model: board, url: board.persisted? ? project_board_path(board.project, board) : project_boards_path(board.project), class: "form" do |form| %>
+  <%= render "shared/errors", record: board %>
+  <div class="field">
+    <%= form.label :name %>
+    <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
+    <% unless board.persisted? %><p class="hint">It starts with To do, Doing and Done columns; change them on the board.</p><% end %>
+  </div>
+  <%= form.submit submit, class: "button" %>
+<% end %>
