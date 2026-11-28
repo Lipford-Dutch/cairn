@@ -1,6 +1,6 @@
 # pmb — Build Plan
 
-Status: **draft**; M0 to M5 built (2026-11-28). Written from the original brief, the
+Status: **draft**; M0 to M6 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
 what was checked and what was not.
 
@@ -107,6 +107,51 @@ Rules:
   search index is a rebuildable cache.
 - Stay on the Rails defaults. Adding a gem needs a reason written in this table.
 
+### Stored files (decided in M6)
+
+Files live in an item's formatted text: Trix's attach button, drag and drop and
+paste all upload through Action Text, so cards, to-dos, messages, notes and
+comments attach files one way. pmb serves them itself; nothing new is added.
+- Active Storage's own routes are not drawn (`config.active_storage.draw_routes
+  = false`): its blob, representation and redirect routes serve any signed id to
+  anyone. `config/routes/files.rb` draws only what uploading needs, under the
+  names Action Text looks for: `POST /uploads` (`UploadsController`, signed in,
+  size-checked by `Upload.start`), the disk service's `PUT` with the token that
+  start returns, and `GET /files/:signed_id/*filename` (`FilesController`).
+- A file is fetched only after `Access#see_file?`: a member who can see an item
+  it is on (a comment's item decides for the comment), or its uploader before it
+  is on one. Anyone else gets 404.
+- A file may go into an item's text only if it is new and its uploader can see
+  the item, or it is already on an item of the same project
+  (`Upload.allowed_on?`), so a signed id seen once cannot carry a file into
+  another project.
+- PNG, JPEG, GIF and WebP whose first bytes agree with their type are shown
+  inline. Everything else, HTML and SVG included, is sent as
+  `application/octet-stream` with `Content-Disposition: attachment`; every file
+  response also carries `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: default-src 'none'; sandbox` (`Upload::Serving`).
+- `PMB_MAX_FILE_MB` (default 25) caps a file; the server refuses a larger upload
+  before any bytes are sent, and the bytes sent must match the declared size.
+- No previews or variants are made (`previewers = []`); images show at their
+  own size, scaled down by CSS.
+- Formatted text never makes a reader's browser fetch from elsewhere. On save
+  (`FormattedText::Cleaning`) every `<img>` and every attachment that is not a
+  stored file or a member is dropped, including Action Text's "remote image"
+  from a `url` attribute; on render (`FormattedText::Scrubber`) an image is
+  kept only if it is a `/files/...` path, an attachment's `url` and `href` are
+  dropped, and remote images render nothing. Pages carry a
+  Content-Security-Policy (`config/initializers/content_security_policy.rb`):
+  everything from `'self'`, images also from `data:` and `blob:` (Trix's
+  previews), scripts by a per-session nonce, inline styles allowed (Trix and
+  Turbo add them).
+- An upload's size must be a positive whole number. A file on no item is its
+  uploader's alone for a day (`Upload::UNATTACHED_FOR`), after which no one can
+  fetch or attach it and `PurgeUnattachedFilesJob` (hourly, in
+  `config/recurring.yml`) removes it. Files of a deleted item or comment are
+  purged straight away when jobs run, and fall to the same rule if not. The
+  recurring job runs wherever Solid Queue's supervisor runs (in production,
+  `SOLID_QUEUE_IN_PUMA` or `bin/jobs`); M12 decides which.
+
 ### The access check
 
 `Access` is a plain Ruby object and the only place that decides who may see or
@@ -124,6 +169,8 @@ access.change!(record)
 access.readable(scope)        # messages or notes they can see: published, and their own drafts
 access.restore?(project)      # the one change allowed on an archived project
 access.create_project?
+access.see_file?(blob)        # a stored file: seen through the items it is on (M6)
+access.upload?
 ```
 
 A record is a `Project` or anything that answers `#project`, so a board, card or
@@ -249,6 +296,28 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   renumbered from 0 on each move). Bodies go through Action Text's sanitiser
   when rendered, so script, event handlers and `javascript:` links are dropped.
 - **Comment**: on a card, to-do, message or note.
+  Decided in M6: one `comments` table with a polymorphic `commentable`, an
+  author, an Action Text body and `edited_at`. The `Commentable` concern gives the
+  four items `#comment(by:, body:)`; comments list oldest first (newest last). A
+  comment is seen by whoever sees its item (so one on a draft is as private as
+  the draft) and edited or deleted by its author alone, while the item still
+  takes comments (not in an archived project or list). Every change broadcasts a
+  content-free refresh on the item's comment stream, as boards do. Deleting an
+  item deletes its comments; deleting either deletes their files.
+  `Attachables.preload` and a GlobalID locator for pmb's ids let a page render
+  any number of comments, with their files and mentions, in a fixed number of
+  queries.
+- **Mention**: a member @mentioned in formatted text (`mentions`: polymorphic
+  `source` — a comment, card, to-do, message or note — the `project`, the
+  `member` mentioned and `mentioned_by`). The `FormattedText` concern keeps the
+  rows in line with the text on every save, for members who can see the source
+  at that moment; so nothing is recorded for a draft, or a comment on one, until
+  it is published. M7 and M10 read this table and must still ask `Access`
+  whether the member can see the source before showing or sending anything.
+  Only members of the project can be mentioned: on save, a mention of anyone
+  else becomes the plain text "@(not on this project)", and a stored mention of
+  someone who has since left renders the same way, so a person's name never
+  appears in a project they are not on.
 - **Assignment**: a member on a card or to-do.
 - **Event**: one line of the activity feed, written whenever something changes.
 - **Work request**: an item assigned to an agent, with a status (`queued`,
@@ -300,7 +369,8 @@ MCP tools: `list_projects`, `read_project`, `read_item`, `my_assignments`,
 
 `bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `backup <file>`,
 `restore <file>`, `version`. Configuration is by environment variables and Rails
-credentials; `PMB_DATA` sets where the database and attachments live.
+credentials; `PMB_DATA` sets where the database and attachments live, and
+`PMB_MAX_FILE_MB` the largest file anyone may upload (default 25).
 
 ## 7. Milestones
 

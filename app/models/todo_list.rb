@@ -53,7 +53,7 @@ class TodoList < ApplicationRecord
   # errors when invalid.
   def add_todo(by:, title:, notes: nil, due_on: nil, assignee_ids: nil)
     check_change!(by)
-    todo = todos.build(created_by: by, title: title, notes: notes, due_on: due_on)
+    todo = todos.build(created_by: by, title: title, notes: notes, due_on: due_on, edited_by: by)
     todo.assign_to(assignee_ids) unless assignee_ids.nil?
     transaction do
       todo.position = Todo.next_position(todo_list_id: id)

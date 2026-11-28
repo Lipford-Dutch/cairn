@@ -167,6 +167,75 @@ got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$draft_url")"
 curl -s -b "$other_jar" "$writing_url/notes" | grep -q "Live draft" && fail "the notes list shows a draft to another member"
 echo "M5: messages and notes are shared, drafts are private and bodies are safe"
 
+# M6: a file is uploaded the way the editor does it (start, then the bytes)
+#     and put in a comment on a card; a member not on the project and anyone
+#     signed out cannot fetch it; Active Storage's own routes serve nothing;
+#     an uploaded HTML file comes back as a download that cannot run; a file
+#     over the limit or with no real size is refused; images from other sites
+#     are dropped and refused by the page's policy; a comment on a draft is
+#     not found by others.
+upload() { # file, content type; prints the upload's JSON once its bytes are sent
+  size="$(wc -c < "$1" | tr -d ' ')"
+  sum="$(ruby -rdigest -e 'print Digest::MD5.base64digest(File.binread(ARGV[0]))' "$1")"
+  json="$(curl -s -b "$jar" -H 'Content-Type: application/json' \
+    -d "{\"blob\":{\"filename\":\"$(basename "$1")\",\"byte_size\":$size,\"checksum\":\"$sum\",\"content_type\":\"$2\"}}" "$base/uploads")"
+  put_url="$(printf '%s' "$json" | ruby -rjson -e 'print JSON.parse(STDIN.read).dig("direct_upload", "url")')" || fail "starting an upload gave '$json'"
+  got="$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "Content-Type: $2" -H "Content-MD5: $sum" --data-binary "@$1" "$put_url")"
+  [ "$got" = "204" ] || fail "sending an upload's bytes gave $got"
+  printf '%s' "$json"
+}
+json_field() { printf '%s' "$1" | ruby -rjson -e 'print JSON.parse(STDIN.read).fetch(ARGV[0])' "$2"; }
+card_url="$board_project/cards/$card_id"
+for f in photo.png:image/png page.html:text/html; do
+  json="$(upload "test/fixtures/files/${f%%:*}" "${f#*:}")"
+  got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' \
+    --data-urlencode "comment[body]=<p>Live ${f%%:*}</p><action-text-attachment sgid=\"$(json_field "$json" attachable_sgid)\"></action-text-attachment>" \
+    "$card_url/comments")"
+  [ "$got" = "303" ] || fail "commenting with ${f%%:*} gave $got"
+done
+card_page="$(curl -s -b "$jar" "$card_url")"
+photo_url="$base$(echo "$card_page" | grep -o '/files/[^"]*/photo.png' | head -n 1)"
+page_url="$base$(echo "$card_page" | grep -o '/files/[^"]*/page.html' | head -n 1)"
+[ "$photo_url" != "$base" ] && [ "$page_url" != "$base" ] || fail "the card's comments do not link their files"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{content_type}' "$photo_url")"
+[ "$got" = "200 image/png" ] || fail "a member fetching the photo got '$got'"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$photo_url")"
+[ "$got" = "404" ] || fail "a member not on the project got $got for a file, not 404"
+got="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$photo_url")"
+[ "$got" = "302 $base/session/new" ] || fail "a signed-out request for a file gave '$got'"
+signed_id="$(echo "$photo_url" | sed 's|.*/files/\([^/]*\)/.*|\1|')"
+for path in blobs/redirect blobs/proxy blobs; do
+  got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' "$base/rails/active_storage/$path/$signed_id/photo.png")"
+  [ "$got" = "404" ] || fail "Active Storage's /$path route gave $got, not 404"
+done
+headers="$(curl -s -b "$jar" -D - -o /dev/null "$page_url" | tr -d '\r' | tr 'A-Z' 'a-z')"
+echo "$headers" | grep -q '^content-type: application/octet-stream' || fail "an uploaded HTML file was not sent as application/octet-stream"
+echo "$headers" | grep -q '^content-disposition: attachment' || fail "an uploaded HTML file was not sent as a download"
+echo "$headers" | grep -q '^content-security-policy: .*sandbox' || fail "an uploaded HTML file was sent without a sandbox"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d '{"blob":{"filename":"huge.bin","byte_size":999999999999,"checksum":"x","content_type":"application/octet-stream"}}' "$base/uploads")"
+[ "$got" = "422" ] || fail "an upload over the size limit gave $got, not 422"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' \
+  -d '{"blob":{"filename":"less.bin","byte_size":-5,"checksum":"x","content_type":"application/octet-stream"}}' "$base/uploads")"
+[ "$got" = "422" ] || fail "an upload with a negative size gave $got, not 422"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' \
+  --data-urlencode 'comment[body]=<p>Live tracker</p><img src="https://tracker.example/x.png"><action-text-attachment url="https://tracker.example/y.png" content-type="image/png"></action-text-attachment>' \
+  "$card_url/comments")"
+[ "$got" = "303" ] || fail "commenting with outside images gave $got"
+card_page="$(curl -s -b "$jar" -D "$scratch/card-headers" "$card_url")"
+echo "$card_page" | grep -q "Live tracker" || fail "the comment with outside images is missing"
+echo "$card_page" | grep -q "tracker.example" && fail "a page shows an image from another site"
+tr -d '\r' < "$scratch/card-headers" | grep -qi "^content-security-policy: .*img-src 'self' data: blob:" || fail "pages have no image-limiting Content-Security-Policy"
+got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode 'comment[body]=<p>Live draft talk</p>' "$draft_url/comments")"
+[ "$got" = "303" ] || fail "commenting on your own draft gave $got"
+edit_path="$(curl -s -b "$jar" "$draft_url" | grep -oE '/projects/[0-9]+/comments/[0-9]+/edit' | head -n 1)"
+[ -n "$edit_path" ] || fail "the draft does not show its comment"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$base$edit_path")"
+[ "$got" = "404" ] || fail "another member got $got for a comment on a draft, not 404"
+got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' --data-urlencode 'comment[body]=<p>Hi</p>' "$draft_url/comments")"
+[ "$got" = "404" ] || fail "another member commenting on a draft got $got, not 404"
+echo "M6: files are members-only and cannot run, uploads are limited, pages load nothing from elsewhere, and comments on drafts are private"
+
 # M8: create and move a card through the API with an agent token; a missing
 #     token or a project the agent is not on is refused.
 # M9: a work request goes from queued to finished through the connector API.

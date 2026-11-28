@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_28_220002) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -95,6 +95,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
     t.index ["board_id"], name: "index_columns_on_board_id"
   end
 
+  create_table "comments", force: :cascade do |t|
+    t.string "commentable_type", null: false
+    t.integer "commentable_id", null: false
+    t.integer "author_id", null: false
+    t.datetime "edited_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_comments_on_author_id"
+    t.index ["commentable_type", "commentable_id", "created_at"], name: "index_comments_on_commentable_and_created_at"
+  end
+
   create_table "invitations", force: :cascade do |t|
     t.string "token", null: false
     t.integer "created_by_id", null: false
@@ -131,6 +142,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
     t.index ["member_id"], name: "index_memberships_on_member_id"
     t.index ["project_id", "member_id"], name: "index_memberships_on_project_id_and_member_id", unique: true
     t.index ["project_id"], name: "index_memberships_on_project_id"
+  end
+
+  create_table "mentions", force: :cascade do |t|
+    t.string "source_type", null: false
+    t.integer "source_id", null: false
+    t.integer "project_id", null: false
+    t.integer "member_id", null: false
+    t.integer "mentioned_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id", "created_at"], name: "index_mentions_on_member_id_and_created_at"
+    t.index ["mentioned_by_id"], name: "index_mentions_on_mentioned_by_id"
+    t.index ["project_id"], name: "index_mentions_on_project_id"
+    t.index ["source_type", "source_id", "member_id"], name: "index_mentions_on_source_type_and_source_id_and_member_id", unique: true
   end
 
   create_table "messages", force: :cascade do |t|
@@ -258,10 +283,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_28_204003) do
   add_foreign_key "cards", "columns"
   add_foreign_key "cards", "members", column: "created_by_id"
   add_foreign_key "columns", "boards"
+  add_foreign_key "comments", "members", column: "author_id"
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
   add_foreign_key "memberships", "members"
   add_foreign_key "memberships", "projects"
+  add_foreign_key "mentions", "members"
+  add_foreign_key "mentions", "members", column: "mentioned_by_id"
+  add_foreign_key "mentions", "projects"
   add_foreign_key "messages", "members", column: "author_id"
   add_foreign_key "messages", "members", column: "last_edited_by_id"
   add_foreign_key "messages", "projects"

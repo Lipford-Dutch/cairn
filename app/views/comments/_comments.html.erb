@@ -1,0 +1,29 @@
+<%# Comments on a card, to-do, message or note, oldest first, and the form to
+    add one. A change refreshes the page for everyone viewing it; the form is
+    permanent so a refresh never wipes what someone is typing. %>
+<% comments = commentable.comments_for_display %>
+<% can_comment = commentable.commenting_allowed?(access) %>
+<section class="comments" id="comments" aria-labelledby="comments-heading">
+  <%= turbo_stream_from(*commentable.comments_stream) %>
+  <h2 id="comments-heading">Comments <span class="muted" id="comment-count">(<%= comments.size %>)</span></h2>
+
+  <% if comments.any? %>
+    <ol class="comment-list">
+      <%= render partial: "comments/comment", collection: comments, locals: { project: project, can_comment: can_comment } %>
+    </ol>
+  <% else %>
+    <p class="muted">No comments yet.</p>
+  <% end %>
+
+  <% if can_comment %>
+    <%= form_with model: Comment.new, url: polymorphic_path([ project, commentable, :comments ]),
+          id: dom_id(commentable, :new_comment), class: "form comment-form",
+          data: { turbo_permanent: true, controller: "comment-form", action: "turbo:submit-end->comment-form#reset" } do |form| %>
+      <div class="field">
+        <%= form.label :body, "Add a comment" %>
+        <%= formatted_text_field form, :body, project: project %>
+      </div>
+      <%= form.submit "Post comment", class: "button" %>
+    <% end %>
+  <% end %>
+</section>

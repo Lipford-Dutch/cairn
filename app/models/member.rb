@@ -4,6 +4,8 @@
 # stays attributed; they can no longer sign in.
 class Member < ApplicationRecord
   include Member::Removal
+  # Members can be @mentioned in formatted text (see FormattedText).
+  include ActionText::Attachable
 
   # Raised when someone tries to set up an install that already has an owner.
   class AlreadySetUp < StandardError; end
@@ -25,6 +27,19 @@ class Member < ApplicationRecord
 
   scope :active, -> { where(removed_at: nil) }
   scope :by_name, -> { order(:name, :id) }
+
+  # How a mention of this member is shown, in the editor and on the page.
+  def to_attachable_partial_path
+    "members/mention"
+  end
+
+  def to_trix_content_attachment_partial_path
+    "members/mention"
+  end
+
+  def attachable_plain_text_representation(caption = nil)
+    "@#{name}"
+  end
 
   # True on a new install, before anyone exists.
   def self.first_run?

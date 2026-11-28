@@ -3,11 +3,11 @@
 # give up their place and sit apart under the list. Its project is its list's,
 # so Access needs nothing more.
 class Todo < ApplicationRecord
-  include Positioned, Todo::Assigning, Todo::Completion, Todo::Moving
+  include Positioned, Todo::Assigning, Todo::Completion, Todo::Moving, FormattedText, Commentable
 
   belongs_to :todo_list
   belongs_to :created_by, class_name: "Member"
-  has_rich_text :notes
+  has_formatted_text :notes
 
   delegate :project, :announce_change, to: :todo_list
 
@@ -23,9 +23,19 @@ class Todo < ApplicationRecord
   def revise(by:, **attributes)
     todo_list.check_change!(by)
     assignee_ids = attributes.delete(:assignee_ids)
+    self.edited_by = by
     assign_attributes(attributes.slice(:title, :notes, :due_on))
     assign_to(assignee_ids) unless assignee_ids.nil?
     save.tap { |saved| announce_change if saved }
+  end
+
+  # Comments follow the list: none on an archived one.
+  def commenting_allowed?(access)
+    todo_list.changeable?(access)
+  end
+
+  def check_commenting!(by)
+    todo_list.check_change!(by)
   end
 
   def overdue?

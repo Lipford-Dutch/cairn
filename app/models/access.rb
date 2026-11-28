@@ -8,14 +8,19 @@
 #   access.change!(record)
 #   access.projects          # every project they can see, as a scope to find in
 #   access.readable(scope)   # narrows messages or notes to those they can see
+#   access.see_file?(blob)   # may they fetch this stored file?
 #
 # A record is a Project or anything that answers #project (a board, a card, a
 # to-do). The rules: a removed member, or no member, has no access. The
 # install's owner sees and changes every project. Anyone else sees a project
 # only through a membership on it, and changes it when their role allows and the
 # project is not archived. A draft (a record whose #draft? is true) is seen
-# and changed by its author alone, the install's owner included. Build a new Access per request or action; it caches
-# roles and does not see membership changes made after it looked.
+# and changed by its author alone, the install's owner included. A comment is
+# seen by whoever sees what it is on, so a comment on a draft is as private as
+# the draft, and changed by its author alone. A stored file is seen by whoever
+# sees an item it is on; before it is on one, by its uploader alone for a day. Build a
+# new Access per request or action; it caches roles and does not see
+# membership changes made after it looked.
 class Access
   def initialize(member)
     @member = member
@@ -30,6 +35,8 @@ class Access
   end
 
   def see?(record)
+    return see?(record.commentable) if comment?(record)
+
     project = project_of(record)
     return false unless active? && project&.persisted?
 
@@ -38,7 +45,26 @@ class Access
 
   def change?(record)
     project = project_of(record)
-    see?(record) && !project.archived? && writer?(project)
+    see?(record) && !project.archived? && writer?(project) && !someone_elses_comment?(record)
+  end
+
+  # A file attached to items is seen through them; a fresh unattached one
+  # (uploaded under a day ago, not yet saved into an item) by its uploader
+  # alone; an older unattached one by no one, until it is purged.
+  def see_file?(blob)
+    return false unless active?
+
+    items = Upload.items(blob)
+    if items.empty?
+      Upload.fresh?(blob) && Upload.uploader_id(blob) == @member.id
+    else
+      items.any? { |item| see?(item) }
+    end
+  end
+
+  # Anyone active may upload a file; it is theirs alone until attached.
+  def upload?
+    active?
   end
 
   # Narrows a scope of writing (messages or notes) to what the member may
@@ -75,6 +101,14 @@ class Access
 
     def project_of(record)
       record.is_a?(Project) ? record : record&.project
+    end
+
+    def comment?(record)
+      record.respond_to?(:commentable)
+    end
+
+    def someone_elses_comment?(record)
+      comment?(record) && record.author_id != @member.id
     end
 
     def someone_elses_draft?(record)

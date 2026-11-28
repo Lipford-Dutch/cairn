@@ -42,4 +42,6 @@
   <% if can_change && !@card.archived? %>
     <%= render "cards/move", card: @card, project: @project %>
   <% end %>
+
+  <%= render "comments/comments", commentable: @card, project: @project %>
 </section>

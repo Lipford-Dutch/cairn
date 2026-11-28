@@ -1,0 +1,15 @@
+<li class="comment" id="<%= dom_id(comment) %>">
+  <p class="comment__meta">
+    <strong><%= comment.author.name %></strong> ·
+    <time datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
+    <% if comment.edited? %><span class="muted">· edited</span><% end %>
+  </p>
+  <div class="comment__body"><%= comment.body %></div>
+  <% if can_comment && access.change?(comment) %>
+    <div class="actions comment__actions">
+      <%= link_to "Edit", edit_project_comment_path(project, comment), class: "button button--quiet", aria: { label: "Edit comment" } %>
+      <%= button_to "Delete", project_comment_path(project, comment), method: :delete, class: "button button--quiet",
+            aria: { label: "Delete comment" }, form: { data: { turbo_confirm: "Delete this comment and its files?" } } %>
+    </div>
+  <% end %>
+</li>

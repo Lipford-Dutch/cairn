@@ -1,4 +1,5 @@
 <% content_for :title, "#{@message.title} · #{@project.name}" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
 
 <article class="panel writing" id="<%= dom_id(@message) %>">
   <%= render "writings/back", project: @project, list: [ "Messages", project_messages_path(@project) ] %>
@@ -20,4 +21,6 @@
   <% if @message.pinned? %><p><span class="badge">Pinned</span></p><% end %>
   <%= render "writings/byline", writing: @message %>
   <div class="writing__body"><%= @message.body %></div>
+
+  <%= render "comments/comments", commentable: @message, project: @project %>
 </article>

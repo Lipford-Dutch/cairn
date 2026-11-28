@@ -1,0 +1,2 @@
+<%# A mention shows the name only to people on a project the member is on. %>
+<% if mention_on_project?(member) %><span class="mention">@<%= member.name %></span><% else %><%= FormattedText::Cleaning::NOT_ON_PROJECT %><% end %>

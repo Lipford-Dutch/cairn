@@ -9,7 +9,7 @@
     </div>
     <div class="field">
       <%= form.label :description %>
-      <%= form.rich_textarea :description %>
+      <%= formatted_text_field form, :description, project: @project %>
     </div>
     <div class="field">
       <%= form.label :due_on, "Due date" %>

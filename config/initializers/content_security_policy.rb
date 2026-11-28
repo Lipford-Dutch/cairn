@@ -1,29 +1,31 @@
-# Be sure to restart your server when you modify this file.
+# The Content-Security-Policy for pmb's pages (M6). Everything comes from pmb
+# itself: no page loads an image, script, style, font or frame from another
+# site, so formatted text cannot make a reader's browser call out.
+# - img-src allows data: and blob:, which Trix uses to preview a file before
+#   it is uploaded.
+# - script-src admits the import map and its module scripts by nonce; Turbo
+#   and Stimulus add no inline script. The nonce is per session, so it stays
+#   the same across Turbo visits (Turbo keeps the head it first loaded).
+# - style-src allows inline styles: Trix and Turbo's progress bar add <style>
+#   elements, and styles cannot fetch from elsewhere under the rest of this.
+# - connect-src 'self' covers uploads and the Action Cable socket.
+# Stored files are sent with their own, stricter policy (Upload::Serving).
+Rails.application.configure do
+  config.content_security_policy do |policy|
+    policy.default_src :self
+    policy.img_src     :self, :data, :blob
+    policy.font_src    :self, :data
+    policy.media_src   :self
+    policy.script_src  :self
+    policy.style_src   :self, :unsafe_inline
+    policy.connect_src :self
+    policy.object_src  :none
+    policy.frame_src   :none
+    policy.frame_ancestors :none
+    policy.base_uri    :self
+    policy.form_action :self
+  end
 
-# Define an application-wide content security policy.
-# See the Securing Rails Applications Guide for more information:
-# https://guides.rubyonrails.org/security.html#content-security-policy-header
-
-# Rails.application.configure do
-#   config.content_security_policy do |policy|
-#     policy.default_src :self, :https
-#     policy.font_src    :self, :https, :data
-#     policy.img_src     :self, :https, :data
-#     policy.object_src  :none
-#     policy.script_src  :self, :https
-#     policy.style_src   :self, :https
-#     # Specify URI for violation reports
-#     # policy.report_uri "/csp-violation-report-endpoint"
-#   end
-#
-#   # Generate session nonces for permitted importmap, inline scripts, and inline styles.
-#   config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s }
-#   config.content_security_policy_nonce_directives = %w(script-src style-src)
-#
-#   # Automatically add `nonce` to `javascript_tag`, `javascript_include_tag`, and `stylesheet_link_tag`
-#   # if the corresponding directives are specified in `content_security_policy_nonce_directives`.
-#   # config.content_security_policy_nonce_auto = true
-#
-#   # Report violations without enforcing the policy.
-#   # config.content_security_policy_report_only = true
-# end
+  config.content_security_policy_nonce_generator = ->(request) { request.session.id.to_s.presence || SecureRandom.base64(16) }
+  config.content_security_policy_nonce_directives = %w[ script-src ]
+end
