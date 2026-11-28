@@ -42,7 +42,7 @@ class WorkRequestConcurrencyTest < ActiveSupport::TestCase
       writer.close
       reader
     end
-    taken = readers.flat_map { |reader| reader.read.split(",").map(&:to_i).tap { reader.close } }
+    taken = readers.flat_map { |reader| reader.read.strip.split(",").map(&:to_i).tap { reader.close } }
     Process.waitall.each { |_pid, status| assert status.success? }
     ActiveRecord::Base.establish_connection
 
