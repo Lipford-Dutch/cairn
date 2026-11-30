@@ -1,7 +1,7 @@
-// pmb's service worker (M10): shows push notifications and opens the item
+// Cairn's service worker (M10): shows push notifications and opens the item
 // when one is tapped. It fetches nothing and caches nothing.
 
-// A push from pmb is JSON: { title, body, path, tag } (Notification#push_payload).
+// A push from Cairn is JSON: { title, body, path, tag } (Notification#push_payload).
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {}
   event.waitUntil(self.registration.showNotification(data.title || "Cairn", {
@@ -13,8 +13,8 @@ self.addEventListener("push", (event) => {
   }))
 })
 
-// Tapping a notification opens its item: in a pmb window already showing it,
-// else in a new one. Only pmb's own pages are opened.
+// Tapping a notification opens its item: in a Cairn window already showing it,
+// else in a new one. Only Cairn's own pages are opened.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close()
   const target = new URL(event.notification.data?.path || "/", self.location.origin)

@@ -2,7 +2,7 @@ require "application_system_test_case"
 
 # Push on a device, in a real browser (M10). The browser's own push service
 # is stood in for (PushManager answers with a subscription on the local fake
-# push service), so no test reaches Google, Mozilla or Apple; pmb's service
+# push service), so no test reaches Google, Mozilla or Apple; Cairn's service
 # worker, its page script, the policy and the sending are all real.
 class NotificationsTest < ApplicationSystemTestCase
   setup do
@@ -44,7 +44,7 @@ class NotificationsTest < ApplicationSystemTestCase
 
     assert_text "Push is on for this device."
     assert_selector ".device.device--this .device__name", text: "Chrome on Linux"
-    assert page.evaluate_async_script(<<~JS), "pmb's service worker is registered at the root"
+    assert page.evaluate_async_script(<<~JS), "Cairn's service worker is registered at the root"
       const done = arguments[arguments.length - 1]
       navigator.serviceWorker.getRegistration("/").then((r) => done(!!r && r.active?.scriptURL.endsWith("/service-worker.js")))
     JS
@@ -78,9 +78,9 @@ class NotificationsTest < ApplicationSystemTestCase
     result = page.evaluate_async_script(<<~JS, File.read(Rails.root.join("app/views/pwa/service-worker.js")))
       const [source, done] = [arguments[0], arguments[arguments.length - 1]]
       const listeners = {}, shown = [], opened = [], focused = []
-      const windows = [{ url: "https://pmb.test/projects/1/cards/9", focus: async () => focused.push("card 9") }]
+      const windows = [{ url: "https://cairn.test/projects/1/cards/9", focus: async () => focused.push("card 9") }]
       const self = {
-        location: { origin: "https://pmb.test" },
+        location: { origin: "https://cairn.test" },
         addEventListener: (type, handler) => { listeners[type] = handler },
         registration: { showNotification: async (title, options) => { shown.push({ title, ...options }) } },
         clients: { matchAll: async () => windows, openWindow: async (url) => { opened.push(url) } }
@@ -103,7 +103,7 @@ class NotificationsTest < ApplicationSystemTestCase
 
     assert_equal [ { "title" => "Pour the footing", "body" => "Pat assigned this card to you", "tag" => "/projects/1/cards/2",
       "icon" => "/icon.png", "badge" => "/icon.png", "data" => { "path" => "/projects/1/cards/2" } } ], result["shown"]
-    assert_equal [ "https://pmb.test/projects/1/cards/2#comment_3", "https://pmb.test/" ], result["opened"], "a link elsewhere opens pmb instead"
+    assert_equal [ "https://cairn.test/projects/1/cards/2#comment_3", "https://cairn.test/" ], result["opened"], "a link elsewhere opens Cairn instead"
     assert_equal [ "card 9" ], result["focused"], "a window already on the item is brought forward"
   end
 end
