@@ -19,7 +19,7 @@
   <%= link_to todo.title, project_todo_path(project, todo), class: "todo__title" %>
   <span class="todo__meta">
     <% if todo.completed? %>
-      <span class="todo__done-by"><%= safe_join([ (member_label(todo.completed_by) if todo.completed_by), l(todo.completed_at.to_date, format: :short) ].compact, " · ") %></span>
+      <span class="todo__done-by"><%= safe_join([ (member_label(todo.completed_by) if todo.completed_by), l(todo.completed_at.to_date, format: :cairn) ].compact, " · ") %></span>
     <% else %>
       <% if todo.notes.present? %><span class="todo__notes">Has notes</span><% end %>
       <% todo.assignees.each do |member| %><%= member_chip(member) %><% end %>

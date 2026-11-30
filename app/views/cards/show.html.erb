@@ -20,12 +20,12 @@
   <% end %>
 
   <% if @card.archived? %>
-    <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :short) %>. It is off the board until restored.</p>
+    <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :cairn) %>. It is off the board until restored.</p>
   <% end %>
 
   <dl class="facts">
     <dt>Column</dt><dd id="card-column"><%= @card.column.name %></dd>
-    <dt>Due</dt><dd><%= @card.due_on ? l(@card.due_on, format: :long) : "No due date" %></dd>
+    <dt>Due</dt><dd><%= @card.due_on ? l(@card.due_on, format: :cairn) : "No due date" %></dd>
     <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? member_chips(@card.assignees) : "No one" %></dd>
   </dl>
 

@@ -63,7 +63,7 @@ module ActivityHelper
     return unless due_on
 
     overdue = due_on < Date.current
-    tag.span(overdue ? "Overdue · #{l(due_on, format: :short)}" : "Due #{l(due_on, format: :short)}",
+    tag.span(overdue ? "Overdue · #{l(due_on, format: :cairn)}" : "Due #{l(due_on, format: :cairn)}",
       class: [ "due", ("due--overdue" if overdue) ])
   end
 end

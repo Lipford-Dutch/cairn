@@ -125,7 +125,7 @@ class TodoListsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Buy galvanised nails"
     assert_text "Three-inch, a full box"
     assert_text "Pat Person"
-    assert_text "December 4, 2026"
+    assert_text "2026-12-04"
   end
 
   test "reorder lists by drag, archive one and restore it" do

@@ -2,7 +2,7 @@
   <p class="comment__meta">
     <%= member_avatar(comment.author) %>
     <span class="comment__author"><%= member_label(comment.author) %></span> ·
-    <time datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
+    <time datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :cairn) %></time>
     <% if comment.edited? %><span class="muted">· edited</span><% end %>
   </p>
   <div class="comment__body"><%= comment.body %></div>

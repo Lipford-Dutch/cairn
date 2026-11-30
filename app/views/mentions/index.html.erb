@@ -11,7 +11,7 @@
         <span><strong><%= mention.mentioned_by ? member_label(mention.mentioned_by) : "Someone" %></strong> mentioned you in <%= mention.source.is_a?(Comment) ? item_kind(mention.source) : "the #{item_kind(mention.source)}" %>
           <%= link_to item_title(mention.source), item_path_for(mention.source) %></span>
         <span class="muted"><%= link_to mention.project.name, mention.project %> ·
-          <time datetime="<%= mention.created_at.iso8601 %>"><%= time_ago_in_words(mention.created_at) %> ago</time></span>
+          <time datetime="<%= mention.created_at.iso8601 %>"><%= l(mention.created_at, format: :cairn) %></time></span>
       </span>
     </li>
   <% end %>

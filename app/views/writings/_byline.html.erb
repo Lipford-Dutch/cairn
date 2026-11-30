@@ -2,11 +2,11 @@
 <p class="byline muted">
   <% if writing.draft? %>
     <span class="badge badge--draft">Draft</span> only you can see this ·
-    started <%= l(writing.created_at, format: :short) %>
+    started <%= l(writing.created_at, format: :cairn) %>
   <% else %>
-    By <%= member_label(writing.author) %> · <%= l(writing.published_at, format: :short) %>
+    By <%= member_label(writing.author) %> · <%= l(writing.published_at, format: :cairn) %>
   <% end %>
   <% if writing.edited? %>
-    <span class="byline__edited">· Last edited by <%= member_label(writing.last_edited_by) %>, <%= l(writing.edited_at, format: :short) %></span>
+    <span class="byline__edited">· Last edited by <%= member_label(writing.last_edited_by) %>, <%= l(writing.edited_at, format: :cairn) %></span>
   <% end %>
 </p>

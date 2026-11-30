@@ -17,11 +17,11 @@
 
   <dl class="facts">
     <dt>Status</dt>
-    <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :short)}#{" by #{member_label(@todo.completed_by)}" if @todo.completed_by}" : "Open" %></dd>
+    <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :cairn)}#{" by #{member_label(@todo.completed_by)}" if @todo.completed_by}" : "Open" %></dd>
     <dt>Assigned to</dt>
     <dd id="todo-assignees"><%= @todo.assignees.any? ? member_chips(@todo.assignees) : "No one" %></dd>
     <dt>Due</dt>
-    <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? @todo.due_on.strftime("%B %-d, %Y") : "No due date" %></dd>
+    <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? l(@todo.due_on, format: :cairn) : "No due date" %></dd>
   </dl>
 
   <%= render "work_requests/work", item: @todo %>

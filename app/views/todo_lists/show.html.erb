@@ -14,7 +14,7 @@
 <% end %>
 
 <% if @todo_list.archived? %>
-  <p class="flash flash--alert" id="archived-list-notice">Archived <%= l(@todo_list.archived_at, format: :short) %>. This list is read-only.</p>
+  <p class="flash flash--alert" id="archived-list-notice">Archived <%= l(@todo_list.archived_at, format: :cairn) %>. This list is read-only.</p>
 <% end %>
 
 <div class="todo-lists page--reading">

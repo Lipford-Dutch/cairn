@@ -3,7 +3,7 @@
     <span><%= link_to message.title, project_message_path(message.project, message), class: "item-title writing-item__title" %><% if message.pinned? %> <span class="chip">Pinned</span><% end %></span>
     <span class="list__meta">
       <%= "Message · " if local_assigns[:kind] %><%= member_label(message.author) %> ·
-      <%= l(message.draft? ? message.updated_at : message.published_at, format: :short) %>
+      <%= l(message.draft? ? message.updated_at : message.published_at, format: :cairn) %>
     </span>
   </span>
 </li>

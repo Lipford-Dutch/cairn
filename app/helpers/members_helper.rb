@@ -32,7 +32,7 @@ module MembersHelper
     return unless due_on
 
     overdue = due_on < Date.current
-    tag.span "Due #{l(due_on, format: :short)}", class: [ "chip", "chip--due", ("chip--overdue" if overdue) ]
+    tag.span "Due #{l(due_on, format: :cairn)}", class: [ "chip", "chip--due", ("chip--overdue" if overdue) ]
   end
 
   # A work request's state, outlined in its color: Queued, Started, Finished, Failed, Cancelled.

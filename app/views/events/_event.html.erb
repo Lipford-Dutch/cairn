@@ -4,7 +4,7 @@
     <span class="event__text"><%= event_sentence(event) %></span>
     <span class="event__meta">
       <% if local_assigns[:show_project] %><%= link_to event.project.name, project_activity_path(event.project) %> · <% end %>
-      <time datetime="<%= event.created_at.iso8601 %>" title="<%= l(event.created_at, format: :long) %>"><%= time_ago_in_words(event.created_at) %> ago</time>
+      <time datetime="<%= event.created_at.iso8601 %>"><%= l(event.created_at, format: :cairn) %></time>
     </span>
   </span>
 </li>

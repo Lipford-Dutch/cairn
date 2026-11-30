@@ -37,9 +37,9 @@
           <% case invitation.status %>
           <% when :open %>
             <code class="invite-link"><%= join_url(invitation.token) %></code>
-            <span class="muted">Open, expires <%= l(invitation.expires_at, format: :short) %></span>
+            <span class="muted">Open, expires <%= l(invitation.expires_at, format: :cairn) %></span>
           <% when :used %>
-            <span class="muted">Used by <%= invitation.used_by&.name %> on <%= l(invitation.used_at, format: :short) %></span>
+            <span class="muted">Used by <%= invitation.used_by&.name %> on <%= l(invitation.used_at, format: :cairn) %></span>
           <% when :revoked %>
             <span class="muted">Revoked</span>
           <% when :expired %>

@@ -17,7 +17,7 @@
       <% @devices.each do |device| %>
         <li class="device" id="<%= dom_id(device) %>" data-endpoint="<%= device.endpoint %>">
           <span class="device__name"><%= device.device_name %></span>
-          <span class="muted">turned on <%= l(device.created_at.to_date, format: :short) %></span>
+          <span class="muted">turned on <%= l(device.created_at.to_date, format: :cairn) %></span>
           <%= button_to notification_device_path(device), method: :delete, class: "link-button" do %>Remove<span class="visually-hidden"> <%= device.device_name %></span><% end %>
         </li>
       <% end %>

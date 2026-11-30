@@ -11,7 +11,7 @@
         <li class="list__item" id="<%= dom_id(token) %>">
           <span>
             <strong><%= token.name %></strong>
-            <span class="muted"><%= token.last_used_at ? "Last checked in #{time_ago_in_words(token.last_used_at)} ago" : "Never used" %></span>
+            <span class="muted"><% if token.last_used_at %>Last checked in <time datetime="<%= token.last_used_at.iso8601 %>"><%= l(token.last_used_at, format: :cairn) %></time><% else %>Never used<% end %></span>
           </span>
           <%= render layout: "shared/menu", locals: { label: "More actions for #{token.name}", small: true } do %>
             <%= button_to "Revoke", connector_token_path(token), method: :delete, class: "menu__item menu__item--danger",
