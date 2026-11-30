@@ -463,7 +463,7 @@ api "$connector" POST "/api/connector/work/$work_id/finished" "{\"claim\":\"$cla
 wait_for_sent "push /push/owner-laptop 201"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST "$base/settings/notifications/test")"
 [ "$got" = "303" ] || fail "sending a test gave $got"
-wait_for_sent "mail live@example.com Test email from pmb"
+wait_for_sent "mail live@example.com Test email from Cairn"
 tries=0
 until [ "$(sent 'push /push/owner-laptop 201')" -ge 2 ]; do
   tries=$((tries + 1))
