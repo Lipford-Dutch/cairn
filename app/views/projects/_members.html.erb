@@ -8,8 +8,10 @@
           <span class="muted"><%= membership.role.humanize %><%= " · removed from pmb" unless membership.member.active? %></span>
         </span>
         <% if access.change?(project) %>
-          <%= button_to "Remove", project_membership_path(project, membership), method: :delete, class: "button button--quiet",
-                aria: { label: "Remove #{membership.member.name} from the project" } %>
+          <%= render layout: "shared/menu", locals: { label: "More actions for #{membership.member.name}", small: true } do %>
+            <%= button_to "Remove from project", project_membership_path(project, membership), method: :delete, class: "menu__item menu__item--danger",
+                  aria: { label: "Remove #{membership.member.name} from the project" } %>
+          <% end %>
         <% end %>
       </li>
     <% end %>
@@ -24,7 +26,7 @@
         <%= form.label :member_id, "Add someone" %>
         <%= form.collection_select :member_id, addable, :id, :display_name %>
       </div>
-      <%= form.submit "Add to project", class: "button" %>
+      <%= form.submit "Add to project", class: "button button--secondary" %>
     <% end %>
   <% end %>
 </section>

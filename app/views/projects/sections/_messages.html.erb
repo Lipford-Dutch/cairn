@@ -27,8 +27,8 @@
   <% end %>
   <% if access.change?(project) %>
     <div class="actions">
-      <%= link_to "New message", new_project_message_path(project), class: "button button--quiet" %>
-      <%= link_to "New note", new_project_note_path(project), class: "button button--quiet" %>
+      <%= link_to "New message", new_project_message_path(project), class: "button button--secondary button--small" %>
+      <%= link_to "New note", new_project_note_path(project), class: "button button--secondary button--small" %>
     </div>
   <% end %>
 </section>

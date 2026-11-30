@@ -6,11 +6,13 @@
     <p class="breadcrumb"><%= link_to @project.name, project_path(@project) %> › <%= link_to "To-do lists", project_todo_lists_path(@project) %></p>
     <div class="actions">
       <% if @todo_list.changeable?(access) %>
-        <%= link_to "Rename", edit_project_todo_list_path(@project, @todo_list), class: "button button--quiet" %>
-        <%= button_to "Archive list", project_todo_list_archive_path(@project, @todo_list), class: "button button--quiet",
-              form: { data: { turbo_confirm: "Archive #{@todo_list.name}? It becomes read-only and leaves the project's lists." } } %>
+        <%= link_to "Rename", edit_project_todo_list_path(@project, @todo_list), class: "button button--secondary" %>
+        <%= render layout: "shared/menu" do %>
+          <%= button_to "Archive list", project_todo_list_archive_path(@project, @todo_list), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Archive #{@todo_list.name}? It becomes read-only and leaves the project's lists." } } %>
+        <% end %>
       <% elsif @todo_list.archived? && access.change?(@project) %>
-        <%= button_to "Restore list", project_todo_list_archive_path(@project, @todo_list), method: :delete, class: "button button--quiet" %>
+        <%= button_to "Restore list", project_todo_list_archive_path(@project, @todo_list), method: :delete, class: "button button--secondary" %>
       <% end %>
     </div>
   </div>

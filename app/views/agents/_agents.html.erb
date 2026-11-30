@@ -12,7 +12,9 @@
             <strong><%= agent.name %></strong>
             <span class="muted"><%= agent.agent_tokens.active.any?(&:read_only?) ? "Read-only" : "Can read and change" %></span>
           </span>
-          <%= render "agents/revoke_button", agent: agent %>
+          <%= render layout: "shared/menu", locals: { label: "More actions for #{agent.name}", small: true } do %>
+            <%= render "agents/revoke_button", agent: agent %>
+          <% end %>
           <%= render "agents/starters", agent: agent %>
         </li>
       <% end %>
@@ -30,6 +32,6 @@
       <%= form.check_box :read_only %>
       <%= form.label :read_only, "Read-only: it can read but change nothing" %>
     </div>
-    <%= form.submit "Add agent", class: "button" %>
+    <%= form.submit "Add agent", class: "button button--secondary" %>
   <% end %>
 </section>

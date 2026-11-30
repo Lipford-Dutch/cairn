@@ -70,6 +70,11 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     []
   end
 
+  # Opens a ••• menu (a <details>) so the actions inside it can be clicked.
+  def open_menu(label = "More actions")
+    find("summary[aria-label='#{label}']").click
+  end
+
   def sign_in(member, password: "password123")
     sign_in_with member.email_address, password
   end

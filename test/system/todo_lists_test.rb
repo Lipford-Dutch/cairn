@@ -74,7 +74,7 @@ class TodoListsTest < ApplicationSystemTestCase
     find("summary", text: "1 completed to-do").click
     within("details li", text: "Stud walls") { click_on "Reopen" }
     assert_text "0 of 2 done"
-    assert_no_selector "details"
+    assert_no_selector "details.todos-completed"
     list = TodoList.find_by!(name: "Framing")
     assert_selector "#{todos_of(list)} > li:last-child", text: "Stud walls"
 
@@ -136,6 +136,7 @@ class TodoListsTest < ApplicationSystemTestCase
     assert_eventually { TodoList.where(project: @alpha).active.ordered.map(&:name) == [ "Later", "Punch list" ] }
 
     click_on "Punch list"
+    open_menu
     accept_confirm { click_on "Archive list" }
     assert_text "Punch list archived."
     assert_no_selector "#todo-lists h2", text: "Punch list"
@@ -145,6 +146,7 @@ class TodoListsTest < ApplicationSystemTestCase
     assert_no_button "Mark done"
     click_on "Restore list"
     assert_text "List restored."
+    open_menu
     assert_button "Archive list"
   end
 

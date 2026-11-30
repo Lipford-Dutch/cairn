@@ -9,12 +9,12 @@
       <div class="actions">
         <% unless @message.draft? %>
           <% if @message.pinned? %>
-            <%= button_to "Unpin", project_message_pin_path(@project, @message), method: :delete, class: "button button--quiet" %>
+            <%= button_to "Unpin", project_message_pin_path(@project, @message), method: :delete, class: "button button--secondary" %>
           <% else %>
-            <%= button_to "Pin to the top", project_message_pin_path(@project, @message), class: "button button--quiet" %>
+            <%= button_to "Pin to the top", project_message_pin_path(@project, @message), class: "button button--secondary" %>
           <% end %>
         <% end %>
-        <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--quiet" %>
+        <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--secondary" %>
       </div>
     <% end %>
   </div>

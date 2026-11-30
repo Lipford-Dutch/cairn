@@ -5,16 +5,18 @@
     <h1><%= @project.name %></h1>
     <div class="actions">
       <% if @project.pinned_by?(Current.member) %>
-        <%= button_to "Unpin", project_pin_path(@project), method: :delete, class: "button button--quiet" %>
+        <%= button_to "Unpin", project_pin_path(@project), method: :delete, class: "button button--secondary" %>
       <% else %>
-        <%= button_to "Pin", project_pin_path(@project), class: "button button--quiet" %>
+        <%= button_to "Pin", project_pin_path(@project), class: "button button--secondary" %>
       <% end %>
       <% if access.change?(@project) %>
-        <%= link_to "Edit", edit_project_path(@project), class: "button button--quiet" %>
-        <%= button_to "Archive", project_archive_path(@project), class: "button button--quiet",
-              form: { data: { turbo_confirm: "Archive #{@project.name}? It becomes read-only and leaves the main list." } } %>
+        <%= link_to "Edit", edit_project_path(@project), class: "button button--secondary" %>
+        <%= render layout: "shared/menu" do %>
+          <%= button_to "Archive", project_archive_path(@project), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Archive #{@project.name}? It becomes read-only and leaves the main list." } } %>
+        <% end %>
       <% elsif access.restore?(@project) %>
-        <%= button_to "Restore", project_archive_path(@project), method: :delete, class: "button button--quiet" %>
+        <%= button_to "Restore", project_archive_path(@project), method: :delete, class: "button button--secondary" %>
       <% end %>
     </div>
   </div>

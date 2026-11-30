@@ -21,20 +21,20 @@
           <span class="step__actions">
             <% if index > 0 %>
               <%= button_to "↑", project_step_position_path(project, step), method: :patch, params: { position: index - 1 },
-                    class: "button button--quiet", title: "Move #{step.title} up", aria: { label: "Move #{step.title} up" } %>
+                    class: "button button--quiet button--small", title: "Move #{step.title} up", aria: { label: "Move #{step.title} up" } %>
             <% end %>
             <% if index < card.steps.size - 1 %>
               <%= button_to "↓", project_step_position_path(project, step), method: :patch, params: { position: index + 1 },
-                    class: "button button--quiet", title: "Move #{step.title} down", aria: { label: "Move #{step.title} down" } %>
+                    class: "button button--quiet button--small", title: "Move #{step.title} down", aria: { label: "Move #{step.title} down" } %>
             <% end %>
           </span>
           <details class="step__edit">
             <summary>Edit<span class="visually-hidden"> <%= step.title %></span></summary>
             <%= form_with model: step, url: project_step_path(project, step), class: "form" do |form| %>
               <%= render "cards/step_fields", form: form, step: step, members: members %>
-              <%= form.submit "Save step", class: "button button--quiet" %>
+              <%= form.submit "Save step", class: "button button--secondary button--small" %>
             <% end %>
-            <%= button_to "Remove step", project_step_path(project, step), method: :delete, class: "button button--quiet" %>
+            <%= button_to "Remove step", project_step_path(project, step), method: :delete, class: "button button--quiet button--small" %>
           </details>
         <% end %>
       </li>

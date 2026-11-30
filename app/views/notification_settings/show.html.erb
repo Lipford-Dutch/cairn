@@ -7,7 +7,7 @@
   <h2>Push on this device</h2>
   <div data-controller="push" data-push-key-value="<%= Pmb::Vapid.public_key %>" data-push-url-value="<%= notification_devices_path %>">
     <p data-push-target="status" class="hint" role="status">Checking whether this browser can get push…</p>
-    <button type="button" class="button" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
+    <button type="button" class="button button--secondary" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
   </div>
   <p class="hint">On an iPhone or iPad, add pmb to the Home Screen first (Share, then Add to Home Screen) and turn push on from there.</p>
 
@@ -55,5 +55,5 @@
   <% end %>
 
   <h2>Try it</h2>
-  <%= button_to "Send a test", notification_test_path, class: "button" %>
+  <%= button_to "Send a test", notification_test_path, class: "button button--secondary" %>
 </section>

@@ -12,12 +12,14 @@
     </div>
     <% if can_change %>
       <div class="actions">
-        <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--quiet" %>
+        <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--secondary" %>
         <% if @card.archived? %>
-          <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--quiet" %>
+          <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--secondary" %>
         <% else %>
-          <%= button_to "Archive", project_card_archive_path(@project, @card), class: "button button--quiet",
-                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } %>
+          <%= render layout: "shared/menu" do %>
+            <%= button_to "Archive", project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
+                  form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } %>
+          <% end %>
         <% end %>
       </div>
     <% end %>

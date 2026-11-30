@@ -35,7 +35,10 @@ class AccountsTest < ApplicationSystemTestCase
 
     sign_in_with "first@example.com", "ownerpass"
     click_on "Members"
-    accept_confirm { within("li[id^='member_']", text: "Second Person") { click_on "Remove" } }
+    within("li[id^='member_']", text: "Second Person") do
+      open_menu "More actions for Second Person"
+      accept_confirm { click_on "Remove" }
+    end
     assert_text "Second Person is removed"
   end
 

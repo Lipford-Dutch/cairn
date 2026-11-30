@@ -3,7 +3,7 @@
 <section class="panel">
   <div class="panel__heading">
     <h1>Activity</h1>
-    <%= link_to @project.name, @project, class: "button button--quiet" %>
+    <%= link_to @project.name, @project, class: "button button--secondary" %>
   </div>
   <%= render "events/feed", events: @events, feed: @feed, show_project: false, older_path: ->(id) { project_activity_path(@project, before: id) } %>
 </section>

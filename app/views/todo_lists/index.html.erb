@@ -5,9 +5,9 @@
   <div class="panel__heading">
     <h1>To-do lists</h1>
     <div class="actions">
-      <%= link_to @project.name, project_path(@project), class: "button button--quiet" %>
+      <%= link_to @project.name, project_path(@project), class: "button button--secondary" %>
       <% if access.change?(@project) %>
-        <%= link_to "New list", new_project_todo_list_path(@project), class: "button" %>
+        <%= link_to "New list", new_project_todo_list_path(@project), class: "button button--secondary" %>
       <% end %>
     </div>
   </div>

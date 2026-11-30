@@ -13,9 +13,11 @@
             <strong><%= token.name %></strong>
             <span class="muted"><%= token.last_used_at ? "Last checked in #{time_ago_in_words(token.last_used_at)} ago" : "Never used" %></span>
           </span>
-          <%= button_to "Revoke", connector_token_path(token), method: :delete, class: "button button--quiet",
-                aria: { label: "Revoke the connector token #{token.name}" },
-                form: { data: { turbo_confirm: "Revoke #{token.name}? A connector using it stops getting work at once." } } %>
+          <%= render layout: "shared/menu", locals: { label: "More actions for #{token.name}", small: true } do %>
+            <%= button_to "Revoke", connector_token_path(token), method: :delete, class: "menu__item menu__item--danger",
+                  aria: { label: "Revoke the connector token #{token.name}" },
+                  form: { data: { turbo_confirm: "Revoke #{token.name}? A connector using it stops getting work at once." } } %>
+          <% end %>
         </li>
       <% end %>
     </ul>
@@ -28,6 +30,6 @@
       <%= form.label :name, "Connector name" %>
       <%= form.text_field :name, required: true, maxlength: 100, placeholder: "e.g. My laptop" %>
     </div>
-    <%= form.submit "Make a connector token", class: "button" %>
+    <%= form.submit "Make a connector token", class: "button button--secondary" %>
   <% end %>
 </section>

@@ -18,7 +18,7 @@
     <% @rows.each do |row| %>
       <li class="next-row" id="next_<%= dom_id(row.project) %>">
         <div class="next-row__project">
-          <%= link_to row.project.name, row.project, class: "next-row__name" %>
+          <%= link_to row.project.name, row.project, class: "item-title next-row__name" %>
           <% if row.pinned %><span class="kind">Pinned</span><% end %>
           <% if row.open_todos > 0 %>
             <span class="muted next-row__todos"><%= pluralize(row.open_todos, "open to-do") %><% if row.overdue_todos > 0 %>, <span class="due due--overdue"><%= row.overdue_todos %> overdue</span><% end %></span>
@@ -32,7 +32,7 @@
           <% row.boards.each do |line| %>
             <div class="next-board" id="next_<%= dom_id(line.board) %>">
               <div class="next-board__head">
-                <%= link_to line.board.name, project_board_path(row.project, line.board), class: "next-board__name" %>
+                <%= link_to line.board.name, project_board_path(row.project, line.board), class: "item-title next-board__name" %>
                 <ul class="next-columns" aria-label="Cards in each column of <%= line.board.name %>">
                   <% line.columns.each do |count| %>
                     <li class="next-column next-column--<%= count.stage.to_s.dasherize %><%= " next-column--empty" if count.count.zero? %>">
@@ -45,7 +45,7 @@
                 <ul class="next-cards">
                   <% line.cards.each do |card_line| %>
                     <li class="next-card" id="next_<%= dom_id(card_line.card) %>">
-                      <%= link_to card_line.card.title, project_card_path(row.project, card_line.card), class: "next-card__title" %>
+                      <%= link_to card_line.card.title, project_card_path(row.project, card_line.card), class: "item-title next-card__title" %>
                       <% if card_line.next_step %>
                         <span class="next-card__step"><span class="muted">next:</span> <%= card_line.next_step.title %><% if card_line.next_step.assignee %> <span class="muted">(<%= card_line.next_step.assignee.name %>)</span><% end %></span>
                       <% elsif card_line.total > 0 %>

@@ -11,10 +11,14 @@
           <span class="muted"><%= member.agent? ? "Agent" : member.email_address %><%= " · owner" if member.owner? %></span>
         </span>
         <% if Current.member.manages_agent?(member) %>
-          <%= render "agents/revoke_button", agent: member %>
+          <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
+            <%= render "agents/revoke_button", agent: member %>
+          <% end %>
         <% elsif Current.member.can_remove?(member) %>
-          <%= button_to "Remove", member_path(member), method: :delete, class: "button button--quiet",
-                form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } %>
+          <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
+            <%= button_to "Remove", member_path(member), method: :delete, class: "menu__item menu__item--danger",
+                  form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } %>
+          <% end %>
         <% end %>
       </li>
     <% end %>
@@ -42,7 +46,9 @@
             <% end %>
           </span>
           <% if invitation.usable? %>
-            <%= button_to "Revoke", invitation_path(invitation), method: :delete, class: "button button--quiet" %>
+            <%= render layout: "shared/menu", locals: { label: "More actions for this invitation", small: true } do %>
+              <%= button_to "Revoke", invitation_path(invitation), method: :delete, class: "menu__item menu__item--danger" %>
+            <% end %>
           <% end %>
         </li>
       <% end %>

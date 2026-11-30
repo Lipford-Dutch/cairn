@@ -12,11 +12,11 @@
     <div class="actions">
       <% if changeable %>
         <% if @todo.completed? %>
-          <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--quiet" %>
+          <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
         <% else %>
           <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
         <% end %>
-        <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--quiet" %>
+        <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
       <% end %>
     </div>
   </div>
@@ -42,7 +42,7 @@
         <%= form.label :todo_list_id, "Move to another list" %>
         <%= form.collection_select :todo_list_id, others, :id, :name %>
       </div>
-      <%= form.submit "Move", class: "button button--quiet" %>
+      <%= form.submit "Move", class: "button button--secondary" %>
     <% end %>
   <% end %>
 

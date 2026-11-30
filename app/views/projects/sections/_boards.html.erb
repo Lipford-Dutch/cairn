@@ -5,13 +5,13 @@
   <% if boards.any? %>
     <ul class="list">
       <% boards.each do |board| %>
-        <li class="list__item" id="<%= dom_id(board) %>"><%= link_to board.name, project_board_path(project, board) %></li>
+        <li class="list__item" id="<%= dom_id(board) %>"><%= link_to board.name, project_board_path(project, board), class: "item-title" %></li>
       <% end %>
     </ul>
   <% else %>
     <p class="muted">No boards yet.</p>
   <% end %>
   <% if access.change?(project) %>
-    <p><%= link_to "New board", new_project_board_path(project), class: "button button--quiet" %></p>
+    <p><%= link_to "New board", new_project_board_path(project), class: "button button--secondary button--small" %></p>
   <% end %>
 </section>

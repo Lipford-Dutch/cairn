@@ -1,11 +1,11 @@
 <li class="list__item" id="<%= dom_id(project) %>">
   <span>
-    <strong><%= link_to project.name, project %></strong>
+    <%= link_to project.name, project, class: "item-title" %>
     <% if project.description %><span class="muted"><%= truncate(project.description, length: 140) %></span><% end %>
   </span>
   <% if local_assigns[:pinned] %>
-    <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--quiet", aria: { label: "Unpin #{project.name}" } %>
+    <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--quiet button--small", aria: { label: "Unpin #{project.name}" } %>
   <% elsif local_assigns[:pinned] == false %>
-    <%= button_to "Pin", project_pin_path(project), class: "button button--quiet", aria: { label: "Pin #{project.name}" } %>
+    <%= button_to "Pin", project_pin_path(project), class: "button button--quiet button--small", aria: { label: "Pin #{project.name}" } %>
   <% end %>
 </li>

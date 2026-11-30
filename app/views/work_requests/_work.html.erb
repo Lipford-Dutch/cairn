@@ -17,7 +17,7 @@
           <% end %>
           <% if can_start %>
             <%= button_to "Start #{agent.name}", work_requests_path(item_type: kind, item_id: item.id, agent_id: agent.id),
-                  class: "button button--quiet" %>
+                  class: "button button--secondary button--small" %>
           <% end %>
           <% if requests.any? %>
             <ul class="list agent-work__requests">
@@ -29,7 +29,7 @@
                       <%= time_ago_in_words(request.created_at) %> ago</span>
                   </span>
                   <% if request.cancellable_by?(Current.member) %>
-                    <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--quiet",
+                    <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--secondary button--small",
                           aria: { label: "Cancel the request to #{agent.name}" } %>
                   <% end %>
                 </li>

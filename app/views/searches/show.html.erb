@@ -36,7 +36,7 @@
             <% if result.record.is_a?(Step) %> · on <%= result.parent.title %><% end %>
             <% if result.record.try(:draft?) %> · <span class="search-result__draft">Draft</span><% end %>
           </p>
-          <h2 class="search-result__title"><%= link_to search_result_title(result), search_result_path(result) %></h2>
+          <h2 class="search-result__title"><%= link_to search_result_title(result), search_result_path(result), class: "item-title" %></h2>
           <% if result.excerpt.include?(SearchEntry::MARK_START) %>
             <p class="search-result__excerpt"><%= search_marks(result.excerpt) %></p>
           <% end %>

@@ -1,6 +1,6 @@
 <li class="list__item writing-item" id="<%= dom_id(message) %>">
   <span>
-    <%= link_to message.title, project_message_path(message.project, message), class: "writing-item__title" %>
+    <%= link_to message.title, project_message_path(message.project, message), class: "item-title writing-item__title" %>
     <% if message.pinned? %><span class="badge">Pinned</span><% end %>
     <span class="muted">
       <%= message.author.display_name %> ·

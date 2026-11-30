@@ -10,7 +10,7 @@
       <h1><%= @board.name %></h1>
     </div>
     <% if can_change %>
-      <div class="actions"><%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--quiet" %></div>
+      <div class="actions"><%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--secondary" %></div>
     <% end %>
   </div>
 
@@ -33,7 +33,7 @@
             <%= form.label :name, "New column" %>
             <%= form.text_field :name, required: true, maxlength: 60 %>
           </div>
-          <%= form.submit "Add column", class: "button button--quiet" %>
+          <%= form.submit "Add column", class: "button button--secondary" %>
         <% end %>
       </section>
     <% end %>
@@ -45,7 +45,7 @@
       <summary>Archived cards (<%= @archived_cards.size %>)</summary>
       <ul class="list">
         <% @archived_cards.each do |card| %>
-          <li class="list__item"><%= link_to card.title, project_card_path(@project, card) %></li>
+          <li class="list__item"><%= link_to card.title, project_card_path(@project, card), class: "item-title" %></li>
         <% end %>
       </ul>
     </details>

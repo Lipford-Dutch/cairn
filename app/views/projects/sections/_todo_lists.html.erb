@@ -6,7 +6,7 @@
     <ul class="todo-list-summaries">
       <% todo_lists.each do |todo_list| %>
         <li>
-          <%= link_to todo_list.name, project_todo_list_path(project, todo_list) %>
+          <%= link_to todo_list.name, project_todo_list_path(project, todo_list), class: "item-title" %>
           <%= render "todo_lists/progress", todo_list: todo_list %>
         </li>
       <% end %>

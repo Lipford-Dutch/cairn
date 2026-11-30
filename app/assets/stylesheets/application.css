@@ -313,21 +313,59 @@ pre {
   display: contents;
 }
 
+/* Buttons (docs/DESIGN.md section 8). One primary (.button) per view; the
+   rest are secondary or quiet, and .button--small sits in rows and headings. */
 .button {
   justify-self: start;
-  padding: var(--space-2) var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 2rem;
+  padding: 0.25rem 0.875rem;
   font: inherit;
+  font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.25;
   color: var(--color-accent-text);
   background: var(--color-accent);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius);
   cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--color-accent) 88%, var(--color-text));
+}
+
+.button--secondary {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
 }
 
 .button--quiet {
-  color: var(--color-accent);
+  color: var(--color-text);
   background: transparent;
+  border-color: transparent;
+}
+
+.button--secondary:hover,
+.button--quiet:hover {
+  background: var(--color-surface-2);
+}
+
+.button--small {
+  min-height: 1.75rem;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .link-button {
@@ -342,6 +380,108 @@ pre {
 .link-button:hover {
   color: var(--color-text);
   text-decoration: underline;
+}
+
+/* Item titles in lists read as text and underline only on hover. */
+.item-title {
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.item-title:hover {
+  text-decoration: underline;
+}
+
+/* The ••• menu: a <details>, so it works by mouse and keyboard with no script.
+   Rare and destructive actions live here. */
+.menu {
+  position: relative;
+  display: inline-block;
+}
+
+.menu__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border-radius: var(--radius);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.menu__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.menu__toggle:hover,
+.menu[open] > .menu__toggle {
+  background: var(--color-surface-2);
+}
+
+.menu__toggle--small {
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+}
+
+.menu__items {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-1));
+  z-index: 20;
+  display: grid;
+  min-width: 12rem;
+  padding: var(--space-1);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-menu);
+}
+
+.menu__items form {
+  display: contents;
+}
+
+.menu__item {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.menu__item:hover {
+  background: var(--color-surface-2);
+}
+
+.menu__item--danger {
+  color: var(--color-danger);
+}
+
+.menu__label {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.menu__divider {
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
 }
 
 .site-nav form {
@@ -398,11 +538,6 @@ pre {
 
 .actions form {
   display: inline;
-}
-
-a.button {
-  display: inline-block;
-  text-decoration: none;
 }
 
 .project-description {
