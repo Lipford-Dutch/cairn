@@ -28,6 +28,7 @@ class ProjectsTest < ApplicationSystemTestCase
     assert_selector "#pinned-projects", text: "Kitchen and Bath"
 
     click_on "Kitchen and Bath"
+    assert_selector "h1", text: "Kitchen and Bath"
     open_menu
     accept_confirm { click_on "Archive" }
     assert_selector "#archived-notice"

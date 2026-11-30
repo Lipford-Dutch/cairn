@@ -71,8 +71,15 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   # Opens a ••• menu (a <details>) so the actions inside it can be clicked.
+  # A live page can morph right after a click and close it again, so this
+  # checks that it stayed open and clicks again if not.
   def open_menu(label = "More actions")
-    find("summary[aria-label='#{label}']").click
+    open = "details[open] > summary[aria-label='#{label}']"
+    3.times do
+      find("summary[aria-label='#{label}']").click unless has_selector?(open, wait: 0)
+      return if has_selector?(open, wait: 1)
+    end
+    assert_selector open
   end
 
   def sign_in(member, password: "password123")
