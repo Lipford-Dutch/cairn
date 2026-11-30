@@ -39,12 +39,12 @@ class MessagesTest < ApplicationSystemTestCase
     assert_text "Draft saved. Only you can see it."
     assert_selector ".badge--draft"
     assert_no_button "Pin to the top"
-    click_on "Sign out"
+    sign_out
 
     sign_in members(:teammate)
     visit project_messages_path(projects(:alpha))
     assert_no_text "Half an idea"
-    click_on "Sign out"
+    sign_out
 
     sign_in members(:person)
     visit project_messages_path(projects(:alpha))

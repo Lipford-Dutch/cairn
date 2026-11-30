@@ -164,7 +164,7 @@ pre {
   top: var(--space-2);
 }
 
-/* Header */
+/* Header: mark and wordmark, the main nav, search and the account menu. */
 .site-header {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
@@ -172,37 +172,173 @@ pre {
 
 .site-header__inner {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
-  max-width: var(--content-width);
-  margin: 0 auto;
-  padding: var(--space-3);
+  min-height: 3.5rem;
+  padding: 0 2rem;
 }
 
-.site-name {
+.site-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text);
-  font-weight: 700;
-  font-size: 1.2rem;
-  letter-spacing: 0.02em;
   text-decoration: none;
+}
+
+.site-brand__mark {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-accent);
+}
+
+.site-brand__name {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 .site-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-1);
+  min-width: 0;
+  margin-right: auto;
 }
 
 .site-nav a {
+  padding: 0.375rem 0.625rem;
   color: var(--color-muted);
+  font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
 }
 
-.site-nav a:hover,
+.site-nav a:hover {
+  color: var(--color-text);
+}
+
 .site-nav a[aria-current="page"] {
   color: var(--color-text);
-  text-decoration: underline;
+  background: var(--color-surface-2);
+}
+
+.account-menu__toggle {
+  display: block;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  list-style: none;
+}
+
+.account-menu__toggle::-webkit-details-marker {
+  display: none;
+}
+
+.account-menu__name {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Below 60rem the nav takes a row of its own and scrolls within itself. */
+@media (max-width: 60rem) {
+  .site-header__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand search account" "nav nav nav";
+    padding: var(--space-2) var(--space-3) 0;
+  }
+
+  .site-brand { grid-area: brand; }
+  .site-search { grid-area: search; justify-self: end; width: 100%; max-width: 15rem; }
+  .account-menu { grid-area: account; }
+
+  .site-nav {
+    grid-area: nav;
+    margin: 0 calc(-1 * var(--space-3));
+    padding: 0 var(--space-3) var(--space-2);
+    overflow-x: auto;
+  }
+}
+
+/* Avatars: initials on the accent tint for people, the agent tint for agents. */
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--color-link);
+  background: var(--color-accent-tint);
+  border-radius: var(--radius-full);
+}
+
+.avatar--header {
+  width: 1.875rem;
+  height: 1.875rem;
+  font-size: 0.8125rem;
+}
+
+.avatar--people {
+  width: 1.875rem;
+  height: 1.875rem;
+  font-size: 0.8125rem;
+}
+
+.avatar--agent {
+  color: var(--color-agent);
+  background: var(--color-agent-tint);
+}
+
+/* Chips: names, due dates and work states in rows. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.375rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--color-muted);
+  background: var(--color-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+}
+
+.chip--agent {
+  color: var(--color-agent);
+  background: var(--color-agent-tint);
+}
+
+.chip--overdue {
+  color: var(--color-danger);
+}
+
+.chip--state {
+  background: transparent;
+  border-color: currentColor;
+}
+
+.chip--queued,
+.chip--started {
+  color: var(--color-waiting);
+}
+
+.chip--finished {
+  color: var(--color-done);
+}
+
+.chip--failed {
+  color: var(--color-danger);
+}
+
+.chip--cancelled {
+  color: var(--color-muted);
 }
 
 /* Main area */
@@ -482,10 +618,6 @@ pre {
   margin: var(--space-1) 0;
   border: 0;
   border-top: 1px solid var(--color-border);
-}
-
-.site-nav form {
-  display: inline;
 }
 
 /* Lists of members and invitations */

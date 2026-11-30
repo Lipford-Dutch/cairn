@@ -17,6 +17,27 @@ class HomeTest < ApplicationSystemTestCase
     assert_selector "a.skip-link", visible: true
   end
 
+  test "slash focuses search, but not while typing in a field" do
+    sign_in members(:person)
+    find("body").send_keys("/")
+    assert_equal "site-search-q", evaluate_script("document.activeElement.id")
+
+    visit new_project_path
+    fill_in "Name", with: "Inside/outside"
+    assert_equal "Inside/outside", find_field("Name").value
+    assert_equal "project_name", evaluate_script("document.activeElement.id")
+  end
+
+  test "the account menu holds the name, profile and sign out" do
+    sign_in members(:person)
+    assert_no_button "Sign out"
+    open_menu "Account"
+    assert_text "Pat Person"
+    assert_link "Profile"
+    assert_no_link "Members"
+    assert_button "Sign out"
+  end
+
   test "no horizontal scroll at phone width" do
     page.current_window.resize_to(360, 740)
     sign_in members(:owner)

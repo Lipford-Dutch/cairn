@@ -9,14 +9,14 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a.skip-link[href='#main']"
     assert_select "main#main h1", "Projects"
-    assert_select ".site-nav a", text: "Members", count: 0
+    assert_select ".account-menu a", text: "Members", count: 0
     assert_select ".site-nav a[href='#{projects_path}']", "Projects"
   end
 
-  test "the owner's nav links to members" do
+  test "the owner's account menu links to members" do
     sign_in_as members(:owner)
     get root_path
-    assert_select ".site-nav a[href='#{members_path}']", "Members"
+    assert_select ".account-menu a[href='#{members_path}']", "Members"
   end
 
   test "the home page needs a session" do

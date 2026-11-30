@@ -84,6 +84,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     fill_in "Email address", with: email
     fill_in "Password", with: password
     click_on "Sign in"
-    assert_button "Sign out"
+    assert_selector "summary[aria-label='Account']"
+  end
+
+  # Sign out from the account menu in the header.
+  def sign_out
+    open_menu "Account"
+    click_on "Sign out"
   end
 end

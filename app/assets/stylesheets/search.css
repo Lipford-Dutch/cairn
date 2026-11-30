@@ -1,19 +1,47 @@
 /* Search (M11): the box in the header and the results page. */
 
 .site-search {
+  position: relative;
   display: flex;
   min-width: 0;
 }
 
 .site-search input[type="search"] {
-  width: 12rem;
+  width: 15rem;
   max-width: 100%;
-  padding: var(--space-1) var(--space-2);
+  min-height: 2.125rem;
+  padding: var(--space-1) 2rem var(--space-1) 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  background: var(--color-surface);
+  background: var(--color-bg);
   color: var(--color-text);
   font: inherit;
+  font-size: 0.875rem;
+}
+
+.site-search input[type="search"]::placeholder {
+  color: var(--color-muted);
+}
+
+.site-search__key {
+  position: absolute;
+  right: 0.625rem;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 1rem;
+  padding: 0 0.25rem;
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  text-align: center;
+  color: var(--color-muted);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.site-search:focus-within .site-search__key {
+  display: none;
 }
 
 .search-form {

@@ -28,25 +28,38 @@
 
     <header class="site-header">
       <div class="site-header__inner">
-        <%= link_to "pmb", root_path, class: "site-name" %>
-        <nav class="site-nav" aria-label="Main">
-          <%= yield :nav %>
-          <% if authenticated? %>
-            <%= form_with url: search_path, method: :get, class: "site-search", role: "search" do |form| %>
-              <%= form.search_field :q, id: "site-search-q", value: (params[:q] if controller_name == "searches"), placeholder: "Search", aria: { label: "Search" } %>
-            <% end %>
+        <%= link_to root_path, class: "site-brand" do %>
+          <span class="site-brand__name">pmb</span>
+        <% end %>
+        <% if authenticated? %>
+          <nav class="site-nav" aria-label="Main">
             <%= link_to "Projects", projects_path, aria: { current: current_page?(projects_path) ? "page" : nil } %>
             <%= link_to "Next", overview_path, aria: { current: current_page?(overview_path) ? "page" : nil } %>
             <%= link_to "Mine", assignments_path, aria: { current: current_page?(assignments_path) ? "page" : nil } %>
             <%= link_to "Mentions", mentions_path, aria: { current: current_page?(mentions_path) ? "page" : nil } %>
             <%= link_to "Activity", activity_path, aria: { current: current_page?(activity_path) ? "page" : nil } %>
-            <%= link_to Current.member.name, profile_path, aria: { current: current_page?(profile_path) ? "page" : nil } %>
-            <% if Current.member.owner? %>
-              <%= link_to "Members", members_path, aria: { current: current_page?(members_path) ? "page" : nil } %>
-            <% end %>
-            <%= button_to "Sign out", session_path, method: :delete, class: "link-button" %>
+          </nav>
+          <%= form_with url: search_path, method: :get, class: "site-search", role: "search",
+                data: { controller: "search-shortcut", action: "keydown@document->search-shortcut#focus" } do |form| %>
+            <%= form.search_field :q, id: "site-search-q", value: (params[:q] if controller_name == "searches"), placeholder: "Search",
+                  aria: { label: "Search", keyshortcuts: "/" }, data: { search_shortcut_target: "input" } %>
+            <kbd class="site-search__key" aria-hidden="true">/</kbd>
           <% end %>
-        </nav>
+          <details class="menu account-menu">
+            <summary class="account-menu__toggle" aria-label="Account" title="<%= Current.member.name %>">
+              <%= member_avatar(Current.member, size: :header) %>
+            </summary>
+            <div class="menu__items">
+              <p class="menu__label account-menu__name"><%= Current.member.name %></p>
+              <%= link_to "Profile", profile_path, class: "menu__item", aria: { current: current_page?(profile_path) ? "page" : nil } %>
+              <% if Current.member.owner? %>
+                <%= link_to "Members", members_path, class: "menu__item", aria: { current: current_page?(members_path) ? "page" : nil } %>
+              <% end %>
+              <hr class="menu__divider">
+              <%= button_to "Sign out", session_path, method: :delete, class: "menu__item" %>
+            </div>
+          </details>
+        <% end %>
       </div>
     </header>
 
