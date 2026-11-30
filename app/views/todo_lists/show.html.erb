@@ -5,8 +5,8 @@
   <% if @todo_list.changeable?(access) %>
     <%= link_to "Rename", edit_project_todo_list_path(@project, @todo_list), class: "button button--secondary" %>
     <%= render layout: "shared/menu" do %>
-      <%= button_to "Archive list", project_todo_list_archive_path(@project, @todo_list), class: "menu__item menu__item--danger",
-            form: { data: { turbo_confirm: "Archive #{@todo_list.name}? It becomes read-only and leaves the project's lists." } } %>
+      <%= button_to project_todo_list_archive_path(@project, @todo_list), class: "menu__item menu__item--danger",
+            form: { data: { turbo_confirm: "Archive #{@todo_list.name}? It becomes read-only and leaves the project's lists." } } do %><%= icon "archive" %>Archive list<% end %>
     <% end %>
   <% elsif @todo_list.archived? && access.change?(@project) %>
     <%= button_to "Restore list", project_todo_list_archive_path(@project, @todo_list), method: :delete, class: "button button--secondary" %>

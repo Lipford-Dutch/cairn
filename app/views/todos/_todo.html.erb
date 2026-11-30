@@ -3,18 +3,18 @@
 <li class="todo<%= " todo--done" if todo.completed? %>" id="<%= dom_id(todo) %>"
     <% if changeable && !todo.completed? %>data-sortable-url="<%= project_todo_position_path(project, todo) %>"<% end %>>
   <% if changeable && !todo.completed? %>
-    <span class="drag-handle" data-todo-handle title="Drag to reorder" aria-hidden="true">⠿</span>
+    <span class="drag-handle" data-todo-handle title="Drag to reorder" aria-hidden="true"><%= icon "grip-vertical" %></span>
   <% end %>
   <% if changeable %>
     <% if todo.completed? %>
-      <%= button_to project_todo_completion_path(project, todo), method: :delete, class: "todo__check",
-            title: "Reopen", aria: { label: "Reopen #{todo.title}" } do %><span class="check-box check-box--done" aria-hidden="true"></span><% end %>
+      <%= button_to project_todo_completion_path(project, todo), method: :delete, class: "todo__check todo__check--done",
+            title: "Reopen", aria: { label: "Reopen #{todo.title}" } do %><%= icon "check" %><% end %>
     <% else %>
       <%= button_to project_todo_completion_path(project, todo), class: "todo__check",
-            title: "Mark done", aria: { label: "Mark #{todo.title} done" } do %><span class="check-box" aria-hidden="true"></span><% end %>
+            title: "Mark done", aria: { label: "Mark #{todo.title} done" } do %><%= icon "check" %><% end %>
     <% end %>
   <% else %>
-    <span class="todo__check" role="img" aria-label="<%= todo.completed? ? "Done" : "Not done" %>"><span class="check-box<%= " check-box--done" if todo.completed? %>"></span></span>
+    <span class="todo__check<%= " todo__check--done" if todo.completed? %>" role="img" aria-label="<%= todo.completed? ? "Done" : "Not done" %>"><%= icon "check" %></span>
   <% end %>
   <%= link_to todo.title, project_todo_path(project, todo), class: "todo__title" %>
   <span class="todo__meta">

@@ -1,15 +1,6 @@
 /* Boards, cards and steps (M3). Columns sit on --color-surface-2, cards on
    --color-surface; a card's move handle shows on hover or focus. */
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* Positioned, so its visually hidden live region stays inside the scrolling
    board instead of widening the page past the last column. */
 .board {
@@ -23,7 +14,8 @@
 }
 
 .board-column {
-  flex: 0 0 17rem;
+  flex: none;
+  width: 17rem;
   display: grid;
   gap: var(--space-2);
   padding: 0.75rem;
@@ -39,8 +31,9 @@
 .board-column__header {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
+  margin-bottom: var(--space-1);
   padding: 0 var(--space-1);
 }
 
@@ -52,6 +45,7 @@
 
 .board-column__count {
   font-size: 0.8125rem;
+  color: var(--color-muted);
 }
 
 .board-column__label {
@@ -71,8 +65,8 @@
 .card-tile {
   position: relative;
   display: grid;
-  gap: var(--space-1);
-  padding: 0.625rem 2rem 0.625rem 0.75rem;
+  gap: var(--space-2);
+  padding: 0.75rem 2rem 0.75rem 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
@@ -103,34 +97,25 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: 0.375rem;
   font-size: 0.8125rem;
   color: var(--color-muted);
 }
 
+/* The move handle (a .drag-handle) sits top right and shows on hover or focus. */
 .card-tile__handle {
-  position: absolute;
-  top: 0.375rem;
-  right: 0.25rem;
-  padding: 0 var(--space-1);
+  top: 0.625rem;
+  right: 0.375rem;
+  padding: 0.125rem 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: transparent;
   font: inherit;
-  cursor: grab;
 }
 
 .card-tile:hover .card-tile__handle,
 .card-tile:focus-within .card-tile__handle {
   color: var(--color-muted);
-}
-
-/* Touch screens cannot hover: the handle stays in sight there. */
-@media (pointer: coarse) {
-  .card-tile__handle {
-    color: var(--color-muted);
-  }
 }
 
 .form--compact {
@@ -203,12 +188,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) 0.75rem;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0.5625rem var(--space-3);
+  border-top: 1px solid var(--color-border);
 }
 
-.step:last-child {
-  border-bottom: 0;
+.step:first-child {
+  border-top: 0;
 }
 
 .step form {

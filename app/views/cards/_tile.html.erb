@@ -15,7 +15,7 @@
     <% end %>
   </div>
   <% if can_change %>
-    <button type="button" class="card-tile__handle" data-action="keydown->board#moveWithKeys"
-            aria-describedby="board-help" aria-label="Move <%= card.title %>" title="Move <%= card.title %>">⠿</button>
+    <button type="button" class="card-tile__handle drag-handle" data-action="keydown->board#moveWithKeys"
+            aria-describedby="board-help" aria-label="Move <%= card.title %>" title="Move <%= card.title %>"><%= icon "grip-vertical" %></button>
   <% end %>
 </li>

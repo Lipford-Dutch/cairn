@@ -1,3 +1,3 @@
-<%= button_to "Revoke", agent_path(agent), method: :delete, class: "menu__item menu__item--danger",
+<%= button_to agent_path(agent), method: :delete, class: "menu__item menu__item--danger",
       aria: { label: "Revoke #{agent.name}" },
-      form: { data: { turbo_confirm: "Revoke #{agent.name}? Its token stops working at once. This cannot be undone." } } %>
+      form: { data: { turbo_confirm: "Revoke #{agent.name}? Its token stops working at once. This cannot be undone." } } do %><%= icon "x" %>Revoke<% end %>

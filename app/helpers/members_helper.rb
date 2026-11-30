@@ -13,8 +13,8 @@ module MembersHelper
 
   # The initials are drawn by CSS from data-initials, so they stay out of the
   # text of the row: the name beside the avatar is what is read and copied.
-  def member_avatar(member, size: :feed)
-    tag.span class: [ "avatar", "avatar--#{size}", ("avatar--agent" if member.agent?) ],
+  def member_avatar(member, small: false)
+    tag.span class: [ "avatar", ("avatar--small" if small), ("avatar--agent" if member.agent?) ],
       title: member_label(member), aria: { hidden: true }, data: { initials: member_initials(member) }
   end
 
@@ -37,6 +37,6 @@ module MembersHelper
 
   # A work request's state, outlined in its color: Queued, Started, Finished, Failed, Cancelled.
   def work_chip(request)
-    tag.span request.status.capitalize, class: [ "chip", "chip--state", "chip--#{request.status}" ]
+    tag.span request.status.capitalize, class: [ "chip", "work-status", "work-status--#{request.status}" ]
   end
 end

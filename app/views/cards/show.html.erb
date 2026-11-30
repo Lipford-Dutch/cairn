@@ -12,8 +12,8 @@
         <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--secondary" %>
       <% else %>
         <%= render layout: "shared/menu" do %>
-          <%= button_to "Archive", project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
-                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } %>
+          <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } do %><%= icon "archive" %>Archive<% end %>
         <% end %>
       <% end %>
     <% end %>

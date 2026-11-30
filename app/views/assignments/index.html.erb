@@ -6,7 +6,7 @@
 <% end %>
 <% @groups.each do |group| %>
   <section class="assignment-group" id="assignments_<%= dom_id(group.project) %>" aria-labelledby="<%= dom_id(group.project, :heading) %>">
-    <div class="section-header">
+    <div class="section-heading">
       <h2 id="<%= dom_id(group.project, :heading) %>">
         <%= group.project.name %>
         <% if group.overdue_count > 0 %><span class="chip chip--overdue"><%= group.overdue_count %> overdue</span><% end %>

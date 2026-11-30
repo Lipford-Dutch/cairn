@@ -8,7 +8,7 @@
       <% work.each do |agent, requests| %>
         <% can_start = requests.none?(&:unfinished?) && access.change?(item) && access.start?(agent) && item.agent_work_blocker(agent).nil? %>
         <li class="list__item agent-work__agent" id="<%= dom_id(agent, :work) %>">
-          <span class="member-name"><%= member_avatar(agent) %><%= member_chip(agent) %></span>
+          <span class="member-name"><%= member_avatar(agent, small: true) %><%= member_chip(agent) %></span>
           <% if requests.empty? %>
             <span>
               <span class="work-status work-status--none">Assigned, not started:</span>

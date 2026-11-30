@@ -6,7 +6,7 @@
   <% @members.each do |member| %>
     <li class="list__item" id="<%= dom_id(member) %>">
       <span>
-        <span class="member-name"><%= member_avatar(member) %> <strong><%= member_label(member) %></strong></span>
+        <span class="member-name"><%= member_avatar(member, small: true) %> <strong><%= member_label(member) %></strong></span>
         <span class="list__meta"><%= member.agent? ? "Agent" : member.email_address %><%= " · owner" if member.owner? %></span>
       </span>
       <% if Current.member.manages_agent?(member) %>
@@ -15,15 +15,15 @@
         <% end %>
       <% elsif Current.member.can_remove?(member) %>
         <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
-          <%= button_to "Remove", member_path(member), method: :delete, class: "menu__item menu__item--danger",
-                form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } %>
+          <%= button_to member_path(member), method: :delete, class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } do %><%= icon "x" %>Remove<% end %>
         <% end %>
       <% end %>
     </li>
   <% end %>
 </ul>
 
-<div class="section-header page-section">
+<div class="section-heading page-section">
   <h2>Invitations</h2>
   <%= button_to "Make an invitation link", invitations_path, class: "button" %>
 </div>
@@ -48,7 +48,7 @@
         </span>
         <% if invitation.usable? %>
           <%= render layout: "shared/menu", locals: { label: "More actions for this invitation", small: true } do %>
-            <%= button_to "Revoke", invitation_path(invitation), method: :delete, class: "menu__item menu__item--danger" %>
+            <%= button_to invitation_path(invitation), method: :delete, class: "menu__item menu__item--danger" do %><%= icon "x" %>Revoke<% end %>
           <% end %>
         <% end %>
       </li>

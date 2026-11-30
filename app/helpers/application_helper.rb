@@ -3,13 +3,13 @@ module ApplicationHelper
   # pairs, then the title row with an optional description on the left and the
   # block's actions on the right.
   def page_header(title, crumbs: [], description: nil, title_options: {}, &actions)
-    text = tag.div(class: "page-header__text") do
+    text = tag.div(class: "page-heading__text") do
       safe_join([ tag.h1(title, **title_options),
-                  (tag.p(description, class: "page-header__description") if description.present?) ].compact)
+                  (tag.p(description, class: "page-heading__description") if description.present?) ].compact)
     end
     actions = capture(&actions) if actions
-    header = tag.div(class: "page-header") do
-      safe_join([ text, (tag.div(actions, class: "actions page-header__actions") if actions.present?) ].compact)
+    header = tag.div(class: "page-heading") do
+      safe_join([ text, (tag.div(actions, class: "actions page-heading__actions") if actions.present?) ].compact)
     end
     safe_join([ (breadcrumb(crumbs) if crumbs.any?), header ].compact)
   end
@@ -28,7 +28,7 @@ module ApplicationHelper
   # A section's heading with its small actions on the right ("New list", "All activity").
   def section_header(title, id: nil, &actions)
     actions = capture(&actions) if actions
-    tag.div(class: "section-header") do
+    tag.div(class: "section-heading") do
       safe_join([ tag.h2(title, id: id), (tag.div(actions, class: "actions") if actions.present?) ].compact)
     end
   end

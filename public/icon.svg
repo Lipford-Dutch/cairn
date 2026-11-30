@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <title>Cairn</title>
-  <!-- Cairn's placeholder mark: three stacked rounded bars, narrowest on top, in the accent color.
-       The bars keep inside the middle 80% so the icon also works as a maskable app icon. -->
-  <rect width="512" height="512" fill="#f4f3f0"/>
-  <rect x="192" y="128" width="128" height="68" rx="34" fill="#7a3b69"/>
-  <rect x="156" y="222" width="200" height="68" rx="34" fill="#7a3b69"/>
-  <rect x="120" y="316" width="272" height="68" rx="34" fill="#7a3b69"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" rx="112" fill="#7a3b69"/><g fill="#ffffff"><rect x="131.00" y="307.50" width="250.00" height="75.00" rx="37.50" transform="rotate(0 256.00 345.00)"/><rect x="176.50" y="221.00" width="175.00" height="70.00" rx="35.00" transform="rotate(-5 264.00 256.00)"/><rect x="193.50" y="140.00" width="105.00" height="64.00" rx="32.00" transform="rotate(7 246.00 172.00)"/></g></svg>

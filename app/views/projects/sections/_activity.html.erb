@@ -5,7 +5,7 @@
     <%= link_to "All activity", project_activity_path(project) %>
   <% end %>
   <% if events.any? %>
-    <ol class="feed feed--side">
+    <ol class="feed">
       <%= render partial: "events/event", collection: events, locals: { show_project: false } %>
     </ol>
   <% else %>

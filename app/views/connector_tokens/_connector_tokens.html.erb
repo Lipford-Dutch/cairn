@@ -14,9 +14,9 @@
             <span class="muted"><% if token.last_used_at %>Last checked in <time datetime="<%= token.last_used_at.iso8601 %>"><%= l(token.last_used_at, format: :cairn) %></time><% else %>Never used<% end %></span>
           </span>
           <%= render layout: "shared/menu", locals: { label: "More actions for #{token.name}", small: true } do %>
-            <%= button_to "Revoke", connector_token_path(token), method: :delete, class: "menu__item menu__item--danger",
+            <%= button_to connector_token_path(token), method: :delete, class: "menu__item menu__item--danger",
                   aria: { label: "Revoke the connector token #{token.name}" },
-                  form: { data: { turbo_confirm: "Revoke #{token.name}? A connector using it stops getting work at once." } } %>
+                  form: { data: { turbo_confirm: "Revoke #{token.name}? A connector using it stops getting work at once." } } do %><%= icon "x" %>Revoke<% end %>
           <% end %>
         </li>
       <% end %>

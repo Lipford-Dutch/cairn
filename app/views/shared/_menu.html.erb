@@ -2,7 +2,7 @@
     click, Enter or Space with no script. Render it as a layout around the items. %>
 <% label = local_assigns.fetch(:label, "More actions") %>
 <details class="menu<%= " #{local_assigns[:class]}" if local_assigns[:class] %>">
-  <summary class="menu__toggle<%= " menu__toggle--small" if local_assigns[:small] %>" aria-label="<%= label %>" title="<%= label %>"><span aria-hidden="true">•••</span></summary>
+  <summary class="menu__toggle<%= " menu__toggle--small" if local_assigns[:small] %>" aria-label="<%= label %>" title="<%= label %>"><%= icon "ellipsis", class: "icon--lg" %></summary>
   <div class="menu__items">
     <%= yield %>
   </div>

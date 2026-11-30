@@ -1,7 +1,7 @@
 <%# A list's progress: a thin bar (never a form control) and "1 of 3 done". %>
 <% progress = todo_list.progress %>
 <div class="todo-progress">
-  <span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="<%= progress.total %>" aria-valuenow="<%= progress.done %>"
-        aria-label="Progress of <%= todo_list.name %>"><span class="progress__bar" style="width: <%= progress.percent %>%"></span></span>
+  <span class="todo-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="<%= progress.total %>" aria-valuenow="<%= progress.done %>"
+        aria-label="Progress of <%= todo_list.name %>"><span style="width: <%= progress.percent %>%"></span></span>
   <span class="todo-progress__text"><%= progress %></span>
 </div>

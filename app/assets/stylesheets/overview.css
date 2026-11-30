@@ -147,8 +147,8 @@
   gap: var(--space-2);
 }
 
-/* Activity feeds: one surface per day; on the project overview the rows sit
-   on the page in the side column. */
+/* Activity feeds: rows on the page, divided by a line, each a 24px avatar,
+   the sentence, and its absolute time below. */
 .feed__day {
   margin: var(--space-4) 0 var(--space-2);
   font-size: 0.8125rem;
@@ -164,25 +164,19 @@
   list-style: none;
   margin: 0 0 var(--space-3);
   padding: 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
 }
 
 .event {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
   gap: 0.625rem;
-  padding: 0.75rem var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--color-border);
 }
 
-.event:last-child {
-  border-bottom: 0;
-}
-
-.event .avatar {
-  margin-top: 0.0625rem;
+.event:first-child {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .event__body {
@@ -190,16 +184,25 @@
   min-width: 0;
 }
 
-.event__item {
-  color: var(--color-link);
+.event__text {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+
+.event__text strong {
+  font-weight: 600;
+}
+
+.event__text a {
   text-decoration: none;
 }
 
-.event__item:hover {
+.event__text a:hover {
   text-decoration: underline;
 }
 
 .event__meta {
+  display: block;
   font-size: 0.8125rem;
   color: var(--color-muted);
 }
@@ -211,18 +214,4 @@
 
 .event__meta a:hover {
   text-decoration: underline;
-}
-
-.feed--side {
-  background: none;
-  border: 0;
-  border-radius: 0;
-}
-
-.feed--side .event {
-  padding: 0.75rem 0;
-}
-
-.feed--side .event:first-child {
-  padding-top: 0;
 }

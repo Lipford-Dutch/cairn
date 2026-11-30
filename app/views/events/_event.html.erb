@@ -1,5 +1,5 @@
 <li class="event" id="<%= dom_id(event) %>">
-  <% if event.actor %><%= member_avatar(event.actor) %><% else %><span class="avatar" aria-hidden="true"></span><% end %>
+  <% if event.actor %><%= member_avatar(event.actor, small: true) %><% else %><span class="avatar avatar--small" aria-hidden="true"></span><% end %>
   <span class="event__body">
     <span class="event__text"><%= event_sentence(event) %></span>
     <span class="event__meta">

@@ -9,7 +9,7 @@
          data-sortable-url="<%= project_todo_list_position_path(project, todo_list) %>">
   <header class="todo-list__header">
     <% if changeable && local_assigns[:draggable] %>
-      <span class="drag-handle" data-list-handle title="Drag to reorder lists" aria-hidden="true">⠿</span>
+      <span class="drag-handle" data-list-handle title="Drag to reorder lists" aria-hidden="true"><%= icon "grip-vertical" %></span>
     <% end %>
     <% if heading %>
       <%= content_tag heading, id: dom_id(todo_list, :heading), class: "todo-list__name" do %>

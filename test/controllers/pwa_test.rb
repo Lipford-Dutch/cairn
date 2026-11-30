@@ -8,6 +8,8 @@ class PwaTest < ActionDispatch::IntegrationTest
     assert_response :success
     manifest = JSON.parse(response.body)
     assert_equal [ "Cairn", "/", "standalone" ], manifest.values_at("name", "start_url", "display")
+    assert_equal "#7a3b69", manifest["theme_color"]
+    manifest["icons"].each { |icon| assert Rails.public_path.join(icon["src"].delete_prefix("/")).file?, "#{icon["src"]} is missing" }
     assert manifest["icons"].any? { |icon| icon["sizes"] == "512x512" }
   end
 

@@ -4,9 +4,9 @@
     <%= link_to access.change?(project) ? "Manage" : "All people", project_people_path(project) %>
   <% end %>
   <% if memberships.any? %>
-    <ul class="people">
+    <ul class="avatar-stack">
       <% memberships.each do |membership| %>
-        <li><%= member_avatar(membership.member, size: :people) %><span class="visually-hidden"><%= member_label(membership.member) %></span></li>
+        <li><%= member_avatar(membership.member) %><span class="visually-hidden"><%= member_label(membership.member) %></span></li>
       <% end %>
     </ul>
   <% else %>

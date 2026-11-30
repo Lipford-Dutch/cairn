@@ -1,6 +1,7 @@
 <% content_for :title, "Join Cairn" %>
 
 <div class="page page--narrow page--entry">
+  <%= brand_logo %>
   <%= page_header "Join Cairn", description: "#{@invitation.created_by.name} invited you. Choose your name and a password." %>
 
   <%= form_with model: @member, url: join_path(@invitation.token), class: "form" do |form| %>

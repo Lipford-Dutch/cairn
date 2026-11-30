@@ -1,6 +1,7 @@
 <% content_for :title, "Invitation not valid" %>
 
 <div class="page page--narrow page--entry">
+  <%= brand_logo %>
   <%= page_header "This invitation link does not work",
         description: "It may have been used already, revoked, or expired. Ask the owner for a new one." %>
   <p><%= link_to "Sign in", new_session_path %> if you already have an account.</p>

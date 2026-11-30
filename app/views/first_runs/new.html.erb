@@ -1,6 +1,7 @@
 <% content_for :title, "Set up Cairn" %>
 
 <div class="page page--narrow page--entry">
+  <%= brand_logo %>
   <%= page_header "Set up Cairn", description: "No one is here yet. You will be the owner: you invite everyone else." %>
 
   <%= form_with model: @member, url: first_run_path, class: "form" do |form| %>

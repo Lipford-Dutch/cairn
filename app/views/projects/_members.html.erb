@@ -6,7 +6,7 @@
       <% memberships.each do |membership| %>
         <li class="list__item" id="<%= dom_id(membership) %>">
           <span class="member-row">
-            <%= member_avatar(membership.member, size: :people) %>
+            <%= member_avatar(membership.member) %>
             <span>
               <span class="member-row__name"><%= member_label(membership.member) %></span>
               <span class="list__meta"><%= membership.role.humanize %><%= " · removed from Cairn" unless membership.member.active? %></span>
@@ -14,8 +14,8 @@
           </span>
           <% if access.change?(project) %>
             <%= render layout: "shared/menu", locals: { label: "More actions for #{membership.member.name}", small: true } do %>
-              <%= button_to "Remove from project", project_membership_path(project, membership), method: :delete, class: "menu__item menu__item--danger",
-                    aria: { label: "Remove #{membership.member.name} from the project" } %>
+              <%= button_to project_membership_path(project, membership), method: :delete, class: "menu__item menu__item--danger",
+                    aria: { label: "Remove #{membership.member.name} from the project" } do %><%= icon "x" %>Remove from project<% end %>
             <% end %>
           <% end %>
         </li>

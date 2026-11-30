@@ -9,8 +9,8 @@
   <% if access.change?(project) %>
     <%= link_to "Edit", edit_project_path(project), class: "button button--secondary" %>
     <%= render layout: "shared/menu" do %>
-      <%= button_to "Archive", project_archive_path(project), class: "menu__item menu__item--danger",
-            form: { data: { turbo_confirm: "Archive #{project.name}? It becomes read-only and leaves the main list." } } %>
+      <%= button_to project_archive_path(project), class: "menu__item menu__item--danger",
+            form: { data: { turbo_confirm: "Archive #{project.name}? It becomes read-only and leaves the main list." } } do %><%= icon "archive" %>Archive<% end %>
     <% end %>
   <% elsif access.restore?(project) %>
     <%= button_to "Restore", project_archive_path(project), method: :delete, class: "button button--secondary" %>
