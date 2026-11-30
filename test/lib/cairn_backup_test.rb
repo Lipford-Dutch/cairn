@@ -1,0 +1,99 @@
+require "rubygems/package"
+require "test_helper"
+require "open3"
+
+# bin/cairn backup and restore (M12). The round trip runs in a subprocess with
+# its own data folder (see test/test_helpers/backup_probe.rb); the refusals
+# that come before anything is touched run here.
+class CairnBackupTest < ActiveSupport::TestCase
+  PROBE = Rails.root.join("test/test_helpers/backup_probe.rb").to_s
+
+  setup { @dir = Dir.mktmpdir("cairn-backup-test") }
+  teardown { FileUtils.rm_rf(@dir) }
+
+  def rails(*args, data:)
+    Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, *args,
+      chdir: Rails.root.to_s)
+  end
+
+  def tarball(path, entries)
+    File.open(path, "wb") do |file|
+      gzip = Zlib::GzipWriter.new(file)
+      Gem::Package::TarWriter.new(gzip) do |tar|
+        entries.each { |name, text| tar.add_file_simple(name, 0o644, text.bytesize) { |io| io.write(text) } }
+      end
+      gzip.close
+    end
+    path
+  end
+
+  test "back up while writing, change data, restore, and find the earlier data and its file" do
+    data = File.join(@dir, "data")
+    _, err, status = rails("db:prepare", data: data)
+    assert status.success?, err
+    out, err, status = rails("runner", PROBE, File.join(@dir, "backup.tar.gz"), data: data)
+    assert status.success?, err
+    seen = JSON.parse(out.lines.last)
+
+    assert_equal 1, seen["counts"]["files"]
+    assert_match(/already has data; add --replace/, seen["refused"])
+    assert_equal "Changed after the backup", seen["title_after_refusal"], "a refused restore changes nothing"
+    assert_match(%r{/safety/before-restore-\d{8}-\d{6}\.tar\.gz\z}, seen["safety_copy"])
+    assert seen["safety_copy_size"].positive?
+
+    assert_equal "Before the backup", seen["title"]
+    assert_equal 0, seen["added_after"]
+    assert_includes 0..40, seen["written_during"]
+    assert seen["file"], "the stored file came back"
+    assert seen["file_on_card"], "and is still on the card's comment"
+    assert_equal "before", seen["keys"], "the push keys came back"
+    assert_equal "ok", seen["integrity"]
+    assert_equal [ "Before the backup" ], seen["search"], "the search index came back with the records"
+  end
+
+  test "a backup from bin/cairn backup is a gzipped tar of the manifest, database and files" do
+    data = File.join(@dir, "data")
+    rails("db:prepare", data: data)
+    out = File.join(@dir, "b.tar.gz")
+    _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "backup", out)
+    assert status.success?, err
+    assert_match(/Backed up the database and 0 files/, err)
+    names = Gem::Package::TarReader.new(Zlib::GzipReader.open(out)).map(&:full_name)
+    assert_equal [ "cairn-backup.json", "database.sqlite3" ], names
+    assert_equal "100600", format("%o", File.stat(out).mode)
+
+    _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "backup", out)
+    assert_equal 1, status.exitstatus
+    assert_match(/already exists/, err)
+  end
+
+  test "a file that is not a backup is refused" do
+    path = File.join(@dir, "junk.tar.gz")
+    File.write(path, "not a backup")
+    assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }
+    assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(File.join(@dir, "missing.tar.gz")) }
+    assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(tarball(File.join(@dir, "empty.tar.gz"), "readme.txt" => "hi")) }
+  end
+
+  test "a backup with a path out of its folder is refused before anything is written" do
+    %w[ ../escape files/../../escape /etc/escape files/./x ].each do |name|
+      path = tarball(File.join(@dir, "evil.tar.gz"), name => "x")
+      error = assert_raises(Cairn::Restore::Refused, name) { Cairn::Restore.run(path) }
+      assert_match(/unsafe path/, error.message)
+      assert_not File.exist?(File.join(@dir, "escape"))
+    end
+  end
+
+  test "a backup of another format is refused" do
+    path = tarball(File.join(@dir, "future.tar.gz"), "cairn-backup.json" => '{"format":99}', "database.sqlite3" => "")
+    assert_match(/format 99/, assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }.message)
+  end
+
+  test "usage" do
+    err = StringIO.new
+    assert_equal 2, Cairn::BackupCommand.new("backup", [], stderr: err).run
+    assert_equal 2, Cairn::BackupCommand.new("backup", [ "a", "b" ], stderr: err).run
+    assert_equal 2, Cairn::BackupCommand.new("backup", [ "a", "--replace" ], stderr: err).run
+    assert_match(/bin\/cairn restore FILE \[--replace\]/, err.string)
+  end
+end

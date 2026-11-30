@@ -1,6 +1,6 @@
 # A signed-in browser. A session lasts LIFETIME from when it was last used
 # (decided in M12): each use at most once an hour moves that on, and the
-# cookie's expiry with it, so someone who uses pmb stays signed in and a
+# cookie's expiry with it, so someone who uses Cairn stays signed in and a
 # browser left unused for a month is signed out. ExpireSessionsJob removes
 # the old rows.
 class Session < ApplicationRecord

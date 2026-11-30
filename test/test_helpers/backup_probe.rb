@@ -1,4 +1,4 @@
-# Run by test/lib/pmb_backup_test.rb with `bin/rails runner` against a data
+# Run by test/lib/cairn_backup_test.rb with `bin/rails runner` against a data
 # folder of its own: makes data with a stored file, backs it up while another
 # thread keeps writing, changes and loses things, restores, and prints what
 # came back as JSON. A subprocess because a test's transaction would hide its
@@ -16,27 +16,27 @@ blob = Upload.start(by: owner, filename: "plan.txt", byte_size: bytes.bytesize,
   checksum: OpenSSL::Digest::MD5.base64digest(bytes), content_type: "text/plain")
 blob.upload_without_unfurling(StringIO.new(bytes))
 card.comment(by: owner, body: %(<p>See the plan</p><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
-File.write(Pmb::Data.path("vapid.json"), JSON.generate(public_key: "before", private_key: "before"))
+File.write(Cairn::Data.path("vapid.json"), JSON.generate(public_key: "before", private_key: "before"))
 
 writer = Thread.new do
   40.times { |i| Column.find(column_id).add_card(by: Member.find(owner.id), title: "Written during #{i}") }
 end
-counts = Pmb::Backup.write(backup)
+counts = Cairn::Backup.write(backup)
 writer.join
 
 card.update_column(:title, "Changed after the backup")
 Column.find(column_id).add_card(by: owner, title: "Added after the backup")
 blob.service.delete(blob.key)
-File.write(Pmb::Data.path("vapid.json"), JSON.generate(public_key: "after", private_key: "after"))
+File.write(Cairn::Data.path("vapid.json"), JSON.generate(public_key: "after", private_key: "after"))
 
 refused = begin
-  Pmb::Restore.run(backup)
+  Cairn::Restore.run(backup)
   nil
-rescue Pmb::Restore::Refused => e
+rescue Cairn::Restore::Refused => e
   e.message
 end
 after_refusal = Card.find(card.id).title
-result = Pmb::Restore.run(backup, replace: true)
+result = Cairn::Restore.run(backup, replace: true)
 
 restored_blob = ActiveStorage::Blob.find(blob.id)
 puts JSON.generate(
@@ -50,7 +50,7 @@ puts JSON.generate(
   written_during: Card.where("title LIKE 'Written during%'").count,
   file: restored_blob.download == bytes,
   file_on_card: card.reload.comments.first.body.body.attachables.include?(restored_blob),
-  keys: JSON.parse(File.read(Pmb::Data.path("vapid.json")))["public_key"],
+  keys: JSON.parse(File.read(Cairn::Data.path("vapid.json")))["public_key"],
   integrity: ActiveRecord::Base.connection.select_value("PRAGMA integrity_check"),
   search: Search.new(owner, "before backup").results.map { |r| r.record.title }
 )

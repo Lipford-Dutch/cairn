@@ -1,5 +1,5 @@
-# Notification email (M10), sent through the SMTP server in Pmb::Smtp. It is
-# only ever called when email is on (Pmb::Smtp.configured?).
+# Notification email (M10), sent through the SMTP server in Cairn::Smtp. It is
+# only ever called when email is on (Cairn::Smtp.configured?).
 class NotificationMailer < ApplicationMailer
   # Several notifications that arrived close together, in one email.
   def batch(member, notifications)
@@ -17,7 +17,7 @@ class NotificationMailer < ApplicationMailer
 
   private
     def send_to(member, subject)
-      mail to: member.email_address, from: Pmb::Smtp.from, subject: subject,
-        delivery_method: :smtp, delivery_method_options: Pmb::Smtp.settings
+      mail to: member.email_address, from: Cairn::Smtp.from, subject: subject,
+        delivery_method: :smtp, delivery_method_options: Cairn::Smtp.settings
     end
 end

@@ -1,4 +1,4 @@
-# The Content-Security-Policy for pmb's pages (M6). Everything comes from pmb
+# The Content-Security-Policy for Cairn's pages (M6). Everything comes from Cairn
 # itself: no page loads an image, script, style, font or frame from another
 # site, so formatted text cannot make a reader's browser call out.
 # - img-src allows data: and blob:, which Trix uses to preview a file before

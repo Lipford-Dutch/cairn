@@ -42,7 +42,7 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
     assert_cancelled request, "its agent is no longer on the project"
   end
 
-  test "a requester taken off the project, or removed from pmb, has their work cancelled" do
+  test "a requester taken off the project, or removed from Cairn, has their work cancelled" do
     @agent.allow_to_start!(@sam, by: @pat)
     off_project = assign_agent(@card, by: @sam)
     @project.remove_member!(@sam, by: @pat)
@@ -78,7 +78,7 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
   test "an unfinished request is rechecked on every report" do
     request = take_and_start(assign_agent(@card))
     Project.where(id: @project.id).update_all(archived_at: Time.current)
-    api = Pmb::Work::ConnectorApi.new(@pat, base_url: "http://pmb.test")
+    api = Cairn::Work::ConnectorApi.new(@pat, base_url: "http://cairn.test")
     assert_equal "cancelled", api.show(request.id)[:status]
     assert_raises(WorkRequest::Conflict) { api.finished(request.id, request.claim, 0) }
   end
@@ -94,7 +94,7 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
 
     request = assign_agent(@card)
     assert_equal "Before the file\n\nAfter the file, with @Sam Teammate", request.description
-    %w[ touch pwned rm id out.txt [ ] ].each { |bit| assert_not_includes request.text("http://pmb.test"), bit }
+    %w[ touch pwned rm id out.txt [ ] ].each { |bit| assert_not_includes request.text("http://cairn.test"), bit }
   end
 
   test "someone who may start the agent starts it on an item where an assignment started nothing" do

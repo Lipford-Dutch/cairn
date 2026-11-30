@@ -47,13 +47,13 @@ class FormattedTextRenderingTest < ActionDispatch::IntegrationTest
   end
 
   test "a stored mention of someone not on the project shows no name" do
-    comment = store_body(%(<p>Ask <action-text-attachment sgid="#{members(:other).attachable_sgid}" content-type="application/vnd.pmb.mention"></action-text-attachment></p>))
+    comment = store_body(%(<p>Ask <action-text-attachment sgid="#{members(:other).attachable_sgid}" content-type="application/vnd.cairn.mention"></action-text-attachment></p>))
     html = rendered_comment(comment)
     assert_no_match members(:other).name, html
     assert_match FormattedText::Cleaning::NOT_ON_PROJECT, CGI.unescapeHTML(html)
   end
 
-  test "pages carry a content security policy that keeps images to pmb" do
+  test "pages carry a content security policy that keeps images to Cairn" do
     get project_message_path(projects(:alpha), @message)
     policy = response.headers["Content-Security-Policy"]
     assert policy, "no Content-Security-Policy header"

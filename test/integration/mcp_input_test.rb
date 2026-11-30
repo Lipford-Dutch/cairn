@@ -1,7 +1,7 @@
 require "test_helper"
 
 # Input of the wrong shape over MCP: unknown arguments are invalid params,
-# the shapes the API refuses are refused here too (one Pmb::AgentApi::Input),
+# the shapes the API refuses are refused here too (one Cairn::AgentApi::Input),
 # failures are logged without arguments, and refusals before the transport
 # are JSON-RPC errors.
 class McpInputTest < ActionDispatch::IntegrationTest
@@ -11,7 +11,7 @@ class McpInputTest < ActionDispatch::IntegrationTest
   end
 
   test "an argument a tool does not take is -32602 naming it, on every tool" do
-    Pmb::Mcp::TOOLS.each do |tool|
+    Cairn::Mcp::TOOLS.each do |tool|
       body = call(tool.name_value, **tool_arguments.fetch(tool.name_value), zzz: 1)
       assert_equal(-32602, body.dig("error", "code"), "#{tool.name_value}: #{body}")
       assert_match(/zzz/, body.dig("error", "message"))
@@ -54,7 +54,7 @@ class McpInputTest < ActionDispatch::IntegrationTest
     Rails.logger.stop_broadcasting_to(logger)
 
     assert_match "MCP tool read_item failed: ActiveRecord::RecordNotFound", log.string
-    assert_match "MCP tool add_comment failed: Pmb::AgentApi::Invalid", log.string
+    assert_match "MCP tool add_comment failed: Cairn::AgentApi::Invalid", log.string
     assert_not_includes log.string.lines.grep(/MCP tool/).join, "secret-words"
     assert_not_includes log.string, @token
   end

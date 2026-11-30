@@ -1,9 +1,9 @@
-# Attachments live on local disk in the data folder, which PMB_DATA sets
-# (see lib/pmb/data.rb); unset, it is storage/. One folder per environment.
+# Attachments live on local disk in the data folder, which CAIRN_DATA sets
+# (see lib/cairn/data.rb); unset, it is storage/. One folder per environment.
 test:
   service: Disk
-  root: <%= Pmb::Data.path("files", "test") %>
+  root: <%= Cairn::Data.path("files", "test") %>
 
 local:
   service: Disk
-  root: <%= Pmb::Data.path("files", Rails.env) %>
+  root: <%= Cairn::Data.path("files", Rails.env) %>

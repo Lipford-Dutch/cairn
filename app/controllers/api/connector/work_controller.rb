@@ -1,6 +1,6 @@
 # The connector API (docs/CONNECTOR-API.md): a person's connector takes the
 # next request for their agents, reports it started and finished, and reads
-# it to see a cancel. Everything is done by Pmb::Work::ConnectorApi.
+# it to see a cancel. Everything is done by Cairn::Work::ConnectorApi.
 class Api::Connector::WorkController < ActionController::API
   include ConnectorAuthentication
 
@@ -8,7 +8,7 @@ class Api::Connector::WorkController < ActionController::API
 
   rescue_from ActiveRecord::RecordNotFound, with: ->(_error) { render_error "Not found.", :not_found }
   # Field names stay as sent (exit_status, not Exit_status).
-  rescue_from Pmb::AgentApi::Invalid, with: ->(error) { render_error "#{error.message}.", :unprocessable_entity }
+  rescue_from Cairn::AgentApi::Invalid, with: ->(error) { render_error "#{error.message}.", :unprocessable_entity }
   rescue_from ActionDispatch::Http::Parameters::ParseError,
     with: ->(_error) { render_error "The request body is not valid JSON.", :bad_request }
   rescue_from WorkRequest::Conflict, with: :conflict

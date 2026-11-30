@@ -1,8 +1,8 @@
 import { Controller } from "@hotwired/stimulus"
 
-// Push on this device (M10): registers pmb's service worker, asks the
+// Push on this device (M10): registers Cairn's service worker, asks the
 // browser for permission, subscribes with this install's VAPID public key and
-// posts the subscription to pmb. Marks this device in the list of devices.
+// posts the subscription to Cairn. Marks this device in the list of devices.
 export default class extends Controller {
   static targets = [ "status", "button" ]
   static values = { key: String, url: String }

@@ -15,7 +15,7 @@ class McpTest < ActionDispatch::IntegrationTest
 
   test "initializes and lists every tool, each described for an agent" do
     result = rpc("initialize", protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "test", version: "1" })
-    assert_equal "pmb", result["serverInfo"]["name"]
+    assert_equal "cairn", result["serverInfo"]["name"]
     assert_match(/read a card/, result["instructions"])
     assert_nil response.headers["Mcp-Session-Id"], "stateless: no session to keep"
 
@@ -97,7 +97,7 @@ class McpTest < ActionDispatch::IntegrationTest
     post "/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/list" }, as: :json
     assert_response :unauthorized
 
-    @token = "pmb_wrong"
+    @token = "cairn_wrong"
     post "/mcp", headers: mcp_headers, params: { jsonrpc: "2.0", id: 1, method: "tools/list" }, as: :json
     assert_response :unauthorized
 

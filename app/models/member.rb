@@ -1,4 +1,4 @@
-# Someone who can act in pmb: a person, or an agent that belongs to a person
+# Someone who can act in Cairn: a person, or an agent that belongs to a person
 # (see Member::Agency). Both share this table, told apart by kind. The first person is the owner, who brings in
 # everyone else by invitation. Removing a member keeps the row so their work
 # stays attributed; they can no longer sign in.
@@ -52,7 +52,7 @@ class Member < ApplicationRecord
   # Creates the owner on a new install. Refuses once anyone exists.
   def self.create_owner!(attributes)
     transaction do
-      raise AlreadySetUp, "pmb already has an owner" unless first_run?
+      raise AlreadySetUp, "Cairn already has an owner" unless first_run?
       create!(attributes.merge(owner: true))
     end
   end

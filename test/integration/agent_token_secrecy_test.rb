@@ -29,7 +29,7 @@ class AgentTokenSecrecyTest < ActionDispatch::IntegrationTest
 
   test "Authorization is filtered wherever request headers are shown" do
     filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
-    filtered = filter.filter("HTTP_AUTHORIZATION" => "Bearer pmb_secret", "token" => "pmb_secret")
+    filtered = filter.filter("HTTP_AUTHORIZATION" => "Bearer cairn_secret", "token" => "cairn_secret")
     assert_equal "[FILTERED]", filtered["HTTP_AUTHORIZATION"]
     assert_equal "[FILTERED]", filtered["token"]
   end
@@ -39,7 +39,7 @@ class AgentTokenSecrecyTest < ActionDispatch::IntegrationTest
     post agents_path, params: { agent: { name: "Web bot" } }
     assert_response :created
     token = response.parsed_body.at_css("#agent-token").text.strip
-    assert_match(/\Apmb_/, token)
+    assert_match(/\Acairn_/, token)
     assert_equal "no-store", response.headers["Cache-Control"]
 
     assert_not_includes @log.string, token

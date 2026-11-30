@@ -16,7 +16,7 @@ module UploadTestHelper
   end
 
   def mention(member)
-    %(<action-text-attachment sgid="#{member.attachable_sgid}" content-type="application/vnd.pmb.mention"></action-text-attachment>)
+    %(<action-text-attachment sgid="#{member.attachable_sgid}" content-type="application/vnd.cairn.mention"></action-text-attachment>)
   end
 
   def file_url(blob)

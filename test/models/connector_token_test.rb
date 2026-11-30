@@ -7,7 +7,7 @@ class ConnectorTokenTest < ActiveSupport::TestCase
 
   test "it is shown once and only its digest is kept" do
     record, token = ConnectorToken.issue!(@pat, name: "Laptop", by: @pat)
-    assert_match(/\Apmbc_[1-9A-HJ-NP-Za-km-z]{43}\z/, token)
+    assert_match(/\Acairnc_[1-9A-HJ-NP-Za-km-z]{43}\z/, token)
     assert_not_equal token, record.digest
     assert_equal record, ConnectorToken.authenticate(token)
   end

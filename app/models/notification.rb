@@ -24,7 +24,7 @@ class Notification < ApplicationRecord
     member = notice.member
     preference = member.notification_preference(notice.kind)
     push = preference.push && member.push_subscriptions.exists?
-    email = preference.email && member.email_address.present? && Pmb::Smtp.configured?
+    email = preference.email && member.email_address.present? && Cairn::Smtp.configured?
     return unless push || email
 
     notification = create!(member: member, actor: actor, kind: notice.kind, subject: notice.subject, title: notice.title,
@@ -40,7 +40,7 @@ class Notification < ApplicationRecord
   def self.send_pending_email(member)
     pending, gone = member.notifications.email_pending.order(:id).to_a.partition(&:deliverable?)
     where(id: gone.map(&:id)).update_all(email_pending: false) if gone.any?
-    return if pending.empty? || !Pmb::Smtp.configured?
+    return if pending.empty? || !Cairn::Smtp.configured?
 
     NotificationMailer.batch(member, pending).deliver_now
     where(id: pending.map(&:id)).update_all(email_pending: false, emailed_at: Time.current)
@@ -50,9 +50,9 @@ class Notification < ApplicationRecord
   # whatever the preferences say. Returns what was sent.
   def self.send_test(member)
     devices = member.push_subscriptions.to_a
-    payload = { title: "pmb", body: "Test notification. Push works on this device.", path: "/settings/notifications", tag: "pmb-test" }.to_json
+    payload = { title: "Cairn", body: "Test notification. Push works on this device.", path: "/settings/notifications", tag: "cairn-test" }.to_json
     devices.each { |subscription| PushJob.perform_later(subscription, payload) }
-    email = Pmb::Smtp.configured? && member.email_address.present?
+    email = Cairn::Smtp.configured? && member.email_address.present?
     NotificationMailer.test_message(member).deliver_later if email
     { devices: devices.size, email: email }
   end
@@ -80,6 +80,6 @@ class Notification < ApplicationRecord
   end
 
   def url
-    URI.join(Pmb::Smtp.app_url, path).to_s
+    URI.join(Cairn::Smtp.app_url, path).to_s
   end
 end

@@ -5,7 +5,7 @@ require "socket"
 # (no TLS, no login), so nothing leaves the machine.
 #
 #   smtp = FakeSmtpServer.start
-#   smtp.env                 # PMB_SMTP_* pointing pmb at it
+#   smtp.env                 # CAIRN_SMTP_* pointing Cairn at it
 #   smtp.messages            # [{ from:, to: [...], data: }] in the order received
 #   smtp.on_message { |message| }  # called as each one arrives
 class FakeSmtpServer
@@ -42,8 +42,8 @@ class FakeSmtpServer
   end
 
   def env
-    { "PMB_SMTP_HOST" => "127.0.0.1", "PMB_SMTP_PORT" => port.to_s, "PMB_SMTP_TLS" => "none",
-      "PMB_SMTP_FROM" => "pmb@example.test" }
+    { "CAIRN_SMTP_HOST" => "127.0.0.1", "CAIRN_SMTP_PORT" => port.to_s, "CAIRN_SMTP_TLS" => "none",
+      "CAIRN_SMTP_FROM" => "cairn@example.test" }
   end
 
   def messages

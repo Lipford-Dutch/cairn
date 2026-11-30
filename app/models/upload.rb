@@ -15,7 +15,7 @@ module Upload
   # and PurgeUnattachedFilesJob removes it after.
   UNATTACHED_FOR = 1.day
 
-  # The largest file allowed, in bytes (PMB_MAX_FILE_MB, see config/application.rb).
+  # The largest file allowed, in bytes (CAIRN_MAX_FILE_MB, see config/application.rb).
   def self.limit
     Rails.configuration.x.max_file_size
   end

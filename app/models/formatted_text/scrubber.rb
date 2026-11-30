@@ -1,6 +1,6 @@
 # The sanitiser for rendering formatted text (set in
 # config/initializers/action_text.rb): Action Text's own allow-list, and an
-# image only when it is one of pmb's stored files (FilesController), so a
+# image only when it is one of Cairn's stored files (FilesController), so a
 # page never asks another site for anything. Saved text is cleaned already
 # (FormattedText::Cleaning); this holds for whatever is in the database.
 class FormattedText::Scrubber < Rails::HTML::PermitScrubber

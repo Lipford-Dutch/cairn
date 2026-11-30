@@ -5,11 +5,11 @@ require "test_helper"
 # Cloudflare saw, and nobody else may choose that address.
 class ClientIpTest < ActionDispatch::IntegrationTest
   setup do
-    @before, ENV["PMB_TUNNEL"] = ENV["PMB_TUNNEL"], "cloudflare"
+    @before, ENV["CAIRN_TUNNEL"] = ENV["CAIRN_TUNNEL"], "cloudflare"
     @member = members(:person)
   end
 
-  teardown { ENV["PMB_TUNNEL"] = @before }
+  teardown { ENV["CAIRN_TUNNEL"] = @before }
 
   def attempt(password, **env)
     post session_path, params: { email_address: @member.email_address, password: password }, env: env

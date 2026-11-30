@@ -20,7 +20,7 @@ module ConnectorAuthentication
       @connector_token = ConnectorToken.authenticate(token)
       return if @connector_token
 
-      response.headers["WWW-Authenticate"] = %(Bearer realm="pmb connector")
+      response.headers["WWW-Authenticate"] = %(Bearer realm="cairn connector")
       render_error "A working connector token is needed: Authorization: Bearer <token>.", :unauthorized
     end
 
@@ -30,7 +30,7 @@ module ConnectorAuthentication
     end
 
     def connector_api
-      @connector_api ||= Pmb::Work::ConnectorApi.new(@connector_token.member, base_url: request.base_url)
+      @connector_api ||= Cairn::Work::ConnectorApi.new(@connector_token.member, base_url: request.base_url)
     end
 
     def render_error(message, status)

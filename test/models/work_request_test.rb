@@ -18,8 +18,8 @@ class WorkRequestTest < ActiveSupport::TestCase
     assert_equal "Frame the walls", request.title
     assert_equal "Studs at 16 inches.", request.description
     assert_equal "/projects/#{projects(:alpha).id}/cards/#{@card.id}", request.path
-    assert_equal "Frame the walls\n\nStuds at 16 inches.\n\nhttps://pmb.test/projects/#{projects(:alpha).id}/cards/#{@card.id}",
-      request.text("https://pmb.test/")
+    assert_equal "Frame the walls\n\nStuds at 16 inches.\n\nhttps://cairn.test/projects/#{projects(:alpha).id}/cards/#{@card.id}",
+      request.text("https://cairn.test/")
   end
 
   test "a to-do made with the agent assigned queues a request for its maker" do

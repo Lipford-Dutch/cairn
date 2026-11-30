@@ -1,5 +1,5 @@
 # SQLite for everything. Every database file lives in the data folder, which
-# PMB_DATA sets (see lib/pmb/data.rb); unset, it is storage/.
+# CAIRN_DATA sets (see lib/cairn/data.rb); unset, it is storage/.
 default: &default
   adapter: sqlite3
   max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
@@ -7,29 +7,29 @@ default: &default
 
 development:
   <<: *default
-  database: <%= Pmb::Data.path("development.sqlite3") %>
+  database: <%= Cairn::Data.path("development.sqlite3") %>
 
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".
 # Do not set this db to the same as development or production.
 test:
   <<: *default
-  database: <%= Pmb::Data.path("test.sqlite3") %>
+  database: <%= Cairn::Data.path("test.sqlite3") %>
 
-# In Docker, PMB_DATA (or storage/) must be a persisted volume.
+# In Docker, CAIRN_DATA (or storage/) must be a persisted volume.
 production:
   primary:
     <<: *default
-    database: <%= Pmb::Data.path("production.sqlite3") %>
+    database: <%= Cairn::Data.path("production.sqlite3") %>
   cache:
     <<: *default
-    database: <%= Pmb::Data.path("production_cache.sqlite3") %>
+    database: <%= Cairn::Data.path("production_cache.sqlite3") %>
     migrations_paths: db/cache_migrate
   queue:
     <<: *default
-    database: <%= Pmb::Data.path("production_queue.sqlite3") %>
+    database: <%= Cairn::Data.path("production_queue.sqlite3") %>
     migrations_paths: db/queue_migrate
   cable:
     <<: *default
-    database: <%= Pmb::Data.path("production_cable.sqlite3") %>
+    database: <%= Cairn::Data.path("production_cable.sqlite3") %>
     migrations_paths: db/cable_migrate

@@ -20,7 +20,7 @@ module Attachables
     "#{gid.model_name}/#{gid.model_id}"
   end
 
-  # Registered for pmb's global ids in config/initializers/attachables.rb.
+  # Registered for Cairn's global ids in config/initializers/attachables.rb.
   class Locator < GlobalID::Locator::UnscopedLocator
     def locate(gid, options = {})
       Current.attachables&.fetch(Attachables.key(gid), nil) || super

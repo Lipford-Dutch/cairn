@@ -34,10 +34,10 @@ class ReadOnlyTokenTest < ActionDispatch::IntegrationTest
 
   test "every MCP tool that writes is hidden and refused; those that read change nothing" do
     arguments = tool_arguments
-    assert_equal Pmb::Mcp::TOOLS.map(&:name_value).sort, arguments.keys.sort, "every tool has arguments here"
+    assert_equal Cairn::Mcp::TOOLS.map(&:name_value).sort, arguments.keys.sort, "every tool has arguments here"
 
     assert_no_change do
-      Pmb::Mcp::TOOLS.each do |tool|
+      Cairn::Mcp::TOOLS.each do |tool|
         post "/mcp", headers: bearer(@token).merge("Accept" => "application/json, text/event-stream"), as: :json,
           params: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool.name_value, arguments: arguments.fetch(tool.name_value) } }
         body = response.parsed_body

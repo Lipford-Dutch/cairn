@@ -15,7 +15,7 @@ class AgentTest < ActiveSupport::TestCase
     assert_nil agent.email_address
     assert_nil agent.password_digest
     assert_not agent.owner?
-    assert_match(/\Apmb_[1-9A-HJ-NP-Za-km-z]{43}\z/, token)
+    assert_match(/\Acairn_[1-9A-HJ-NP-Za-km-z]{43}\z/, token)
     assert_equal agent, AgentToken.authenticate(token).agent
   end
 

@@ -25,7 +25,7 @@ module Member::Agency
     # Adds an agent for owner and issues its first token. Returns the agent and
     # the token, which is shown this once and never stored.
     def add_agent!(owner:, name:, by:, read_only: false)
-      raise NotAllowed, "only its owner or the owner of pmb adds an agent" unless by.active? && (by == owner || by.owner?)
+      raise NotAllowed, "only its owner or the owner of Cairn adds an agent" unless by.active? && (by == owner || by.owner?)
       raise NotAllowed, "an agent belongs to an active person" unless owner.person? && owner.active?
 
       transaction do
@@ -55,7 +55,7 @@ module Member::Agency
 
   # Stops the agent for good: it is removed and its tokens no longer work.
   def revoke!(by:)
-    raise NotAllowed, "only its owner or the owner of pmb revokes an agent" unless by.manages_agent?(self)
+    raise NotAllowed, "only its owner or the owner of Cairn revokes an agent" unless by.manages_agent?(self)
 
     stop_agent
   end

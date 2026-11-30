@@ -6,19 +6,19 @@ require "json"
 
 Member.add!(name: "Probe Owner", email_address: "probe@example.org", password: "probe-password-1", password_confirmation: "probe-password-1")
 app = Rack::MockRequest.new(Rails.application)
-tunnel = { "REMOTE_ADDR" => "127.0.0.1", "HTTP_HOST" => "pmb.example.org", "HTTP_X_FORWARDED_PROTO" => "https",
+tunnel = { "REMOTE_ADDR" => "127.0.0.1", "HTTP_HOST" => "cairn.example.org", "HTTP_X_FORWARDED_PROTO" => "https",
   "HTTP_CF_CONNECTING_IP" => "203.0.113.5" }
 cookies = ->(response) { Array(response.headers["set-cookie"]).flat_map { |c| c.split("\n") } }
 
-page = app.get("http://pmb.example.org/session/new", tunnel)
+page = app.get("http://cairn.example.org/session/new", tunnel)
 token = page.body[/name="authenticity_token" value="([^"]+)"/, 1]
 jar = cookies.(page).map { |c| c.split(";").first }.join("; ")
-signed_in = app.post("http://pmb.example.org/session", tunnel.merge("HTTP_COOKIE" => jar,
+signed_in = app.post("http://cairn.example.org/session", tunnel.merge("HTTP_COOKIE" => jar,
   params: { authenticity_token: token, email_address: "probe@example.org", password: "probe-password-1" }))
 
-manifest = app.get("http://pmb.example.org/manifest.json", tunnel)
-worker = app.get("http://pmb.example.org/service-worker.js", tunnel)
-icon = app.get("http://pmb.example.org/icon.png", tunnel)
+manifest = app.get("http://cairn.example.org/manifest.json", tunnel)
+worker = app.get("http://cairn.example.org/service-worker.js", tunnel)
+icon = app.get("http://cairn.example.org/icon.png", tunnel)
 
 puts JSON.generate(
   manifest: [ manifest.status, manifest.headers["content-type"], JSON.parse(manifest.body).values_at("start_url", "scope", "display") ],
