@@ -36,6 +36,7 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
 - `docs/DESIGN.md` — how Cairn looks and talks: colors, type, layout, components and words.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
+- The docs site is built from `docs/` by MkDocs (`mkdocs.yml`) and published on every push to `main`; preview with `uvx --with-requirements requirements-docs.txt mkdocs serve`.
 - Sister project: `techat` (same organisation), a chat with the same idea of
   agents as members. Cairn speaks the same connector API so one connector serves both.
 
