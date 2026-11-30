@@ -1,24 +1,25 @@
 <% content_for :title, "Notes · #{@project.name}" %>
 
-<section class="panel">
-  <%= render "writings/back", project: @project %>
-  <div class="panel__heading">
-    <h1>Notes</h1>
-    <% if access.change?(@project) %>
-      <div class="actions"><%= link_to "New note", new_project_note_path(@project), class: "button" %></div>
-    <% end %>
-  </div>
+<%= render "projects/header", project: @project, current: :notes %>
 
-  <ol class="list" id="notes">
-    <%= render partial: "notes/note", collection: @notes,
-          locals: { movable: access.change?(@project) && @notes.size > 1 ? @notes.size : nil } %>
-  </ol>
-  <% if @notes.none? %>
+<section class="section page--reading" aria-labelledby="notes-heading">
+  <%= section_header "Notes", id: "notes-heading" do %>
+    <% if access.change?(@project) %>
+      <%= link_to "New note", new_project_note_path(@project), class: "button button--secondary button--small" %>
+    <% end %>
+  <% end %>
+
+  <% if @notes.any? %>
+    <ol class="list" id="notes">
+      <%= render partial: "notes/note", collection: @notes,
+            locals: { movable: access.change?(@project) && @notes.size > 1 ? @notes.size : nil } %>
+    </ol>
+  <% else %>
     <p class="muted">No notes yet.</p>
   <% end %>
 
   <% if @drafts.any? %>
-    <h2>Your drafts</h2>
+    <h3 class="list-heading">Your drafts</h3>
     <ul class="list" id="note-drafts"><%= render partial: "notes/note", collection: @drafts %></ul>
   <% end %>
 </section>

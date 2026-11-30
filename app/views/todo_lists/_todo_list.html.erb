@@ -1,39 +1,45 @@
-<%# One list with its to-dos. Open ones can be dragged within and between lists; completed ones fold away below. %>
+<%# One list with its to-dos, as one surface. Open ones can be dragged within
+    and between lists. Completed ones fold away below, or with inline_completed
+    (the project overview) stay in their place, struck through. heading: false
+    leaves the name to the page's own title. %>
 <% changeable = todo_list.changeable?(access) %>
-<article class="todo-list" id="<%= dom_id(todo_list) %>" aria-labelledby="<%= dom_id(todo_list, :heading) %>"
+<% inline_completed = local_assigns[:inline_completed] %>
+<% heading = local_assigns.fetch(:heading, :h2) %>
+<article class="todo-list" id="<%= dom_id(todo_list) %>" <%= tag.attributes(aria: { labelledby: (dom_id(todo_list, :heading) if heading), label: (todo_list.name unless heading) }) %>
          data-sortable-url="<%= project_todo_list_position_path(project, todo_list) %>">
   <header class="todo-list__header">
     <% if changeable && local_assigns[:draggable] %>
-      <span class="drag-handle" data-list-handle title="Drag to reorder lists" aria-hidden="true">⠿</span>
+      <span class="drag-handle" data-list-handle title="Drag to reorder lists" aria-hidden="true"><%= icon "grip-vertical" %></span>
     <% end %>
-    <h2 id="<%= dom_id(todo_list, :heading) %>">
-      <%= local_assigns[:link] ? link_to(todo_list.name, project_todo_list_path(project, todo_list)) : todo_list.name %>
-    </h2>
+    <% if heading %>
+      <%= content_tag heading, id: dom_id(todo_list, :heading), class: "todo-list__name" do %>
+        <%= local_assigns[:link] ? link_to(todo_list.name, project_todo_list_path(project, todo_list), class: "item-title") : todo_list.name %>
+      <% end %>
+    <% end %>
     <%= render "todo_lists/progress", todo_list: todo_list %>
   </header>
 
+  <% shown = inline_completed ? todo_list.todos.to_a : todo_list.open_todos %>
   <ul class="todos" id="<%= dom_id(todo_list, :todos) %>" data-todo-list-id="<%= todo_list.id %>"
       <% if changeable %>data-controller="todo-sortable" data-todo-sortable-group-value="todos" data-todo-sortable-handle-value="[data-todo-handle]"<% end %>>
-    <%= render partial: "todos/todo", collection: todo_list.open_todos, locals: { project: project, changeable: changeable } %>
+    <%= render partial: "todos/todo", collection: shown, locals: { project: project, changeable: changeable } %>
   </ul>
-  <% if todo_list.open_todos.none? %>
+  <% if todo_list.open_todos.none? && !inline_completed %>
     <p class="muted todo-list__empty">Nothing left to do.</p>
   <% end %>
 
   <% if changeable %>
     <%= form_with model: Todo.new, url: project_todo_list_todos_path(project, todo_list),
-          id: dom_id(todo_list, :new_todo), class: "form form--inline todo-add",
+          id: dom_id(todo_list, :new_todo), class: "todo-add",
           data: { turbo_permanent: true, controller: "todo-add", action: "turbo:submit-end->todo-add#reset" } do |form| %>
-      <div class="field">
-        <%= form.label :title, "Add a to-do", for: dom_id(todo_list, :new_todo_title) %>
-        <%= form.text_field :title, id: dom_id(todo_list, :new_todo_title), required: true, maxlength: 200,
-              autocomplete: "off", data: { todo_add_target: "title" } %>
-      </div>
+      <%= form.label :title, "Add a to-do", for: dom_id(todo_list, :new_todo_title), class: "visually-hidden" %>
+      <%= form.text_field :title, id: dom_id(todo_list, :new_todo_title), required: true, maxlength: 200,
+            autocomplete: "off", placeholder: "Add a to-do", class: "input", data: { todo_add_target: "title" } %>
       <%= form.submit "Add", class: "button" %>
     <% end %>
   <% end %>
 
-  <% if (completed = todo_list.completed_todos).any? %>
+  <% if !inline_completed && (completed = todo_list.completed_todos).any? %>
     <details class="todos-completed" id="<%= dom_id(todo_list, :completed) %>">
       <summary><%= pluralize(completed.size, "completed to-do") %></summary>
       <ul class="todos">

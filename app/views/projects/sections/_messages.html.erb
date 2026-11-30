@@ -1,34 +1,27 @@
-<%# Messages and notes on the project home (M5): pinned and latest messages,
-    the first notes in their order, and the member's own drafts counted. %>
+<%# Messages and notes on the project overview (M5): pinned and latest
+    messages, then the first notes in their order, and the member's own drafts
+    counted. %>
 <% messages = access.readable(project.messages).includes(:author) %>
 <% notes = access.readable(project.notes).includes(:author) %>
 <% shown_messages = messages.published.pinned.newest_first.to_a + messages.published.unpinned.newest_first.limit(3).to_a %>
 <% shown_notes = notes.published.ordered.limit(5).to_a %>
 <% drafts = messages.drafts.count + notes.drafts.count %>
-<section class="project-tool" id="project-messages" aria-labelledby="project-messages-heading">
-  <h2 id="project-messages-heading">Messages and notes</h2>
-
-  <h3><%= link_to "Messages", project_messages_path(project) %></h3>
-  <% if shown_messages.any? %>
-    <ul class="list"><%= render partial: "messages/message", collection: shown_messages %></ul>
-  <% else %>
-    <p class="muted">No messages yet.</p>
+<section class="section" id="project-messages" aria-labelledby="project-messages-heading">
+  <%= section_header "Messages and notes", id: "project-messages-heading" do %>
+    <% if access.change?(project) %>
+      <%= link_to "New message", new_project_message_path(project), class: "button button--secondary button--small" %>
+      <%= link_to "New note", new_project_note_path(project), class: "button button--secondary button--small" %>
+    <% end %>
   <% end %>
-
-  <h3><%= link_to "Notes", project_notes_path(project) %></h3>
-  <% if shown_notes.any? %>
-    <ol class="list"><%= render partial: "notes/note", collection: shown_notes %></ol>
+  <% if shown_messages.any? || shown_notes.any? %>
+    <ul class="list">
+      <%= render partial: "messages/message", collection: shown_messages, locals: { kind: true } %>
+      <%= render partial: "notes/note", collection: shown_notes, locals: { kind: true } %>
+    </ul>
   <% else %>
-    <p class="muted">No notes yet.</p>
+    <p class="surface empty">Nothing posted yet.</p>
   <% end %>
-
   <% if drafts.positive? %>
-    <p class="muted"><%= pluralize(drafts, "draft") %> only you can see.</p>
-  <% end %>
-  <% if access.change?(project) %>
-    <div class="actions">
-      <%= link_to "New message", new_project_message_path(project), class: "button button--quiet" %>
-      <%= link_to "New note", new_project_note_path(project), class: "button button--quiet" %>
-    </div>
+    <p class="muted section__note"><%= pluralize(drafts, "draft") %> only you can see.</p>
   <% end %>
 </section>

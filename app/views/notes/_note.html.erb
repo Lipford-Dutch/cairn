@@ -1,14 +1,14 @@
 <li class="list__item writing-item" id="<%= dom_id(note) %>">
   <span>
-    <%= link_to note.title, project_note_path(note.project, note), class: "writing-item__title" %>
-    <span class="muted"><%= note.author.display_name %> · <%= l(note.edited_at || note.published_at || note.created_at, format: :short) %></span>
+    <%= link_to note.title, project_note_path(note.project, note), class: "item-title writing-item__title" %>
+    <span class="list__meta"><%= "Note · " if local_assigns[:kind] %><%= member_label(note.author) %> · <%= l(note.edited_at || note.published_at || note.created_at, format: :cairn) %></span>
   </span>
   <% if local_assigns[:movable] %>
     <span class="actions">
       <%= button_to "↑", project_note_position_path(note.project, note), method: :patch, params: { direction: "up" },
-            class: "button button--quiet", disabled: note_counter.zero?, title: "Move #{note.title} up", aria: { label: "Move #{note.title} up" } %>
+            class: "button button--quiet button--small", disabled: note_counter.zero?, title: "Move #{note.title} up", aria: { label: "Move #{note.title} up" } %>
       <%= button_to "↓", project_note_position_path(note.project, note), method: :patch, params: { direction: "down" },
-            class: "button button--quiet", disabled: note_counter == movable - 1, title: "Move #{note.title} down", aria: { label: "Move #{note.title} down" } %>
+            class: "button button--quiet button--small", disabled: note_counter == movable - 1, title: "Move #{note.title} down", aria: { label: "Move #{note.title} down" } %>
     </span>
   <% end %>
 </li>

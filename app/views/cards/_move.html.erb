@@ -10,6 +10,6 @@
       <%= form.label :place, "Place (1 is the top)" %>
       <%= form.number_field :place, min: 1, value: card.position.to_i + 1 %>
     </div>
-    <%= form.submit "Move card", class: "button button--quiet" %>
+    <%= form.submit "Move card", class: "button button--secondary" %>
   <% end %>
 </section>

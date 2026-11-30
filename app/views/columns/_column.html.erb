@@ -15,7 +15,7 @@
     <%= form_with model: Card.new, url: project_column_cards_path(project, column), class: "form form--compact" do |form| %>
       <%= form.label :title, "New card in #{column.name}", class: "visually-hidden", for: dom_id(column, :new_card) %>
       <%= form.text_field :title, id: dom_id(column, :new_card), required: true, maxlength: 200, placeholder: "New card" %>
-      <%= form.submit "Add card", class: "button button--quiet" %>
+      <%= form.submit "Add card", class: "button button--secondary button--small" %>
     <% end %>
 
     <details class="column-menu">
@@ -25,14 +25,14 @@
           <%= form.label :name, "Name", for: dom_id(column, :rename) %>
           <%= form.text_field :name, id: dom_id(column, :rename), required: true, maxlength: 60 %>
         </div>
-        <%= form.submit "Rename column", class: "button button--quiet" %>
+        <%= form.submit "Rename column", class: "button button--secondary button--small" %>
       <% end %>
       <div class="actions">
         <% if index > 0 %>
-          <%= button_to "Move left", project_column_position_path(project, column), method: :patch, params: { position: index - 1 }, class: "button button--quiet" %>
+          <%= button_to "Move left", project_column_position_path(project, column), method: :patch, params: { position: index - 1 }, class: "button button--secondary button--small" %>
         <% end %>
         <% if index < columns.size - 1 %>
-          <%= button_to "Move right", project_column_position_path(project, column), method: :patch, params: { position: index + 1 }, class: "button button--quiet" %>
+          <%= button_to "Move right", project_column_position_path(project, column), method: :patch, params: { position: index + 1 }, class: "button button--secondary button--small" %>
         <% end %>
       </div>
       <% others = columns.reject { |other| other == column } %>
@@ -43,12 +43,12 @@
               <%= form.label :cards_to, "Move its cards to", for: dom_id(column, :cards_to) %>
               <%= form.select :cards_to, others.map { |other| [ other.name, other.id ] }, {}, id: dom_id(column, :cards_to) %>
             </div>
-            <%= form.submit "Remove column", class: "button button--quiet" %>
+            <%= form.submit "Remove column", class: "button button--secondary button--small" %>
           <% else %>
             <p class="hint">Add another column to move these cards to before removing this one.</p>
           <% end %>
         <% else %>
-          <%= form.submit "Remove column", class: "button button--quiet" %>
+          <%= form.submit "Remove column", class: "button button--secondary button--small" %>
         <% end %>
       <% end %>
     </details>

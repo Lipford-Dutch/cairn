@@ -128,7 +128,10 @@ class CommentsTest < ApplicationSystemTestCase
     assert_selector ".comment__body", text: "Lot is clear", wait: 10
 
     using_session(:pat) do
-      within(".comment") { click_on "Edit" }
+      within(".comment") do
+        open_menu "More actions for this comment"
+        click_on "Edit"
+      end
       fill_in_rich_textarea "Comment", with: "Lot is clear from 7"
       click_on "Save comment"
       assert_text "Comment saved."
@@ -137,7 +140,10 @@ class CommentsTest < ApplicationSystemTestCase
     assert_selector ".comment", text: "edited"
 
     using_session(:pat) do
-      accept_confirm { within(".comment") { click_on "Delete" } }
+      within(".comment") do
+        open_menu "More actions for this comment"
+        accept_confirm { click_on "Delete" }
+      end
       assert_text "Comment deleted."
     end
     assert_text "No comments yet.", wait: 10

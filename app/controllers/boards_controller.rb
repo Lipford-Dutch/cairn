@@ -4,6 +4,11 @@ class BoardsController < ApplicationController
 
   before_action :set_board, only: %i[ show edit update ]
 
+  # The project's Boards tab.
+  def index
+    @boards = Board.where(project: @project).by_name
+  end
+
   def show
     @columns = @board.columns_for_display
     @archived_cards = @board.cards.archived.order(archived_at: :desc).limit(50)

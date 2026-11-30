@@ -46,12 +46,12 @@ module ActivityHelper
     if event.action == "work_cancelled" && event.actor.nil?
       return safe_join([ "Work on ", item, " was cancelled", (": #{detail}" if detail) ].compact)
     end
-    safe_join([ tag.strong(event.actor&.display_name || "Someone"), " ", phrase ])
+    safe_join([ tag.strong(event.actor ? member_label(event.actor) : "Someone"), " ", phrase ])
   end
 
   # "assigned Pour the footing to Sam", or "gave Sam the step “Rebar” on ..."
   def assigned_phrase(event, item)
-    name = event.assignee&.display_name || "someone"
+    name = event.assignee ? member_label(event.assignee) : "someone"
     if event.detail
       safe_join([ "gave #{name} the step “#{event.detail}” on ", item ])
     else
@@ -63,7 +63,7 @@ module ActivityHelper
     return unless due_on
 
     overdue = due_on < Date.current
-    tag.span(overdue ? "Overdue · #{l(due_on, format: :short)}" : "Due #{l(due_on, format: :short)}",
+    tag.span(overdue ? "Overdue · #{l(due_on, format: :cairn)}" : "Due #{l(due_on, format: :cairn)}",
       class: [ "due", ("due--overdue" if overdue) ])
   end
 end

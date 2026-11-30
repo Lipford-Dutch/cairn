@@ -1,28 +1,29 @@
 <% content_for :title, "My assignments" %>
 
-<section class="panel">
-  <div class="panel__heading"><h1>My assignments</h1></div>
-  <% if @groups.none? %>
-    <p class="muted">Nothing is assigned to you. Cards, steps and to-dos given to you show up here.</p>
-  <% end %>
-  <% @groups.each do |group| %>
-    <section class="assignment-group" id="assignments_<%= dom_id(group.project) %>" aria-labelledby="<%= dom_id(group.project, :heading) %>">
+<%= page_header "My assignments" %>
+<% if @groups.none? %>
+  <p class="muted">Nothing is assigned to you. Cards, steps and to-dos given to you show up here.</p>
+<% end %>
+<% @groups.each do |group| %>
+  <section class="assignment-group" id="assignments_<%= dom_id(group.project) %>" aria-labelledby="<%= dom_id(group.project, :heading) %>">
+    <div class="section-heading">
       <h2 id="<%= dom_id(group.project, :heading) %>">
-        <%= link_to group.project.name, group.project %>
-        <% if group.overdue_count > 0 %><span class="due due--overdue"><%= group.overdue_count %> overdue</span><% end %>
+        <%= group.project.name %>
+        <% if group.overdue_count > 0 %><span class="chip chip--overdue"><%= group.overdue_count %> overdue</span><% end %>
       </h2>
-      <ul class="list">
-        <% group.items.each do |item| %>
-          <li class="list__item assignment" id="assignment_<%= dom_id(item.record) %>">
-            <span>
-              <span><span class="kind"><%= ActivityHelper::KIND_NAMES.fetch(item.record.class.name) %></span>
-                <%= link_to item.title, item_path_for(item.record) %></span>
-              <span class="muted"><%= item.context %></span>
-            </span>
-            <%= due_label(item.due_on) %>
-          </li>
-        <% end %>
-      </ul>
-    </section>
-  <% end %>
-</section>
+      <%= link_to "Open project", group.project %>
+    </div>
+    <ul class="list">
+      <% group.items.each do |item| %>
+        <li class="list__item assignment" id="assignment_<%= dom_id(item.record) %>">
+          <span>
+            <span><span class="kind"><%= ActivityHelper::KIND_NAMES.fetch(item.record.class.name) %></span>
+              <%= link_to item.title, item_path_for(item.record), class: "item-title" %></span>
+            <span class="muted"><%= item.context %></span>
+          </span>
+          <%= due_label(item.due_on) %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

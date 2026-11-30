@@ -29,3 +29,11 @@
 
 en:
   hello: "Hello world"
+  # Cairn shows absolute dates (docs/DESIGN.md section 3): 2026-11-29 17:31
+  # for a time, 2026-12-04 for a day.
+  time:
+    formats:
+      cairn: "%Y-%m-%d %H:%M"
+  date:
+    formats:
+      cairn: "%Y-%m-%d"

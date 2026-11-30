@@ -2,6 +2,8 @@ require "test_helper"
 
 # How an assignment reads in the activity feed (M10).
 class ActivityHelperTest < ActionView::TestCase
+  include MembersHelper
+
   test "an assignment names who was given the card or the step" do
     pat, sam = members(:person), members(:teammate)
     cards(:frame_walls).revise(by: pat, assignee_ids: [ sam.id ])

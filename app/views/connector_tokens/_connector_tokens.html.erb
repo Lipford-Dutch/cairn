@@ -2,7 +2,7 @@
 <section class="agents" id="connectors" aria-labelledby="connectors-heading">
   <h2 id="connectors-heading">Your connectors</h2>
   <p class="hint">A connector is a small program on your own machine (it comes with techat) that starts your agents when they are
-    asked to work. pmb sends it only an item's title, description and a link; your connector's own config decides the
+    asked to work. Cairn sends it only an item's title, description and a link; your connector's own config decides the
     folder and the command (see docs/STARTING-AGENT-WORK.md). A token sees work for your agents only.</p>
 
   <% if tokens.any? %>
@@ -11,11 +11,13 @@
         <li class="list__item" id="<%= dom_id(token) %>">
           <span>
             <strong><%= token.name %></strong>
-            <span class="muted"><%= token.last_used_at ? "Last checked in #{time_ago_in_words(token.last_used_at)} ago" : "Never used" %></span>
+            <span class="muted"><% if token.last_used_at %>Last checked in <time datetime="<%= token.last_used_at.iso8601 %>"><%= l(token.last_used_at, format: :cairn) %></time><% else %>Never used<% end %></span>
           </span>
-          <%= button_to "Revoke", connector_token_path(token), method: :delete, class: "button button--quiet",
-                aria: { label: "Revoke the connector token #{token.name}" },
-                form: { data: { turbo_confirm: "Revoke #{token.name}? A connector using it stops getting work at once." } } %>
+          <%= render layout: "shared/menu", locals: { label: "More actions for #{token.name}", small: true } do %>
+            <%= button_to connector_token_path(token), method: :delete, class: "menu__item menu__item--danger",
+                  aria: { label: "Revoke the connector token #{token.name}" },
+                  form: { data: { turbo_confirm: "Revoke #{token.name}? A connector using it stops getting work at once." } } do %><%= icon "x" %>Revoke<% end %>
+          <% end %>
         </li>
       <% end %>
     </ul>
@@ -28,6 +30,6 @@
       <%= form.label :name, "Connector name" %>
       <%= form.text_field :name, required: true, maxlength: 100, placeholder: "e.g. My laptop" %>
     </div>
-    <%= form.submit "Make a connector token", class: "button" %>
+    <%= form.submit "Make a connector token", class: "button button--secondary" %>
   <% end %>
 </section>

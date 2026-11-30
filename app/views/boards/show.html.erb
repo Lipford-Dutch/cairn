@@ -3,16 +3,12 @@
 <%= turbo_stream_from @board %>
 <% can_change = access.change?(@board) %>
 
-<section class="panel panel--wide board-page">
-  <div class="panel__heading">
-    <div>
-      <p class="breadcrumb"><%= link_to @project.name, @project %></p>
-      <h1><%= @board.name %></h1>
-    </div>
+<div class="board-page">
+  <%= page_header @board.name, crumbs: project_crumbs(@project, [ "Boards", project_boards_path(@project) ]) do %>
     <% if can_change %>
-      <div class="actions"><%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--quiet" %></div>
+      <%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--secondary" %>
     <% end %>
-  </div>
+  <% end %>
 
   <% if @project.archived? %>
     <p class="flash flash--alert">This project is archived. The board is read-only.</p>
@@ -28,12 +24,10 @@
 
     <% if can_change %>
       <section class="board-column board-column--new" aria-label="Add a column">
-        <%= form_with model: Column.new, url: project_board_columns_path(@project, @board), class: "form" do |form| %>
-          <div class="field">
-            <%= form.label :name, "New column" %>
-            <%= form.text_field :name, required: true, maxlength: 60 %>
-          </div>
-          <%= form.submit "Add column", class: "button button--quiet" %>
+        <%= form_with model: Column.new, url: project_board_columns_path(@project, @board), class: "form form--compact" do |form| %>
+          <%= form.label :name, "New column", class: "board-column__label" %>
+          <%= form.text_field :name, required: true, maxlength: 60 %>
+          <%= form.submit "Add column", class: "button button--secondary button--small" %>
         <% end %>
       </section>
     <% end %>
@@ -45,9 +39,9 @@
       <summary>Archived cards (<%= @archived_cards.size %>)</summary>
       <ul class="list">
         <% @archived_cards.each do |card| %>
-          <li class="list__item"><%= link_to card.title, project_card_path(@project, card) %></li>
+          <li class="list__item"><%= link_to card.title, project_card_path(@project, card), class: "item-title" %></li>
         <% end %>
       </ul>
     </details>
   <% end %>
-</section>
+</div>

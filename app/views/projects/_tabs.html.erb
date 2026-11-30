@@ -1,0 +1,17 @@
+<%# The project's tabs. Each is a link to its own page; the current one says so. %>
+<% tabs = [
+     [ :overview, "Overview", project_path(project), nil ],
+     [ :boards, "Boards", project_boards_path(project), Board.where(project: project).count ],
+     [ :todos, "To-dos", project_todo_lists_path(project), TodoList.where(project: project).active.count ],
+     [ :messages, "Messages", project_messages_path(project), access.readable(project.messages).published.count ],
+     [ :notes, "Notes", project_notes_path(project), access.readable(project.notes).published.count ],
+     [ :activity, "Activity", project_activity_path(project), nil ],
+     [ :people, "People", project_people_path(project), project.memberships.count ]
+   ] %>
+<nav class="tabs" aria-label="Project">
+  <% tabs.each do |key, label, path, count| %>
+    <%= link_to path, class: "tabs__tab", aria: { current: ("page" if key == current) } do %>
+      <%= label %><% if count&.positive? %> <span class="tabs__count"><%= count %></span><% end %>
+    <% end %>
+  <% end %>
+</nav>

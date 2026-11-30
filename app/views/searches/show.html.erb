@@ -1,47 +1,45 @@
 <% content_for :title, @search.query.present? ? "Search: #{@search.query}" : "Search" %>
 
-<section class="panel search-page">
-  <h1>Search</h1>
+<%= page_header "Search" %>
 
-  <%= form_with url: search_path, method: :get, class: "search-form", id: "search-form" do |form| %>
-    <div class="search-form__query">
-      <%= form.label :q, "Look for", class: "visually-hidden" %>
-      <%= form.search_field :q, value: @search.query, placeholder: "Words from a card, to-do, message, note or comment", autofocus: @search.query.blank? %>
-      <%= form.submit "Search", name: nil, class: "button" %>
-    </div>
-    <div class="search-form__filters">
-      <%= form.label :project_id, "Project" %>
-      <%= form.select :project_id, options_from_collection_for_select(@search.projects, :id, :name, @search.project_id),
-            include_blank: "Every project" %>
-      <%= form.label :kind, "Kind" %>
-      <%= form.select :kind, options_for_select(Search::KINDS.map { |kind| [ search_kind_name(kind), kind ] }, @search.kind),
-            include_blank: "Everything" %>
-    </div>
-  <% end %>
+<%= form_with url: search_path, method: :get, class: "search-form", id: "search-form" do |form| %>
+  <div class="search-form__query">
+    <%= form.label :q, "Look for", class: "visually-hidden" %>
+    <%= form.search_field :q, value: @search.query, placeholder: "Words from a card, to-do, message, note or comment", autofocus: @search.query.blank? %>
+    <%= form.submit "Search", name: nil, class: "button" %>
+  </div>
+  <div class="search-form__filters">
+    <%= form.label :project_id, "Project" %>
+    <%= form.select :project_id, options_from_collection_for_select(@search.projects, :id, :name, @search.project_id),
+          include_blank: "Every project" %>
+    <%= form.label :kind, "Kind" %>
+    <%= form.select :kind, options_for_select(Search::KINDS.map { |kind| [ search_kind_name(kind), kind ] }, @search.kind),
+          include_blank: "Everything" %>
+  </div>
+<% end %>
 
-  <% if @search.error %>
-    <p class="flash flash--alert" id="search-error" role="alert"><%= @search.error %>.</p>
-  <% elsif @search.query.present? %>
-    <% results = @search.results %>
-    <p class="muted" id="search-count" role="status">
-      <%= results.empty? ? "Nothing found." : pluralize(results.size, "result") %>
-      <%= "Showing the best #{Search::LIMIT}; add words to narrow it." if results.size >= Search::LIMIT %>
-    </p>
-    <ol class="search-results" id="search-results">
-      <% results.each do |result| %>
-        <li class="search-result" id="<%= dom_id(result.record, :search) %>">
-          <p class="search-result__meta muted">
-            <span class="search-result__kind"><%= search_kind_name(result.kind) %></span> ·
-            <%= result.project.name %>
-            <% if result.record.is_a?(Step) %> · on <%= result.parent.title %><% end %>
-            <% if result.record.try(:draft?) %> · <span class="search-result__draft">Draft</span><% end %>
-          </p>
-          <h2 class="search-result__title"><%= link_to search_result_title(result), search_result_path(result) %></h2>
-          <% if result.excerpt.include?(SearchEntry::MARK_START) %>
-            <p class="search-result__excerpt"><%= search_marks(result.excerpt) %></p>
-          <% end %>
-        </li>
-      <% end %>
-    </ol>
-  <% end %>
-</section>
+<% if @search.error %>
+  <p class="flash flash--alert" id="search-error" role="alert"><%= @search.error %>.</p>
+<% elsif @search.query.present? %>
+  <% results = @search.results %>
+  <p class="muted" id="search-count" role="status">
+    <%= results.empty? ? "Nothing found." : pluralize(results.size, "result") %>
+    <%= "Showing the best #{Search::LIMIT}; add words to narrow it." if results.size >= Search::LIMIT %>
+  </p>
+  <ol class="search-results" id="search-results">
+    <% results.each do |result| %>
+      <li class="search-result" id="<%= dom_id(result.record, :search) %>">
+        <p class="search-result__meta muted">
+          <span class="search-result__kind"><%= search_kind_name(result.kind) %></span> ·
+          <%= result.project.name %>
+          <% if result.record.is_a?(Step) %> · on <%= result.parent.title %><% end %>
+          <% if result.record.try(:draft?) %> · <span class="search-result__draft">Draft</span><% end %>
+        </p>
+        <h2 class="search-result__title"><%= link_to search_result_title(result), search_result_path(result), class: "item-title" %></h2>
+        <% if result.excerpt.include?(SearchEntry::MARK_START) %>
+          <p class="search-result__excerpt"><%= search_marks(result.excerpt) %></p>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+<% end %>

@@ -1,7 +1,7 @@
 <% content_for :title, "Edit to-do · #{@project.name}" %>
 
-<section class="panel panel--narrow">
-  <h1>Edit to-do</h1>
+<div class="page page--reading">
+  <%= page_header "Edit to-do", crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ], [ @todo.title_was, project_todo_path(@project, @todo) ]) %>
   <%= form_with model: @todo, url: project_todo_path(@project, @todo), class: "form" do |form| %>
     <%= render "shared/errors", record: @todo %>
     <div class="field">
@@ -18,11 +18,10 @@
     </div>
     <fieldset class="field todo-assignees">
       <legend>Assigned to</legend>
-      <%= form.collection_check_boxes :assignee_ids, @todo.assignable_members, :id, :display_name do |box| %>
+      <%= form.collection_check_boxes :assignee_ids, @todo.assignable_members, :id, ->(member) { member_label(member) } do |box| %>
         <%= box.label { box.check_box + " " + box.text } %>
       <% end %>
     </fieldset>
     <%= form.submit "Save to-do", class: "button" %>
   <% end %>
-  <p><%= link_to "Back to the to-do", project_todo_path(@project, @todo) %></p>
-</section>
+</div>

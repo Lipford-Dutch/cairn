@@ -1,23 +1,23 @@
 <% content_for :title, "Notifications" %>
 
-<section class="panel panel--narrow notification-settings">
-  <h1>Notifications</h1>
+<div class="page page--narrow notification-settings">
+  <%= page_header "Notifications", crumbs: [ [ "Your profile", profile_path ] ] %>
   <p class="muted">You are told when a card, step or to-do is given to you, when someone mentions you, when someone comments on something you are assigned to or wrote, and when work you asked an agent for finishes or fails. Never about what you did yourself.</p>
 
-  <h2>Push on this device</h2>
+  <h2 class="page-section">Push on this device</h2>
   <div data-controller="push" data-push-key-value="<%= Pmb::Vapid.public_key %>" data-push-url-value="<%= notification_devices_path %>">
     <p data-push-target="status" class="hint" role="status">Checking whether this browser can get push…</p>
-    <button type="button" class="button" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
+    <button type="button" class="button button--secondary" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
   </div>
-  <p class="hint">On an iPhone or iPad, add pmb to the Home Screen first (Share, then Add to Home Screen) and turn push on from there.</p>
+  <p class="hint">On an iPhone or iPad, add Cairn to the Home Screen first (Share, then Add to Home Screen) and turn push on from there.</p>
 
-  <h2>Your devices</h2>
+  <h2 class="page-section">Your devices</h2>
   <% if @devices.any? %>
     <ul class="device-list" id="devices">
       <% @devices.each do |device| %>
         <li class="device" id="<%= dom_id(device) %>" data-endpoint="<%= device.endpoint %>">
           <span class="device__name"><%= device.device_name %></span>
-          <span class="muted">turned on <%= l(device.created_at.to_date, format: :short) %></span>
+          <span class="muted">turned on <%= l(device.created_at.to_date, format: :cairn) %></span>
           <%= button_to notification_device_path(device), method: :delete, class: "link-button" do %>Remove<span class="visually-hidden"> <%= device.device_name %></span><% end %>
         </li>
       <% end %>
@@ -26,7 +26,7 @@
     <p class="muted" id="devices">No device gets push yet.</p>
   <% end %>
 
-  <h2>What you hear about</h2>
+  <h2 class="page-section">What you hear about</h2>
   <% unless Pmb::Smtp.configured? %>
     <p class="hint" id="email-off">Email is off on this install: its owner has not set up a mail server.</p>
   <% end %>
@@ -54,6 +54,6 @@
     <%= form.submit "Save choices", class: "button" %>
   <% end %>
 
-  <h2>Try it</h2>
-  <%= button_to "Send a test", notification_test_path, class: "button" %>
-</section>
+  <h2 class="page-section">Try it</h2>
+  <%= button_to "Send a test", notification_test_path, class: "button button--secondary" %>
+</div>

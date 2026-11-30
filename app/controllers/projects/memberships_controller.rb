@@ -1,11 +1,15 @@
-# Adding and removing members on a project.
+# A project's People tab, and adding and removing members on it.
 class Projects::MembershipsController < ApplicationController
   include ProjectScoped
+
+  def index
+    @memberships = @project.memberships.includes(member: :owned_by).joins(:member).merge(Member.by_name)
+  end
 
   def create
     member = Member.active.find(params.expect(membership: [ :member_id ])[:member_id])
     @project.add_member!(member, by: Current.member)
-    redirect_to @project, notice: "#{member.name} is on the project.", status: :see_other
+    redirect_to project_people_path(@project), notice: "#{member.name} is on the project.", status: :see_other
   end
 
   def destroy
@@ -17,6 +21,6 @@ class Projects::MembershipsController < ApplicationController
   private
     # Removing yourself can take the project out of your sight.
     def after_removal_path
-      Access.new(Current.member).see?(@project) ? project_path(@project) : projects_path
+      Access.new(Current.member).see?(@project) ? project_people_path(@project) : projects_path
     end
 end

@@ -1,0 +1,7 @@
+<% content_for :title, "People · #{@project.name}" %>
+
+<%= render "projects/header", project: @project, current: :people %>
+
+<div class="page--reading">
+  <%= render "projects/members", project: @project, memberships: @memberships %>
+</div>

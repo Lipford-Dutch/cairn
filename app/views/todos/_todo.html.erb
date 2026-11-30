@@ -1,32 +1,32 @@
+<%# One to-do row: the hover-only drag handle, the checkbox, the title, then
+    its chips and meta on the right (docs/DESIGN.md section 8). %>
 <li class="todo<%= " todo--done" if todo.completed? %>" id="<%= dom_id(todo) %>"
     <% if changeable && !todo.completed? %>data-sortable-url="<%= project_todo_position_path(project, todo) %>"<% end %>>
   <% if changeable && !todo.completed? %>
-    <span class="drag-handle" data-todo-handle title="Drag to reorder" aria-hidden="true">⠿</span>
+    <span class="drag-handle" data-todo-handle title="Drag to reorder" aria-hidden="true"><%= icon "grip-vertical" %></span>
   <% end %>
   <% if changeable %>
     <% if todo.completed? %>
-      <%= button_to "☑", project_todo_completion_path(project, todo), method: :delete, class: "todo__check",
-            title: "Reopen", aria: { label: "Reopen #{todo.title}" } %>
+      <%= button_to project_todo_completion_path(project, todo), method: :delete, class: "todo__check todo__check--done",
+            title: "Reopen", aria: { label: "Reopen #{todo.title}" } do %><%= icon "check" %><% end %>
     <% else %>
-      <%= button_to "☐", project_todo_completion_path(project, todo), class: "todo__check",
-            title: "Mark done", aria: { label: "Mark #{todo.title} done" } %>
+      <%= button_to project_todo_completion_path(project, todo), class: "todo__check",
+            title: "Mark done", aria: { label: "Mark #{todo.title} done" } do %><%= icon "check" %><% end %>
     <% end %>
   <% else %>
-    <span class="todo__check" aria-label="<%= todo.completed? ? "Done" : "Not done" %>"><%= todo.completed? ? "☑" : "☐" %></span>
+    <span class="todo__check<%= " todo__check--done" if todo.completed? %>" role="img" aria-label="<%= todo.completed? ? "Done" : "Not done" %>"><%= icon "check" %></span>
   <% end %>
-  <span class="todo__body">
-    <%= link_to todo.title, project_todo_path(project, todo), class: "todo__title" %>
-    <span class="todo__meta muted">
-      <% if todo.due_on %>
-        <span class="<%= "todo__overdue" if todo.overdue? %>">Due <%= todo.due_on.strftime("%b %-d") %></span>
+  <%= link_to todo.title, project_todo_path(project, todo), class: "todo__title" %>
+  <span class="todo__meta">
+    <% if todo.completed? %>
+      <span class="todo__done-by"><%= safe_join([ (member_label(todo.completed_by) if todo.completed_by), l(todo.completed_at.to_date, format: :cairn) ].compact, " · ") %></span>
+    <% else %>
+      <% if todo.notes.present? %><span class="todo__notes">Has notes</span><% end %>
+      <% todo.assignees.each do |member| %><%= member_chip(member) %><% end %>
+      <% todo.agent_work.each do |_agent, requests| %>
+        <% if (request = requests.last) %><%= work_chip(request) %><% end %>
       <% end %>
-      <% if todo.assignees.any? %>
-        <span><%= todo.assignees.map(&:display_name).to_sentence %></span>
-      <% end %>
-      <% if todo.notes.present? %><span>Has notes</span><% end %>
-      <% if todo.completed? %>
-        <span>Done <%= todo.completed_at.strftime("%b %-d") %><%= " by #{todo.completed_by.display_name}" if todo.completed_by %></span>
-      <% end %>
-    </span>
+      <%= due_chip(todo.due_on) %>
+    <% end %>
   </span>
 </li>

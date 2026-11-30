@@ -37,7 +37,7 @@ class AgentActivityTest < ActionDispatch::IntegrationTest
       assert_response :ok
       feed = css_select(".event").map(&:text).grep(/#{card.title}/).map(&:squish)
       assert_equal 3, feed.size, feed.inspect
-      feed.each { |line| assert_match(/\ABuilder Bot \(Pat Person's agent\) /, line) }
+      feed.each { |line| assert_match(/\ABuilder Bot · Pat Person /, line) }
     end
 
     def call_tool(name, **arguments)

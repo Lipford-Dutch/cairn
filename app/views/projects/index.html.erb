@@ -1,32 +1,29 @@
 <% content_for :title, "Projects" %>
 
-<section class="panel">
-  <div class="panel__heading">
-    <h1>Projects</h1>
-    <% if access.create_project? %>
-      <%= link_to "Start a project", new_project_path, class: "button" %>
-    <% end %>
-  </div>
-
-  <% pinned, others = @projects.partition { |project| @pinned_ids.include?(project.id) } %>
-
-  <% if @projects.none? %>
-    <p class="muted">No projects yet. Start one, or ask someone to add you to theirs.</p>
+<%= page_header "Projects" do %>
+  <% if access.create_project? %>
+    <%= link_to "Start a project", new_project_path, class: "button" %>
   <% end %>
+<% end %>
 
-  <% if pinned.any? %>
-    <h2>Pinned</h2>
-    <ul class="list" id="pinned-projects">
-      <%= render partial: "projects/project", collection: pinned, locals: { pinned: true } %>
-    </ul>
-  <% end %>
+<% pinned, others = @projects.partition { |project| @pinned_ids.include?(project.id) } %>
 
-  <% if others.any? %>
-    <% if pinned.any? %><h2>Everything else</h2><% end %>
-    <ul class="list" id="projects">
-      <%= render partial: "projects/project", collection: others, locals: { pinned: false } %>
-    </ul>
-  <% end %>
+<% if @projects.none? %>
+  <p class="muted">No projects yet. Start one, or ask someone to add you to theirs.</p>
+<% end %>
 
-  <p><%= link_to "Archived projects", archived_projects_path %></p>
-</section>
+<% if pinned.any? %>
+  <h2>Pinned</h2>
+  <ul class="list" id="pinned-projects">
+    <%= render partial: "projects/project", collection: pinned, locals: { pinned: true } %>
+  </ul>
+<% end %>
+
+<% if others.any? %>
+  <% if pinned.any? %><h2>Everything else</h2><% end %>
+  <ul class="list" id="projects">
+    <%= render partial: "projects/project", collection: others, locals: { pinned: false } %>
+  </ul>
+<% end %>
+
+<p><%= link_to "Archived projects", archived_projects_path %></p>

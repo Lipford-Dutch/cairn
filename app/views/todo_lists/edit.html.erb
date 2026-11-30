@@ -1,7 +1,6 @@
 <% content_for :title, "Rename #{@todo_list.name_was} · #{@project.name}" %>
 
-<section class="panel panel--narrow">
-  <h1>Rename list</h1>
+<div class="page page--narrow">
+  <%= page_header "Rename list", crumbs: project_crumbs(@project, [ "To-dos", project_todo_lists_path(@project) ], [ @todo_list.name_was, project_todo_list_path(@project, @todo_list) ]) %>
   <%= render "form", todo_list: @todo_list, url: project_todo_list_path(@project, @todo_list), submit: "Save list" %>
-  <p><%= link_to "Back to the list", project_todo_list_path(@project, @todo_list) %></p>
-</section>
+</div>

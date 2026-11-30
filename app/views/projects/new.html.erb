@@ -1,7 +1,7 @@
 <% content_for :title, "Start a project" %>
 
-<section class="panel panel--narrow">
-  <h1>Start a project</h1>
-  <p class="muted">You are its first member. Add others from the project page.</p>
+<div class="page page--narrow">
+  <%= page_header "Start a project", crumbs: [ [ "Projects", projects_path ] ],
+        description: "You are its first member. Add others from the project's People tab." %>
   <%= render "form", project: @project, submit: "Start the project" %>
-</section>
+</div>

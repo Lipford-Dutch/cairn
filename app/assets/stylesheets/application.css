@@ -1,10 +1,22 @@
 /*
- * pmb's own styles. Plain CSS with custom properties; light and dark themes
- * follow the system setting. Later milestones add files beside this one.
+ * Cairn's own styles (docs/DESIGN.md). Plain CSS with custom properties; light
+ * and dark themes follow the system setting. Colors live only in the two
+ * :root blocks below; every other rule uses the variables. The component
+ * rules follow the maintainers' components.css reference.
  */
 
+/* Figtree, latin subset, weights 300 to 900. SIL Open Font License
+   (app/assets/fonts/Figtree-LICENSE.txt), served by the app. */
+@font-face {
+  font-family: "Figtree";
+  src: url("Figtree-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --space-1: 0.25rem;
@@ -12,19 +24,33 @@
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2.5rem;
+  --space-6: 3rem;
 
+  --radius-sm: 0.25rem;
   --radius: 0.5rem;
-  --content-width: 64rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
+  --content-width: 72rem;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.18);
 
   /* Light theme */
-  --color-bg: #f6f5f1;
+  --color-bg: #f4f3f0;
   --color-surface: #ffffff;
-  --color-text: #1f2328;
-  --color-muted: #5b616b;
-  --color-border: #d9d7d0;
-  --color-accent: #2f5f8a;
+  --color-surface-2: #ecebe7;
+  --color-border: #dddbd5;
+  --color-border-strong: #8c8a83;
+  --color-text: #1d1c1a;
+  --color-muted: #5d5b56;
+  --color-accent: #7a3b69;
   --color-accent-text: #ffffff;
-  --color-focus: #c2410c;
+  --color-link: #7a3b69;
+  --color-accent-tint: #f3e6ef;
+  --color-focus: #7a3b69;
+  --color-agent: #3a5f8f;
+  --color-agent-tint: #e3ebf5;
+  --color-waiting: #8a5a00;
+  --color-done: #2f6b3a;
+  --color-danger: #b42318;
   --color-notice-bg: #e7f1ea;
   --color-notice-text: #1f4d2c;
   --color-alert-bg: #fbe9e7;
@@ -33,14 +59,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #16181c;
-    --color-surface: #1f2228;
-    --color-text: #e6e6e3;
-    --color-muted: #a2a7b0;
-    --color-border: #363a42;
-    --color-accent: #8ab6dd;
-    --color-accent-text: #10141a;
-    --color-focus: #fb923c;
+    --color-bg: #161615;
+    --color-surface: #1e1d1c;
+    --color-surface-2: #282725;
+    --color-border: #33312e;
+    --color-border-strong: #6e6b66;
+    --color-text: #ecebe8;
+    --color-muted: #a5a29c;
+    --color-accent: #a8558a;
+    --color-accent-text: #ffffff;
+    --color-link: #e3a3cd;
+    --color-accent-tint: #3a2132;
+    --color-focus: #e3a3cd;
+    --color-agent: #8fb3e6;
+    --color-agent-tint: #1f2b3b;
+    --color-waiting: #e8b34a;
+    --color-done: #6fcf87;
+    --color-danger: #f97066;
     --color-notice-bg: #1d3325;
     --color-notice-text: #c5e6cf;
     --color-alert-bg: #3d1f1b;
@@ -64,35 +99,35 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.55;
+  font-size: 0.9375rem;
+  line-height: 1.47;
   overflow-wrap: break-word;
 }
 
 img,
-svg,
 video {
   max-width: 100%;
   height: auto;
 }
 
+/* Headings carry no top margin; paragraphs keep their space below, which the
+   pages' prose and hints rely on. */
 h1,
 h2,
 h3 {
-  line-height: 1.25;
   margin: 0 0 var(--space-3);
 }
 
-h1 { font-size: 1.6rem; }
-h2 { font-size: 1.3rem; }
-h3 { font-size: 1.1rem; }
+h1 { font-size: 1.625rem; line-height: 2rem; font-weight: 700; letter-spacing: -0.015em; }
+h2 { font-size: 1.0625rem; line-height: 1.5rem; font-weight: 600; }
+h3 { font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; }
 
 p {
   margin: 0 0 var(--space-3);
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-link);
   text-underline-offset: 0.15em;
 }
 
@@ -107,12 +142,41 @@ pre {
 
 /* Keyboard focus is always visible. */
 :focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
 .muted {
   color: var(--color-muted);
+}
+
+.meta {
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--color-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Icons: inline Lucide SVGs that take the text color. */
+.icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  stroke-width: 2;
+  vertical-align: -0.15em;
+}
+
+.icon--lg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 /* Skip link: hidden until focused. */
@@ -132,7 +196,7 @@ pre {
   top: var(--space-2);
 }
 
-/* Header */
+/* Header: mark and wordmark, the main nav, search and the account menu. */
 .site-header {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
@@ -140,59 +204,407 @@ pre {
 
 .site-header__inner {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  max-width: var(--content-width);
-  margin: 0 auto;
-  padding: var(--space-3);
+  gap: var(--space-4);
+  height: 3.5rem;
+  padding: 0 var(--space-4);
 }
 
 .site-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   color: var(--color-text);
+  font-size: 1.0625rem;
   font-weight: 700;
-  font-size: 1.2rem;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.01em;
   text-decoration: none;
+}
+
+.site-name__mark {
+  width: 1.375rem;
+  height: 1.375rem;
+  color: var(--color-accent);
 }
 
 .site-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .site-nav a {
+  padding: 0.375rem 0.625rem;
   color: var(--color-muted);
+  font-weight: 500;
   text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--radius-sm);
 }
 
-.site-nav a:hover,
-.site-nav a[aria-current="page"] {
+.site-nav a:hover {
+  background: var(--color-surface-2);
+}
+
+.site-nav a[aria-current] {
   color: var(--color-text);
-  text-decoration: underline;
+  background: var(--color-surface-2);
+}
+
+.site-search {
+  position: relative;
+  width: 15rem;
+}
+
+.site-search .icon {
+  position: absolute;
+  left: 0.625rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.site-search input[type="search"] {
+  width: 100%;
+  height: 2.125rem;
+  padding: 0 2rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+}
+
+.site-search input[type="search"]::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+/* The "/" hint at the end of the search box, gone while it has focus. */
+.site-search__key {
+  position: absolute;
+  right: 0.625rem;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 1rem;
+  padding: 0 0.25rem;
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  text-align: center;
+  color: var(--color-muted);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+}
+
+.site-search:focus-within .site-search__key {
+  display: none;
+}
+
+.account-menu__toggle {
+  display: block;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.account-menu__name {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+/* Below 60rem the nav takes a row of its own and scrolls within itself. */
+@media (max-width: 60rem) {
+  .site-header__inner {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "brand search account" "nav nav nav";
+    gap: var(--space-2) var(--space-3);
+    height: auto;
+    padding: var(--space-2) var(--space-3) 0;
+  }
+
+  .site-name { grid-area: brand; }
+  .site-search { grid-area: search; justify-self: end; width: 100%; max-width: 15rem; }
+  .account-menu { grid-area: account; }
+
+  .site-nav {
+    grid-area: nav;
+    margin: 0 calc(-1 * var(--space-3));
+    padding: 0 var(--space-3) var(--space-2);
+    overflow-x: auto;
+  }
+}
+
+/* Avatars: initials on the accent tint for people, the agent tint for
+   agents; 30px, or 24px in feeds. The initials come from data-initials. */
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--color-link);
+  background: var(--color-accent-tint);
+  border-radius: var(--radius-full);
+}
+
+.avatar::before {
+  content: attr(data-initials);
+}
+
+.avatar--small {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.6875rem;
+}
+
+.avatar--agent {
+  color: var(--color-agent);
+  background: var(--color-agent-tint);
+}
+
+.avatar-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Chips: names, due dates and work states in rows. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 1.375rem;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-muted);
+  background: var(--color-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+}
+
+.chip .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.chip--agent {
+  color: var(--color-agent);
+  background: var(--color-agent-tint);
+}
+
+.chip--overdue {
+  color: var(--color-danger);
+}
+
+/* Work states: outlined chips in rows, plain colored text on an item's page. */
+.chip.work-status {
+  background: transparent;
+  border-color: currentColor;
+}
+
+.work-status--queued,
+.work-status--started {
+  color: var(--color-waiting);
+}
+
+.work-status--finished {
+  color: var(--color-done);
+}
+
+.work-status--failed {
+  color: var(--color-danger);
+}
+
+.work-status--cancelled {
+  color: var(--color-muted);
 }
 
 /* Main area */
 .site-main {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-4) var(--space-3) var(--space-5);
+  padding: 2.25rem 2rem var(--space-6);
 }
 
 .site-main:focus {
   outline: none;
 }
 
-.panel {
+/* Pages: a breadcrumb, the title row, then content on the page background.
+   Lists and cards get one surface each; a surface never holds another. */
+.page--narrow {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.page--reading {
+  max-width: 48rem;
+}
+
+.brand-logo {
+  display: block;
+  margin-bottom: var(--space-5);
+}
+
+.brand-logo img {
+  display: block;
+  width: 7.5rem;
+  height: auto;
+}
+
+.breadcrumb {
+  margin: 0 0 var(--space-2);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--color-muted);
+}
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breadcrumb li + li::before {
+  content: "›" / "";
+  margin-right: var(--space-1);
+}
+
+.breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.page-heading__text {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.page-heading h1 {
+  margin: 0;
+}
+
+.page-heading__description {
+  margin: 0.375rem 0 0;
+  color: var(--color-muted);
+  white-space: pre-line;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.page-heading__actions {
+  flex: none;
+}
+
+.actions form {
+  display: inline;
+}
+
+/* A heading inside a page, with its small actions on the right. */
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: 0.75rem;
+}
+
+.section-heading h2 {
+  margin: 0;
+}
+
+.section-heading a:not(.button) {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.section-heading a:not(.button):hover {
+  text-decoration: underline;
+}
+
+.section {
+  margin-bottom: var(--space-5);
+}
+
+.page-section {
+  margin-top: var(--space-5);
+}
+
+.surface {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-muted);
+}
+
+/* Facts about an item: Column, Due, Assigned to. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.facts dt {
+  color: var(--color-muted);
+}
+
+.facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
 }
 
 /* Flash messages */
 .flash {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius);
@@ -209,8 +621,8 @@ pre {
 }
 
 @media (max-width: 30rem) {
-  .panel {
-    padding: var(--space-3);
+  .site-main {
+    padding: var(--space-4) var(--space-3) var(--space-5);
   }
 }
 
@@ -222,16 +634,7 @@ pre {
   }
 }
 
-/* Forms (M1) */
-.panel--narrow {
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
-.panel h2 {
-  margin-top: var(--space-4);
-}
-
+/* Forms (M1): labels 14px 600, inputs 36px on the surface. */
 .form {
   display: grid;
   gap: var(--space-3);
@@ -240,28 +643,51 @@ pre {
 
 .field {
   display: grid;
-  gap: var(--space-1);
+  gap: 0.375rem;
 }
 
-.field label {
+.field label,
+.field legend {
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
-.field input,
+.field input:not([type="checkbox"], [type="radio"]),
+.field select,
 .field textarea,
-.field select {
+.input {
   width: 100%;
-  padding: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
   font: inherit;
   color: var(--color-text);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
+}
+
+.field input::placeholder,
+.field textarea::placeholder,
+.input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-accent);
+}
+
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .hint {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   color: var(--color-muted);
 }
 
@@ -281,21 +707,88 @@ pre {
   display: contents;
 }
 
+.field_with_errors input,
+.field_with_errors textarea,
+.field_with_errors select {
+  border-color: var(--color-danger);
+}
+
+.form--inline {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+
+@media (max-width: 30rem) {
+  .form--inline {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Buttons (docs/DESIGN.md section 8). One primary (.button) per view; the
+   rest are secondary or quiet, and .button--small sits in rows and headings. */
 .button {
   justify-self: start;
-  padding: var(--space-2) var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0 0.75rem;
   font: inherit;
+  font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   color: var(--color-accent-text);
   background: var(--color-accent);
   border: 1px solid var(--color-accent);
   border-radius: var(--radius);
+  text-decoration: none;
   cursor: pointer;
 }
 
+.button:hover {
+  filter: brightness(1.08);
+}
+
+.button--secondary {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
+}
+
 .button--quiet {
-  color: var(--color-accent);
+  color: var(--color-text);
   background: transparent;
+  border-color: transparent;
+}
+
+.button--secondary:hover,
+.button--quiet:hover {
+  filter: none;
+  background: var(--color-surface-2);
+}
+
+.button--small {
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  font-size: 0.8125rem;
+}
+
+.button--icon {
+  width: 2rem;
+  padding: 0;
+}
+
+.button--danger {
+  color: var(--color-danger);
+}
+
+.button[disabled],
+.button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: none;
 }
 
 .link-button {
@@ -312,15 +805,115 @@ pre {
   text-decoration: underline;
 }
 
-.site-nav form {
-  display: inline;
+/* Item titles in lists read as text and underline only on hover. */
+.item-title {
+  color: var(--color-text);
+  font-weight: 500;
+  text-decoration: none;
 }
 
-/* Lists of members and invitations */
+.item-title:hover {
+  text-decoration: underline;
+}
+
+/* The ••• menu: a <details>, so it works by mouse and keyboard with no script.
+   Rare and destructive actions live here. */
+.menu {
+  position: relative;
+  display: inline-block;
+}
+
+.menu > summary {
+  list-style: none;
+}
+
+.menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu__toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  color: var(--color-text);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.menu__toggle--small {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.menu__toggle:hover,
+.menu[open] > .menu__toggle {
+  background: var(--color-surface-2);
+}
+
+.menu__items {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 5;
+  min-width: 11rem;
+  padding: 0.25rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-menu);
+}
+
+.menu__items form {
+  display: contents;
+}
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 0.375rem 0.5rem;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu__item:hover {
+  background: var(--color-surface-2);
+}
+
+.menu__item--danger {
+  color: var(--color-danger);
+}
+
+.menu__label {
+  padding: 0.375rem 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.menu__rule {
+  height: 1px;
+  margin: 0.25rem 0;
+  background: var(--color-border);
+}
+
+/* Lists: one surface, rows divided by a line. A list inside a row is plain. */
 .list {
   list-style: none;
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-4);
   padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .list__item {
@@ -328,9 +921,13 @@ pre {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-border);
+  gap: var(--space-2) 0.75rem;
+  padding: 0.75rem var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.list__item:first-child {
+  border-top: 0;
 }
 
 .list__item > span {
@@ -338,72 +935,124 @@ pre {
   min-width: 0;
 }
 
+.list__meta {
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.list--plain {
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.list--plain > .list__item,
+.list--plain > .list__item:first-child {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.list-heading {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 .invite-link {
   overflow-wrap: anywhere;
   user-select: all;
 }
 
-/* Projects (M2) */
-.panel__heading {
+.member-row,
+.list__item > .member-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.panel__heading h1 {
-  margin: 0;
+  gap: 0.75rem;
   min-width: 0;
 }
 
-.actions {
-  display: flex;
-  flex-wrap: wrap;
+.member-row > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.member-row__name {
+  font-weight: 500;
+}
+
+.member-name,
+.list__item > .member-name {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-2);
 }
 
-.actions form {
-  display: inline;
+/* The project's tabs (docs/DESIGN.md section 7). Each tab is a link; the
+   current one has the accent underline. */
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
 }
 
-a.button {
-  display: inline-block;
+.tabs__tab {
+  flex: none;
+  padding: 0.625rem 0;
+  margin-bottom: -1px;
+  color: var(--color-muted);
+  font-weight: 500;
+  white-space: nowrap;
   text-decoration: none;
+  border-bottom: 2px solid transparent;
 }
 
-.project-description {
-  white-space: pre-line;
+.tabs__tab:hover {
+  color: var(--color-text);
 }
 
-/* Each tool on the project home is one card in this grid. */
-.project-tools {
+.tabs__tab[aria-current="page"] {
+  color: var(--color-text);
+  border-bottom-color: var(--color-accent);
+}
+
+.tabs__count {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+/* The project overview: main column and a 320px side column, which drops
+   under the main one below 60rem. */
+.project-overview {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-3);
-  margin: var(--space-4) 0;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-6);
+  align-items: start;
 }
 
-.project-tool {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
+.project-overview__main > .section:last-child {
+  margin-bottom: 0;
 }
 
-.project-tool h2,
-.project-members h2 {
-  margin-top: 0;
+.side-section {
+  margin-bottom: var(--space-5);
 }
 
-.form--inline {
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
+.section__note {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
 }
 
-@media (max-width: 30rem) {
-  .form--inline {
+@media (max-width: 60rem) {
+  .project-overview {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .project-overview__main > .section:last-child {
+    margin-bottom: var(--space-5);
   }
 }

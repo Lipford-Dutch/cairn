@@ -1,38 +1,19 @@
 <% content_for :title, @project.name %>
+<%= render "todo_lists/live", project: @project %>
 
-<section class="panel project-home">
-  <div class="panel__heading">
-    <h1><%= @project.name %></h1>
-    <div class="actions">
-      <% if @project.pinned_by?(Current.member) %>
-        <%= button_to "Unpin", project_pin_path(@project), method: :delete, class: "button button--quiet" %>
-      <% else %>
-        <%= button_to "Pin", project_pin_path(@project), class: "button button--quiet" %>
-      <% end %>
-      <% if access.change?(@project) %>
-        <%= link_to "Edit", edit_project_path(@project), class: "button button--quiet" %>
-        <%= button_to "Archive", project_archive_path(@project), class: "button button--quiet",
-              form: { data: { turbo_confirm: "Archive #{@project.name}? It becomes read-only and leaves the main list." } } %>
-      <% elsif access.restore?(@project) %>
-        <%= button_to "Restore", project_archive_path(@project), method: :delete, class: "button button--quiet" %>
-      <% end %>
-    </div>
-  </div>
+<%= render "projects/header", project: @project, current: :overview %>
 
-  <% if @project.archived? %>
-    <p class="flash flash--alert" id="archived-notice">Archived <%= l(@project.archived_at, format: :short) %>. This project is read-only.</p>
-  <% end %>
-  <% if @project.description %>
-    <p class="project-description"><%= @project.description %></p>
-  <% end %>
-
-  <%# Each tool renders its own partial in app/views/projects/sections/, so M3 to M5 never edit this file. %>
-  <div class="project-tools">
-    <%= render "projects/sections/boards", project: @project %>
+<%# The overview: To-dos, Boards and Messages and notes in the main column;
+    the latest activity and the people in the side column. Each section renders
+    its own partial in app/views/projects/sections/. %>
+<div class="project-overview">
+  <div class="project-overview__main">
     <%= render "projects/sections/todo_lists", project: @project %>
+    <%= render "projects/sections/boards", project: @project %>
     <%= render "projects/sections/messages", project: @project %>
-    <%= render "projects/sections/activity", project: @project %>
   </div>
-
-  <%= render "projects/members", project: @project, memberships: @memberships %>
-</section>
+  <div class="project-overview__side">
+    <%= render "projects/sections/activity", project: @project %>
+    <%= render "projects/sections/people", project: @project, memberships: @memberships %>
+  </div>
+</div>

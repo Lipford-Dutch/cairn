@@ -1,12 +1,12 @@
-<% content_for :title, "Set up pmb" %>
+<% content_for :title, "Set up Cairn" %>
 
-<section class="panel panel--narrow">
-  <h1>Set up pmb</h1>
-  <p>No one is here yet. You will be the owner: you invite everyone else.</p>
+<div class="page page--narrow page--entry">
+  <%= brand_logo %>
+  <%= page_header "Set up Cairn", description: "No one is here yet. You will be the owner: you invite everyone else." %>
 
   <%= form_with model: @member, url: first_run_path, class: "form" do |form| %>
     <%= render "shared/errors", record: @member %>
     <%= render "shared/new_member_fields", form: form %>
     <%= form.submit "Create the owner", class: "button" %>
   <% end %>
-</section>
+</div>

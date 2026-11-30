@@ -11,7 +11,7 @@
   gap: 0.25rem 0.75rem;
   align-items: baseline;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--border, #ddd);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .device__name {
@@ -31,7 +31,7 @@
 .preferences th,
 .preferences td {
   padding: 0.4rem 0.25rem;
-  border-bottom: 1px solid var(--border, #ddd);
+  border-bottom: 1px solid var(--color-border);
   text-align: left;
 }
 

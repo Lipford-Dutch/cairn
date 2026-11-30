@@ -1,24 +1,20 @@
 <% content_for :title, "#{@message.title} · #{@project.name}" %>
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 
-<article class="panel writing" id="<%= dom_id(@message) %>">
-  <%= render "writings/back", project: @project, list: [ "Messages", project_messages_path(@project) ] %>
-  <div class="panel__heading">
-    <h1><%= @message.title %></h1>
+<article class="page page--reading writing" id="<%= dom_id(@message) %>">
+  <%= page_header @message.title, crumbs: project_crumbs(@project, [ "Messages", project_messages_path(@project) ]) do %>
     <% if access.change?(@message) %>
-      <div class="actions">
-        <% unless @message.draft? %>
-          <% if @message.pinned? %>
-            <%= button_to "Unpin", project_message_pin_path(@project, @message), method: :delete, class: "button button--quiet" %>
-          <% else %>
-            <%= button_to "Pin to the top", project_message_pin_path(@project, @message), class: "button button--quiet" %>
-          <% end %>
+      <% unless @message.draft? %>
+        <% if @message.pinned? %>
+          <%= button_to "Unpin", project_message_pin_path(@project, @message), method: :delete, class: "button button--secondary" %>
+        <% else %>
+          <%= button_to "Pin to the top", project_message_pin_path(@project, @message), class: "button button--secondary" %>
         <% end %>
-        <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--quiet" %>
-      </div>
+      <% end %>
+      <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--secondary" %>
     <% end %>
-  </div>
-  <% if @message.pinned? %><p><span class="badge">Pinned</span></p><% end %>
+  <% end %>
+  <% if @message.pinned? %><p><span class="chip">Pinned</span></p><% end %>
   <%= render "writings/byline", writing: @message %>
   <div class="writing__body"><%= @message.body %></div>
 

@@ -1,26 +1,18 @@
-/* Agent work on cards and to-dos, and who may start an agent (M9) */
+/* Agent work on cards and to-dos, and who may start an agent (M9). The
+   state colors are with the chips in application.css. */
 .agent-work {
-  margin: var(--space-3) 0;
+  margin: var(--space-4) 0;
 }
 
 .work-status {
   font-weight: 600;
 }
 
-.work-status--failed {
-  color: var(--color-alert-text);
+.work-status--none {
+  color: var(--color-muted);
 }
 
-.work-status--finished {
-  color: var(--color-notice-text);
-}
-
-.agent-starters {
-  flex-basis: 100%;
-  padding-left: var(--space-3);
-}
-
+.agent-starters,
 .agent-work__requests {
   flex-basis: 100%;
-  padding-left: var(--space-3);
 }

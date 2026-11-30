@@ -1,7 +1,6 @@
 <% content_for :title, "Edit #{@note.title_was} · #{@project.name}" %>
 
-<section class="panel">
-  <%= render "writings/back", project: @project, list: [ "Back to the note", project_note_path(@project, @note) ] %>
-  <h1>Edit note</h1>
+<div class="page page--reading">
+  <%= page_header "Edit note", crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ], [ @note.title_was, project_note_path(@project, @note) ]) %>
   <%= render "writings/form", project: @project, writing: @note, publish_label: "Save note" %>
-</section>
+</div>

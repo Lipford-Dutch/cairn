@@ -29,6 +29,14 @@ class OverviewTest < ApplicationSystemTestCase
     assert_selector ".event", text: "Sam Teammate moved Frame the walls to Doing"
   end
 
+  test "the activity page shows absolute dates, never one that is ago" do
+    sign_in members(:person)
+    click_on "Activity"
+    assert_selector ".event time[datetime]"
+    assert_no_text(/\bago\b/i)
+    assert_match(/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}\z/, first(".event time").text)
+  end
+
   test "the pages across projects fit a phone" do
     page.current_window.resize_to(360, 740)
     sign_in members(:person)

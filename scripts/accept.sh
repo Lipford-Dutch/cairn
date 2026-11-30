@@ -334,7 +334,7 @@ api_card="$(body_of "$got" | ruby -rjson -e 'print JSON.parse(STDIN.read).fetch(
 got="$(api "$token" PATCH "/api/cards/$api_card" "{\"column_id\":$second_column,\"position\":0}")"
 [ "$(status_of "$got")" = "200" ] || fail "moving a card through the API gave $(status_of "$got")"
 curl -s -b "$jar" "$board_project/cards/$api_card" | grep -q 'id="card-column">Doing<' || fail "the card moved through the API is not in Doing"
-curl -s -b "$jar" "$board_project" | grep -q "Live Agent (Live Owner&#39;s agent)" || fail "the project does not show whose agent it is"
+curl -s -b "$jar" "$board_project" | grep -q "Live Agent · Live Owner" || fail "the project does not show whose agent it is"
 got="$(curl -s -o /dev/null -w '%{http_code}' "$base/api/projects")"
 [ "$got" = "401" ] || fail "the API without a token gave $got, not 401"
 got="$(api "$old_token" GET /api/projects)"
@@ -463,7 +463,7 @@ api "$connector" POST "/api/connector/work/$work_id/finished" "{\"claim\":\"$cla
 wait_for_sent "push /push/owner-laptop 201"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X POST "$base/settings/notifications/test")"
 [ "$got" = "303" ] || fail "sending a test gave $got"
-wait_for_sent "mail live@example.com Test email from pmb"
+wait_for_sent "mail live@example.com Test email from Cairn"
 tries=0
 until [ "$(sent 'push /push/owner-laptop 201')" -ge 2 ]; do
   tries=$((tries + 1))

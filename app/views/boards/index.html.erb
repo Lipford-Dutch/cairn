@@ -1,0 +1,12 @@
+<% content_for :title, "Boards · #{@project.name}" %>
+
+<%= render "projects/header", project: @project, current: :boards %>
+
+<section class="section page--reading" id="project-boards" aria-labelledby="project-boards-heading">
+  <%= section_header "Boards", id: "project-boards-heading" do %>
+    <% if access.change?(@project) %>
+      <%= link_to "New board", new_project_board_path(@project), class: "button button--secondary button--small" %>
+    <% end %>
+  <% end %>
+  <%= render "boards/list", project: @project, boards: @boards %>
+</section>

@@ -1,13 +1,14 @@
-<%# The latest activity on the project home (M7). %>
+<%# The latest activity on the project overview (M7). %>
 <% events = Activity.new(Current.member, project: project).events(limit: 5) %>
-<section class="project-tool" id="project-activity" aria-labelledby="project-activity-heading">
-  <h2 id="project-activity-heading">Activity</h2>
+<section class="side-section" id="project-activity" aria-labelledby="project-activity-heading">
+  <%= section_header "Activity", id: "project-activity-heading" do %>
+    <%= link_to "All activity", project_activity_path(project) %>
+  <% end %>
   <% if events.any? %>
-    <ol class="feed feed--compact">
+    <ol class="feed">
       <%= render partial: "events/event", collection: events, locals: { show_project: false } %>
     </ol>
   <% else %>
     <p class="muted">Nothing has happened yet.</p>
   <% end %>
-  <p><%= link_to "All activity", project_activity_path(project), class: "button button--quiet" %></p>
 </section>

@@ -9,14 +9,14 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "a.skip-link[href='#main']"
     assert_select "main#main h1", "Projects"
-    assert_select ".site-nav a", text: "Members", count: 0
+    assert_select ".account-menu a", text: "Members", count: 0
     assert_select ".site-nav a[href='#{projects_path}']", "Projects"
   end
 
-  test "the owner's nav links to members" do
+  test "the owner's account menu links to members" do
     sign_in_as members(:owner)
     get root_path
-    assert_select ".site-nav a[href='#{members_path}']", "Members"
+    assert_select ".account-menu a[href='#{members_path}']", "Members"
   end
 
   test "the home page needs a session" do
@@ -80,14 +80,38 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".form-errors"
   end
 
-  test "the project home has a place for each tool and its member list" do
+  test "the project home has tabs, a place for each tool, activity and people" do
     sign_in_as members(:person)
     get project_path(projects(:alpha))
     assert_response :success
     assert_select "h1", "Alpha Build"
-    assert_select "#project-boards h2", "Boards"
-    assert_select "#project-todo_lists h2", "To-do lists"
-    assert_select "#project-messages h2", "Messages and notes"
+    assert_select "nav.tabs a[aria-current=page]", "Overview"
+    assert_select ".site-nav a[aria-current=true]", "Projects"
+    assert_select "nav.tabs a", 7
+    assert_select ".project-overview__main #project-todo_lists h2", "To-dos"
+    assert_select ".project-overview__main #project-boards h2", "Boards"
+    assert_select ".project-overview__main #project-messages h2", "Messages and notes"
+    assert_select ".project-overview__side #project-activity h2", "Activity"
+    assert_select ".project-overview__side #project-people", /Pat Person/
+    assert_select ".panel", count: 0
+  end
+
+  test "each tab is its own page, with its tab current" do
+    sign_in_as members(:person)
+    project = projects(:alpha)
+    { "Boards" => project_boards_path(project), "To-dos" => project_todo_lists_path(project),
+      "Messages" => project_messages_path(project), "Notes" => project_notes_path(project),
+      "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tab, path|
+      get path
+      assert_response :success
+      assert_select "h1", "Alpha Build"
+      assert_select "nav.tabs a[aria-current=page]", /\A#{tab}/
+    end
+  end
+
+  test "the People tab lists the members and adds one" do
+    sign_in_as members(:person)
+    get project_people_path(projects(:alpha))
     assert_select "#project-members ##{dom_id(memberships(:pat_on_alpha))}", /Pat Person/
     assert_select "#project-members select option", text: "Quinn Other"
   end
@@ -120,8 +144,10 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#archived-notice"
     assert_select "a", text: "Edit", count: 0
-    assert_select "#project-members form", count: 0
     assert_select "button", text: "Restore"
+    get project_people_path(project)
+    assert_select "#project-members"
+    assert_select "#project-members form", count: 0
 
     get edit_project_path(project)
     assert_response :forbidden
@@ -141,7 +167,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
   test "add and remove a member" do
     sign_in_as members(:person)
     post project_memberships_path(projects(:alpha)), params: { membership: { member_id: members(:other).id } }
-    assert_redirected_to project_path(projects(:alpha))
+    assert_redirected_to project_people_path(projects(:alpha))
     assert_includes projects(:alpha).members, members(:other)
 
     membership = projects(:alpha).memberships.find_by!(member: members(:other))
@@ -168,6 +194,6 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as members(:owner)
     get project_path(projects(:beta))
     assert_response :success
-    assert_select "#project-members", /Quinn Other/
+    assert_select "#project-people", /Quinn Other/
   end
 end

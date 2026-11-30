@@ -1,7 +1,7 @@
 # Routes for boards, columns, cards and steps (M3). Drawn from config/routes.rb.
 # Everything nests under its project, so the project isolation test covers it.
 resources :projects, only: [] do
-  resources :boards, only: %i[ new create show edit update ] do
+  resources :boards, only: %i[ index new create show edit update ] do
     resources :columns, only: :create, module: :boards
   end
 

@@ -57,7 +57,7 @@ class TodoListsTest < ApplicationSystemTestCase
     within("#project-todo_lists") { click_on "New list" }
     fill_in "Name", with: "Framing"
     click_on "Start the list"
-    assert_selector "h2", text: "Framing"
+    assert_selector "h1", text: "Framing"
 
     fill_in "Add a to-do", with: "Stud walls"
     find_field("Add a to-do").send_keys(:enter)
@@ -74,14 +74,14 @@ class TodoListsTest < ApplicationSystemTestCase
     find("summary", text: "1 completed to-do").click
     within("details li", text: "Stud walls") { click_on "Reopen" }
     assert_text "0 of 2 done"
-    assert_no_selector "details"
+    assert_no_selector "details.todos-completed"
     list = TodoList.find_by!(name: "Framing")
     assert_selector "#{todos_of(list)} > li:last-child", text: "Stud walls"
 
     click_on "Rename"
     fill_in "Name", with: "Framing, level 1"
     click_on "Save list"
-    assert_selector "h2", text: "Framing, level 1"
+    assert_selector "h1", text: "Framing, level 1"
   end
 
   test "reorder to-dos by drag, and the order is saved" do
@@ -125,26 +125,28 @@ class TodoListsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Buy galvanised nails"
     assert_text "Three-inch, a full box"
     assert_text "Pat Person"
-    assert_text "December 4, 2026"
+    assert_text "2026-12-04"
   end
 
   test "reorder lists by drag, archive one and restore it" do
     sign_in members(:person)
     visit project_todo_lists_path(@alpha)
     drag(find("##{ActionView::RecordIdentifier.dom_id(@later)} [data-list-handle]"), find("##{ActionView::RecordIdentifier.dom_id(@punch)} header"))
-    assert_selector "#todo-lists > article:first-child h2", text: "Later"
+    assert_selector "#todo-lists > article:first-child h3", text: "Later"
     assert_eventually { TodoList.where(project: @alpha).active.ordered.map(&:name) == [ "Later", "Punch list" ] }
 
     click_on "Punch list"
+    open_menu
     accept_confirm { click_on "Archive list" }
     assert_text "Punch list archived."
-    assert_no_selector "#todo-lists h2", text: "Punch list"
+    assert_no_selector "#todo-lists h3", text: "Punch list"
     click_on "Archived lists"
     click_on "Punch list"
     assert_selector "#archived-list-notice"
     assert_no_button "Mark done"
     click_on "Restore list"
     assert_text "List restored."
+    open_menu
     assert_button "Archive list"
   end
 

@@ -4,33 +4,29 @@
 <% can_change = access.change?(@card) %>
 <% done, total = @card.progress %>
 
-<section class="panel card-page">
-  <div class="panel__heading">
-    <div>
-      <p class="breadcrumb"><%= link_to @project.name, @project %> › <%= link_to @card.board.name, project_board_path(@project, @card.board) %></p>
-      <h1><%= @card.title %></h1>
-    </div>
+<div class="page page--reading card-page">
+  <%= page_header @card.title, crumbs: project_crumbs(@project, [ @card.board.name, project_board_path(@project, @card.board) ]) do %>
     <% if can_change %>
-      <div class="actions">
-        <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--quiet" %>
-        <% if @card.archived? %>
-          <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--quiet" %>
-        <% else %>
-          <%= button_to "Archive", project_card_archive_path(@project, @card), class: "button button--quiet",
-                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } %>
+      <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--secondary" %>
+      <% if @card.archived? %>
+        <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--secondary" %>
+      <% else %>
+        <%= render layout: "shared/menu" do %>
+          <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } do %><%= icon "archive" %>Archive<% end %>
         <% end %>
-      </div>
+      <% end %>
     <% end %>
-  </div>
-
-  <% if @card.archived? %>
-    <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :short) %>. It is off the board until restored.</p>
   <% end %>
 
-  <dl class="card-facts">
+  <% if @card.archived? %>
+    <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :cairn) %>. It is off the board until restored.</p>
+  <% end %>
+
+  <dl class="facts">
     <dt>Column</dt><dd id="card-column"><%= @card.column.name %></dd>
-    <dt>Due</dt><dd><%= @card.due_on ? l(@card.due_on, format: :long) : "No due date" %></dd>
-    <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? @card.assignees.map(&:display_name).to_sentence : "No one" %></dd>
+    <dt>Due</dt><dd><%= @card.due_on ? l(@card.due_on, format: :cairn) : "No due date" %></dd>
+    <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? member_chips(@card.assignees) : "No one" %></dd>
   </dl>
 
   <%= render "work_requests/work", item: @card %>
@@ -46,4 +42,4 @@
   <% end %>
 
   <%= render "comments/comments", commentable: @card, project: @project %>
-</section>
+</div>

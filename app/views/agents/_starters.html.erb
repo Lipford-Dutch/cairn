@@ -2,11 +2,11 @@
 <div class="agent-starters" id="<%= dom_id(agent, :starters) %>">
   <p class="hint">Assigning <%= agent.name %> to a card or to-do starts it on your machine when you assign it<%= agent.starters.any? ? ", or when one of these people does:" : ". No one else can start it." %></p>
   <% if agent.starters.any? %>
-    <ul class="list">
+    <ul class="list list--plain">
       <% agent.starters.by_name.each do |member| %>
         <li class="list__item">
           <span><%= member.name %></span>
-          <%= button_to "Remove", agent_starter_path(agent, member), method: :delete, class: "button button--quiet",
+          <%= button_to "Remove", agent_starter_path(agent, member), method: :delete, class: "button button--quiet button--small",
                 aria: { label: "Stop #{member.name} starting #{agent.name}" } %>
         </li>
       <% end %>
@@ -19,7 +19,7 @@
         <%= form.label :member_id, "Also allow", for: dom_id(agent, :starter_member) %>
         <%= form.collection_select :member_id, choices, :id, :name, {}, id: dom_id(agent, :starter_member) %>
       </div>
-      <%= form.submit "Allow", class: "button button--quiet" %>
+      <%= form.submit "Allow", class: "button button--secondary" %>
     <% end %>
   <% end %>
 </div>

@@ -1,6 +1,7 @@
 <% content_for :title, "Edit #{@card.title}" %>
-<section class="panel">
-  <h1>Edit card</h1>
+
+<div class="page page--reading">
+  <%= page_header "Edit card", crumbs: project_crumbs(@project, [ @card.board.name, project_board_path(@project, @card.board) ], [ @card.title_was, project_card_path(@project, @card) ]) %>
   <%= form_with model: @card, url: project_card_path(@project, @card), class: "form" do |form| %>
     <%= render "shared/errors", record: @card %>
     <div class="field">
@@ -17,7 +18,7 @@
     </div>
     <fieldset class="field">
       <legend>Assigned to</legend>
-      <%= form.collection_check_boxes :assignee_ids, @card.assignable_members, :id, :display_name do |box| %>
+      <%= form.collection_check_boxes :assignee_ids, @card.assignable_members, :id, ->(member) { member_label(member) } do |box| %>
         <span class="checkbox"><%= box.check_box %> <%= box.label %></span>
       <% end %>
     </fieldset>
@@ -26,4 +27,4 @@
       <%= link_to "Cancel", project_card_path(@project, @card), class: "button button--quiet" %>
     </div>
   <% end %>
-</section>
+</div>

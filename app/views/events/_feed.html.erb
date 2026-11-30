@@ -3,11 +3,11 @@
   <p class="muted">Nothing has happened yet.</p>
 <% end %>
 <% events.group_by { |event| event.created_at.to_date }.each do |day, list| %>
-  <h2 class="feed__day"><%= day == Date.current ? "Today" : day == Date.yesterday ? "Yesterday" : l(day, format: :long) %></h2>
+  <h2 class="feed__day"><time datetime="<%= day.iso8601 %>"><%= l(day, format: :cairn) %></time></h2>
   <ol class="feed">
     <%= render partial: "events/event", collection: list, locals: { show_project: show_project } %>
   </ol>
 <% end %>
 <% if feed.older %>
-  <p><%= link_to "Older", older_path.call(feed.older), class: "button button--quiet", rel: "next" %></p>
+  <p><%= link_to "Older", older_path.call(feed.older), class: "button button--secondary", rel: "next" %></p>
 <% end %>

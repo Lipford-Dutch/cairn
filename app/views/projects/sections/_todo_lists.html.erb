@@ -1,20 +1,16 @@
-<%# To-do lists on the project home: each active list with its progress. %>
-<% todo_lists = TodoList.where(project: project).active.ordered.includes(:todos) %>
-<section class="project-tool" id="project-todo_lists" aria-labelledby="project-todo_lists-heading">
-  <h2 id="project-todo_lists-heading"><%= link_to "To-do lists", project_todo_lists_path(project) %></h2>
-  <% if todo_lists.any? %>
-    <ul class="todo-list-summaries">
-      <% todo_lists.each do |todo_list| %>
-        <li>
-          <%= link_to todo_list.name, project_todo_list_path(project, todo_list) %>
-          <%= render "todo_lists/progress", todo_list: todo_list %>
-        </li>
-      <% end %>
-    </ul>
-  <% else %>
-    <p class="muted">No to-do lists yet.</p>
+<%# To-dos on the project overview: each active list with its open to-dos. %>
+<% todo_lists = TodoList.where(project: project).active.ordered %>
+<section class="section" id="project-todo_lists" aria-labelledby="project-todo_lists-heading">
+  <%= section_header "To-dos", id: "project-todo_lists-heading" do %>
+    <% if access.change?(project) %>
+      <%= link_to "New list", new_project_todo_list_path(project), class: "button button--secondary button--small" %>
+    <% end %>
   <% end %>
-  <% if access.change?(project) %>
-    <p><%= link_to "New list", new_project_todo_list_path(project) %></p>
+  <% if todo_lists.any? %>
+    <div class="todo-lists">
+      <%= render partial: "todo_lists/todo_list", collection: todo_lists, locals: { project: project, link: true, heading: :h3, inline_completed: true } %>
+    </div>
+  <% else %>
+    <p class="surface empty">No to-do lists yet.</p>
   <% end %>
 </section>

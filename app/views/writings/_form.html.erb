@@ -13,10 +13,10 @@
   <div class="actions">
     <% if writing.new_record? %>
       <%= form.submit publish_label, class: "button" %>
-      <%= form.submit "Save as draft", name: "draft", class: "button button--quiet" %>
+      <%= form.submit "Save as draft", name: "draft", class: "button button--secondary" %>
     <% elsif writing.draft? %>
       <%= form.submit "Publish", name: "publish", class: "button" %>
-      <%= form.submit "Save draft", class: "button button--quiet" %>
+      <%= form.submit "Save draft", class: "button button--secondary" %>
     <% else %>
       <%= form.submit "Save changes", class: "button" %>
     <% end %>

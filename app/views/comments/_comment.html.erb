@@ -1,15 +1,16 @@
 <li class="comment" id="<%= dom_id(comment) %>">
   <p class="comment__meta">
-    <strong><%= comment.author.display_name %></strong> ·
-    <time datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
+    <%= member_avatar(comment.author, small: true) %>
+    <span class="comment__author"><%= member_label(comment.author) %></span> ·
+    <time datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :cairn) %></time>
     <% if comment.edited? %><span class="muted">· edited</span><% end %>
   </p>
   <div class="comment__body"><%= comment.body %></div>
   <% if can_comment && access.change?(comment) %>
-    <div class="actions comment__actions">
-      <%= link_to "Edit", edit_project_comment_path(project, comment), class: "button button--quiet", aria: { label: "Edit comment" } %>
-      <%= button_to "Delete", project_comment_path(project, comment), method: :delete, class: "button button--quiet",
-            aria: { label: "Delete comment" }, form: { data: { turbo_confirm: "Delete this comment and its files?" } } %>
-    </div>
+    <%= render layout: "shared/menu", locals: { label: "More actions for this comment", small: true, class: "comment__menu" } do %>
+      <%= link_to edit_project_comment_path(project, comment), class: "menu__item", aria: { label: "Edit comment" } do %><%= icon "pencil" %>Edit<% end %>
+      <%= button_to project_comment_path(project, comment), method: :delete, class: "menu__item menu__item--danger",
+            aria: { label: "Delete comment" }, form: { data: { turbo_confirm: "Delete this comment and its files?" } } do %><%= icon "trash-2" %>Delete<% end %>
+    <% end %>
   <% end %>
 </li>

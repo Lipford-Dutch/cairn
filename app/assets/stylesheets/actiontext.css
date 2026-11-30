@@ -3,7 +3,7 @@
 */
 
 trix-editor {
-  border: 1px solid #bbb;
+  border: 1px solid var(--color-border);
   border-radius: 3px;
   margin: 0;
   padding: 0.4em 0.6em;
@@ -22,9 +22,9 @@ trix-toolbar .trix-button-row {
 trix-toolbar .trix-button-group {
   display: flex;
   margin-bottom: 10px;
-  border: 1px solid #bbb;
-  border-top-color: #ccc;
-  border-bottom-color: #888;
+  border: 1px solid var(--color-border);
+  border-top-color: var(--color-border);
+  border-bottom-color: var(--color-border-strong);
   border-radius: 3px; }
   trix-toolbar .trix-button-group:not(:first-child) {
     margin-left: 1.5vw; }
@@ -49,13 +49,13 @@ trix-toolbar .trix-button {
   margin: 0;
   outline: none;
   border: none;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--color-border);
   border-radius: 0;
   background: transparent; }
   trix-toolbar .trix-button:not(:first-child) {
-    border-left: 1px solid #ccc; }
+    border-left: 1px solid var(--color-border); }
   trix-toolbar .trix-button.trix-active {
-    background: #cbeefa;
+    background: var(--color-accent-tint);
     color: black; }
   trix-toolbar .trix-button:not(:disabled) {
     cursor: pointer; }
@@ -151,9 +151,9 @@ trix-toolbar .trix-dialog {
   right: 0;
   font-size: 0.75em;
   padding: 15px 10px;
-  background: #fff;
-  box-shadow: 0 0.3em 1em #ccc;
-  border-top: 2px solid #888;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-menu);
+  border-top: 2px solid var(--color-border-strong);
   border-radius: 5px;
   z-index: 5; }
 
@@ -163,14 +163,14 @@ trix-toolbar .trix-input--dialog {
   padding: 0.5em 0.8em;
   margin: 0 10px 0 0;
   border-radius: 3px;
-  border: 1px solid #bbb;
-  background-color: #fff;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
   box-shadow: none;
   outline: none;
   -webkit-appearance: none;
   -moz-appearance: none; }
   trix-toolbar .trix-input--dialog.validate:invalid {
-    box-shadow: #F00 0px 0px 1.5px 1px; }
+    box-shadow: var(--color-danger) 0px 0px 1.5px 1px; }
 
 trix-toolbar .trix-button--dialog {
   font-size: inherit;
@@ -266,7 +266,7 @@ trix-editor .trix-button-group {
 trix-editor .trix-button {
   position: relative;
   float: left;
-  color: #666;
+  color: var(--color-muted);
   white-space: nowrap;
   font-size: 80%;
   padding: 0 0.8em;
@@ -276,9 +276,9 @@ trix-editor .trix-button {
   border-radius: 0;
   background: transparent; }
   trix-editor .trix-button:not(:first-child) {
-    border-left: 1px solid #ccc; }
+    border-left: 1px solid var(--color-border); }
   trix-editor .trix-button.trix-active {
-    background: #cbeefa; }
+    background: var(--color-accent-tint); }
   trix-editor .trix-button:not(:disabled) {
     cursor: pointer; }
 
@@ -291,7 +291,7 @@ trix-editor .trix-button--remove {
   height: 1.8em;
   line-height: 1.8em;
   border-radius: 50%;
-  background-color: #fff;
+  background-color: var(--color-surface);
   border: 2px solid highlight;
   box-shadow: 1px 1px 6px rgba(0, 0, 0, 0.25); }
   trix-editor .trix-button--remove::before {
@@ -308,7 +308,7 @@ trix-editor .trix-button--remove {
     background-repeat: no-repeat;
     background-size: 90%; }
   trix-editor .trix-button--remove:hover {
-    border-color: #333; }
+    border-color: var(--color-text); }
     trix-editor .trix-button--remove:hover::before {
       opacity: 1; }
 
@@ -323,7 +323,7 @@ trix-editor .attachment__metadata {
   max-width: 90%;
   padding: 0.1em 0.6em;
   font-size: 0.8em;
-  color: #fff;
+  color: var(--color-surface);
   background-color: rgba(0, 0, 0, 0.7);
   border-radius: 3px; }
   trix-editor .attachment__metadata .attachment__name {
@@ -349,7 +349,7 @@ trix-editor .attachment__metadata {
     font-size: 1.2em;
     line-height: 1.2; }
   .trix-content blockquote {
-    border: 0 solid #ccc;
+    border: 0 solid var(--color-border);
     border-left-width: 0.3em;
     margin-left: 0.3em;
     padding-left: 0.6em; }
@@ -371,7 +371,7 @@ trix-editor .attachment__metadata {
     font-size: 0.9em;
     padding: 0.5em;
     white-space: pre;
-    background-color: #eee;
+    background-color: var(--color-surface-2);
     overflow-x: auto; }
   .trix-content img {
     max-width: 100%;
@@ -393,15 +393,15 @@ trix-editor .attachment__metadata {
     width: 100%;
     text-align: center; }
     .trix-content .attachment--preview .attachment__caption {
-      color: #666;
+      color: var(--color-muted);
       font-size: 0.9em;
       line-height: 1.2; }
   .trix-content .attachment--file {
-    color: #333;
+    color: var(--color-text);
     line-height: 1;
     margin: 0 2px 2px 2px;
     padding: 0.4em 1em;
-    border: 1px solid #bbb;
+    border: 1px solid var(--color-border);
     border-radius: 5px; }
   .trix-content .attachment-gallery {
     display: flex;
@@ -437,4 +437,11 @@ trix-editor .attachment__metadata {
 .trix-content action-text-attachment .attachment {
   padding: 0 !important;
   max-width: 100% !important;
+}
+
+/* Cairn: Trix draws its toolbar icons dark; turn them light on the dark theme. */
+@media (prefers-color-scheme: dark) {
+  trix-toolbar .trix-button--icon::before {
+    filter: invert(1);
+  }
 }
