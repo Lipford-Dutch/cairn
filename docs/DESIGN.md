@@ -1,6 +1,6 @@
 # Cairn: Design
 
-How Cairn (working name until now: pmb) looks and talks. Written 2026-11-30,
+How Cairn (called pmb until 2026-11-30) looks and talks. Written 2026-11-30,
 after v1 (M0 to M12) was built, to guide one restyle pass before more features
 land. The values below replace the `:root` block in
 `app/assets/stylesheets/application.css`; once that pass is merged, the CSS is
@@ -253,8 +253,8 @@ One milestone, one PR. Suggested order, each step leaving the app working:
 6. To-do checkbox, progress bar, hover-only handles, chips.
 7. Absolute dates (section 3).
 8. UI rename to Cairn: `<title>`, `application-name`, `theme-color`, the PWA
-   manifest, the icons and the header wordmark. Renaming the repo, `bin/pmb`,
-   the `Pmb` namespace and the domain is a separate job.
+   manifest, the icons and the header wordmark. Renaming the repo, `bin/cairn`,
+   the `Cairn` namespace and the domain was done separately (issue #30).
 9. System tests: update selectors that relied on old classes or text; check
    both themes and a 375px-wide phone screen.
 

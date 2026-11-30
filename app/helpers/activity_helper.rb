@@ -42,7 +42,7 @@ module ActivityHelper
       when "work_cancelled" then safe_join([ "cancelled work on ", item, (": #{detail}" if detail) ].compact)
       when "assigned" then assigned_phrase(event, item)
       end
-    # pmb itself cancels work whose access was lost; there is no one to name.
+    # Cairn itself cancels work whose access was lost; there is no one to name.
     if event.action == "work_cancelled" && event.actor.nil?
       return safe_join([ "Work on ", item, " was cancelled", (": #{detail}" if detail) ].compact)
     end

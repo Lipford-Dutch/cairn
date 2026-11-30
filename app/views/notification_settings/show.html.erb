@@ -5,7 +5,7 @@
   <p class="muted">You are told when a card, step or to-do is given to you, when someone mentions you, when someone comments on something you are assigned to or wrote, and when work you asked an agent for finishes or fails. Never about what you did yourself.</p>
 
   <h2 class="page-section">Push on this device</h2>
-  <div data-controller="push" data-push-key-value="<%= Pmb::Vapid.public_key %>" data-push-url-value="<%= notification_devices_path %>">
+  <div data-controller="push" data-push-key-value="<%= Cairn::Vapid.public_key %>" data-push-url-value="<%= notification_devices_path %>">
     <p data-push-target="status" class="hint" role="status">Checking whether this browser can get push…</p>
     <button type="button" class="button button--secondary" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
   </div>
@@ -27,7 +27,7 @@
   <% end %>
 
   <h2 class="page-section">What you hear about</h2>
-  <% unless Pmb::Smtp.configured? %>
+  <% unless Cairn::Smtp.configured? %>
     <p class="hint" id="email-off">Email is off on this install: its owner has not set up a mail server.</p>
   <% end %>
   <%= form_with url: notification_settings_path, method: :patch, class: "form", id: "preferences-form" do |form| %>

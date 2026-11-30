@@ -5,7 +5,7 @@
 # never a connector token and the other way round. Each use marks when its
 # connector last checked in.
 class ConnectorToken < ApplicationRecord
-  PREFIX = "pmbc_".freeze
+  PREFIX = "cairnc_".freeze
   # A connector polls at least every 25 seconds while it runs.
   CHECKED_IN_WITHIN = 2.minutes
   TOUCH_EVERY = 30.seconds

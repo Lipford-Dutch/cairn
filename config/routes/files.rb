@@ -1,7 +1,7 @@
 # Routes for stored files (M6). Drawn from config/routes.rb. Active Storage's
 # own routes are off (config/application.rb), so a signed id alone reaches
 # nothing. These keep the names Action Text's editor looks for, so it uploads
-# to and links through pmb's own controllers:
+# to and links through Cairn's own controllers:
 #   rails_direct_uploads     - start an upload, signed in (UploadsController)
 #   update_rails_disk_service - send the bytes, with the token that start gave
 #   rails_service_blob       - fetch a file, after Access#see_file? (FilesController)

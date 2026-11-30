@@ -1,0 +1,38 @@
+#!/usr/bin/env ruby
+# Cairn's command-line entry point. `version` and `help` run without loading Rails.
+require_relative "../lib/cairn/version"
+
+USAGE = <<~TEXT
+  Usage: bin/cairn <command>
+
+  Commands:
+    user      Add, list or set the password of people (bin/cairn user for help)
+    search    Rebuild the search index (bin/cairn search rebuild)
+    agent     Add, list or revoke agents (bin/cairn agent for help)
+    backup    Write a backup: bin/cairn backup FILE (- for stdout)
+    restore   Restore a backup: bin/cairn restore FILE [--replace] (- for stdin)
+    version   Print the Cairn version
+    help      Show this help
+TEXT
+
+case ARGV.first
+when nil, "help", "-h", "--help"
+  puts USAGE
+when "version", "-v", "--version"
+  puts "cairn #{Cairn::VERSION}"
+when "user"
+  require_relative "../config/environment"
+  exit Cairn::UserCommand.new(ARGV.drop(1)).run
+when "search"
+  require_relative "../config/environment"
+  exit Cairn::SearchCommand.new(ARGV.drop(1)).run
+when "agent"
+  require_relative "../config/environment"
+  exit Cairn::AgentCommand.new(ARGV.drop(1)).run
+when "backup", "restore"
+  require_relative "../config/environment"
+  exit Cairn::BackupCommand.new(ARGV.first, ARGV.drop(1)).run
+else
+  warn "cairn: unknown command '#{ARGV.first}'\n\n#{USAGE}"
+  exit 2
+end

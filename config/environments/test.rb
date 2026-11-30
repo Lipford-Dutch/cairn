@@ -45,8 +45,8 @@ Rails.application.configure do
 
   # Tests queue jobs and run them with perform_enqueued_jobs. scripts/accept.sh
   # runs the app in this environment and checks what its jobs send, so it sets
-  # PMB_TEST_JOBS=async to run them in the server's own threads.
-  config.active_job.queue_adapter = ENV["PMB_TEST_JOBS"] == "async" ? :async : :test
+  # CAIRN_TEST_JOBS=async to run them in the server's own threads.
+  config.active_job.queue_adapter = ENV["CAIRN_TEST_JOBS"] == "async" ? :async : :test
 
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr

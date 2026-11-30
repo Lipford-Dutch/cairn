@@ -1,4 +1,4 @@
-# pmb — Build Plan
+# Cairn — Build Plan
 
 Status: **draft**; M0 to M12 built (2026-11-28). Written from the original brief, the
 decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
@@ -17,9 +17,9 @@ card or to-do to your agent starts a session on your own machine, through a
 connector, and the agent reports back on the card.
 
 It exists because Basecamp caps projects and users by plan (3 projects on $29 a
-month, 8 on $79, unlimited at $199, per its pricing page on 2026-11-28). pmb has no
+month, 8 on $79, unlimited at $199, per its pricing page on 2026-11-28). Cairn has no
 such limit. It runs as one Rails application with SQLite, in Docker behind a
-tunnel, first at `pmb.kodade.com` on a Mac Studio. v1 is done when every row marked
+tunnel, first at `cairn.kodade.com` on a Mac Studio. v1 is done when every row marked
 **v1** in section 3 works on Linux and macOS and `scripts/accept.sh` passes from a
 clean clone.
 
@@ -36,7 +36,7 @@ From `docs/RESEARCH.md`. Licences other than Fizzy's are unchecked.
 | Plane, OpenProject, Taiga | Nothing specific | Several services to run; sprints, Gantt, portfolios |
 
 Most tools that let agents in do it through the signed-in person's own access, so
-an agent's work looks like yours. pmb gives each agent its own identity, owned by
+an agent's work looks like yours. Cairn gives each agent its own identity, owned by
 a person.
 
 ## 3. Feature matrix
@@ -59,16 +59,16 @@ a person.
 | 12 | Work requests: assigning a card or to-do to an agent queues work for that agent's connector, with its state shown on the item | v1 | M9 | Same connector API as techat, so one connector serves both |
 | 13 | Notifications: phone push through an installed web app, and email through the owner's SMTP, for assignments, mentions and finished work | v1 | M10 | |
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
-| 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `pmb.kodade.com` |
+| 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.kodade.com` |
 | 16 | Import from Basecamp through its API | Later | | v1 starts empty |
 | 17 | Client access: a client sees one project and only the items shown to them | Later | | Needed before real client projects; design the membership model in M2 so it can be added |
 | 18 | Project templates; a schedule; recurring check-ins | Later | | |
-| 19 | Posting pmb events into techat rooms | Later | | |
+| 19 | Posting Cairn events into techat rooms | Later | | |
 | 20 | A hosted or managed service | Later | | Not ruled out. The licence lets anyone offer one |
 | 21 | A native mobile or desktop app | Later | | Not ruled out. In v1 the installed web app is the client |
 | 22 | Gantt charts, portfolios, time tracking, single sign-on | Later | | No need seen yet |
 | 23 | Chat | Drop | | That is techat |
-| 24 | Per-seat or per-project limits | Drop | | The reason pmb exists |
+| 24 | Per-seat or per-project limits | Drop | | The reason Cairn exists |
 
 ## 4. Architecture
 
@@ -84,11 +84,11 @@ app/controllers/     one resourceful controller per record type
 app/controllers/api/ the HTTP API for agents and connectors
 app/views/           ERB with Turbo frames and streams
 app/javascript/      a few Stimulus controllers (drag and drop); no bundler
-lib/pmb/mcp/         MCP tools over the same model calls as the web UI
-lib/pmb/work/        work requests and the connector queue
-lib/tasks/           rake tasks behind bin/pmb
+lib/cairn/mcp/         MCP tools over the same model calls as the web UI
+lib/cairn/work/        work requests and the connector queue
+lib/tasks/           rake tasks behind bin/cairn
 test/                models, controllers, system tests, fixtures
-bin/pmb              the command-line entry point
+bin/cairn              the command-line entry point
 ```
 
 Rules:
@@ -111,7 +111,7 @@ Rules:
 
 Files live in an item's formatted text: Trix's attach button, drag and drop and
 paste all upload through Action Text, so cards, to-dos, messages, notes and
-comments attach files one way. pmb serves them itself; nothing new is added.
+comments attach files one way. Cairn serves them itself; nothing new is added.
 - Active Storage's own routes are not drawn (`config.active_storage.draw_routes
   = false`): its blob, representation and redirect routes serve any signed id to
   anyone. `config/routes/files.rb` draws only what uploading needs, under the
@@ -130,7 +130,7 @@ comments attach files one way. pmb serves them itself; nothing new is added.
   `application/octet-stream` with `Content-Disposition: attachment`; every file
   response also carries `X-Content-Type-Options: nosniff` and
   `Content-Security-Policy: default-src 'none'; sandbox` (`Upload::Serving`).
-- `PMB_MAX_FILE_MB` (default 25) caps a file; the server refuses a larger upload
+- `CAIRN_MAX_FILE_MB` (default 25) caps a file; the server refuses a larger upload
   before any bytes are sent, and the bytes sent must match the declared size.
 - No previews or variants are made (`previewers = []`); images show at their
   own size, scaled down by CSS.
@@ -177,7 +177,7 @@ comments attach files one way. pmb serves them itself; nothing new is added.
   required, so nothing typed is read as FTS5 syntax. The tokenizer is
   `unicode61` with diacritics folded; no stemming, since FTS5's Porter stemmer
   stems prefix terms too and then "deploy" misses "deployments".
-- The index is a cache: `bin/pmb search rebuild` drops it, creates it from
+- The index is a cache: `bin/cairn search rebuild` drops it, creates it from
   `SearchEntry::COLUMNS` (a test keeps that equal to the migration) and fills
   it from the records. Run it after a restore from a backup that predates
   M11. Files attached to items are not searched.
@@ -233,13 +233,13 @@ How callers use it:
 
 ### The connector
 
-Starting agent work means running a program on a person's own machine. pmb does
+Starting agent work means running a program on a person's own machine. Cairn does
 not ship its own program for that. It implements the same connector API as techat
 (queue, started, finished, cancel), so the one connector a person already runs for
-techat serves pmb too, by listing both servers in its config. The connector lives
+techat serves Cairn too, by listing both servers in its config. The connector lives
 in the techat repository.
 
-pmb's side of the bargain:
+Cairn's side of the bargain:
 - It sends text and nothing else: the item's title, description and a link back.
   Which folder a project maps to, and which command starts a session, come from the
   connector's local config.
@@ -252,7 +252,7 @@ pmb's side of the bargain:
 
 - An agent is a `members` row of kind `agent` with `owned_by` (the person who
   added it), a name, no email and no password (`Member::Agency`). A person adds
-  their own on their profile, or `bin/pmb agent add --owner EMAIL --name NAME
+  their own on their profile, or `bin/cairn agent add --owner EMAIL --name NAME
   [--read-only]` on the server; the install's owner may add one for anyone.
   Its owner or the install's owner revokes it (it is removed, as a person is,
   and its tokens are revoked), and removing a person revokes their agents.
@@ -262,7 +262,7 @@ pmb's side of the bargain:
   (`Member#display_name`), in the web UI and in the API's JSON. It acts as
   `by:` like anyone, so everything it does (comments, cards, completions, and
   M7's activity) is attributed to it, not its owner.
-- Tokens (`agent_tokens`): `pmb_` and 43 base58 characters from SecureRandom
+- Tokens (`agent_tokens`): `cairn_` and 43 base58 characters from SecureRandom
   (about 250 bits), shown once, stored as a SHA-256 hex digest (a fast hash is
   enough for a random secret this long), found by digest and compared with
   `secure_compare`. A token is read-only or not; an agent may have more than
@@ -271,12 +271,12 @@ pmb's side of the bargain:
 - Both endpoints authenticate with `AgentAuthentication` and are limited to
   300 requests a minute per token, API and MCP counted together (Rails'
   `rate_limit` on the cache store), answering 429.
-- `Pmb::AgentApi` (`lib/pmb/agent_api.rb`) is the one place the API and the MCP
+- `Cairn::AgentApi` (`lib/cairn/agent_api.rb`) is the one place the API and the MCP
   tools share: it finds records through the agent's `Access`, calls the model
   methods the web UI calls with the agent as `by:`, and shapes the JSON
-  (`Pmb::AgentApi::Shapes`). Formatted text goes out as plain text and comes in
+  (`Cairn::AgentApi::Shapes`). Formatted text goes out as plain text and comes in
   as plain text, escaped into paragraphs, so an agent cannot inject markup.
-- Input is checked in one place, `Pmb::AgentApi::Input`, before any model
+- Input is checked in one place, `Cairn::AgentApi::Input`, before any model
   is called, so the API and the MCP tools refuse the same shapes with the same
   messages (422 naming the field; -32602 for an argument a tool does not take).
   The models the web shares are safe on their own too: an unreadable due date
@@ -287,11 +287,11 @@ pmb's side of the bargain:
   a 429 carries `Retry-After`. A failing MCP tool is logged by name and error
   class only.
 - `POST /mcp` follows the gem's Rails controller pattern: an `MCP::Server` per
-  request with the agent's tools (`Pmb::Mcp`; a read-only token gets only the
+  request with the agent's tools (`Cairn::Mcp`; a read-only token gets only the
   five that read), a stateless transport and one JSON answer per request, so
   nothing is kept between requests and any number of Puma workers can serve
   it. The gem's DNS-rebinding check is off: it guards servers that trust a
-  browser on the same machine, and every pmb request needs a bearer token,
+  browser on the same machine, and every Cairn request needs a bearer token,
   which a browser never sends by itself; Rails' own host check still applies.
 
 ### Work requests and the connector (decided in M9)
@@ -318,7 +318,7 @@ pmb's side of the bargain:
   is removed (`AgentWork#work_description`), since Action Text writes a file
   as `[filename]` and a file's name is anyone's to choose. The
   connector's `text` is those three, with the path made a full URL from the
-  address the connector called. `Pmb::Work::Shapes` adds only the agent, the
+  address the connector called. `Cairn::Work::Shapes` adds only the agent, the
   project as `scope`, who asked and the request's own state; a test checks
   the exact keys and that steps, comments, assignees and dates are absent.
 - States `queued`, `started`, `finished`, `failed`, `cancelled`
@@ -355,12 +355,12 @@ pmb's side of the bargain:
   also refreshes the item's page through its board's or to-do lists' stream,
   as other changes do.
 - Connector tokens (`connector_tokens`) are made the way agent tokens are
-  (`pmbc_` and 43 base58 characters, SHA-256 digest, shown once) but in their
+  (`cairnc_` and 43 base58 characters, SHA-256 digest, shown once) but in their
   own table, so neither kind works in the other's place. A person makes and
   revokes their own; removing a person revokes theirs. Each use marks the
   connector checked in; with none in the last 2 minutes, a queued request
   says it is waiting for a connector.
-- `Pmb::Work::ConnectorApi` (`lib/pmb/work/`) is what the connector routes call,
+- `Cairn::Work::ConnectorApi` (`lib/cairn/work/`) is what the connector routes call,
   checking input with the agent API's `Input` (`Input.integer` was added: `wait`
   of any size above 25 is taken as 25; `exit_status` must be a JSON whole
   number in 32 bits). The routes take digits-only ids with no format suffix. The contract is `docs/CONNECTOR-API.md`; techat's
@@ -369,7 +369,7 @@ pmb's side of the bargain:
 - **The bounded wait.** `GET /api/connector/work?wait=` polls the database
   once a second for at most 25 seconds and releases its database connection
   while it sleeps; it holds a Puma thread throughout. Each process lets
-  `PMB_CONNECTOR_WAITS` connectors wait at once (default `RAILS_MAX_THREADS`
+  `CAIRN_CONNECTOR_WAITS` connectors wait at once (default `RAILS_MAX_THREADS`
   less one); past that the answer is an immediate 204 with `Retry-After: 5`.
   With the default Puma settings (one process, 3 threads) an install carries
   **2 waiting connectors** at once with one thread left for pages; a third
@@ -412,9 +412,9 @@ pmb's side of the bargain:
   the item's path) only when the member hears about it somewhere, queues a
   `PushJob` per device, and marks it `email_pending`.
 - **Email** goes through `NotificationMailer` with the SMTP settings in
-  `Pmb::Smtp` (`PMB_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`,
+  `Cairn::Smtp` (`CAIRN_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`,
   `_TLS` = starttls, tls or none), read on every send. With no
-  `PMB_SMTP_HOST`, email is off: nothing is marked pending or queued and the
+  `CAIRN_SMTP_HOST`, email is off: nothing is marked pending or queued and the
   settings page says so. **Batching:** the first notification waiting for
   email queues `EmailBatchJob` two minutes out (`Notification::EMAIL_WAIT`);
   whatever else arrives for that member meanwhile joins the same email. Jobs
@@ -424,21 +424,21 @@ pmb's side of the bargain:
   it on, so signing out, changing the password or being removed stops push to
   it. Endpoints must be https (the test environment also takes http, for the
   local fake push service). The web-push gem encrypts (aes128gcm) and signs
-  (VAPID); pmb sends the request itself (`PushSubscription::Delivery`), so the
+  (VAPID); Cairn sends the request itself (`PushSubscription::Delivery`), so the
   answer decides: 2xx sent, 404 or 410 removes the subscription, 429 or 5xx
   is tried again (five attempts), anything else is logged and dropped.
-- **VAPID keys** (`Pmb::Vapid`) are made on first use as `vapid.json` in the
+- **VAPID keys** (`Cairn::Vapid`) are made on first use as `vapid.json` in the
   data folder, mode 0600, put in place by a hard link so two processes starting
   at once agree on one pair. They are never in the repository; losing them
   means every device has to turn push on again. The VAPID subject is
-  `PMB_URL` when it is https, else `mailto:` the sender; Apple refuses a
-  subject of localhost, so set `PMB_URL` on a real install. `PMB_URL` also
+  `CAIRN_URL` when it is https, else `mailto:` the sender; Apple refuses a
+  subject of localhost, so set `CAIRN_URL` on a real install. `CAIRN_URL` also
   makes the links in email.
 - **The installed app.** Rails' generated `manifest.json` and
   `service-worker.js` (`app/views/pwa/`) are served at the root to anyone. The
   service worker shows a push as a notification (its `tag` is the item's path,
   so a second push about the same item replaces the first) and, when tapped,
-  focuses a pmb window already on the item or opens it; it opens only pmb's
+  focuses a Cairn window already on the item or opens it; it opens only Cairn's
   own pages and fetches and caches nothing. The page policy needed no change:
   the manifest and the worker come from `'self'`, and the browser's own push
   service is not fetched by the page. The settings page
@@ -449,7 +449,7 @@ pmb's side of the bargain:
   fake decrypts what it gets with the browser's keys and the tests check the
   VAPID signature. `scripts/accept.sh` runs both through
   `scripts/fake_services.rb` and runs the live app's jobs in its own threads
-  (`PMB_TEST_JOBS=async`, test environment only). How to install pmb and turn
+  (`CAIRN_TEST_JOBS=async`, test environment only). How to install Cairn and turn
   push on for iPhone, Android and desktop is in `docs/notifications.md`.
 
 ### Deployment (decided in M12)
@@ -458,29 +458,29 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
 
 - **One image, one volume.** The Rails-generated `Dockerfile`, unchanged in
   shape, builds for `linux/amd64` and `linux/arm64` (the base image and every
-  native gem in `Gemfile.lock` come for both). It sets `PMB_DATA=/data`, made
+  native gem in `Gemfile.lock` come for both). It sets `CAIRN_DATA=/data`, made
   and owned by the image's non-root user, so a new named volume holds the
   four databases, the stored files and `vapid.json`; and
   `SOLID_QUEUE_IN_PUMA=1`, so jobs run in the web container (about 230 MB in
   all, under a 1 GB `mem_limit`). `compose.yml` adds cloudflared with
-  `network_mode: service:pmb`, publishes the app only on `127.0.0.1`, and
+  `network_mode: service:cairn`, publishes the app only on `127.0.0.1`, and
   takes every setting from `.env`. `scripts/docker-check.sh` proves the
   image end to end; it is too slow for `scripts/accept.sh`.
 - **Secrets from the environment.** There is no credentials file and no
-  master key: `SECRET_KEY_BASE` (64 characters or more) and `PMB_URL` are
+  master key: `SECRET_KEY_BASE` (64 characters or more) and `CAIRN_URL` are
   required, and production refuses to boot without them with a sentence
-  saying what to set (`Pmb::Deployment`). The image builds without them
+  saying what to set (`Cairn::Deployment`). The image builds without them
   (`SECRET_KEY_BASE_DUMMY`).
 - **HTTPS behind the proxy.** Rails' `assume_ssl` and `force_ssl` stay on:
   every cookie is `Secure`, HSTS is sent, and redirects say https. Hosts are
-  limited to `PMB_URL`'s name and `PMB_HOSTS`; `/up` answers on any host for
+  limited to `CAIRN_URL`'s name and `CAIRN_HOSTS`; `/up` answers on any host for
   Docker's health check.
-- **Who is asking** (`Pmb::ClientIp`, a middleware before Rails' `RemoteIp`).
+- **Who is asking** (`Cairn::ClientIp`, a middleware before Rails' `RemoteIp`).
   Rails takes `X-Forwarded-For` from any peer, so a client reaching the app
   directly could choose its own sign-in rate-limit bucket. Forwarding
   headers are now dropped unless the peer is loopback or in
-  `PMB_TRUSTED_PROXIES`, which is also Rails' `trusted_proxies` (the private
-  ranges Rails trusts by default are not). With `PMB_TUNNEL=cloudflare` (set
+  `CAIRN_TRUSTED_PROXIES`, which is also Rails' `trusted_proxies` (the private
+  ranges Rails trusts by default are not). With `CAIRN_TUNNEL=cloudflare` (set
   in `compose.yml`), a request from loopback that carries `CF-Connecting-IP`
   is from that address: only cloudflared, sharing the app's network, can
   connect from loopback. The sign-in limit and `sessions.ip_address` follow;
@@ -492,11 +492,11 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
   `ExpireSessionsJob` removes old rows daily, which also stops push to their
   devices (M10).
 - **Upload quotas.** Files on items have no per-member quota: everyone on the
-  project sees them, and pmb has no per-seat limits. A member's files waiting
+  project sees them, and Cairn has no per-seat limits. A member's files waiting
   unattached, which no one else sees, may total ten times the file limit
   (`Upload.waiting_limit`, 250 MB by default); past that, uploads are refused
   until some are saved into an item or expire after a day.
-- **Backup and restore** (`Pmb::Backup`, `Pmb::Restore`, `bin/pmb backup` and
+- **Backup and restore** (`Cairn::Backup`, `Cairn::Restore`, `bin/cairn backup` and
   `restore`). A backup is one `.tar.gz`: a manifest, the main database copied
   with `VACUUM INTO` (one consistent snapshot while the app writes), then the
   stored files, then `vapid.json`. The cache, queue and cable databases are
@@ -521,9 +521,9 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 | Rails 8 defaults (`sqlite3`, `puma`, `propshaft`, `importmap-rails`, `turbo-rails`, `stimulus-rails`, `solid_queue`, `solid_cache`, `solid_cable`, `bcrypt`) | The framework as generated |
 | Action Text and Active Storage | Formatted text and attachments; part of Rails |
 | `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
-| `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0, added in M8). It implements the streamable HTTP transport and both protocol lifecycles that clients speak today (Claude Code 2.1 opens with the 2026-07-28 `server/discover`), which pmb would otherwise have to write and keep up with itself |
-| `web-push` | Encrypting push messages for each browser (RFC 8291, aes128gcm) and signing them with the install's VAPID keys (RFC 8292), which pmb would otherwise write and keep correct itself. Checked on RubyGems on 2026-11-28: `web-push` 3.1.0 (2025-12-18, MIT, the pushpad fork, repository active in October 2026, about 7.7 million downloads, depends only on `jwt` and `openssl`) against `webpush` 1.1.0, whose last release was 2020-11-16. Added in M10 |
-| SortableJS (one vendored JS file) | Drag and drop on boards and to-do lists. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is pmb's own |
+| `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0, added in M8). It implements the streamable HTTP transport and both protocol lifecycles that clients speak today (Claude Code 2.1 opens with the 2026-07-28 `server/discover`), which Cairn would otherwise have to write and keep up with itself |
+| `web-push` | Encrypting push messages for each browser (RFC 8291, aes128gcm) and signing them with the install's VAPID keys (RFC 8292), which Cairn would otherwise write and keep correct itself. Checked on RubyGems on 2026-11-28: `web-push` 3.1.0 (2025-12-18, MIT, the pushpad fork, repository active in October 2026, about 7.7 million downloads, depends only on `jwt` and `openssl`) against `webpush` 1.1.0, whose last release was 2020-11-16. Added in M10 |
+| SortableJS (one vendored JS file) | Drag and drop on boards and to-do lists. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is Cairn's own |
 
 ## 5. Data model
 
@@ -535,7 +535,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   level because an agent has neither. The first person is the owner
   (`owner` flag); only the owner invites and removes. Removing a member sets
   `removed_at` and ends their sessions instead of deleting the row, so their work
-  stays attributed. There is no password reset by email; `bin/pmb user passwd`
+  stays attributed. There is no password reset by email; `bin/cairn user passwd`
   sets a password on the server.
 - **Invitation**: a link the owner makes; single use, expires after 7 days, and
   revocable until used. Joining through one is the only way in after setup.
@@ -606,7 +606,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   takes comments (not in an archived project or list). Every change broadcasts a
   content-free refresh on the item's comment stream, as boards do. Deleting an
   item deletes its comments; deleting either deletes their files.
-  `Attachables.preload` and a GlobalID locator for pmb's ids let a page render
+  `Attachables.preload` and a GlobalID locator for Cairn's ids let a page render
   any number of comments, with their files and mentions, in a fixed number of
   queries.
 - **Mention**: a member @mentioned in formatted text (`mentions`: polymorphic
@@ -647,7 +647,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   `commented` (on the item; detail is the start of the text; not on a draft).
   M9 adds `work_requested`, `work_started`, `work_finished`, `work_failed`
   and `work_cancelled`, each with `work_request_id` and the reason as detail;
-  a cancel pmb made because access was lost has no actor.
+  a cancel Cairn made because access was lost has no actor.
   M10 adds `assigned` (to a card or to-do, or a step on its card, with the
   `assignee`).
   The models write them, inside the change's transaction, through one concern
@@ -737,18 +737,18 @@ due date. `/mcp` also routes GET and DELETE to the transport, which answers 405 
 stream to open) and 200 (no session to end), so clients that probe them get
 the answer the protocol defines rather than a 404.
 
-`bin/pmb`: `user add|list|passwd`, `agent add|list|revoke`, `search rebuild`,
+`bin/cairn`: `user add|list|passwd`, `agent add|list|revoke`, `search rebuild`,
 `backup <file>`, `restore <file> [--replace]`, `version`. Configuration is by environment
-variables only (there are no Rails credentials); `PMB_DATA` sets where the database and attachments live, and
-`PMB_MAX_FILE_MB` the largest file anyone may upload (default 25),
-`PMB_CONNECTOR_WAITS` how many connectors may wait at once per server process
+variables only (there are no Rails credentials); `CAIRN_DATA` sets where the database and attachments live, and
+`CAIRN_MAX_FILE_MB` the largest file anyone may upload (default 25),
+`CAIRN_CONNECTOR_WAITS` how many connectors may wait at once per server process
 (default `RAILS_MAX_THREADS` less one). Email
-(M10) is `PMB_SMTP_HOST`, `PMB_SMTP_PORT`, `PMB_SMTP_USERNAME`,
-`PMB_SMTP_PASSWORD`, `PMB_SMTP_FROM` and `PMB_SMTP_TLS`, off with no host;
-`PMB_URL` is the install's own address, for links in email and push.
-In production (M12) `SECRET_KEY_BASE` and `PMB_URL` are required, `PMB_HOSTS`
-adds host names, `PMB_TRUSTED_PROXIES` names reverse proxies, and
-`PMB_TUNNEL=cloudflare` believes `CF-Connecting-IP` from a local cloudflared;
+(M10) is `CAIRN_SMTP_HOST`, `CAIRN_SMTP_PORT`, `CAIRN_SMTP_USERNAME`,
+`CAIRN_SMTP_PASSWORD`, `CAIRN_SMTP_FROM` and `CAIRN_SMTP_TLS`, off with no host;
+`CAIRN_URL` is the install's own address, for links in email and push.
+In production (M12) `SECRET_KEY_BASE` and `CAIRN_URL` are required, `CAIRN_HOSTS`
+adds host names, `CAIRN_TRUSTED_PROXIES` names reverse proxies, and
+`CAIRN_TUNNEL=cloudflare` believes `CF-Connecting-IP` from a local cloudflared;
 `docs/DEPLOY.md` lists them all.
 
 ## 7. Milestones
@@ -758,7 +758,7 @@ worktree. `Depends on` shows which milestones can run in parallel.
 
 | M | Deliverable | Depends on | Done when |
 |---|---|---|---|
-| M0 | `rails new` on SQLite, CI on Linux (macOS by manual dispatch), `scripts/accept.sh` passing | – | `accept.sh` passes with `bin/pmb version` |
+| M0 | `rails new` on SQLite, CI on Linux (macOS by manual dispatch), `scripts/accept.sh` passing | – | `accept.sh` passes with `bin/cairn version` |
 | M1 | Accounts: sign-in, first-run owner, invites | M0 | section 3 row 1 |
 | M2 | Projects and project membership | M1 | section 3 row 2 |
 | M3 | Boards, cards and steps | M2 | section 3 rows 3–4 |
@@ -800,15 +800,17 @@ Decided on 2026-11-28:
 5. **Also in v1:** file attachments and notifications. Basecamp import and client
    access are left for later.
 6. **Licence: MIT, copyright Lipford-Dutch.**
-7. **Name: pmb**, project manager board, a working name.
+7. **Name: Cairn.**
 8. **First host:** Docker on a Mac Studio behind a Cloudflare Tunnel at
-   `pmb.kodade.com`.
+   `cairn.kodade.com`.
+
+Decided on 2026-11-30: the project is named Cairn; pmb was a working name.
 
 Proposed in planning, open to challenge:
 
-9. **One connector for both apps.** pmb speaks techat's connector API and does not
-   ship a second program. The cost: starting agent work in pmb waits on techat's
-   connector milestone. Everything else in pmb is independent of techat.
+9. **One connector for both apps.** Cairn speaks techat's connector API and does not
+   ship a second program. The cost: starting agent work in Cairn waits on techat's
+   connector milestone. Everything else in Cairn is independent of techat.
 10. **Cards have steps** in v1, because a list of milestones on one card is a
     common way to track a piece of work.
 11. **A cross-project "what is next" view** is in v1 (row 9).
@@ -817,7 +819,6 @@ Proposed in planning, open to challenge:
 Still open:
 
 13. **Visibility.** The repo is private until the maintainers publish it.
-14. **The name**, which is temporary.
 
 ## 10. Process
 

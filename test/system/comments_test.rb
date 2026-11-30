@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
 # Comments, mentions and files in the browser: the picker, drag and drop and
-# paste all go through Trix's upload to pmb's own upload and file routes.
+# paste all go through Trix's upload to Cairn's own upload and file routes.
 class CommentsTest < ApplicationSystemTestCase
   setup do
     @project = projects(:alpha)

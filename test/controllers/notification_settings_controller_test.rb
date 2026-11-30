@@ -16,7 +16,7 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
   test "the page shows this install's public key, the devices and the choices" do
     get notification_settings_path
     assert_response :success
-    assert_select "[data-controller=push][data-push-key-value=?]", Pmb::Vapid.public_key
+    assert_select "[data-controller=push][data-push-key-value=?]", Cairn::Vapid.public_key
     assert_select "#devices", text: "No device gets push yet."
     assert_select "#email-off"
     assert_select "input[type=checkbox][checked]", 8, "push and email on for every kind by default"

@@ -1,6 +1,6 @@
 # The MCP endpoint over streamable HTTP, built the way the mcp gem documents
 # for a Rails controller: a server per request for the agent acting
-# (Pmb::Mcp), a stateless transport and one JSON answer per request.
+# (Cairn::Mcp), a stateless transport and one JSON answer per request.
 # DNS-rebinding protection is off because every request must carry a bearer
 # token, which a browser never adds on its own; Rails' host check still runs.
 # Refusals before the transport (no token, too many requests) are JSON-RPC
@@ -9,7 +9,7 @@ class McpController < ActionController::API
   include AgentAuthentication
 
   def handle
-    transport = MCP::Server::Transports::StreamableHTTPTransport.new(Pmb::Mcp.server(agent_api),
+    transport = MCP::Server::Transports::StreamableHTTPTransport.new(Cairn::Mcp.server(agent_api),
       stateless: true, enable_json_response: true, serve_subscriptions_listen: false, dns_rebinding_protection: false)
     status, headers, body = transport.handle_request(request)
 

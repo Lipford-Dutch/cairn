@@ -1,5 +1,5 @@
 # The HTTP API for agents (docs/AGENTS-API.md). Every action calls
-# Pmb::AgentApi, which checks the shape of what is sent, finds records through
+# Cairn::AgentApi, which checks the shape of what is sent, finds records through
 # the agent's Access and calls the same model methods as the web UI. JSON in,
 # JSON out; fields the API does not know are ignored.
 class Api::BaseController < ActionController::API
@@ -7,7 +7,7 @@ class Api::BaseController < ActionController::API
 
   rescue_from NotAllowed, with: ->(error) { render_error error.message.upcase_first, :forbidden }
   rescue_from ActiveRecord::RecordNotFound, with: ->(_error) { render_error "Not found.", :not_found }
-  rescue_from Pmb::AgentApi::Invalid, with: ->(error) { render_error error.message.upcase_first, :unprocessable_entity }
+  rescue_from Cairn::AgentApi::Invalid, with: ->(error) { render_error error.message.upcase_first, :unprocessable_entity }
   rescue_from ActionController::ParameterMissing, with: ->(error) { render_error error.message.upcase_first, :bad_request }
   rescue_from ActionDispatch::Http::Parameters::ParseError,
     with: ->(_error) { render_error "The request body is not valid JSON.", :bad_request }

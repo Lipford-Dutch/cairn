@@ -21,7 +21,7 @@ module AgentAuthentication
       @agent_token = AgentToken.authenticate(token)
       return if @agent_token
 
-      response.headers["WWW-Authenticate"] = %(Bearer realm="pmb")
+      response.headers["WWW-Authenticate"] = %(Bearer realm="cairn")
       render_error "A working agent token is needed: Authorization: Bearer <token>.", :unauthorized
     end
 
@@ -35,7 +35,7 @@ module AgentAuthentication
     end
 
     def agent_api
-      @agent_api ||= Pmb::AgentApi.new(current_agent)
+      @agent_api ||= Cairn::AgentApi.new(current_agent)
     end
 
     def render_error(message, status)

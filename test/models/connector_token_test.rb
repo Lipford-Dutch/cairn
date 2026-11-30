@@ -7,9 +7,15 @@ class ConnectorTokenTest < ActiveSupport::TestCase
 
   test "it is shown once and only its digest is kept" do
     record, token = ConnectorToken.issue!(@pat, name: "Laptop", by: @pat)
-    assert_match(/\Apmbc_[1-9A-HJ-NP-Za-km-z]{43}\z/, token)
+    assert_match(/\Acairnc_[1-9A-HJ-NP-Za-km-z]{43}\z/, token)
     assert_not_equal token, record.digest
     assert_equal record, ConnectorToken.authenticate(token)
+  end
+
+  test "a token issued before the rename, with the pmbc_ prefix, still works: only its digest is looked up" do
+    old_token = "pmbc_" + SecureRandom.base58(43)
+    record = ConnectorToken.create!(member: @pat, name: "Older laptop", digest: AgentToken.digest_of(old_token))
+    assert_equal record, ConnectorToken.authenticate(old_token)
   end
 
   test "only its person makes or revokes one, and only for a person" do

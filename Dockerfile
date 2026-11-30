@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 # check=error=true
 
-# The production image, as Rails generates it with pmb's settings (M12). It
+# The production image, as Rails generates it with Cairn's settings (M12). It
 # builds for linux/amd64 and linux/arm64 alike. compose.yml runs it; see
-# docs/DEPLOY.md. Everything pmb keeps (databases, stored files, push keys)
+# docs/DEPLOY.md. Everything Cairn keeps (databases, stored files, push keys)
 # is under /data, which must be a volume:
 #
-#   docker build -t pmb .
-#   docker run -d -p 127.0.0.1:3000:3000 -v pmb-data:/data \
-#     -e SECRET_KEY_BASE=<openssl rand -hex 64> -e PMB_URL=https://pmb.example.org pmb
+#   docker build -t cairn .
+#   docker run -d -p 127.0.0.1:3000:3000 -v cairn-data:/data \
+#     -e SECRET_KEY_BASE=<openssl rand -hex 64> -e CAIRN_URL=https://cairn.example.org cairn
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version
 ARG RUBY_VERSION=3.4.13
@@ -25,7 +25,7 @@ RUN apt-get update -qq && \
 
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
 ENV RAILS_ENV="production" \
-    PMB_DATA="/data" \
+    CAIRN_DATA="/data" \
     SOLID_QUEUE_IN_PUMA="1" \
     BUNDLE_DEPLOYMENT="1" \
     BUNDLE_PATH="/usr/local/bundle" \
@@ -56,7 +56,7 @@ COPY . .
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
 RUN bundle exec bootsnap precompile -j 1 app/ lib/
 
-# Precompiling assets for production without SECRET_KEY_BASE or PMB_URL (see lib/pmb/deployment.rb)
+# Precompiling assets for production without SECRET_KEY_BASE or CAIRN_URL (see lib/cairn/deployment.rb)
 RUN SECRET_KEY_BASE_DUMMY=1 ./bin/rails assets:precompile
 
 

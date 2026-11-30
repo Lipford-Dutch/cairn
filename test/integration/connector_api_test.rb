@@ -161,7 +161,7 @@ class ConnectorApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a wait above the cap, of any size, is taken as 25 seconds" do
-    api = Pmb::Work::ConnectorApi.new(@pat, base_url: "http://pmb.test")
+    api = Cairn::Work::ConnectorApi.new(@pat, base_url: "http://cairn.test")
     slept = []
     api.define_singleton_method(:sleep) { |seconds| slept << seconds }
     api.define_singleton_method(:clock) { slept.sum }
@@ -194,7 +194,7 @@ class ConnectorApiTest < ActionDispatch::IntegrationTest
     assert_in_delta 1.0, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, 0.9
 
     # Work that arrives while it waits is handed out at the next poll.
-    api = Pmb::Work::ConnectorApi.new(@pat, base_url: "http://pmb.test")
+    api = Cairn::Work::ConnectorApi.new(@pat, base_url: "http://cairn.test")
     card, pat, agent = @card, @pat, @agent
     api.define_singleton_method(:sleep) { |_seconds| WorkRequest.ask(agent: agent, item: card, by: pat) }
     assert_equal "Frame the walls", api.next_work(25)[:source][:title]

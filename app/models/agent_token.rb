@@ -4,7 +4,7 @@
 # digest and compared in constant time. A read-only token can read everything
 # its agent can, and change nothing.
 class AgentToken < ApplicationRecord
-  PREFIX = "pmb_".freeze
+  PREFIX = "cairn_".freeze
 
   belongs_to :agent, class_name: "Member"
 

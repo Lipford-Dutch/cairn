@@ -1,7 +1,7 @@
 require "test_helper"
 
 # The installed web app (M10): the manifest and service worker are served to
-# anyone, from pmb itself, under the same Content-Security-Policy as pages.
+# anyone, from Cairn itself, under the same Content-Security-Policy as pages.
 class PwaTest < ActionDispatch::IntegrationTest
   test "the manifest describes an installable app" do
     get pwa_manifest_path(format: :json)

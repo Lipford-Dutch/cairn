@@ -15,7 +15,7 @@ class AgentApiRefusalsTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
     assert_match(/Bearer/, response.headers["WWW-Authenticate"])
 
-    get "/api/projects", headers: bearer("pmb_not-a-real-token")
+    get "/api/projects", headers: bearer("cairn_not-a-real-token")
     assert_response :unauthorized
     # docs/DEPLOY.md tells this answer from Cloudflare's own 403 by its body.
     assert_equal({ "error" => "A working agent token is needed: Authorization: Bearer <token>." }, response.parsed_body)

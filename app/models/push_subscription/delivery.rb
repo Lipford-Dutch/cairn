@@ -1,6 +1,6 @@
 # Sending one push message to a subscription. The web-push gem encrypts the
 # message for the browser's keys and signs the request with this install's
-# VAPID keys (Pmb::Vapid); the request itself is sent here, so the endpoint's
+# VAPID keys (Cairn::Vapid); the request itself is sent here, so the endpoint's
 # answer decides what happens: 2xx is sent, 404 or 410 removes the
 # subscription, 429 or 5xx raises Unavailable so the job tries again later,
 # and anything else is logged and dropped.
@@ -13,7 +13,7 @@ module PushSubscription::Delivery
 
   # Returns :sent, :gone (and the subscription is destroyed) or :refused.
   def deliver(payload)
-    request = WebPush::Request.new(message: payload, vapid: Pmb::Vapid.details, ttl: 1.day.to_i, urgency: "normal",
+    request = WebPush::Request.new(message: payload, vapid: Cairn::Vapid.details, ttl: 1.day.to_i, urgency: "normal",
       subscription: { endpoint: endpoint, keys: { p256dh: p256dh, auth: auth } })
     response = post(request)
 

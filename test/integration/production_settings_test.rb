@@ -9,9 +9,9 @@ class ProductionSettingsTest < ActiveSupport::TestCase
   PROBE = Rails.root.join("test/test_helpers/production_probe.rb").to_s
 
   setup do
-    @data = Dir.mktmpdir("pmb-production")
-    @env = { "RAILS_ENV" => "production", "PMB_DATA" => @data, "SECRET_KEY_BASE" => SecureRandom.hex(64),
-      "PMB_URL" => "https://pmb.example.org", "PMB_TUNNEL" => "cloudflare", "SOLID_QUEUE_IN_PUMA" => nil }
+    @data = Dir.mktmpdir("cairn-production")
+    @env = { "RAILS_ENV" => "production", "CAIRN_DATA" => @data, "SECRET_KEY_BASE" => SecureRandom.hex(64),
+      "CAIRN_URL" => "https://cairn.example.org", "CAIRN_TUNNEL" => "cloudflare", "SOLID_QUEUE_IN_PUMA" => nil }
   end
 
   teardown { FileUtils.rm_rf(@data) }
@@ -20,7 +20,7 @@ class ProductionSettingsTest < ActiveSupport::TestCase
     Open3.capture3(env, RbConfig.ruby, Rails.root.join("bin/rails").to_s, *args, chdir: Rails.root.to_s)
   end
 
-  test "production will not start without SECRET_KEY_BASE or PMB_URL" do
+  test "production will not start without SECRET_KEY_BASE or CAIRN_URL" do
     _, err, status = rails("runner", "1", env: @env.merge("SECRET_KEY_BASE" => nil))
     assert_not status.success?
     assert_match(/Set SECRET_KEY_BASE/, err)
@@ -29,9 +29,9 @@ class ProductionSettingsTest < ActiveSupport::TestCase
     assert_not status.success?
     assert_match(/Set SECRET_KEY_BASE/, err)
 
-    _, err, status = rails("runner", "1", env: @env.merge("PMB_URL" => nil))
+    _, err, status = rails("runner", "1", env: @env.merge("CAIRN_URL" => nil))
     assert_not status.success?
-    assert_match(/Set PMB_URL/, err)
+    assert_match(/Set CAIRN_URL/, err)
   end
 
   test "behind the tunnel: https, secure cookies, allowed hosts and the visitor's address" do
@@ -61,13 +61,13 @@ class ProductionSettingsTest < ActiveSupport::TestCase
     assert_match(/default-src 'self'/, policy)
     assert_equal [ 200, "image/png" ], seen["icon"], "the app icon is a precompiled public file"
 
-    assert_equal 403, seen["other_host"], "a Host other than PMB_URL's is refused"
+    assert_equal 403, seen["other_host"], "a Host other than CAIRN_URL's is refused"
     assert_equal 200, seen["health_on_localhost"], "the health check answers on any host"
   end
 
-  test "an http:// PMB_URL, for trying pmb on localhost, turns https off; anything else keeps it on" do
+  test "an http:// CAIRN_URL, for trying Cairn on localhost, turns https off; anything else keeps it on" do
     script = "print [ Rails.application.config.assume_ssl, Rails.application.config.force_ssl ].inspect"
-    out, err, status = rails("runner", script, env: @env.merge("PMB_URL" => "http://localhost:3000"))
+    out, err, status = rails("runner", script, env: @env.merge("CAIRN_URL" => "http://localhost:3000"))
     assert status.success?, err
     assert_equal "[false, false]", out.lines.last
     out, _, _ = rails("runner", script)

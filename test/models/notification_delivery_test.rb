@@ -33,8 +33,8 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
     request = @push.requests_to("sam-phone").sole
     assert_equal "aes128gcm", request.headers["content-encoding"]
     token, key = request.headers["authorization"].match(/\Avapid t=([^,]+),k=(.+)\z/).captures
-    assert_equal Pmb::Vapid.public_key.delete("="), key
-    vapid = WebPush::VapidKey.from_keys(Pmb::Vapid.public_key, Pmb::Vapid.details[:private_key])
+    assert_equal Cairn::Vapid.public_key.delete("="), key
+    vapid = WebPush::VapidKey.from_keys(Cairn::Vapid.public_key, Cairn::Vapid.details[:private_key])
     claims, = JWT.decode(token, vapid.curve, true, algorithm: "ES256")
     assert_equal "http://127.0.0.1", claims["aud"]
     assert_not_nil @sam_device.reload.last_sent_at
@@ -83,7 +83,7 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
 
     message = @smtp.messages.sole
     assert_equal [ "sam@example.com" ], message.to
-    assert_equal "pmb@example.test", message.from
+    assert_equal "cairn@example.test", message.from
     mail = message.mail
     assert_equal "3 updates in Cairn", mail.subject
     text = mail.text_part.decoded
@@ -95,7 +95,7 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
   end
 
   test "with no mail server set, email is off and nothing errors" do
-    with_env("PMB_SMTP_HOST" => nil) do
+    with_env("CAIRN_SMTP_HOST" => nil) do
       perform_enqueued_jobs { cards(:frame_walls).revise(by: @pat, assignee_ids: [ @sam.id ]) }
     end
     assert_equal 1, @push.requests_to("sam-phone").size

@@ -1,4 +1,4 @@
-# The owner's page: everyone in pmb, open invitations, and removing a member.
+# The owner's page: everyone in Cairn, open invitations, and removing a member.
 class MembersController < ApplicationController
   before_action :require_owner
 

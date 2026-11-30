@@ -1,7 +1,7 @@
 # How a stored file is sent back. Only common raster images are shown in the
 # browser, and only when their first bytes agree with their declared type.
 # Everything else, HTML, SVG and PDF included, goes out as a download of
-# application/octet-stream, so nothing uploaded runs in pmb's origin.
+# application/octet-stream, so nothing uploaded runs in Cairn's origin.
 class Upload::Serving
   INLINE_TYPES = %w[ image/png image/jpeg image/gif image/webp ].freeze
 

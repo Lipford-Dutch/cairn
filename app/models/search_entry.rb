@@ -1,6 +1,6 @@
 # The search index: one row per searchable item in the FTS5 table
 # search_entries (see the migration). It is a cache of the records, so it can
-# be dropped and rebuilt at any time (`bin/pmb search rebuild`). Each row keeps
+# be dropped and rebuilt at any time (`bin/cairn search rebuild`). Each row keeps
 # the item's project and, for a draft or a comment on one, the one member who
 # may find it; Search narrows by both and then asks Access about every hit.
 class SearchEntry < ApplicationRecord

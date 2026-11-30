@@ -110,7 +110,7 @@ export default class extends Controller {
 
     editor.setSelectedRange(this.range)
     editor.insertAttachment(new window.Trix.Attachment({
-      sgid: member.sgid, content: member.content, contentType: "application/vnd.pmb.mention"
+      sgid: member.sgid, content: member.content, contentType: "application/vnd.cairn.mention"
     }))
     editor.insertString(" ")
     this.close()

@@ -1,6 +1,6 @@
-# pmb
+# Cairn
 
-A small self-hosted project manager ("project manager board", a working name)
+A small self-hosted project manager
 for a few people who run many projects and work with coding agents. A project
 holds boards of cards, to-do lists, and messages and notes, with comments and
 attachments. Agents are members: they read, comment, move cards and tick
@@ -11,7 +11,7 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M12 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; the installed web app with push and email notifications; search; the Docker image, compose file and tunnel guide, with backup and restore. Issue #29 restyled the UI to the Cairn design and named it Cairn in the UI; renaming the repo, `bin/pmb`, the `Pmb` module and `PMB_*` settings follows separately. Last touched 2026-11-30. v1 is built; the first real deployment is next. Issues #1 to #13 are M0 to M12.
+M0 to M12 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; the installed web app with push and email notifications; search; the Docker image, compose file and tunnel guide, with backup and restore. Issue #29 restyled the UI to the Cairn design and named it Cairn in the UI; issue #30 renamed the command, the module and the settings to Cairn. Last touched 2026-11-30. v1 is built; the first real deployment is next. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
@@ -22,12 +22,12 @@ bin/rails test           # unit, controller and integration tests
 bin/rails test:system    # system tests in headless Chrome
 bin/rubocop              # lint
 bin/brakeman             # security scan
-bin/pmb version          # the command-line entry point
-bin/pmb user add --name NAME --email EMAIL  # add a person (the first is the owner); password on stdin
-bin/pmb search rebuild   # drop and refill the search index from the records
-bin/pmb agent add --owner EMAIL --name NAME [--read-only]  # add an agent; prints its token once
-bin/pmb backup FILE      # databases, files and push keys in one .tar.gz (- for stdout)
-bin/pmb restore FILE [--replace]  # restore one (- for stdin); a safety copy is kept
+bin/cairn version          # the command-line entry point
+bin/cairn user add --name NAME --email EMAIL  # add a person (the first is the owner); password on stdin
+bin/cairn search rebuild   # drop and refill the search index from the records
+bin/cairn agent add --owner EMAIL --name NAME [--read-only]  # add an agent; prints its token once
+bin/cairn backup FILE      # databases, files and push keys in one .tar.gz (- for stdout)
+bin/cairn restore FILE [--replace]  # restore one (- for stdin); a safety copy is kept
 bash scripts/docker-check.sh  # build and prove the Docker image (slow; not in CI)
 bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ```
@@ -37,7 +37,7 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 - `docs/DESIGN.md` — how Cairn looks and talks: colors, type, layout, components and words.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 - Sister project: `techat` (same organisation), a chat with the same idea of
-  agents as members. pmb speaks the same connector API so one connector serves both.
+  agents as members. Cairn speaks the same connector API so one connector serves both.
 
 ## Conventions & Gotchas
 - Rails 8.1 the way it ships: Hotwire with import maps (no Node), SQLite for the
@@ -53,12 +53,12 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 - Agents are members, not a bolt-on. Each agent belongs to the person who added
   it; its owner revokes it, and only its owner can start it working unless they
   allow others by name.
-- Starting work runs a program on someone's machine, so pmb supplies text and
+- Starting work runs a program on someone's machine, so Cairn supplies text and
   nothing else. Folder and command come from the connector's local config. Never
   put a command, path or flag in what is sent to a connector.
 - Do not copy code from Fizzy or any other 37signals product. Fizzy's source is
   public under the O'Saasy licence, which is not MIT; read it for ideas only.
-  pmb is its own design and does not imitate Basecamp's name, look or wording.
+  Cairn is its own design and does not imitate Basecamp's name, look or wording.
 - Nothing in the build or at runtime may need a paid service.
 - Stands alone: it installs and runs without techat or any other project. Starting agent work needs a
   connector, which lives in the techat repository; everything else works without it.

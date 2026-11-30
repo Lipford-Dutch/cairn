@@ -2,7 +2,7 @@
 # The Docker check (M12): builds the image from this checkout, runs it with
 # compose.yml on a free port with a scratch volume, the way docs/DEPLOY.md
 # runs it, and goes through what a deployment needs: the owner made with
-# bin/pmb inside the container, sign-in over HTTP with secure cookies, a
+# bin/cairn inside the container, sign-in over HTTP with secure cookies, a
 # project, a board, a card with a file, the live-update socket, then a backup,
 # a change, a refused restore, a restore with --replace, and the earlier data
 # and file back. Removes its containers, volume and image when done.
@@ -23,17 +23,17 @@ arm64=""
 [ "${1:-}" = "--arm64" ] && arm64=1
 
 scratch="$(mktemp -d)"
-project="pmb-check-$$"
-export PMB_IMAGE="pmb-check:$$" PMB_ENV_FILE="$scratch/env"
-export PMB_PORT="$(ruby -rsocket -e 'puts TCPServer.new("127.0.0.1", 0).addr[1]')"
-base="http://localhost:$PMB_PORT"
+project="cairn-check-$$"
+export CAIRN_IMAGE="cairn-check:$$" CAIRN_ENV_FILE="$scratch/env"
+export CAIRN_PORT="$(ruby -rsocket -e 'puts TCPServer.new("127.0.0.1", 0).addr[1]')"
+base="http://localhost:$CAIRN_PORT"
 compose() { docker compose -p "$project" "$@"; }
 
 cleanup() {
   status=$?
-  [ "$status" = "0" ] || compose logs --no-color --tail 60 pmb >&2 2>/dev/null || true
+  [ "$status" = "0" ] || compose logs --no-color --tail 60 cairn >&2 2>/dev/null || true
   compose down -v --remove-orphans >/dev/null 2>&1 || true
-  docker image rm -f "$PMB_IMAGE" >/dev/null 2>&1 || true
+  docker image rm -f "$CAIRN_IMAGE" >/dev/null 2>&1 || true
   rm -r "$scratch"
 }
 trap cleanup EXIT
@@ -41,24 +41,24 @@ trap cleanup EXIT
 fail() { echo "docker-check: FAIL: $*" >&2; exit 1; }
 step() { echo "== $*"; }
 
-cat > "$PMB_ENV_FILE" <<EOF
+cat > "$CAIRN_ENV_FILE" <<EOF
 SECRET_KEY_BASE=$(ruby -rsecurerandom -e 'print SecureRandom.hex(64)')
-PMB_URL=https://localhost:$PMB_PORT
+CAIRN_URL=https://localhost:$CAIRN_PORT
 EOF
 
 if [ -n "$arm64" ]; then
   step "build for linux/arm64"
-  docker buildx build --platform linux/arm64 -t "$PMB_IMAGE-arm64" . >/dev/null
-  docker image rm -f "$PMB_IMAGE-arm64" >/dev/null 2>&1 || true
+  docker buildx build --platform linux/arm64 -t "$CAIRN_IMAGE-arm64" . >/dev/null
+  docker image rm -f "$CAIRN_IMAGE-arm64" >/dev/null 2>&1 || true
 fi
 
 step "build for this machine and start on $base"
-compose build --quiet pmb
-compose up -d --wait pmb >/dev/null 2>&1 || fail "the container did not become healthy"
-compose exec -T pmb sh -c 'test "$(id -u)" != 0 && test -w /data && test "$PMB_DATA" = /data' || fail "the app does not run as a user who owns /data"
+compose build --quiet cairn
+compose up -d --wait cairn >/dev/null 2>&1 || fail "the container did not become healthy"
+compose exec -T cairn sh -c 'test "$(id -u)" != 0 && test -w /data && test "$CAIRN_DATA" = /data' || fail "the app does not run as a user who owns /data"
 
 step "the owner, made inside the container"
-printf 'docker-check-pass\n' | compose exec -T pmb bin/pmb user add --name "Check Owner" --email owner@example.org
+printf 'docker-check-pass\n' | compose exec -T cairn bin/cairn user add --name "Check Owner" --email owner@example.org
 
 step "sign in over HTTP"
 jar="$scratch/cookies"
@@ -122,19 +122,19 @@ got="$(curl -s -o /dev/null -w '%{http_code} %{content_type}' "$base/icon.png")"
 
 step "the live-update socket opens for a signed-in browser"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --max-time 3 --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
-  -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: ZG9ja2VyLWNoZWNrLWtleQ==' -H "Origin: https://localhost:$PMB_PORT" "$base/cable" || true)"
+  -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: ZG9ja2VyLWNoZWNrLWtleQ==' -H "Origin: https://localhost:$CAIRN_PORT" "$base/cable" || true)"
 [ "$got" = "101" ] || fail "opening /cable gave $got, not 101"
 
 step "back up while running, then change things"
-push_key() { compose exec -T pmb bin/rails runner 'print Pmb::Vapid.public_key' 2>/dev/null; }
+push_key() { compose exec -T cairn bin/rails runner 'print Cairn::Vapid.public_key' 2>/dev/null; }
 key="$(push_key)"
 [ -n "$key" ] || fail "no push key was made in the data folder"
-compose exec -T pmb bin/pmb backup - > "$scratch/backup.tar.gz"
+compose exec -T cairn bin/cairn backup - > "$scratch/backup.tar.gz"
 tar -tzf "$scratch/backup.tar.gz" | grep -q '^files/' || fail "the backup holds no files"
 tar -tzf "$scratch/backup.tar.gz" | grep -q '^vapid.json$' || fail "the backup does not hold the push keys"
-compose exec -T pmb bin/pmb backup /data/kept.tar.gz
-compose exec -T pmb test -s /data/kept.tar.gz || fail "a backup written in the volume is missing"
-compose exec -T pmb rm /data/vapid.json
+compose exec -T cairn bin/cairn backup /data/kept.tar.gz
+compose exec -T cairn test -s /data/kept.tar.gz || fail "a backup written in the volume is missing"
+compose exec -T cairn rm /data/vapid.json
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH -H "X-CSRF-Token: $csrf" \
   --data-urlencode 'card[title]=Changed after the backup' "$card_url")"
 [ "$got" = "303" ] || fail "renaming the card gave $got"
@@ -142,14 +142,14 @@ post "${project_url#$base}/columns/$column/cards" --data-urlencode 'card[title]=
 curl -s -b "$jar" "$board_url" | grep -q 'Added after the backup' || fail "the card added after the backup is missing"
 
 step "restore with the app stopped: refused without --replace, done with it"
-compose stop pmb >/dev/null 2>&1
-if compose run --rm -T pmb bin/pmb restore - < "$scratch/backup.tar.gz" 2>"$scratch/refused"; then
+compose stop cairn >/dev/null 2>&1
+if compose run --rm -T cairn bin/cairn restore - < "$scratch/backup.tar.gz" 2>"$scratch/refused"; then
   fail "a restore over existing data went ahead without --replace"
 fi
 grep -q 'add --replace' "$scratch/refused" || fail "the refusal does not say how to replace: $(cat "$scratch/refused")"
-compose run --rm -T pmb bin/pmb restore - --replace < "$scratch/backup.tar.gz"
-compose run --rm -T pmb sh -c 'ls /data/safety/before-restore-*.tar.gz' >/dev/null || fail "no safety copy was kept"
-compose up -d --wait pmb >/dev/null 2>&1 || fail "the container did not come back after the restore"
+compose run --rm -T cairn bin/cairn restore - --replace < "$scratch/backup.tar.gz"
+compose run --rm -T cairn sh -c 'ls /data/safety/before-restore-*.tar.gz' >/dev/null || fail "no safety copy was kept"
+compose up -d --wait cairn >/dev/null 2>&1 || fail "the container did not come back after the restore"
 
 step "the earlier data and the file are back"
 page="$(curl -s -b "$jar" "$board_url")"
@@ -159,5 +159,5 @@ echo "$page" | grep -q 'Added after the backup' && fail "a card added after the 
 curl -s -b "$jar" "$file_url" | cmp -s - "$file" || fail "the file is not back"
 [ "$(push_key)" = "$key" ] || fail "the push keys changed across the restore"
 
-docker stats --no-stream --format 'memory in use: {{.MemUsage}}' "$(compose ps -q pmb)"
+docker stats --no-stream --format 'memory in use: {{.MemUsage}}' "$(compose ps -q cairn)"
 echo "docker-check: ok"
