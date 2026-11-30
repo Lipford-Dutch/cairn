@@ -46,7 +46,7 @@ class AgentsControllerTest < ActionDispatch::IntegrationTest
   test "the install's owner revokes anyone's agent from the members page" do
     sign_in_as members(:owner)
     get members_path
-    assert_select "##{ActionView::RecordIdentifier.dom_id(members(:pats_agent))}", text: /Pat Person's agent/
+    assert_select "##{ActionView::RecordIdentifier.dom_id(members(:pats_agent))}", text: /Builder Bot · Pat Person/
     delete agent_path(members(:pats_agent))
     assert_not members(:pats_agent).reload.active?
   end

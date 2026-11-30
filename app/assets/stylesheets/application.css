@@ -345,18 +345,144 @@ pre {
 .site-main {
   max-width: var(--content-width);
   margin: 0 auto;
-  padding: var(--space-4) var(--space-3) var(--space-5);
+  padding: 2.25rem 2rem var(--space-6);
 }
 
 .site-main:focus {
   outline: none;
 }
 
-.panel {
+/* Pages: a breadcrumb, the title row, then content on the page background.
+   Lists and cards get one surface each; a surface never holds another. */
+.page--narrow {
+  max-width: 30rem;
+  margin: 0 auto;
+}
+
+.page--reading {
+  max-width: 48rem;
+}
+
+.breadcrumb {
+  margin: 0 0 var(--space-2);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--color-muted);
+}
+
+.breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breadcrumb li + li::before {
+  content: "›" / "";
+  margin-right: var(--space-1);
+}
+
+.breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.breadcrumb a:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.page-header__text {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.page-header h1 {
+  margin: 0;
+}
+
+.page-header__description {
+  margin: var(--space-1) 0 0;
+  color: var(--color-muted);
+  white-space: pre-line;
+}
+
+.page-header__actions {
+  align-items: center;
+}
+
+/* A heading inside a page, with its small actions on the right. */
+.section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: 0.75rem;
+}
+
+.section-header h2 {
+  margin: 0;
+}
+
+.section-header a:not(.button) {
+  font-size: 0.8125rem;
+  color: var(--color-link);
+  text-decoration: none;
+}
+
+.section-header a:not(.button):hover {
+  text-decoration: underline;
+}
+
+.section {
+  margin-bottom: var(--space-5);
+}
+
+.page-section {
+  margin-top: var(--space-5);
+}
+
+.surface {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+}
+
+.surface--padded {
+  padding: var(--space-3);
+}
+
+.empty {
+  margin: 0;
+  padding: var(--space-3);
+}
+
+/* Facts about an item: Column, Due, Assigned to. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0 0 var(--space-4);
+}
+
+.facts dt {
+  color: var(--color-muted);
+}
+
+.facts dd {
+  margin: 0;
 }
 
 /* Flash messages */
@@ -377,8 +503,8 @@ pre {
 }
 
 @media (max-width: 30rem) {
-  .panel {
-    padding: var(--space-3);
+  .site-main {
+    padding: var(--space-4) var(--space-3) var(--space-5);
   }
 }
 
@@ -391,15 +517,6 @@ pre {
 }
 
 /* Forms (M1) */
-.panel--narrow {
-  max-width: 32rem;
-  margin: 0 auto;
-}
-
-.panel h2 {
-  margin-top: var(--space-4);
-}
-
 .form {
   display: grid;
   gap: var(--space-3);
@@ -411,25 +528,50 @@ pre {
   gap: var(--space-1);
 }
 
-.field label {
+.field label,
+.field legend {
+  font-size: 0.875rem;
   font-weight: 600;
 }
 
-.field input,
-.field textarea,
-.field select {
+.field input:not([type="checkbox"], [type="radio"]),
+.field select,
+.input {
   width: 100%;
-  padding: var(--space-2);
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem;
   font: inherit;
   color: var(--color-text);
-  background: var(--color-bg);
-  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
+}
+
+.field textarea {
+  width: 100%;
+  padding: var(--space-2) 0.75rem;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--color-accent);
+}
+
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .hint {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
   color: var(--color-muted);
 }
 
@@ -620,11 +762,14 @@ pre {
   border-top: 1px solid var(--color-border);
 }
 
-/* Lists of members and invitations */
+/* Lists: one surface, rows divided by a line. A list inside a row is plain. */
 .list {
   list-style: none;
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-4);
   padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
 }
 
 .list__item {
@@ -632,9 +777,13 @@ pre {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
+  gap: var(--space-2) var(--space-3);
+  padding: 0.75rem var(--space-3);
   border-bottom: 1px solid var(--color-border);
+}
+
+.list__item:last-child {
+  border-bottom: 0;
 }
 
 .list__item > span {
@@ -642,58 +791,40 @@ pre {
   min-width: 0;
 }
 
+.list__meta {
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.list--plain {
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.list--plain > .list__item {
+  padding: var(--space-2) 0;
+}
+
+.list--plain > .list__item:first-child {
+  border-top: 1px solid var(--color-border);
+}
+
 .invite-link {
   overflow-wrap: anywhere;
   user-select: all;
 }
 
-/* Projects (M2) */
-.panel__heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.panel__heading h1 {
-  margin: 0;
-  min-width: 0;
-}
-
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
 .actions form {
   display: inline;
-}
-
-.project-description {
-  white-space: pre-line;
-}
-
-/* Each tool on the project home is one card in this grid. */
-.project-tools {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--space-3);
-  margin: var(--space-4) 0;
-}
-
-.project-tool {
-  padding: var(--space-3);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
-}
-
-.project-tool h2,
-.project-members h2 {
-  margin-top: 0;
 }
 
 .form--inline {

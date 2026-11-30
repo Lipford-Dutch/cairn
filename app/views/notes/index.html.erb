@@ -1,24 +1,21 @@
 <% content_for :title, "Notes · #{@project.name}" %>
 
-<section class="panel">
-  <%= render "writings/back", project: @project %>
-  <div class="panel__heading">
-    <h1>Notes</h1>
-    <% if access.change?(@project) %>
-      <div class="actions"><%= link_to "New note", new_project_note_path(@project), class: "button" %></div>
-    <% end %>
-  </div>
+<%= page_header "Notes", crumbs: project_crumbs(@project) do %>
+  <% if access.change?(@project) %>
+    <%= link_to "New note", new_project_note_path(@project), class: "button" %>
+  <% end %>
+<% end %>
 
+<% if @notes.any? %>
   <ol class="list" id="notes">
     <%= render partial: "notes/note", collection: @notes,
           locals: { movable: access.change?(@project) && @notes.size > 1 ? @notes.size : nil } %>
   </ol>
-  <% if @notes.none? %>
-    <p class="muted">No notes yet.</p>
-  <% end %>
+<% else %>
+  <p class="muted">No notes yet.</p>
+<% end %>
 
-  <% if @drafts.any? %>
-    <h2>Your drafts</h2>
-    <ul class="list" id="note-drafts"><%= render partial: "notes/note", collection: @drafts %></ul>
-  <% end %>
-</section>
+<% if @drafts.any? %>
+  <h2>Your drafts</h2>
+  <ul class="list" id="note-drafts"><%= render partial: "notes/note", collection: @drafts %></ul>
+<% end %>

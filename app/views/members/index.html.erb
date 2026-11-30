@@ -1,57 +1,58 @@
 <% content_for :title, "Members" %>
 
-<section class="panel">
-  <h1>Members</h1>
+<%= page_header "Members", description: "Everyone who can sign in to this pmb, and their agents." %>
 
+<ul class="list">
+  <% @members.each do |member| %>
+    <li class="list__item" id="<%= dom_id(member) %>">
+      <span>
+        <span class="member-name"><%= member_avatar(member) %> <strong><%= member_label(member) %></strong></span>
+        <span class="list__meta"><%= member.agent? ? "Agent" : member.email_address %><%= " · owner" if member.owner? %></span>
+      </span>
+      <% if Current.member.manages_agent?(member) %>
+        <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
+          <%= render "agents/revoke_button", agent: member %>
+        <% end %>
+      <% elsif Current.member.can_remove?(member) %>
+        <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
+          <%= button_to "Remove", member_path(member), method: :delete, class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } %>
+        <% end %>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+
+<div class="section-header page-section">
+  <h2>Invitations</h2>
+  <%= button_to "Make an invitation link", invitations_path, class: "button" %>
+</div>
+<p class="muted">An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>.</p>
+
+<% if @invitations.any? %>
   <ul class="list">
-    <% @members.each do |member| %>
-      <li class="list__item" id="<%= dom_id(member) %>">
+    <% @invitations.each do |invitation| %>
+      <li class="list__item" id="<%= dom_id(invitation) %>">
         <span>
-          <strong><%= member.display_name %></strong>
-          <span class="muted"><%= member.agent? ? "Agent" : member.email_address %><%= " · owner" if member.owner? %></span>
-        </span>
-        <% if Current.member.manages_agent?(member) %>
-          <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
-            <%= render "agents/revoke_button", agent: member %>
+          <% case invitation.status %>
+          <% when :open %>
+            <code class="invite-link"><%= join_url(invitation.token) %></code>
+            <span class="muted">Open, expires <%= l(invitation.expires_at, format: :short) %></span>
+          <% when :used %>
+            <span class="muted">Used by <%= invitation.used_by&.name %> on <%= l(invitation.used_at, format: :short) %></span>
+          <% when :revoked %>
+            <span class="muted">Revoked</span>
+          <% when :expired %>
+            <span class="muted">Expired</span>
           <% end %>
-        <% elsif Current.member.can_remove?(member) %>
-          <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
-            <%= button_to "Remove", member_path(member), method: :delete, class: "menu__item menu__item--danger",
-                  form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } %>
+        </span>
+        <% if invitation.usable? %>
+          <%= render layout: "shared/menu", locals: { label: "More actions for this invitation", small: true } do %>
+            <%= button_to "Revoke", invitation_path(invitation), method: :delete, class: "menu__item menu__item--danger" %>
           <% end %>
         <% end %>
       </li>
     <% end %>
   </ul>
+<% end %>
 
-  <h2>Invitations</h2>
-  <p>An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>.</p>
-  <%= button_to "Make an invitation link", invitations_path, class: "button" %>
-
-  <% if @invitations.any? %>
-    <ul class="list">
-      <% @invitations.each do |invitation| %>
-        <li class="list__item" id="<%= dom_id(invitation) %>">
-          <span>
-            <% case invitation.status %>
-            <% when :open %>
-              <code class="invite-link"><%= join_url(invitation.token) %></code>
-              <span class="muted">Open, expires <%= l(invitation.expires_at, format: :short) %></span>
-            <% when :used %>
-              <span class="muted">Used by <%= invitation.used_by&.name %> on <%= l(invitation.used_at, format: :short) %></span>
-            <% when :revoked %>
-              <span class="muted">Revoked</span>
-            <% when :expired %>
-              <span class="muted">Expired</span>
-            <% end %>
-          </span>
-          <% if invitation.usable? %>
-            <%= render layout: "shared/menu", locals: { label: "More actions for this invitation", small: true } do %>
-              <%= button_to "Revoke", invitation_path(invitation), method: :delete, class: "menu__item menu__item--danger" %>
-            <% end %>
-          <% end %>
-        </li>
-      <% end %>
-    </ul>
-  <% end %>
-</section>

@@ -1,9 +1,4 @@
 <% content_for :title, "Activity · #{@project.name}" %>
 
-<section class="panel">
-  <div class="panel__heading">
-    <h1>Activity</h1>
-    <%= link_to @project.name, @project, class: "button button--secondary" %>
-  </div>
-  <%= render "events/feed", events: @events, feed: @feed, show_project: false, older_path: ->(id) { project_activity_path(@project, before: id) } %>
-</section>
+<%= page_header "Activity", crumbs: project_crumbs(@project) %>
+<%= render "events/feed", events: @events, feed: @feed, show_project: false, older_path: ->(id) { project_activity_path(@project, before: id) } %>

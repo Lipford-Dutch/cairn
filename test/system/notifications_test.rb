@@ -36,7 +36,8 @@ class NotificationsTest < ApplicationSystemTestCase
   test "turn push on for this device, send a test, and remove the device" do
     browser_console_log # start from an empty log
     sign_in members(:person)
-    click_on "Pat Person"
+    open_menu "Account"
+    click_on "Profile"
     click_on "Notifications"
     assert_text "Push is off for this device."
     click_on "Turn on push for this device"

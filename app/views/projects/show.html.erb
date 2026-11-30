@@ -1,34 +1,28 @@
 <% content_for :title, @project.name %>
 
-<section class="panel project-home">
-  <div class="panel__heading">
-    <h1><%= @project.name %></h1>
-    <div class="actions">
-      <% if @project.pinned_by?(Current.member) %>
-        <%= button_to "Unpin", project_pin_path(@project), method: :delete, class: "button button--secondary" %>
-      <% else %>
-        <%= button_to "Pin", project_pin_path(@project), class: "button button--secondary" %>
+<div class="project-home">
+  <%= page_header @project.name, crumbs: [ [ "Projects", projects_path ] ], description: @project.description do %>
+    <% if @project.pinned_by?(Current.member) %>
+      <%= button_to "Unpin", project_pin_path(@project), method: :delete, class: "button button--secondary" %>
+    <% else %>
+      <%= button_to "Pin", project_pin_path(@project), class: "button button--secondary" %>
+    <% end %>
+    <% if access.change?(@project) %>
+      <%= link_to "Edit", edit_project_path(@project), class: "button button--secondary" %>
+      <%= render layout: "shared/menu" do %>
+        <%= button_to "Archive", project_archive_path(@project), class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Archive #{@project.name}? It becomes read-only and leaves the main list." } } %>
       <% end %>
-      <% if access.change?(@project) %>
-        <%= link_to "Edit", edit_project_path(@project), class: "button button--secondary" %>
-        <%= render layout: "shared/menu" do %>
-          <%= button_to "Archive", project_archive_path(@project), class: "menu__item menu__item--danger",
-                form: { data: { turbo_confirm: "Archive #{@project.name}? It becomes read-only and leaves the main list." } } %>
-        <% end %>
-      <% elsif access.restore?(@project) %>
-        <%= button_to "Restore", project_archive_path(@project), method: :delete, class: "button button--secondary" %>
-      <% end %>
-    </div>
-  </div>
+    <% elsif access.restore?(@project) %>
+      <%= button_to "Restore", project_archive_path(@project), method: :delete, class: "button button--secondary" %>
+    <% end %>
+  <% end %>
 
   <% if @project.archived? %>
     <p class="flash flash--alert" id="archived-notice">Archived <%= l(@project.archived_at, format: :short) %>. This project is read-only.</p>
   <% end %>
-  <% if @project.description %>
-    <p class="project-description"><%= @project.description %></p>
-  <% end %>
 
-  <%# Each tool renders its own partial in app/views/projects/sections/, so M3 to M5 never edit this file. %>
+  <%# Each tool renders its own partial in app/views/projects/sections/. %>
   <div class="project-tools">
     <%= render "projects/sections/boards", project: @project %>
     <%= render "projects/sections/todo_lists", project: @project %>
@@ -37,4 +31,4 @@
   </div>
 
   <%= render "projects/members", project: @project, memberships: @memberships %>
-</section>
+</div>

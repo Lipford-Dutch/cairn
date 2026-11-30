@@ -1,12 +1,11 @@
 <% content_for :title, "Your profile" %>
 
-<section class="panel panel--narrow">
-  <h1>Your profile</h1>
-  <p class="muted">Signed in as <%= Current.member.email_address %>.</p>
+<div class="page page--narrow">
+  <%= page_header "Your profile", description: "Signed in as #{Current.member.email_address}." %>
 
   <p><%= link_to "Notifications", notification_settings_path %>: push on your devices, email, and what you hear about.</p>
 
-  <h2>Name</h2>
+  <h2 class="page-section">Name</h2>
   <%= form_with model: @member, url: profile_path, method: :patch, class: "form", id: "name-form" do |form| %>
     <%= render "shared/errors", record: @member, only: [ :name ] %>
     <div class="field">
@@ -16,7 +15,7 @@
     <%= form.submit "Save name", class: "button" %>
   <% end %>
 
-  <h2>Password</h2>
+  <h2 class="page-section">Password</h2>
   <%= form_with model: @member, url: password_path, method: :patch, class: "form", id: "password-form" do |form| %>
     <%= render "shared/errors", record: @member, only: [ :password, :password_confirmation, :password_challenge ] %>
     <div class="field">
@@ -38,4 +37,4 @@
   <%= render "agents/agents", agents: Current.member.agents.active.by_name %>
 
   <%= render "connector_tokens/connector_tokens", tokens: Current.member.connector_tokens.active.order(:name, :id) %>
-</section>
+</div>

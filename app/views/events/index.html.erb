@@ -1,7 +1,4 @@
 <% content_for :title, "Activity" %>
 
-<section class="panel">
-  <div class="panel__heading"><h1>Activity</h1></div>
-  <p class="muted">What changed across your projects, newest first.</p>
-  <%= render "events/feed", events: @events, feed: @feed, show_project: true, older_path: ->(id) { activity_path(before: id) } %>
-</section>
+<%= page_header "Activity", description: "What changed across your projects, newest first." %>
+<%= render "events/feed", events: @events, feed: @feed, show_project: true, older_path: ->(id) { activity_path(before: id) } %>

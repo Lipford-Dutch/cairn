@@ -1,7 +1,6 @@
 <% content_for :title, "Edit #{@project.name_was}" %>
 
-<section class="panel panel--narrow">
-  <h1>Edit project</h1>
+<div class="page page--narrow">
+  <%= page_header "Edit project", crumbs: [ [ "Projects", projects_path ], [ @project.name_was, project_path(@project) ] ] %>
   <%= render "form", project: @project, submit: "Save project" %>
-  <p><%= link_to "Back to the project", project_path(@project) %></p>
-</section>
+</div>

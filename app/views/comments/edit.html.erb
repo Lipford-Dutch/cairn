@@ -1,8 +1,8 @@
 <% content_for :title, "Edit comment · #{@project.name}" %>
 <% item = polymorphic_path([ @project, @comment.commentable ], anchor: dom_id(@comment)) %>
 
-<section class="panel panel--narrow">
-  <h1>Edit comment</h1>
+<div class="page page--reading">
+  <%= page_header "Edit comment", crumbs: project_crumbs(@project, [ @comment.commentable.title, item ]) %>
   <%= form_with model: @comment, url: project_comment_path(@project, @comment), class: "form comment-form" do |form| %>
     <%= render "shared/errors", record: @comment %>
     <div class="field">
@@ -14,4 +14,4 @@
       <%= link_to "Cancel", item, class: "button button--quiet" %>
     </div>
   <% end %>
-</section>
+</div>

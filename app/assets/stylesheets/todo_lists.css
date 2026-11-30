@@ -140,27 +140,6 @@ h1.todo--done {
   padding: var(--space-1) 0;
 }
 
-.breadcrumb {
-  margin: 0 0 var(--space-2);
-  color: var(--color-muted);
-  font-size: 0.9rem;
-}
-
-.todo-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-1) var(--space-3);
-  margin: 0 0 var(--space-3);
-}
-
-.todo-facts dt {
-  font-weight: 600;
-}
-
-.todo-facts dd {
-  margin: 0;
-}
-
 .todo-notes {
   margin-bottom: var(--space-3);
 }

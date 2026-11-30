@@ -1,7 +1,6 @@
 <% content_for :title, "New message · #{@project.name}" %>
 
-<section class="panel">
-  <%= render "writings/back", project: @project, list: [ "Messages", project_messages_path(@project) ] %>
-  <h1>New message</h1>
+<div class="page page--reading">
+  <%= page_header "New message", crumbs: project_crumbs(@project, [ "Messages", project_messages_path(@project) ]) %>
   <%= render "writings/form", project: @project, writing: @message, publish_label: "Post message" %>
-</section>
+</div>

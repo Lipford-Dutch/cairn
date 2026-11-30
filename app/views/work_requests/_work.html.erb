@@ -20,7 +20,7 @@
                   class: "button button--secondary button--small" %>
           <% end %>
           <% if requests.any? %>
-            <ul class="list agent-work__requests">
+            <ul class="list list--plain agent-work__requests">
               <% requests.each do |request| %>
                 <li class="list__item" id="<%= dom_id(request) %>">
                   <span>

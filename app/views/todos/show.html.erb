@@ -2,26 +2,20 @@
 <%= render "todo_lists/live", project: @project %>
 <% changeable = @todo.todo_list.changeable?(access) %>
 
-<section class="panel todo-page" id="<%= dom_id(@todo) %>">
-  <p class="breadcrumb">
-    <%= link_to @project.name, project_path(@project) %> ›
-    <%= link_to @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) %>
-  </p>
-  <div class="panel__heading">
-    <h1 class="<%= "todo--done" if @todo.completed? %>"><%= @todo.title %></h1>
-    <div class="actions">
-      <% if changeable %>
-        <% if @todo.completed? %>
-          <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
-        <% else %>
-          <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
-        <% end %>
-        <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
+<div class="page page--reading todo-page" id="<%= dom_id(@todo) %>">
+  <%= page_header @todo.title, title_options: { class: ("todo--done" if @todo.completed?) },
+        crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ]) do %>
+    <% if changeable %>
+      <% if @todo.completed? %>
+        <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
+      <% else %>
+        <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
       <% end %>
-    </div>
-  </div>
+      <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
+    <% end %>
+  <% end %>
 
-  <dl class="todo-facts">
+  <dl class="facts">
     <dt>Status</dt>
     <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :short)}#{" by #{@todo.completed_by.display_name}" if @todo.completed_by}" : "Open" %></dd>
     <dt>Assigned to</dt>
@@ -47,4 +41,4 @@
   <% end %>
 
   <%= render "comments/comments", commentable: @todo, project: @project %>
-</section>
+</div>

@@ -1,7 +1,7 @@
 <li class="list__item" id="<%= dom_id(project) %>">
   <span>
     <%= link_to project.name, project, class: "item-title" %>
-    <% if project.description %><span class="muted"><%= truncate(project.description, length: 140) %></span><% end %>
+    <% if project.description %><span class="list__meta"><%= truncate(project.description, length: 140) %></span><% end %>
   </span>
   <% if local_assigns[:pinned] %>
     <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--quiet button--small", aria: { label: "Unpin #{project.name}" } %>

@@ -1,24 +1,18 @@
 <% content_for :title, "To-do lists · #{@project.name}" %>
 <%= render "todo_lists/live", project: @project %>
 
-<section class="panel">
-  <div class="panel__heading">
-    <h1>To-do lists</h1>
-    <div class="actions">
-      <%= link_to @project.name, project_path(@project), class: "button button--secondary" %>
-      <% if access.change?(@project) %>
-        <%= link_to "New list", new_project_todo_list_path(@project), class: "button button--secondary" %>
-      <% end %>
-    </div>
-  </div>
-
-  <% if @todo_lists.none? %>
-    <p class="muted">No to-do lists yet.</p>
+<%= page_header "To-do lists", crumbs: project_crumbs(@project) do %>
+  <% if access.change?(@project) %>
+    <%= link_to "New list", new_project_todo_list_path(@project), class: "button button--secondary" %>
   <% end %>
+<% end %>
 
-  <div class="todo-lists" id="todo-lists" <% if access.change?(@project) %>data-controller="todo-sortable" data-todo-sortable-group-value="lists" data-todo-sortable-handle-value="[data-list-handle]"<% end %>>
-    <%= render partial: "todo_lists/todo_list", collection: @todo_lists, locals: { project: @project, link: true, draggable: true } %>
-  </div>
+<% if @todo_lists.none? %>
+  <p class="muted">No to-do lists yet.</p>
+<% end %>
 
-  <p><%= link_to "Archived lists", project_archived_todo_lists_path(@project) %></p>
-</section>
+<div class="todo-lists page--reading" id="todo-lists" <% if access.change?(@project) %>data-controller="todo-sortable" data-todo-sortable-group-value="lists" data-todo-sortable-handle-value="[data-list-handle]"<% end %>>
+  <%= render partial: "todo_lists/todo_list", collection: @todo_lists, locals: { project: @project, link: true, draggable: true } %>
+</div>
+
+<p><%= link_to "Archived lists", project_archived_todo_lists_path(@project) %></p>

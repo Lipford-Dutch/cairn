@@ -1,5 +1,6 @@
 <% content_for :title, "Rename #{@board.name}" %>
-<section class="panel panel--narrow">
-  <h1>Rename board</h1>
+
+<div class="page page--narrow">
+  <%= page_header "Rename board", crumbs: project_crumbs(@project, [ @board.name_was, project_board_path(@project, @board) ]) %>
   <%= render "form", board: @board, submit: "Save board" %>
-</section>
+</div>

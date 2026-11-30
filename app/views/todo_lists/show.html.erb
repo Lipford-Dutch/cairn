@@ -1,25 +1,22 @@
 <% content_for :title, "#{@todo_list.name} · #{@project.name}" %>
 <%= render "todo_lists/live", project: @project %>
 
-<section class="panel">
-  <div class="panel__heading">
-    <p class="breadcrumb"><%= link_to @project.name, project_path(@project) %> › <%= link_to "To-do lists", project_todo_lists_path(@project) %></p>
-    <div class="actions">
-      <% if @todo_list.changeable?(access) %>
-        <%= link_to "Rename", edit_project_todo_list_path(@project, @todo_list), class: "button button--secondary" %>
-        <%= render layout: "shared/menu" do %>
-          <%= button_to "Archive list", project_todo_list_archive_path(@project, @todo_list), class: "menu__item menu__item--danger",
-                form: { data: { turbo_confirm: "Archive #{@todo_list.name}? It becomes read-only and leaves the project's lists." } } %>
-        <% end %>
-      <% elsif @todo_list.archived? && access.change?(@project) %>
-        <%= button_to "Restore list", project_todo_list_archive_path(@project, @todo_list), method: :delete, class: "button button--secondary" %>
-      <% end %>
-    </div>
-  </div>
-
-  <% if @todo_list.archived? %>
-    <p class="flash flash--alert" id="archived-list-notice">Archived <%= l(@todo_list.archived_at, format: :short) %>. This list is read-only.</p>
+<%= page_header @todo_list.name, crumbs: project_crumbs(@project, [ "To-dos", project_todo_lists_path(@project) ]) do %>
+  <% if @todo_list.changeable?(access) %>
+    <%= link_to "Rename", edit_project_todo_list_path(@project, @todo_list), class: "button button--secondary" %>
+    <%= render layout: "shared/menu" do %>
+      <%= button_to "Archive list", project_todo_list_archive_path(@project, @todo_list), class: "menu__item menu__item--danger",
+            form: { data: { turbo_confirm: "Archive #{@todo_list.name}? It becomes read-only and leaves the project's lists." } } %>
+    <% end %>
+  <% elsif @todo_list.archived? && access.change?(@project) %>
+    <%= button_to "Restore list", project_todo_list_archive_path(@project, @todo_list), method: :delete, class: "button button--secondary" %>
   <% end %>
+<% end %>
 
+<% if @todo_list.archived? %>
+  <p class="flash flash--alert" id="archived-list-notice">Archived <%= l(@todo_list.archived_at, format: :short) %>. This list is read-only.</p>
+<% end %>
+
+<div class="todo-lists page--reading">
   <%= render "todo_lists/todo_list", todo_list: @todo_list, project: @project %>
-</section>
+</div>

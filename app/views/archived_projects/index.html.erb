@@ -1,16 +1,12 @@
 <% content_for :title, "Archived projects" %>
 
-<section class="panel">
-  <h1>Archived projects</h1>
-  <p class="muted">Read-only until someone on the project restores it.</p>
+<%= page_header "Archived projects", crumbs: [ [ "Projects", projects_path ] ],
+      description: "Read-only until someone on the project restores it." %>
 
-  <% if @projects.any? %>
-    <ul class="list" id="archived-projects">
-      <%= render partial: "projects/project", collection: @projects %>
-    </ul>
-  <% else %>
-    <p class="muted">Nothing is archived.</p>
-  <% end %>
-
-  <p><%= link_to "Back to projects", projects_path %></p>
-</section>
+<% if @projects.any? %>
+  <ul class="list" id="archived-projects">
+    <%= render partial: "projects/project", collection: @projects %>
+  </ul>
+<% else %>
+  <p class="muted">Nothing is archived.</p>
+<% end %>
