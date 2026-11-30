@@ -4,9 +4,9 @@
     <span class="badge badge--draft">Draft</span> only you can see this ·
     started <%= l(writing.created_at, format: :short) %>
   <% else %>
-    By <%= writing.author.display_name %> · <%= l(writing.published_at, format: :short) %>
+    By <%= member_label(writing.author) %> · <%= l(writing.published_at, format: :short) %>
   <% end %>
   <% if writing.edited? %>
-    <span class="byline__edited">· Last edited by <%= writing.last_edited_by.display_name %>, <%= l(writing.edited_at, format: :short) %></span>
+    <span class="byline__edited">· Last edited by <%= member_label(writing.last_edited_by) %>, <%= l(writing.edited_at, format: :short) %></span>
   <% end %>
 </p>

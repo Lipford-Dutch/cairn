@@ -113,21 +113,20 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-muted);
+  color: transparent;
   font: inherit;
   cursor: grab;
-  opacity: 0;
 }
 
 .card-tile:hover .card-tile__handle,
 .card-tile:focus-within .card-tile__handle {
-  opacity: 1;
+  color: var(--color-muted);
 }
 
-/* Touch screens have no hover: the handle stays in sight there. */
-@media (hover: none) {
+/* Touch screens cannot hover: the handle stays in sight there. */
+@media (pointer: coarse) {
   .card-tile__handle {
-    opacity: 1;
+    color: var(--color-muted);
   }
 }
 

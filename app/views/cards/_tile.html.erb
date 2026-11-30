@@ -8,10 +8,10 @@
       <span class="card-tile__progress" aria-label="<%= done %> of <%= total %> steps done"><%= done %> of <%= total %></span>
     <% end %>
     <% if card.due_on %>
-      <span class="card-tile__due">Due <%= l(card.due_on, format: :short) %></span>
+      <span class="card-tile__due"><%= due_chip(card.due_on) %></span>
     <% end %>
     <% if card.assignees.any? %>
-      <span class="card-tile__assignees"><%= card.assignees.map(&:display_name).to_sentence %></span>
+      <span class="card-tile__assignees"><%= member_chips(card.assignees) %></span>
     <% end %>
   </div>
   <% if can_change %>

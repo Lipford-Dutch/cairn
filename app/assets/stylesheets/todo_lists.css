@@ -13,6 +13,7 @@
 }
 
 .todo-list__header {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -33,33 +34,50 @@
   font-weight: 600;
 }
 
+/* Progress: a 72px by 4px bar and "1 of 3 done". Not a form control. */
 .todo-progress {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  font-size: 0.9rem;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
 }
 
-.todo-progress progress {
-  width: 6rem;
-  accent-color: var(--color-accent);
+.progress {
+  display: block;
+  width: 4.5rem;
+  height: 0.25rem;
+  overflow: hidden;
+  background: var(--color-surface-2);
+  border-radius: var(--radius-full);
+}
+
+.progress__bar {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
 }
 
 .todos {
   list-style: none;
-  margin: 0 0 var(--space-2);
+  margin: 0;
   padding: 0;
   /* Room to drop a to-do into an empty list. */
-  min-height: 2rem;
+  min-height: 0.5rem;
 }
 
+/* A row: handle in the left gutter (on hover or focus), checkbox, title, then
+   chips and meta on the right. */
 .todo {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
-  background: var(--color-bg);
+  background: var(--color-surface);
 }
 
 .todo form {
@@ -68,22 +86,54 @@
 
 .todo__check {
   flex: none;
-  padding: 0 var(--space-1);
+  display: inline-flex;
+  padding: 0;
   font: inherit;
-  font-size: 1.2rem;
-  line-height: 1.3;
-  color: var(--color-accent);
   background: none;
   border: 0;
+  border-radius: 0.3125rem;
   cursor: pointer;
 }
 
-.todo__body {
-  display: grid;
-  min-width: 0;
+span.todo__check {
+  cursor: default;
+}
+
+.check-box {
+  position: relative;
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 0.3125rem;
+  background: var(--color-surface);
+}
+
+.todo__check:hover .check-box {
+  border-color: var(--color-accent);
+}
+
+.check-box--done {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+/* The white tick: two borders of a rotated box. */
+.check-box--done::after {
+  content: "";
+  position: absolute;
+  left: 0.3125rem;
+  top: 0.125rem;
+  width: 0.3125rem;
+  height: 0.5625rem;
+  border: solid var(--color-accent-text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .todo__title {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--color-text);
   text-decoration: none;
 }
@@ -95,8 +145,11 @@
 .todo__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  font-size: 0.85rem;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: 0.8125rem;
+  color: var(--color-muted);
 }
 
 .todo--done .todo__title,
@@ -106,17 +159,40 @@ h1.todo--done {
 }
 
 .todo__overdue {
-  color: var(--color-alert-text);
+  color: var(--color-danger);
   font-weight: 600;
 }
 
+/* The drag handle shows only while the row is hovered or focused; touch
+   screens, which cannot hover, always show it. */
 .drag-handle {
   flex: none;
   cursor: grab;
-  color: var(--color-muted);
+  color: transparent;
   user-select: none;
   touch-action: none;
-  padding: 0 var(--space-1);
+  line-height: 1;
+}
+
+.todo .drag-handle {
+  position: absolute;
+  left: 0.125rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.25rem 0.125rem;
+}
+
+.todo:hover .drag-handle,
+.todo:focus-within .drag-handle,
+.todo-list__header:hover .drag-handle,
+.todo-list__header:focus-within .drag-handle {
+  color: var(--color-muted);
+}
+
+@media (pointer: coarse) {
+  .drag-handle {
+    color: var(--color-muted);
+  }
 }
 
 .sortable-ghost {
@@ -124,27 +200,58 @@ h1.todo--done {
 }
 
 .todo-list__empty {
-  margin: 0 0 var(--space-2);
+  margin: 0;
+  padding: 0.75rem var(--space-3);
+  border-bottom: 1px solid var(--color-border);
 }
 
+/* The add row: the last row of the list. Enter adds. */
 .todo-add {
-  margin: var(--space-2) 0 0;
+  display: flex;
+  gap: var(--space-2);
+  padding: 0.75rem var(--space-3);
+}
+
+.todo-add .input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.125rem;
+}
+
+/* With several lists on a page, only the list being typed into has the
+   primary Add; the others are secondary until focused. */
+.todo-lists:has(> .todo-list + .todo-list) .todo-add:not(:focus-within) .button {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border-color: var(--color-border);
 }
 
 .todos-completed summary {
-  cursor: pointer;
+  padding: 0.625rem var(--space-3);
+  font-size: 0.8125rem;
   color: var(--color-muted);
-  margin-top: var(--space-2);
+  cursor: pointer;
+  border-top: 1px solid var(--color-border);
 }
 
-.todo-list-summaries {
-  list-style: none;
-  margin: 0 0 var(--space-2);
-  padding: 0;
+.todos-completed .todos {
+  border-top: 1px solid var(--color-border);
 }
 
-.todo-list-summaries li {
-  padding: var(--space-1) 0;
+.todos-completed .todo:last-child {
+  border-bottom: 0;
+}
+
+.todo-list__header .drag-handle {
+  position: absolute;
+  left: 0.125rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0.25rem 0.125rem;
+}
+
+.todo-list > .todos:last-child > .todo:last-child {
+  border-bottom: 0;
 }
 
 .todo-notes {

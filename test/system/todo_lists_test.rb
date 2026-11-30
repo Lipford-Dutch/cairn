@@ -57,7 +57,7 @@ class TodoListsTest < ApplicationSystemTestCase
     within("#project-todo_lists") { click_on "New list" }
     fill_in "Name", with: "Framing"
     click_on "Start the list"
-    assert_selector "h2", text: "Framing"
+    assert_selector "h1", text: "Framing"
 
     fill_in "Add a to-do", with: "Stud walls"
     find_field("Add a to-do").send_keys(:enter)
@@ -81,7 +81,7 @@ class TodoListsTest < ApplicationSystemTestCase
     click_on "Rename"
     fill_in "Name", with: "Framing, level 1"
     click_on "Save list"
-    assert_selector "h2", text: "Framing, level 1"
+    assert_selector "h1", text: "Framing, level 1"
   end
 
   test "reorder to-dos by drag, and the order is saved" do

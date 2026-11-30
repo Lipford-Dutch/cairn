@@ -45,13 +45,13 @@
                   <li class="next-card" id="next_<%= dom_id(card_line.card) %>">
                     <%= link_to card_line.card.title, project_card_path(row.project, card_line.card), class: "item-title next-card__title" %>
                     <% if card_line.next_step %>
-                      <span class="next-card__step"><span class="muted">next:</span> <%= card_line.next_step.title %><% if card_line.next_step.assignee %> <span class="muted">(<%= card_line.next_step.assignee.name %>)</span><% end %></span>
+                      <span class="next-card__step"><span class="muted">next:</span> <%= card_line.next_step.title %><% if card_line.next_step.assignee %> <span class="muted">(<%= member_label(card_line.next_step.assignee) %>)</span><% end %></span>
                     <% elsif card_line.total > 0 %>
                       <span class="next-card__step muted">all steps ticked</span>
                     <% end %>
                     <% meta = [ ("#{card_line.done} of #{card_line.total} steps" if card_line.total > 0),
                                 (card_line.column.name if line.columns.count { |count| count.stage == :in_progress } > 1),
-                                card_line.card.assignees.map(&:name).to_sentence.presence ].compact %>
+                                card_line.card.assignees.map { |member| member_label(member) }.to_sentence.presence ].compact %>
                     <% if meta.any? %><span class="next-card__meta muted"><%= meta.join(" · ") %></span><% end %>
                     <%= due_label(card_line.card.due_on) %>
                   </li>

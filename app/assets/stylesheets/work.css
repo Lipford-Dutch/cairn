@@ -1,26 +1,35 @@
-/* Agent work on cards and to-dos, and who may start an agent (M9) */
+/* Agent work on cards and to-dos, and who may start an agent (M9). States
+   take the colors of docs/DESIGN.md section 4. */
 .agent-work {
-  margin: var(--space-3) 0;
+  margin: var(--space-4) 0;
 }
 
 .work-status {
   font-weight: 600;
 }
 
-.work-status--failed {
-  color: var(--color-alert-text);
+.work-status--queued,
+.work-status--started {
+  color: var(--color-waiting);
 }
 
 .work-status--finished {
-  color: var(--color-notice-text);
+  color: var(--color-done);
+}
+
+.work-status--failed {
+  color: var(--color-danger);
+}
+
+.work-status--cancelled,
+.work-status--none {
+  color: var(--color-muted);
 }
 
 .agent-starters {
   flex-basis: 100%;
-  padding-left: var(--space-3);
 }
 
 .agent-work__requests {
   flex-basis: 100%;
-  padding-left: var(--space-3);
 }

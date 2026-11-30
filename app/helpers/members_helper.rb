@@ -26,4 +26,17 @@ module MembersHelper
   def member_chips(members)
     safe_join(members.map { |member| member_chip(member) }, " ")
   end
+
+  # "Due 2026-12-04" on the quiet chip, in the danger color once it is past.
+  def due_chip(due_on)
+    return unless due_on
+
+    overdue = due_on < Date.current
+    tag.span "Due #{l(due_on, format: :short)}", class: [ "chip", "chip--due", ("chip--overdue" if overdue) ]
+  end
+
+  # A work request's state, outlined in its color: Queued, Started, Finished, Failed, Cancelled.
+  def work_chip(request)
+    tag.span request.status.capitalize, class: [ "chip", "chip--state", "chip--#{request.status}" ]
+  end
 end

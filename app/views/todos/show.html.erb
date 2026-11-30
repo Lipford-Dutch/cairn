@@ -17,9 +17,9 @@
 
   <dl class="facts">
     <dt>Status</dt>
-    <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :short)}#{" by #{@todo.completed_by.display_name}" if @todo.completed_by}" : "Open" %></dd>
+    <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :short)}#{" by #{member_label(@todo.completed_by)}" if @todo.completed_by}" : "Open" %></dd>
     <dt>Assigned to</dt>
-    <dd><%= @todo.assignees.any? ? @todo.assignees.map(&:display_name).to_sentence : "No one" %></dd>
+    <dd id="todo-assignees"><%= @todo.assignees.any? ? member_chips(@todo.assignees) : "No one" %></dd>
     <dt>Due</dt>
     <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? @todo.due_on.strftime("%B %-d, %Y") : "No due date" %></dd>
   </dl>

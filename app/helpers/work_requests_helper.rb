@@ -10,7 +10,7 @@ module WorkRequestsHelper
     when "started" then "Started #{time_ago_in_words(request.started_at)} ago"
     when "finished" then "Finished"
     when "failed" then "Failed: #{request.reason}"
-    when "cancelled" then "Cancelled#{" by #{request.cancelled_by.display_name}" if request.cancelled_by}#{": #{request.reason}" if request.reason}"
+    when "cancelled" then "Cancelled#{" by #{member_label(request.cancelled_by)}" if request.cancelled_by}#{": #{request.reason}" if request.reason}"
     end
   end
 end

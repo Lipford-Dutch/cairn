@@ -18,7 +18,7 @@
     </div>
     <fieldset class="field">
       <legend>Assigned to</legend>
-      <%= form.collection_check_boxes :assignee_ids, @card.assignable_members, :id, :display_name do |box| %>
+      <%= form.collection_check_boxes :assignee_ids, @card.assignable_members, :id, ->(member) { member_label(member) } do |box| %>
         <span class="checkbox"><%= box.check_box %> <%= box.label %></span>
       <% end %>
     </fieldset>
