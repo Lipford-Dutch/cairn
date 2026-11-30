@@ -12,6 +12,12 @@ class ConnectorTokenTest < ActiveSupport::TestCase
     assert_equal record, ConnectorToken.authenticate(token)
   end
 
+  test "a token issued before the rename, with the pmbc_ prefix, still works: only its digest is looked up" do
+    old_token = "pmbc_" + SecureRandom.base58(43)
+    record = ConnectorToken.create!(member: @pat, name: "Older laptop", digest: AgentToken.digest_of(old_token))
+    assert_equal record, ConnectorToken.authenticate(old_token)
+  end
+
   test "only its person makes or revokes one, and only for a person" do
     assert_raises(NotAllowed) { ConnectorToken.issue!(@pat, name: "Laptop", by: members(:owner)) }
     assert_raises(NotAllowed) { ConnectorToken.issue!(members(:pats_agent), name: "Bot", by: members(:pats_agent)) }

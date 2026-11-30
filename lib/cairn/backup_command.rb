@@ -35,7 +35,7 @@ module Cairn
       def restore(file)
         result = Cairn::Restore.run(file == "-" ? @stdin.binmode : file, replace: @argv.include?("--replace"))
         @stderr.puts "Kept a safety copy of what was here in #{result[:safety_copy]}" if result[:safety_copy]
-        @stderr.puts "Restored the backup made #{result[:manifest]["made_at"]} by Cairn #{result[:manifest]["cairn_version"]}. " \
+        @stderr.puts "Restored the backup made #{result[:manifest]["made_at"]} by Cairn #{result[:manifest]["cairn_version"] || result[:manifest]["pmb_version"]}. " \
           "Restart Cairn now; it brings an older database up to date as it starts."
         0
       end

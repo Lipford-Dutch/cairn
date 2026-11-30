@@ -67,6 +67,25 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_match(/already exists/, err)
   end
 
+  test "a backup made before the rename, with a pmb-backup.json manifest, still restores" do
+    old = File.join(@dir, "old")
+    _, err, status = rails("db:prepare", data: old)
+    assert status.success?, err
+    made = File.join(@dir, "made.tar.gz")
+    _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => old }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "backup", made)
+    assert status.success?, err
+    entries = Gem::Package::TarReader.new(Zlib::GzipReader.open(made)).to_h { |entry| [ entry.full_name, entry.read ] }
+    manifest = JSON.parse(entries.delete("cairn-backup.json")).transform_keys { |key| key == "cairn_version" ? "pmb_version" : key }
+    legacy = tarball(File.join(@dir, "legacy.tar.gz"), { "pmb-backup.json" => JSON.generate(manifest) }.merge(entries))
+
+    fresh = File.join(@dir, "fresh")
+    _, err, status = rails("db:prepare", data: fresh)
+    assert status.success?, err
+    _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => fresh }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "restore", legacy)
+    assert status.success?, err
+    assert_match(/Restored the backup made .* by Cairn #{Regexp.escape(Cairn::VERSION)}/, err)
+  end
+
   test "a file that is not a backup is refused" do
     path = File.join(@dir, "junk.tar.gz")
     File.write(path, "not a backup")

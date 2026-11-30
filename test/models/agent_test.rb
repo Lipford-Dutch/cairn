@@ -19,6 +19,13 @@ class AgentTest < ActiveSupport::TestCase
     assert_equal agent, AgentToken.authenticate(token).agent
   end
 
+  test "a token issued before the rename, with the pmb_ prefix, still works: only its digest is looked up" do
+    agent, _ = Member.add_agent!(owner: @pat, by: @pat, name: "Older agent")
+    old_token = "pmb_" + SecureRandom.base58(43)
+    AgentToken.create!(agent: agent, digest: AgentToken.digest_of(old_token))
+    assert_equal agent, AgentToken.authenticate(old_token).agent
+  end
+
   test "the install's owner may add an agent for someone; nobody else may" do
     agent, _ = Member.add_agent!(owner: @pat, by: @owner, name: "Helper")
     assert_equal @pat, agent.owned_by

@@ -17,6 +17,10 @@ module Cairn
   class Restore
     class Refused < StandardError; end
 
+    # What a backup made before the rename calls its manifest: the one file a
+    # person cannot make again, so it is still read.
+    LEGACY_MANIFEST = "pmb-backup.json".freeze
+
     def self.run(source, replace: false, now: Time.now.utc)
       new(source, replace: replace, now: now).run
     end
@@ -68,11 +72,13 @@ module Cairn
       def safe?(name)
         parts = name.chomp("/").split("/")
         return false if name.start_with?("/") || parts.empty? || parts.any? { |part| part.empty? || part == "." || part == ".." }
-        parts.first == Backup::FILES || [ Backup::MANIFEST, Backup::DATABASE, Backup::KEYS ].include?(name)
+        parts.first == Backup::FILES || [ Backup::MANIFEST, LEGACY_MANIFEST, Backup::DATABASE, Backup::KEYS ].include?(name)
       end
 
       def check(dir)
-        manifest = JSON.parse(File.read(File.join(dir, Backup::MANIFEST)))
+        manifest_path = File.join(dir, Backup::MANIFEST)
+        manifest_path = File.join(dir, LEGACY_MANIFEST) unless File.exist?(manifest_path)
+        manifest = JSON.parse(File.read(manifest_path))
         raise Refused, "that backup is format #{manifest["format"]}; this Cairn reads format #{Backup::FORMAT}" unless manifest["format"] == Backup::FORMAT
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE), readonly: true)
         result = db.get_first_value("PRAGMA integrity_check")

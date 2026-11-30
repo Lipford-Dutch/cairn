@@ -53,6 +53,20 @@ class FormattedTextRenderingTest < ActionDispatch::IntegrationTest
     assert_match FormattedText::Cleaning::NOT_ON_PROJECT, CGI.unescapeHTML(html)
   end
 
+  test "a mention stored before the rename renders, and the migration rewrites its content type" do
+    old = %(<p>Ask <action-text-attachment sgid="#{members(:person).attachable_sgid}" content-type="application/vnd.pmb.mention"></action-text-attachment></p>)
+    comment = store_body(old)
+    assert_match members(:person).name, rendered_comment(comment)
+
+    load Rails.root.join(Dir["db/migrate/*_rewrite_old_mention_content_type.rb"].sole).to_s
+    ActiveRecord::Migration.suppress_messages { RewriteOldMentionContentType.new.up }
+
+    stored = ActionText::RichText.find_by!(record: comment).body.to_html
+    assert_includes stored, "application/vnd.cairn.mention"
+    assert_not_includes stored, "vnd.pmb"
+    assert_match members(:person).name, rendered_comment(comment)
+  end
+
   test "pages carry a content security policy that keeps images to Cairn" do
     get project_message_path(projects(:alpha), @message)
     policy = response.headers["Content-Security-Policy"]
