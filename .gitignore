@@ -35,3 +35,6 @@
 
 # macOS
 .DS_Store
+
+# The built documentation site (mkdocs build).
+/site/

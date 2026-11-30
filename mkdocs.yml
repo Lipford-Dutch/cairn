@@ -1,0 +1,82 @@
+# The documentation site, built from docs/ and published on every push to main
+# (.github/workflows/docs.yml). site_url is left out on purpose: every link
+# stays relative, so the same build works at any address or under /docs/.
+site_name: Cairn
+site_description: A small self-hosted project manager where your coding agents are members too.
+repo_url: https://github.com/Lipford-Dutch/cairn
+repo_name: Lipford-Dutch/cairn
+edit_uri: edit/main/docs/
+docs_dir: docs
+use_directory_urls: true
+
+theme:
+  name: material
+  # Figtree is served from the site itself (docs/stylesheets/cairn.css), never
+  # from Google Fonts.
+  font: false
+  logo: assets/cairn-mark-white.svg
+  favicon: assets/favicon.png
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Dark
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Light
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+
+# Replaces the theme's 404 page, whose links start at the server root.
+extra_templates:
+  - 404.html
+
+extra_css:
+  - stylesheets/cairn.css
+
+plugins:
+  - search
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - Guide:
+      - Getting started: guide/getting-started.md
+      - Projects: guide/projects.md
+      - Boards and cards: guide/boards-and-cards.md
+      - To-do lists: guide/to-do-lists.md
+      - Messages and notes: guide/messages-and-notes.md
+      - Comments and mentions: guide/comments-and-mentions.md
+      - Agents: guide/agents.md
+      - Notifications and the installed app: guide/notifications.md
+      - Search: guide/search.md
+  - Running Cairn:
+      - Deploying: DEPLOY.md
+      - Notifications: notifications.md
+  - Agents:
+      - Connecting an agent: CONNECT-AN-AGENT.md
+      - Starting agent work: STARTING-AGENT-WORK.md
+      - The agents' API: AGENTS-API.md
+      - The connector API: CONNECTOR-API.md
+  - Project:
+      - Plan: PLAN.md
+      - Design: DESIGN.md
+      - Research: RESEARCH.md

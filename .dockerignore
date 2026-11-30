@@ -41,3 +41,6 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# The built documentation site (mkdocs build).
+/site/

@@ -81,6 +81,12 @@ bin/cairn search rebuild                         # rebuild the search index
 bash scripts/accept.sh                         # the whole test suite and live checks
 ```
 
+## Documentation
+
+The documentation site is built from `docs/` by MkDocs and published on every
+push to `main`; preview it with
+`uvx --with-requirements requirements-docs.txt mkdocs serve`.
+
 ## Status
 
 Version 1 is built: everything marked v1 in [docs/PLAN.md](docs/PLAN.md),
