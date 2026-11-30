@@ -1,10 +1,20 @@
 /*
- * pmb's own styles. Plain CSS with custom properties; light and dark themes
- * follow the system setting. Later milestones add files beside this one.
+ * Cairn's own styles (docs/DESIGN.md). Plain CSS with custom properties; light
+ * and dark themes follow the system setting. Colors live only in the two
+ * :root blocks below; every other rule uses the variables.
  */
 
+/* Figtree, SIL Open Font License (app/assets/fonts/OFL.txt), served by the app. */
+@font-face {
+  font-family: "Figtree";
+  src: url("Figtree-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --space-1: 0.25rem;
@@ -12,19 +22,33 @@
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2.5rem;
+  --space-6: 3rem;
 
+  --radius-sm: 0.25rem;
   --radius: 0.5rem;
-  --content-width: 64rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
+  --content-width: 72rem;
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.18);
 
   /* Light theme */
-  --color-bg: #f6f5f1;
+  --color-bg: #f4f3f0;
   --color-surface: #ffffff;
-  --color-text: #1f2328;
-  --color-muted: #5b616b;
-  --color-border: #d9d7d0;
-  --color-accent: #2f5f8a;
+  --color-surface-2: #ecebe7;
+  --color-border: #dddbd5;
+  --color-border-strong: #8c8a83;
+  --color-text: #1d1c1a;
+  --color-muted: #5d5b56;
+  --color-accent: #7a3b69;
   --color-accent-text: #ffffff;
-  --color-focus: #c2410c;
+  --color-link: #7a3b69;
+  --color-accent-tint: #f3e6ef;
+  --color-focus: #7a3b69;
+  --color-agent: #3a5f8f;
+  --color-agent-tint: #e3ebf5;
+  --color-waiting: #8a5a00;
+  --color-done: #2f6b3a;
+  --color-danger: #b42318;
   --color-notice-bg: #e7f1ea;
   --color-notice-text: #1f4d2c;
   --color-alert-bg: #fbe9e7;
@@ -33,14 +57,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #16181c;
-    --color-surface: #1f2228;
-    --color-text: #e6e6e3;
-    --color-muted: #a2a7b0;
-    --color-border: #363a42;
-    --color-accent: #8ab6dd;
-    --color-accent-text: #10141a;
-    --color-focus: #fb923c;
+    --color-bg: #161615;
+    --color-surface: #1e1d1c;
+    --color-surface-2: #282725;
+    --color-border: #33312e;
+    --color-border-strong: #6e6b66;
+    --color-text: #ecebe8;
+    --color-muted: #a5a29c;
+    --color-accent: #a8558a;
+    --color-accent-text: #ffffff;
+    --color-link: #e3a3cd;
+    --color-accent-tint: #3a2132;
+    --color-focus: #e3a3cd;
+    --color-agent: #8fb3e6;
+    --color-agent-tint: #1f2b3b;
+    --color-waiting: #e8b34a;
+    --color-done: #6fcf87;
+    --color-danger: #f97066;
     --color-notice-bg: #1d3325;
     --color-notice-text: #c5e6cf;
     --color-alert-bg: #3d1f1b;
@@ -64,8 +97,8 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 1rem;
-  line-height: 1.55;
+  font-size: 0.9375rem;
+  line-height: 1.47;
   overflow-wrap: break-word;
 }
 
@@ -79,20 +112,19 @@ video {
 h1,
 h2,
 h3 {
-  line-height: 1.25;
   margin: 0 0 var(--space-3);
 }
 
-h1 { font-size: 1.6rem; }
-h2 { font-size: 1.3rem; }
-h3 { font-size: 1.1rem; }
+h1 { font-size: 1.625rem; line-height: 2rem; font-weight: 700; letter-spacing: -0.015em; }
+h2 { font-size: 1.0625rem; line-height: 1.5rem; font-weight: 600; }
+h3 { font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; }
 
 p {
   margin: 0 0 var(--space-3);
 }
 
 a {
-  color: var(--color-accent);
+  color: var(--color-link);
   text-underline-offset: 0.15em;
 }
 
@@ -107,7 +139,7 @@ pre {
 
 /* Keyboard focus is always visible. */
 :focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
