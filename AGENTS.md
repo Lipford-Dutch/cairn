@@ -11,7 +11,7 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M12 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; the installed web app with push and email notifications; search; the Docker image, compose file and tunnel guide, with backup and restore. Issue #29 restyled the UI to the Cairn design and named it Cairn in the UI; issue #30 renamed the repo's `bin/pmb`, the `Pmb` module and the `PMB_*` settings to Cairn. Last touched 2026-11-30. v1 is built; the first real deployment is next. Issues #1 to #13 are M0 to M12.
+M0 to M12 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; the installed web app with push and email notifications; search; the Docker image, compose file and tunnel guide, with backup and restore. Issue #29 restyled the UI to the Cairn design and named it Cairn in the UI; issue #30 renamed the command, the module and the settings to Cairn. Last touched 2026-11-30. v1 is built; the first real deployment is next. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
