@@ -7,7 +7,7 @@ class PwaTest < ActionDispatch::IntegrationTest
     get pwa_manifest_path(format: :json)
     assert_response :success
     manifest = JSON.parse(response.body)
-    assert_equal [ "pmb", "/", "standalone" ], manifest.values_at("name", "start_url", "display")
+    assert_equal [ "Cairn", "/", "standalone" ], manifest.values_at("name", "start_url", "display")
     assert manifest["icons"].any? { |icon| icon["sizes"] == "512x512" }
   end
 

@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
   <head>
-    <title><%= safe_join([ content_for(:title), "pmb" ].compact, " · ") %></title>
+    <title><%= safe_join([ content_for(:title), "Cairn" ].compact, " · ") %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="application-name" content="pmb">
+    <meta name="application-name" content="Cairn">
     <meta name="mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
@@ -13,7 +13,8 @@
     <%= yield :head %>
 
     <link rel="manifest" href="<%= pwa_manifest_path(format: :json) %>">
-    <meta name="theme-color" content="#1f2937">
+    <meta name="theme-color" content="#f4f3f0" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/icon.png">
@@ -29,7 +30,7 @@
     <header class="site-header">
       <div class="site-header__inner">
         <%= link_to root_path, class: "site-brand" do %>
-          <span class="site-brand__name">pmb</span>
+          <%= render "shared/mark" %><span class="site-brand__name">cairn</span>
         <% end %>
         <% if authenticated? %>
           <nav class="site-nav" aria-label="Main">

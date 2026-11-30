@@ -5,14 +5,14 @@ class NotificationMailer < ApplicationMailer
   def batch(member, notifications)
     @member = member
     @notifications = notifications
-    subject = notifications.one? ? "#{notifications.first.title}: #{notifications.first.body}" : "#{notifications.size} updates in pmb"
+    subject = notifications.one? ? "#{notifications.first.title}: #{notifications.first.body}" : "#{notifications.size} updates in Cairn"
     send_to member, subject.truncate(150)
   end
 
   # "Send a test" on the settings page.
   def test_message(member)
     @member = member
-    send_to member, "Test email from pmb"
+    send_to member, "Test email from Cairn"
   end
 
   private

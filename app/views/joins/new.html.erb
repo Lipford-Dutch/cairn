@@ -1,7 +1,7 @@
-<% content_for :title, "Join pmb" %>
+<% content_for :title, "Join Cairn" %>
 
 <div class="page page--narrow page--entry">
-  <%= page_header "Join pmb", description: "#{@invitation.created_by.name} invited you. Choose your name and a password." %>
+  <%= page_header "Join Cairn", description: "#{@invitation.created_by.name} invited you. Choose your name and a password." %>
 
   <%= form_with model: @member, url: join_path(@invitation.token), class: "form" do |form| %>
     <%= render "shared/errors", record: @member %>

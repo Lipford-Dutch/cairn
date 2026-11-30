@@ -2,7 +2,7 @@
 
 <div class="page page--narrow">
   <%= page_header "Connector token “#{@connector_token.name}”", crumbs: [ [ "Your profile", profile_path ] ] %>
-  <p>Copy it now: it is shown this once and pmb keeps only a fingerprint of it. It lets a connector on your machine take
+  <p>Copy it now: it is shown this once and Cairn keeps only a fingerprint of it. It lets a connector on your machine take
     the work you and the people you allow give your agents, and nothing else.</p>
   <p><code class="agent-token" id="connector-token"><%= @token %></code></p>
   <p class="hint">Put it in the connector's config for this server. docs/STARTING-AGENT-WORK.md has the setup.</p>

@@ -2,7 +2,7 @@
 
 <div class="page page--narrow">
   <%= page_header "#{@agent.name} is ready", crumbs: [ [ "Your profile", profile_path ] ] %>
-  <p>This is its token. Copy it now: it is shown this once and pmb keeps only a fingerprint of it.
+  <p>This is its token. Copy it now: it is shown this once and Cairn keeps only a fingerprint of it.
     <%= "It is read-only." if @agent.agent_tokens.first&.read_only? %></p>
   <p><code class="agent-token" id="agent-token"><%= @token %></code></p>
   <p class="hint">Give it to the agent as <code>Authorization: Bearer &lt;token&gt;</code>. docs/CONNECT-AN-AGENT.md has the

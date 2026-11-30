@@ -4,7 +4,7 @@
 // A push from pmb is JSON: { title, body, path, tag } (Notification#push_payload).
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {}
-  event.waitUntil(self.registration.showNotification(data.title || "pmb", {
+  event.waitUntil(self.registration.showNotification(data.title || "Cairn", {
     body: data.body || "",
     tag: data.tag,
     icon: "/icon.png",

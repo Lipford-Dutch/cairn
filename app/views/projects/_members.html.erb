@@ -9,7 +9,7 @@
             <%= member_avatar(membership.member, size: :people) %>
             <span>
               <span class="member-row__name"><%= member_label(membership.member) %></span>
-              <span class="list__meta"><%= membership.role.humanize %><%= " · removed from pmb" unless membership.member.active? %></span>
+              <span class="list__meta"><%= membership.role.humanize %><%= " · removed from Cairn" unless membership.member.active? %></span>
             </span>
           </span>
           <% if access.change?(project) %>
@@ -22,7 +22,7 @@
       <% end %>
     </ul>
   <% else %>
-    <p class="muted">No one is on this project. The owner of pmb can still see it.</p>
+    <p class="muted">No one is on this project. The owner of Cairn can still see it.</p>
   <% end %>
 
   <% if access.change?(project) && (addable = project.addable_members(by: Current.member)).any? %>

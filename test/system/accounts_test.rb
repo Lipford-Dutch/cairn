@@ -5,7 +5,7 @@ class AccountsTest < ApplicationSystemTestCase
     empty_install
 
     visit root_path
-    assert_selector "h1", text: "Set up pmb"
+    assert_selector "h1", text: "Set up Cairn"
     fill_in "Your name", with: "First Owner"
     fill_in "Email address", with: "first@example.com"
     fill_in "Password", with: "ownerpass", match: :prefer_exact
@@ -27,7 +27,7 @@ class AccountsTest < ApplicationSystemTestCase
     fill_in "Password", with: "secondpass", match: :prefer_exact
     fill_in "Password again", with: "secondpass"
     click_on "Join"
-    assert_text "Welcome to pmb, Second Person"
+    assert_text "Welcome to Cairn, Second Person"
     open_menu "Account"
     assert_no_link "Members"
     click_on "Sign out"

@@ -9,7 +9,7 @@ export default class extends Controller {
 
   async connect() {
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
-      this.say("This browser cannot get push here. On an iPhone or iPad, open pmb from the Home Screen.")
+      this.say("This browser cannot get push here. On an iPhone or iPad, open Cairn from the Home Screen.")
       return
     }
     try {
@@ -20,7 +20,7 @@ export default class extends Controller {
         row.classList.add("device--this")
         this.say("Push is on for this device.")
       } else if (Notification.permission === "denied") {
-        this.say("Notifications are blocked for pmb in this browser's settings.")
+        this.say("Notifications are blocked for Cairn in this browser's settings.")
       } else {
         this.say("Push is off for this device.")
         this.buttonTarget.hidden = false
@@ -46,7 +46,7 @@ export default class extends Controller {
         headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": this.csrfToken },
         body: JSON.stringify(subscription.toJSON())
       })
-      if (!response.ok) throw new Error(`pmb answered ${response.status}`)
+      if (!response.ok) throw new Error(`Cairn answered ${response.status}`)
       window.Turbo.visit(window.location.href, { action: "replace" })
     } catch (error) {
       this.say(`Push could not be turned on: ${error.message}`)

@@ -85,7 +85,7 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
     assert_equal [ "sam@example.com" ], message.to
     assert_equal "pmb@example.test", message.from
     mail = message.mail
-    assert_equal "3 updates in pmb", mail.subject
+    assert_equal "3 updates in Cairn", mail.subject
     text = mail.text_part.decoded
     assert_includes text, "Pat Person assigned this card to you"
     assert_includes text, "Pat Person assigned this to-do to you"
@@ -144,7 +144,7 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
     assert_equal 1, @push.requests_to("sam-laptop").size
     assert_equal "Test notification. Push works on this device.", pushes_to(@push, "sam-phone", @sam_phone).sole["body"]
     assert_equal [ [ "sam@example.com" ] ], @smtp.messages.map(&:to)
-    assert_equal "Test email from pmb", @smtp.messages.sole.mail.subject
+    assert_equal "Test email from Cairn", @smtp.messages.sole.mail.subject
   end
 
   test "someone taken off the project after the event, before the send, is told nothing" do
