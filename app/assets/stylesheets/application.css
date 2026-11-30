@@ -247,7 +247,7 @@ pre {
   background: var(--color-surface-2);
 }
 
-.site-nav a[aria-current="page"] {
+.site-nav a[aria-current] {
   color: var(--color-text);
   background: var(--color-surface-2);
 }

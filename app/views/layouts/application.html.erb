@@ -34,7 +34,8 @@
         <% end %>
         <% if authenticated? %>
           <nav class="site-nav" aria-label="Main">
-            <%= link_to "Projects", projects_path, aria: { current: current_page?(projects_path) ? "page" : nil } %>
+            <%# Current on the list itself, and marked for every page inside a project. %>
+            <%= link_to "Projects", projects_path, aria: { current: current_page?(projects_path) ? "page" : (request.path.start_with?("/projects/") ? "true" : nil) } %>
             <%= link_to "Next", overview_path, aria: { current: current_page?(overview_path) ? "page" : nil } %>
             <%= link_to "Mine", assignments_path, aria: { current: current_page?(assignments_path) ? "page" : nil } %>
             <%= link_to "Mentions", mentions_path, aria: { current: current_page?(mentions_path) ? "page" : nil } %>
