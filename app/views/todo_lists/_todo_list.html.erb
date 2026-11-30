@@ -6,9 +6,9 @@
     <% if changeable && local_assigns[:draggable] %>
       <span class="drag-handle" data-list-handle title="Drag to reorder lists" aria-hidden="true">⠿</span>
     <% end %>
-    <h2 id="<%= dom_id(todo_list, :heading) %>">
+    <%= content_tag local_assigns.fetch(:heading, :h2), id: dom_id(todo_list, :heading), class: "todo-list__name" do %>
       <%= local_assigns[:link] ? link_to(todo_list.name, project_todo_list_path(project, todo_list), class: "item-title") : todo_list.name %>
-    </h2>
+    <% end %>
     <%= render "todo_lists/progress", todo_list: todo_list %>
   </header>
 

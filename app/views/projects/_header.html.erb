@@ -1,0 +1,24 @@
+<%# The top of the project page and of each of its tabs: the breadcrumb, the
+    name and description with Pin, Edit and the ••• menu, then the tabs. %>
+<%= page_header project.name, crumbs: [ [ "Projects", projects_path ] ], description: project.description do %>
+  <% if project.pinned_by?(Current.member) %>
+    <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--secondary" %>
+  <% else %>
+    <%= button_to "Pin", project_pin_path(project), class: "button button--secondary" %>
+  <% end %>
+  <% if access.change?(project) %>
+    <%= link_to "Edit", edit_project_path(project), class: "button button--secondary" %>
+    <%= render layout: "shared/menu" do %>
+      <%= button_to "Archive", project_archive_path(project), class: "menu__item menu__item--danger",
+            form: { data: { turbo_confirm: "Archive #{project.name}? It becomes read-only and leaves the main list." } } %>
+    <% end %>
+  <% elsif access.restore?(project) %>
+    <%= button_to "Restore", project_archive_path(project), method: :delete, class: "button button--secondary" %>
+  <% end %>
+<% end %>
+
+<% if project.archived? %>
+  <p class="flash flash--alert" id="archived-notice">Archived <%= l(project.archived_at, format: :short) %>. This project is read-only.</p>
+<% end %>
+
+<%= render "projects/tabs", project: project, current: current %>

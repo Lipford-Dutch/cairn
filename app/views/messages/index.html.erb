@@ -1,25 +1,29 @@
 <% content_for :title, "Messages · #{@project.name}" %>
 
-<%= page_header "Messages", crumbs: project_crumbs(@project) do %>
-  <% if access.change?(@project) %>
-    <%= link_to "New message", new_project_message_path(@project), class: "button" %>
+<%= render "projects/header", project: @project, current: :messages %>
+
+<section class="section page--reading" aria-labelledby="messages-heading">
+  <%= section_header "Messages", id: "messages-heading" do %>
+    <% if access.change?(@project) %>
+      <%= link_to "New message", new_project_message_path(@project), class: "button button--secondary button--small" %>
+    <% end %>
   <% end %>
-<% end %>
 
-<% if @pinned.any? %>
-  <h2>Pinned</h2>
-  <ul class="list" id="pinned-messages"><%= render partial: "messages/message", collection: @pinned %></ul>
-<% end %>
+  <% if @pinned.any? %>
+    <h3 class="list-heading">Pinned</h3>
+    <ul class="list" id="pinned-messages"><%= render partial: "messages/message", collection: @pinned %></ul>
+  <% end %>
 
-<% if @pinned.any? && @messages.any? %><h2>Latest</h2><% end %>
-<% if @messages.any? %>
-  <ul class="list" id="messages"><%= render partial: "messages/message", collection: @messages %></ul>
-<% end %>
-<% if @pinned.none? && @messages.none? %>
-  <p class="muted">No messages yet.</p>
-<% end %>
+  <% if @pinned.any? && @messages.any? %><h3 class="list-heading">Latest</h3><% end %>
+  <% if @messages.any? %>
+    <ul class="list" id="messages"><%= render partial: "messages/message", collection: @messages %></ul>
+  <% end %>
+  <% if @pinned.none? && @messages.none? %>
+    <p class="muted">No messages yet.</p>
+  <% end %>
 
-<% if @drafts.any? %>
-  <h2>Your drafts</h2>
-  <ul class="list" id="message-drafts"><%= render partial: "messages/message", collection: @drafts %></ul>
-<% end %>
+  <% if @drafts.any? %>
+    <h3 class="list-heading">Your drafts</h3>
+    <ul class="list" id="message-drafts"><%= render partial: "messages/message", collection: @drafts %></ul>
+  <% end %>
+</section>

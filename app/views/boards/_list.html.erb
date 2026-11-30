@@ -1,0 +1,13 @@
+<%# A project's boards, each with its card counts. %>
+<% if boards.any? %>
+  <ul class="list board-list">
+    <% boards.each do |board| %>
+      <li class="list__item" id="<%= dom_id(board) %>">
+        <%= link_to board.name, project_board_path(project, board), class: "item-title" %>
+        <span class="list__meta"><%= board_summary(board) %></span>
+      </li>
+    <% end %>
+  </ul>
+<% else %>
+  <p class="surface empty">No boards yet.</p>
+<% end %>

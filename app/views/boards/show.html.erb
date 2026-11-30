@@ -4,7 +4,7 @@
 <% can_change = access.change?(@board) %>
 
 <div class="board-page">
-  <%= page_header @board.name, crumbs: project_crumbs(@project) do %>
+  <%= page_header @board.name, crumbs: project_crumbs(@project, [ "Boards", project_boards_path(@project) ]) do %>
     <% if can_change %>
       <%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--secondary" %>
     <% end %>

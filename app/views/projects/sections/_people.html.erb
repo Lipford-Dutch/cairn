@@ -1,0 +1,15 @@
+<%# The project's people on its overview, as avatars; the People tab has the rest. %>
+<section class="side-section" id="project-people" aria-labelledby="project-people-heading">
+  <%= section_header "People", id: "project-people-heading" do %>
+    <%= link_to access.change?(project) ? "Manage" : "All people", project_people_path(project) %>
+  <% end %>
+  <% if memberships.any? %>
+    <ul class="people">
+      <% memberships.each do |membership| %>
+        <li><%= member_avatar(membership.member, size: :people) %><span class="visually-hidden"><%= member_label(membership.member) %></span></li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">No one is on this project.</p>
+  <% end %>
+</section>

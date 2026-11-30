@@ -17,6 +17,8 @@ Rails.application.routes.draw do
       resource :pin, only: %i[ create destroy ]
       resources :memberships, only: %i[ create destroy ]
     end
+    # The project's People tab: its members, and adding and removing them.
+    get "people" => "projects/memberships#index", as: :people
   end
 
   # A project's tools, one routes file each, so they are built side by side

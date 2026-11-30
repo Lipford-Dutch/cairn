@@ -1,4 +1,5 @@
-/* Boards, cards and steps (M3). */
+/* Boards, cards and steps (M3). Columns sit on --color-surface-2, cards on
+   --color-surface; a card's move handle shows on hover or focus. */
 
 .visually-hidden {
   position: absolute;
@@ -22,14 +23,14 @@
   flex: 0 0 17rem;
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
+  padding: 0.75rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-2);
 }
 
 .board-column--new {
-  border-style: dashed;
+  background: transparent;
+  border: 1px dashed var(--color-border-strong);
 }
 
 .board-column__header {
@@ -37,11 +38,22 @@
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-2);
+  padding: 0 var(--space-1);
 }
 
 .board-column__header h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+}
+
+.board-column__count {
+  font-size: 0.8125rem;
+}
+
+.board-column__label {
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .card-list {
@@ -55,7 +67,9 @@
 
 .card-tile {
   position: relative;
-  padding: var(--space-2) 2rem var(--space-2) var(--space-2);
+  display: grid;
+  gap: var(--space-1);
+  padding: 0.625rem 2rem 0.625rem 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
@@ -68,13 +82,13 @@
 }
 
 .card-tile--chosen {
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  box-shadow: var(--shadow-menu);
 }
 
 .card-tile__title {
   display: block;
-  font-weight: 600;
-  color: inherit;
+  font-weight: 500;
+  color: var(--color-text);
   text-decoration: none;
 }
 
@@ -85,26 +99,36 @@
 .card-tile__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) var(--space-2);
-  font-size: 0.85rem;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
   color: var(--color-muted);
 }
 
 .card-tile__handle {
   position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
+  top: 0.375rem;
+  right: 0.25rem;
   padding: 0 var(--space-1);
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-muted);
   font: inherit;
   cursor: grab;
+  opacity: 0;
 }
 
-.card-tile__handle:focus-visible {
-  outline: 2px solid var(--color-focus);
+.card-tile:hover .card-tile__handle,
+.card-tile:focus-within .card-tile__handle {
+  opacity: 1;
+}
+
+/* Touch screens have no hover: the handle stays in sight there. */
+@media (hover: none) {
+  .card-tile__handle {
+    opacity: 1;
+  }
 }
 
 .form--compact {
@@ -115,12 +139,14 @@
 
 .form--compact input[type="text"] {
   width: 100%;
+  min-height: 2rem;
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-strong);
   border-radius: var(--radius);
   background: var(--color-surface);
-  color: inherit;
+  color: var(--color-text);
   font: inherit;
+  font-size: 0.875rem;
 }
 
 .column-menu summary,
@@ -128,7 +154,11 @@
 .archived-cards summary {
   cursor: pointer;
   color: var(--color-muted);
-  font-size: 0.9rem;
+  font-size: 0.8125rem;
+}
+
+.column-menu summary {
+  padding: 0 var(--space-1);
 }
 
 .column-menu[open] {
@@ -136,23 +166,47 @@
   gap: var(--space-2);
 }
 
+.archived-cards {
+  margin-top: var(--space-4);
+}
+
+.archived-cards[open] summary {
+  margin-bottom: var(--space-2);
+}
+
 .card-description {
   margin: var(--space-3) 0;
+}
+
+.card-steps,
+.card-move {
+  margin-top: var(--space-5);
 }
 
 .step-list {
   list-style: none;
   margin: 0 0 var(--space-3);
   padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.step-list:empty {
+  display: none;
 }
 
 .step {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
+  gap: var(--space-2) 0.75rem;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-border);
+}
+
+.step:last-child {
+  border-bottom: 0;
 }
 
 .step form {
@@ -164,21 +218,12 @@
   color: var(--color-muted);
 }
 
-.step__tick {
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
-}
-
 .step__title {
   flex: 1 1 12rem;
 }
 
 .step__meta {
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
 }
 
 .step__actions {
@@ -188,6 +233,11 @@
 
 .step__edit {
   flex-basis: 100%;
+}
+
+.step__edit[open] {
+  display: grid;
+  gap: var(--space-2);
 }
 
 .checkbox {

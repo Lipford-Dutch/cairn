@@ -3,14 +3,13 @@
 .todo-lists {
   display: grid;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
 }
 
+/* One list is one surface: its header, its rows, then the add row. */
 .todo-list {
-  padding: var(--space-3);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  background: var(--color-bg);
+  border-radius: var(--radius-lg);
 }
 
 .todo-list__header {
@@ -18,12 +17,20 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-2);
+  padding: 0.75rem var(--space-3);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.todo-list__header h2 {
+.todo-list__name {
   margin: 0;
   min-width: 0;
+  font-size: 0.9375rem;
+  line-height: 1.375rem;
+  font-weight: 600;
+}
+
+.todo-list__name .item-title {
+  font-weight: 600;
 }
 
 .todo-progress {

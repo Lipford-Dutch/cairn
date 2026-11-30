@@ -11,9 +11,11 @@ module MembersHelper
     member.name.to_s.split.first(2).map { |word| word[0] }.join.upcase.presence || "?"
   end
 
+  # The initials are drawn by CSS from data-initials, so they stay out of the
+  # text of the row: the name beside the avatar is what is read and copied.
   def member_avatar(member, size: :feed)
-    tag.span member_initials(member), class: [ "avatar", "avatar--#{size}", ("avatar--agent" if member.agent?) ],
-      title: member_label(member), aria: { hidden: true }
+    tag.span class: [ "avatar", "avatar--#{size}", ("avatar--agent" if member.agent?) ],
+      title: member_label(member), aria: { hidden: true }, data: { initials: member_initials(member) }
   end
 
   def member_chip(member)

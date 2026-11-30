@@ -277,6 +277,10 @@ pre {
   border-radius: var(--radius-full);
 }
 
+.avatar::before {
+  content: attr(data-initials);
+}
+
 .avatar--header {
   width: 1.875rem;
   height: 1.875rem;
@@ -835,5 +839,111 @@ fieldset.field {
 @media (max-width: 30rem) {
   .form--inline {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The project's tabs (docs/DESIGN.md section 7). Each tab is a link; the
+   current one has the accent underline. */
+.tabs {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tabs__tab {
+  flex: none;
+  padding: var(--space-2) 0 0.75rem;
+  color: var(--color-muted);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tabs__tab:hover {
+  color: var(--color-text);
+}
+
+.tabs__tab[aria-current="page"] {
+  color: var(--color-text);
+  border-bottom-color: var(--color-accent);
+}
+
+.tabs__count {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+/* The project overview: main column and a 320px side column, which drops
+   under the main one below 60rem. */
+.project-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20rem;
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.project-overview__main > .section:last-child {
+  margin-bottom: 0;
+}
+
+.side-section {
+  margin-bottom: var(--space-5);
+}
+
+.section__note {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
+}
+
+.list-heading {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.member-row > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.member-row__name {
+  font-weight: 500;
+}
+
+.member-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 60rem) {
+  .project-overview {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .project-overview__main > .section:last-child {
+    margin-bottom: var(--space-5);
   }
 }

@@ -64,18 +64,18 @@ class AgentsControllerTest < ActionDispatch::IntegrationTest
   test "its owner adds it to a project; others are not offered it and cannot add it" do
     alpha = projects(:alpha)
     sign_in_as members(:teammate)
-    get project_path(alpha)
+    get project_people_path(alpha)
     assert_select "#project-members select option", text: /Builder Bot/, count: 0
     post project_memberships_path(alpha), params: { membership: { member_id: members(:pats_agent).id } }
     assert_response :forbidden
 
     sign_in_as @pat
-    get project_path(alpha)
-    assert_select "#project-members select option", text: "Builder Bot (Pat Person's agent)"
+    get project_people_path(alpha)
+    assert_select "#project-members select option", text: "Builder Bot · Pat Person"
     post project_memberships_path(alpha), params: { membership: { member_id: members(:pats_agent).id } }
     assert_includes alpha.members.reload, members(:pats_agent)
-    get project_path(alpha)
-    assert_select "#project-members", text: /Builder Bot \(Pat Person's agent\)/
+    get project_people_path(alpha)
+    assert_select "#project-members", text: /Builder Bot · Pat Person/
   end
 
   test "an agent's comment shows whose agent it is" do
@@ -84,6 +84,6 @@ class AgentsControllerTest < ActionDispatch::IntegrationTest
 
     sign_in_as members(:teammate)
     get project_card_path(projects(:alpha), cards(:frame_walls))
-    assert_select ".comment", text: /Builder Bot \(Pat Person's agent\)/
+    assert_select ".comment", text: /Builder Bot · Pat Person/
   end
 end

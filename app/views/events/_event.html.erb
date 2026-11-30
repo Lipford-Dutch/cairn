@@ -1,7 +1,10 @@
 <li class="event" id="<%= dom_id(event) %>">
-  <span class="event__text"><%= event_sentence(event) %></span>
-  <span class="event__meta muted">
-    <% if local_assigns[:show_project] %><%= link_to event.project.name, project_activity_path(event.project) %> · <% end %>
-    <time datetime="<%= event.created_at.iso8601 %>" title="<%= l(event.created_at, format: :long) %>"><%= time_ago_in_words(event.created_at) %> ago</time>
+  <% if event.actor %><%= member_avatar(event.actor) %><% else %><span class="avatar" aria-hidden="true"></span><% end %>
+  <span class="event__body">
+    <span class="event__text"><%= event_sentence(event) %></span>
+    <span class="event__meta">
+      <% if local_assigns[:show_project] %><%= link_to event.project.name, project_activity_path(event.project) %> · <% end %>
+      <time datetime="<%= event.created_at.iso8601 %>" title="<%= l(event.created_at, format: :long) %>"><%= time_ago_in_words(event.created_at) %> ago</time>
+    </span>
   </span>
 </li>

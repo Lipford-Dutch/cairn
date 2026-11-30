@@ -135,7 +135,7 @@ class AgentWorkPagesTest < ActionDispatch::IntegrationTest
     sign_in_as @pat
     get project_activity_path(@project)
     assert_select ".event", text: /Pat Person asked Builder Bot to work on Frame the walls/
-    assert_select ".event", text: /Builder Bot \(Pat Person's agent\) failed at work on Frame the walls: ended with exit status 1/
+    assert_select ".event", text: /Builder Bot · Pat Person failed at work on Frame the walls: ended with exit status 1/
 
     other = assign_agent(cards(:hang_doors))
     cards(:hang_doors).archive!(by: @pat)

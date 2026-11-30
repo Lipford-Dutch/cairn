@@ -1,18 +1,21 @@
 <% content_for :title, "To-do lists · #{@project.name}" %>
 <%= render "todo_lists/live", project: @project %>
 
-<%= page_header "To-do lists", crumbs: project_crumbs(@project) do %>
-  <% if access.change?(@project) %>
-    <%= link_to "New list", new_project_todo_list_path(@project), class: "button button--secondary" %>
+<%= render "projects/header", project: @project, current: :todos %>
+
+<section class="section page--reading" aria-labelledby="todo-lists-heading">
+  <%= section_header "To-do lists", id: "todo-lists-heading" do %>
+    <%= link_to "Archived lists", project_archived_todo_lists_path(@project) %>
+    <% if access.change?(@project) %>
+      <%= link_to "New list", new_project_todo_list_path(@project), class: "button button--secondary button--small" %>
+    <% end %>
   <% end %>
-<% end %>
 
-<% if @todo_lists.none? %>
-  <p class="muted">No to-do lists yet.</p>
-<% end %>
+  <% if @todo_lists.none? %>
+    <p class="surface empty">No to-do lists yet.</p>
+  <% end %>
 
-<div class="todo-lists page--reading" id="todo-lists" <% if access.change?(@project) %>data-controller="todo-sortable" data-todo-sortable-group-value="lists" data-todo-sortable-handle-value="[data-list-handle]"<% end %>>
-  <%= render partial: "todo_lists/todo_list", collection: @todo_lists, locals: { project: @project, link: true, draggable: true } %>
-</div>
-
-<p><%= link_to "Archived lists", project_archived_todo_lists_path(@project) %></p>
+  <div class="todo-lists" id="todo-lists" <% if access.change?(@project) %>data-controller="todo-sortable" data-todo-sortable-group-value="lists" data-todo-sortable-handle-value="[data-list-handle]"<% end %>>
+    <%= render partial: "todo_lists/todo_list", collection: @todo_lists, locals: { project: @project, link: true, draggable: true, heading: :h3 } %>
+  </div>
+</section>

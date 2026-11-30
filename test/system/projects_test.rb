@@ -11,6 +11,8 @@ class ProjectsTest < ApplicationSystemTestCase
     assert_text "Cabinets and counters"
     assert_selector "#project-boards", text: "No boards yet."
 
+    within("nav.tabs") { click_on "People" }
+    assert_selector "nav.tabs a[aria-current=page]", text: "People"
     select "Pat Person", from: "Add someone"
     click_on "Add to project"
     assert_selector "#project-members", text: "Pat Person"

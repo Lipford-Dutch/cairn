@@ -1,6 +1,7 @@
 <li class="comment" id="<%= dom_id(comment) %>">
   <p class="comment__meta">
-    <strong><%= comment.author.display_name %></strong> ·
+    <%= member_avatar(comment.author) %>
+    <span class="comment__author"><%= member_label(comment.author) %></span> ·
     <time datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :short) %></time>
     <% if comment.edited? %><span class="muted">· edited</span><% end %>
   </p>

@@ -132,14 +132,14 @@ class TodoListsTest < ApplicationSystemTestCase
     sign_in members(:person)
     visit project_todo_lists_path(@alpha)
     drag(find("##{ActionView::RecordIdentifier.dom_id(@later)} [data-list-handle]"), find("##{ActionView::RecordIdentifier.dom_id(@punch)} header"))
-    assert_selector "#todo-lists > article:first-child h2", text: "Later"
+    assert_selector "#todo-lists > article:first-child h3", text: "Later"
     assert_eventually { TodoList.where(project: @alpha).active.ordered.map(&:name) == [ "Later", "Punch list" ] }
 
     click_on "Punch list"
     open_menu
     accept_confirm { click_on "Archive list" }
     assert_text "Punch list archived."
-    assert_no_selector "#todo-lists h2", text: "Punch list"
+    assert_no_selector "#todo-lists h3", text: "Punch list"
     click_on "Archived lists"
     click_on "Punch list"
     assert_selector "#archived-list-notice"

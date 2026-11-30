@@ -1,7 +1,7 @@
 <li class="list__item writing-item" id="<%= dom_id(note) %>">
   <span>
     <%= link_to note.title, project_note_path(note.project, note), class: "item-title writing-item__title" %>
-    <span class="muted"><%= note.author.display_name %> · <%= l(note.edited_at || note.published_at || note.created_at, format: :short) %></span>
+    <span class="list__meta"><%= "Note · " if local_assigns[:kind] %><%= member_label(note.author) %> · <%= l(note.edited_at || note.published_at || note.created_at, format: :short) %></span>
   </span>
   <% if local_assigns[:movable] %>
     <span class="actions">

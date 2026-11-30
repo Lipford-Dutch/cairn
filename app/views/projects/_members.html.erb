@@ -1,22 +1,27 @@
-<section class="project-members" id="project-members" aria-labelledby="project-members-heading">
-  <h2 id="project-members-heading">Members</h2>
-  <ul class="list">
-    <% memberships.each do |membership| %>
-      <li class="list__item" id="<%= dom_id(membership) %>">
-        <span>
-          <strong><%= membership.member.display_name %></strong>
-          <span class="muted"><%= membership.role.humanize %><%= " · removed from pmb" unless membership.member.active? %></span>
-        </span>
-        <% if access.change?(project) %>
-          <%= render layout: "shared/menu", locals: { label: "More actions for #{membership.member.name}", small: true } do %>
-            <%= button_to "Remove from project", project_membership_path(project, membership), method: :delete, class: "menu__item menu__item--danger",
-                  aria: { label: "Remove #{membership.member.name} from the project" } %>
+<%# The People tab: who is on the project, and adding and removing them. %>
+<section class="section" id="project-members" aria-labelledby="project-members-heading">
+  <%= section_header "People", id: "project-members-heading" %>
+  <% if memberships.any? %>
+    <ul class="list">
+      <% memberships.each do |membership| %>
+        <li class="list__item" id="<%= dom_id(membership) %>">
+          <span class="member-row">
+            <%= member_avatar(membership.member, size: :people) %>
+            <span>
+              <span class="member-row__name"><%= member_label(membership.member) %></span>
+              <span class="list__meta"><%= membership.role.humanize %><%= " · removed from pmb" unless membership.member.active? %></span>
+            </span>
+          </span>
+          <% if access.change?(project) %>
+            <%= render layout: "shared/menu", locals: { label: "More actions for #{membership.member.name}", small: true } do %>
+              <%= button_to "Remove from project", project_membership_path(project, membership), method: :delete, class: "menu__item menu__item--danger",
+                    aria: { label: "Remove #{membership.member.name} from the project" } %>
+            <% end %>
           <% end %>
-        <% end %>
-      </li>
-    <% end %>
-  </ul>
-  <% if memberships.none? %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
     <p class="muted">No one is on this project. The owner of pmb can still see it.</p>
   <% end %>
 
@@ -24,9 +29,9 @@
     <%= form_with model: Membership.new, url: project_memberships_path(project), class: "form form--inline" do |form| %>
       <div class="field">
         <%= form.label :member_id, "Add someone" %>
-        <%= form.collection_select :member_id, addable, :id, :display_name %>
+        <%= form.collection_select :member_id, addable, :id, ->(member) { member_label(member) } %>
       </div>
-      <%= form.submit "Add to project", class: "button button--secondary" %>
+      <%= form.submit "Add to project", class: "button" %>
     <% end %>
   <% end %>
 </section>
