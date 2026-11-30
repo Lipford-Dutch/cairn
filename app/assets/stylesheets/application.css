@@ -922,6 +922,10 @@ fieldset.field {
   min-width: 0;
 }
 
+.list__item > .member-row {
+  display: flex;
+}
+
 .member-row > span:last-child {
   display: grid;
   min-width: 0;
@@ -931,7 +935,8 @@ fieldset.field {
   font-weight: 500;
 }
 
-.member-name {
+.member-name,
+.list__item > .member-name {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);

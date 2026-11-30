@@ -3,11 +3,11 @@
   margin-top: var(--space-5);
 }
 
-.agents .list {
-  margin-top: var(--space-3);
+.agents > .hint {
+  margin-bottom: var(--space-3);
 }
 
-.field--check {
+.field.field--check {
   display: flex;
   align-items: center;
   gap: var(--space-2);

@@ -206,6 +206,11 @@
 
 .event__meta a {
   color: inherit;
+  text-decoration: none;
+}
+
+.event__meta a:hover {
+  text-decoration: underline;
 }
 
 .feed--side {

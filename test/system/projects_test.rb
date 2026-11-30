@@ -41,6 +41,26 @@ class ProjectsTest < ApplicationSystemTestCase
     assert_link "Edit"
   end
 
+  test "the project page has the tab bar, two columns and no panel" do
+    sign_in members(:person)
+    visit project_path(projects(:alpha))
+    within("nav.tabs") do
+      assert_equal [ "Overview", "Boards", "To-dos", "Messages", "Notes", "Activity", "People" ],
+        all("a").map { |tab| tab.text.sub(/\s*\d+\z/, "") }
+      assert_selector "a[aria-current=page]", text: "Overview"
+    end
+    main = find(".project-overview__main")
+    side = find(".project-overview__side")
+    assert_selector ".project-overview__main #project-todo_lists"
+    assert_selector ".project-overview__side #project-activity"
+    assert_operator side.rect.x, :>, main.rect.x + main.rect.width, "the side column sits to the right of the main one"
+    assert_no_selector ".panel"
+
+    within("nav.tabs") { click_on "Boards" }
+    assert_selector "nav.tabs a[aria-current=page]", text: "Boards"
+    assert_selector "#project-boards", text: "Build Board"
+  end
+
   test "a member sees only their own projects" do
     sign_in members(:person)
     assert_text "Alpha Build"

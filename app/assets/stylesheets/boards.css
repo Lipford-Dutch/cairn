@@ -10,7 +10,10 @@
   white-space: nowrap;
 }
 
+/* Positioned, so its visually hidden live region stays inside the scrolling
+   board instead of widening the page past the last column. */
 .board {
+  position: relative;
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
@@ -209,6 +212,7 @@
 }
 
 .step form {
+  display: flex;
   margin: 0;
 }
 

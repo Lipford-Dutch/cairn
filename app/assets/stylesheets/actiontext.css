@@ -438,3 +438,10 @@ trix-editor .attachment__metadata {
   padding: 0 !important;
   max-width: 100% !important;
 }
+
+/* Cairn: Trix draws its toolbar icons dark; turn them light on the dark theme. */
+@media (prefers-color-scheme: dark) {
+  trix-toolbar .trix-button--icon::before {
+    filter: invert(1);
+  }
+}

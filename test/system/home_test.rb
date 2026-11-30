@@ -42,7 +42,9 @@ class HomeTest < ApplicationSystemTestCase
     page.current_window.resize_to(360, 740)
     sign_in members(:owner)
     [ root_path, members_path, profile_path, new_project_path, project_path(projects(:alpha)),
-      edit_project_path(projects(:alpha)), archived_projects_path, new_session_path ].each do |path|
+      edit_project_path(projects(:alpha)), project_boards_path(projects(:alpha)), project_people_path(projects(:alpha)),
+      project_board_path(projects(:alpha), boards(:alpha_board)), project_todo_lists_path(projects(:alpha)),
+      archived_projects_path, new_session_path ].each do |path|
       visit path
       overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
       assert_operator overflow, :<=, 0, "#{path} scrolls sideways"

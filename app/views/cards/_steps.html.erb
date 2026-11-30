@@ -7,11 +7,11 @@
       <li class="step<%= " step--done" if step.completed? %>" id="<%= dom_id(step) %>">
         <% if can_change %>
           <% tick_label = step.completed? ? "Untick #{step.title}" : "Tick #{step.title}" %>
-          <%= button_to step.completed? ? "☑" : "☐", project_step_completion_path(project, step),
-                method: step.completed? ? :delete : :post, class: "step__tick", title: tick_label,
-                aria: { label: tick_label, pressed: step.completed? } %>
+          <%= button_to project_step_completion_path(project, step),
+                method: step.completed? ? :delete : :post, class: "todo__check step__tick", title: tick_label,
+                aria: { label: tick_label, pressed: step.completed? } do %><span class="check-box<%= " check-box--done" if step.completed? %>" aria-hidden="true"></span><% end %>
         <% else %>
-          <span class="step__tick" aria-hidden="true"><%= step.completed? ? "☑" : "☐" %></span>
+          <span class="todo__check step__tick" aria-hidden="true"><span class="check-box<%= " check-box--done" if step.completed? %>"></span></span>
         <% end %>
         <span class="step__title"><%= step.title %><span class="visually-hidden"><%= step.completed? ? " (done)" : "" %></span></span>
         <span class="step__meta muted">
