@@ -22,8 +22,8 @@ fail() {
 }
 
 # Isolate everything that could touch real user data.
-export RAILS_ENV=test PMB_DATA="$scratch/data"
-mkdir -p "$PMB_DATA"
+export RAILS_ENV=test CAIRN_DATA="$scratch/data"
+mkdir -p "$CAIRN_DATA"
 
 # A clean clone has no gems yet.
 bundle check >/dev/null 2>&1 || bundle install
@@ -40,20 +40,20 @@ bin/brakeman --quiet --no-pager
 bin/rails db:test:prepare
 bin/rails test
 bin/rails test:system
-bin/pmb version
+bin/cairn version
 
 echo "== live checks"
 # The app on a free port with its own data folder; the owner is made the
-# headless way, with bin/pmb user add. It runs as behind the tunnel
-# (PMB_TUNNEL=cloudflare), which only matters to requests that carry
+# headless way, with bin/cairn user add. It runs as behind the tunnel
+# (CAIRN_TUNNEL=cloudflare), which only matters to requests that carry
 # CF-Connecting-IP (M12).
 live="$scratch/live"
 mkdir -p "$live"
 port="$(ruby -rsocket -e 'puts TCPServer.new("127.0.0.1", 0).addr[1]')"
 base="http://127.0.0.1:$port"
-PMB_DATA="$live" bin/rails db:prepare >/dev/null
-printf 'live-check-pass\n' | PMB_DATA="$live" bin/pmb user add --name "Live Owner" --email live@example.com
-# A fake push service and mail server (M10), so the live checks see what pmb
+CAIRN_DATA="$live" bin/rails db:prepare >/dev/null
+printf 'live-check-pass\n' | CAIRN_DATA="$live" bin/cairn user add --name "Live Owner" --email live@example.com
+# A fake push service and mail server (M10), so the live checks see what Cairn
 # sends: the push service answers 410 for /push/gone, as for an expired
 # subscription. The app's email goes to the fake mail server.
 ruby scripts/fake_services.rb "$scratch/sent.log" "$scratch/fake-ports" gone=410 &
@@ -65,7 +65,7 @@ until [ -s "$scratch/fake-ports" ]; do
   sleep 0.25
 done
 read -r push_port smtp_port < "$scratch/fake-ports"
-PMB_DATA="$live" PMB_TUNNEL=cloudflare PMB_TEST_JOBS=async PMB_SMTP_HOST=127.0.0.1 PMB_SMTP_PORT="$smtp_port" PMB_SMTP_TLS=none PMB_SMTP_FROM=pmb@example.test PMB_URL="$base" \
+CAIRN_DATA="$live" CAIRN_TUNNEL=cloudflare CAIRN_TEST_JOBS=async CAIRN_SMTP_HOST=127.0.0.1 CAIRN_SMTP_PORT="$smtp_port" CAIRN_SMTP_TLS=none CAIRN_SMTP_FROM=cairn@example.test CAIRN_URL="$base" \
   bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" >"$scratch/server.log" 2>&1 &
 server_pid=$!
 tries=0
@@ -92,13 +92,13 @@ echo "M1: sign-in required and working"
 loc="$(curl -s -b "$jar" -o /dev/null -w '%{http_code} %{redirect_url}' --data-urlencode 'project[name]=Live Project' "$base/projects")"
 case "$loc" in "302 $base/projects/"*) ;; *) fail "starting a project gave '$loc'" ;; esac
 project_url="${loc#302 }"
-printf 'live-other-pass\n' | PMB_DATA="$live" bin/pmb user add --name "Live Other" --email other@example.com >/dev/null
+printf 'live-other-pass\n' | CAIRN_DATA="$live" bin/cairn user add --name "Live Other" --email other@example.com >/dev/null
 other_jar="$scratch/other-cookies"
 curl -s -c "$other_jar" -o /dev/null --data-urlencode email_address=other@example.com --data-urlencode password=live-other-pass "$base/session"
 got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$project_url")"
 [ "$got" = "404" ] || fail "a member not on the project got $got for it, not 404"
 curl -s -b "$other_jar" "$base/projects" | grep -q "Live Project" && fail "the projects list shows a project to someone not on it"
-other_id="$(PMB_DATA="$live" bin/rails runner 'print Member.find_by!(email_address: "other@example.com").id')"
+other_id="$(CAIRN_DATA="$live" bin/rails runner 'print Member.find_by!(email_address: "other@example.com").id')"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode "membership[member_id]=$other_id" "$project_url/memberships")"
 [ "$got" = "303" ] || fail "adding a member gave $got"
 got="$(curl -s -b "$other_jar" -o /dev/null -w '%{http_code}' "$project_url")"
@@ -256,7 +256,7 @@ echo "M6: files are members-only and cannot run, uploads are limited, pages load
 # M7: the card moved above shows as in progress on what is next and in the
 #     activity feed; assigned to its mover it is in their assignments; someone
 #     not on the project sees none of it.
-owner_id="$(PMB_DATA="$live" bin/rails runner 'print Member.find_by!(email_address: "live@example.com").id')"
+owner_id="$(CAIRN_DATA="$live" bin/rails runner 'print Member.find_by!(email_address: "live@example.com").id')"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'card[title]=Live Card' \
   --data-urlencode "card[assignee_ids][]=$owner_id" "$card_url")"
 [ "$got" = "303" ] || fail "assigning the card gave $got"
@@ -275,7 +275,7 @@ echo "M7: what is next, assignments and activity show your projects and no other
 # M11: search finds a card by the plain text of its description, with the
 #      match marked, for someone who can see it and not for someone off its
 #      project; an edit is found by its new text only; a deleted step is not
-#      found; bin/pmb search rebuild drops and refills the index with the same
+#      found; bin/cairn search rebuild drops and refills the index with the same
 #      results.
 search() { # cookie jar, query; prints the results list
   curl -s -b "$1" --get --data-urlencode "q=$2" "$base/search" | sed -n '/id="search-results"/,/<\/ol>/p'
@@ -294,7 +294,7 @@ search "$jar" zircon | grep -q 'class="search-result"' && fail "search still fin
 search "$jar" garnet | grep -q "<mark>garnet</mark>" || fail "search does not find a card by its new title"
 before="$(search "$jar" live | grep -o 'id="[a-z_]*_[0-9]*"' | tr '\n' ' ')"
 [ -n "$before" ] || fail "search for 'live' found nothing"
-PMB_DATA="$live" bin/pmb search rebuild | grep -q "^Indexed [0-9]* items$" || fail "bin/pmb search rebuild did not report what it indexed"
+CAIRN_DATA="$live" bin/cairn search rebuild | grep -q "^Indexed [0-9]* items$" || fail "bin/cairn search rebuild did not report what it indexed"
 after="$(search "$jar" live | grep -o 'id="[a-z_]*_[0-9]*"' | tr '\n' ' ')"
 [ "$before" = "$after" ] || fail "results changed after rebuilding the index: '$before' then '$after'"
 step_path="$(curl -s -b "$jar" "$card_url" | grep -oE '/projects/[0-9]+/steps/[0-9]+' | head -n 1)"
@@ -307,13 +307,13 @@ echo "M11: search finds only what you can see, follows edits and deletes, and re
 #     API and reads it over MCP; a missing token, a revoked one, a read-only
 #     one writing and a project the agent is not on are refused; the token is
 #     in neither the database files nor the logs.
-pmb_live() { PMB_DATA="$live" bin/pmb "$@"; }
-agent_id() { pmb_live agent list | awk -F '\t' -v name="$1" '$2 == name { print $1 }'; }
-token="$(pmb_live agent add --owner live@example.com --name "Live Agent" 2>/dev/null)"
-case "$token" in pmb_*) ;; *) fail "bin/pmb agent add printed '$token', not a token" ;; esac
-ro_token="$(pmb_live agent add --owner live@example.com --name "Live Reader" --read-only 2>/dev/null)"
-old_token="$(pmb_live agent add --owner live@example.com --name "Live Gone" 2>/dev/null)"
-pmb_live agent revoke "$(agent_id "Live Gone")" >/dev/null
+cairn_live() { CAIRN_DATA="$live" bin/cairn "$@"; }
+agent_id() { cairn_live agent list | awk -F '\t' -v name="$1" '$2 == name { print $1 }'; }
+token="$(cairn_live agent add --owner live@example.com --name "Live Agent" 2>/dev/null)"
+case "$token" in cairn_*) ;; *) fail "bin/cairn agent add printed '$token', not a token" ;; esac
+ro_token="$(cairn_live agent add --owner live@example.com --name "Live Reader" --read-only 2>/dev/null)"
+old_token="$(cairn_live agent add --owner live@example.com --name "Live Gone" 2>/dev/null)"
+cairn_live agent revoke "$(agent_id "Live Gone")" >/dev/null
 for name in "Live Agent" "Live Reader"; do
   got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' --data-urlencode "membership[member_id]=$(agent_id "$name")" "$board_project/memberships")"
   [ "$got" = "303" ] || fail "adding $name to a project gave $got"
@@ -353,8 +353,8 @@ echo "$got" | grep -q "\"id\":$api_card" || fail "an agent's search does not fin
 curl -s -G -H "Authorization: Bearer $token" --data-urlencode 'q=live hello' "$base/api/search" | grep -q '"results":\[\]' \
   || fail "an agent's search finds a message in a project it is not on"
 for secret in "$token" "$ro_token" "$old_token"; do
-  grep -rqF "${secret#pmb_}" "$live" && fail "an agent token is stored in plain form under the data folder"
-  grep -qF "${secret#pmb_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "an agent token is in a log"
+  grep -rqF "${secret#cairn_}" "$live" && fail "an agent token is stored in plain form under the data folder"
+  grep -qF "${secret#cairn_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "an agent token is in a log"
 done
 echo "M8: agents create, move, find and read cards through the API and MCP; bad, revoked, read-only and off-project tokens are refused; tokens are never stored"
 
@@ -365,7 +365,7 @@ echo "M8: agents create, move, find and read cards through the API and MCP; bad,
 #     the card says so. Agent and connector tokens do not work on each
 #     other's routes, and another person's connector cannot see the request.
 connector_token() { # cookie jar; prints the token the profile shows once
-  curl -s -b "$1" --data-urlencode 'connector_token[name]=Live connector' "$base/connector_tokens" | grep -o 'pmbc_[1-9A-HJ-NP-Za-km-z]*' | head -n 1
+  curl -s -b "$1" --data-urlencode 'connector_token[name]=Live connector' "$base/connector_tokens" | grep -o 'cairnc_[1-9A-HJ-NP-Za-km-z]*' | head -n 1
 }
 connector="$(connector_token "$jar")"
 [ -n "$connector" ] || fail "making a connector token showed no token"
@@ -397,8 +397,8 @@ got="$(api "$connector" POST "/api/connector/work/$work_id/finished" "{\"claim\"
 [ "$(json_field "$(body_of "$(api "$connector" GET "/api/connector/work/$work_id")")" status)" = "finished" ] || fail "the request does not read as finished"
 curl -s -b "$jar" "$card_url" | grep -q 'class="work-status work-status--finished">Finished' || fail "the card does not say its request finished"
 for secret in "$connector" "$other_connector"; do
-  grep -rqF "${secret#pmbc_}" "$live" && fail "a connector token is stored in plain form under the data folder"
-  grep -qF "${secret#pmbc_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "a connector token is in a log"
+  grep -rqF "${secret#cairnc_}" "$live" && fail "a connector token is stored in plain form under the data folder"
+  grep -qF "${secret#cairnc_}" "$scratch/server.log" log/*.log 2>/dev/null && fail "a connector token is in a log"
 done
 echo "M9: a work request goes from queued to finished through the connector API, sending only the item's text"
 
@@ -470,7 +470,7 @@ until [ "$(sent 'push /push/owner-laptop 201')" -ge 2 ]; do
   [ "$tries" -lt 40 ] || fail "the test push did not reach the owner's device"
   sleep 0.25
 done
-echo "M10: pmb installs, pushes to the right device and not for your own actions, tells you when agent work ends, drops expired subscriptions, and emails through SMTP"
+echo "M10: Cairn installs, pushes to the right device and not for your own actions, tells you when agent work ends, drops expired subscriptions, and emails through SMTP"
 # M12: behind the tunnel each visitor has their own sign-in limit, by the
 #      address Cloudflare saw; a backup taken while the app runs is restored
 #      over changed data (refused without --replace, with a safety copy kept),
@@ -482,13 +482,13 @@ i=0
 while [ "$i" -lt 10 ]; do tunnel_sign_in 203.0.113.10 wrong >/dev/null; i=$((i + 1)); done
 tunnel_sign_in 203.0.113.10 live-check-pass | grep -q "Too many attempts" || fail "eleven sign-ins from one visitor through the tunnel were not limited"
 tunnel_sign_in 203.0.113.11 live-check-pass | grep -q "Too many attempts" && fail "another visitor through the tunnel shared the first one's sign-in limit"
-pmb_live backup "$scratch/live-backup.tar.gz" 2>/dev/null || fail "bin/pmb backup failed while the app runs"
+cairn_live backup "$scratch/live-backup.tar.gz" 2>/dev/null || fail "bin/cairn backup failed while the app runs"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'card[title]=Live after backup' "$card_url")"
 [ "$got" = "303" ] || fail "renaming the card after the backup gave $got"
-pmb_live restore "$scratch/live-backup.tar.gz" 2>"$scratch/restore.err" && fail "a restore over existing data went ahead without --replace"
+cairn_live restore "$scratch/live-backup.tar.gz" 2>"$scratch/restore.err" && fail "a restore over existing data went ahead without --replace"
 grep -q "add --replace" "$scratch/restore.err" || fail "the refused restore said: $(cat "$scratch/restore.err")"
 curl -s -b "$jar" "$card_url" | grep -q "Live after backup" || fail "a refused restore changed the data"
-pmb_live restore "$scratch/live-backup.tar.gz" --replace 2>/dev/null || fail "bin/pmb restore --replace failed"
+cairn_live restore "$scratch/live-backup.tar.gz" --replace 2>/dev/null || fail "bin/cairn restore --replace failed"
 ls "$live"/safety/before-restore-*.tar.gz >/dev/null 2>&1 || fail "the restore kept no safety copy"
 card_page="$(curl -s -b "$jar" "$card_url")"
 echo "$card_page" | grep -q "Live work" || fail "the card's title from before the backup is not back"

@@ -1,5 +1,5 @@
 # A fake push service and a fake mail server for scripts/accept.sh (M10), so
-# the live checks see what pmb sends without anything leaving the machine.
+# the live checks see what Cairn sends without anything leaving the machine.
 #
 #   ruby scripts/fake_services.rb LOG PORTS [name=status ...]
 #

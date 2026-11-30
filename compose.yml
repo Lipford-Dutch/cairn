@@ -1,22 +1,22 @@
-# pmb behind a Cloudflare Tunnel (M12): the app, published on this machine
+# Cairn behind a Cloudflare Tunnel (M12): the app, published on this machine
 # only, and cloudflared sharing its network, so the tunnel reaches the app on
 # 127.0.0.1 and the app knows the request came through it. Every setting is
 # in .env beside this file (mode 600); docs/DEPLOY.md says what goes there.
-# All data is in the one volume, pmb-data.
-name: pmb
+# All data is in the one volume, cairn-data.
+name: cairn
 
 services:
-  pmb:
+  cairn:
     build: .
-    image: ${PMB_IMAGE:-pmb:latest}
+    image: ${CAIRN_IMAGE:-cairn:latest}
     restart: unless-stopped
-    env_file: ${PMB_ENV_FILE:-.env}
+    env_file: ${CAIRN_ENV_FILE:-.env}
     environment:
-      PMB_TUNNEL: cloudflare
+      CAIRN_TUNNEL: cloudflare
     ports:
-      - "127.0.0.1:${PMB_PORT:-3000}:3000"
+      - "127.0.0.1:${CAIRN_PORT:-3000}:3000"
     volumes:
-      - pmb-data:/data
+      - cairn-data:/data
     mem_limit: 1g
     healthcheck:
       test: [ "CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/up" ]
@@ -32,11 +32,11 @@ services:
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
-    network_mode: service:pmb
+    network_mode: service:cairn
     mem_limit: 128m
     depends_on:
-      pmb:
+      cairn:
         condition: service_healthy
 
 volumes:
-  pmb-data:
+  cairn-data:

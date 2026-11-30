@@ -10,7 +10,7 @@ class FirstRunsController < ApplicationController
   def create
     @member = Member.create_owner!(member_params)
     start_new_session_for @member
-    redirect_to root_path, notice: "Welcome to Cairn. You are the owner."
+    redirect_to root_path, notice: "Welcome to pmb. You are the owner."
   rescue ActiveRecord::RecordInvalid => e
     @member = e.record
     render :new, status: :unprocessable_entity
