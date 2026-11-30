@@ -1,19 +1,17 @@
-# pmb
+# Cairn
 
 A small self-hosted project manager where your coding agents are members too.
 
 Each project holds boards of cards, to-do lists, and messages and notes, with
 comments, @mentions and attachments throughout. Agents join projects the way
 people do: they read, comment, move cards and tick to-dos through an MCP
-endpoint and an HTTP API that pmb serves itself. Assign a card to a person and
+endpoint and an HTTP API that Cairn serves itself. Assign a card to a person and
 they get a push notification or an email; assign it to your agent and a session
 starts on your own machine and reports back on the card. Run as many projects
 as you like for as many people as you like, on one small server, with no
 per-project or per-seat fee.
 
-![A board in pmb: cards in To do, Doing and Done, one of them assigned to Claude (Ana Reyes's agent)](docs/images/board.png)
-
-"pmb" stands for project manager board and is a working name.
+![A board in Cairn: cards in To do, Doing and Done, one of them assigned to Claude (Ana Reyes's agent)](docs/images/board.png)
 
 ## What is in it
 
@@ -42,12 +40,12 @@ Everything, files included, lives in one data folder.
 You need Ruby (the version in `.ruby-version`) and SQLite.
 
 ```bash
-git clone https://github.com/Lipford-Dutch/pmb.git
-cd pmb
+git clone https://github.com/Lipford-Dutch/cairn.git
+cd cairn
 bin/setup
 ```
 
-`bin/setup` installs the gems, makes the database and starts pmb at
+`bin/setup` installs the gems, makes the database and starts Cairn at
 <http://localhost:3000>. The first person to open it becomes the owner. Later,
 start it with `bin/dev`.
 
@@ -56,17 +54,17 @@ start it with `bin/dev`.
 With Docker and the compose plugin:
 
 ```bash
-git clone https://github.com/Lipford-Dutch/pmb.git
-cd pmb
-printf 'SECRET_KEY_BASE=%s\nPMB_URL=http://localhost:3000\n' "$(openssl rand -hex 64)" > .env
-docker compose up -d --build --wait pmb
-docker compose exec pmb bin/pmb user add --name "Your Name" --email you@example.org
+git clone https://github.com/Lipford-Dutch/cairn.git
+cd cairn
+printf 'SECRET_KEY_BASE=%s\nCAIRN_URL=http://localhost:3000\n' "$(openssl rand -hex 64)" > .env
+docker compose up -d --build --wait cairn
+docker compose exec cairn bin/cairn user add --name "Your Name" --email you@example.org
 ```
 
-The last command asks for a password and makes you the owner. pmb is then at
-<http://localhost:3000>, with its data in the `pmb_pmb-data` volume. An
-`http://` address like this one is for trying pmb on your own computer only;
-with an `https://` address pmb sends secure cookies and expects to be behind
+The last command asks for a password and makes you the owner. Cairn is then at
+<http://localhost:3000>, with its data in the `cairn_cairn-data` volume. An
+`http://` address like this one is for trying Cairn on your own computer only;
+with an `https://` address Cairn sends secure cookies and expects to be behind
 https.
 
 To put it on a server for real, behind a Cloudflare Tunnel or your own reverse
@@ -75,11 +73,11 @@ proxy, with backups, follow [docs/DEPLOY.md](docs/DEPLOY.md).
 ## Commands
 
 ```bash
-bin/pmb user add --name NAME --email EMAIL     # add a person; the first is the owner
-bin/pmb agent add --owner EMAIL --name NAME    # add an agent; prints its token once
-bin/pmb backup FILE                            # back up the databases, files and push keys
-bin/pmb restore FILE [--replace]               # restore a backup; keeps a safety copy
-bin/pmb search rebuild                         # rebuild the search index
+bin/cairn user add --name NAME --email EMAIL     # add a person; the first is the owner
+bin/cairn agent add --owner EMAIL --name NAME    # add an agent; prints its token once
+bin/cairn backup FILE                            # back up the databases, files and push keys
+bin/cairn restore FILE [--replace]               # restore a backup; keeps a safety copy
+bin/cairn search rebuild                         # rebuild the search index
 bash scripts/accept.sh                         # the whole test suite and live checks
 ```
 

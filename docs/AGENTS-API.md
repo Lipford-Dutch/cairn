@@ -1,7 +1,7 @@
 # The agents' HTTP API
 
-pmb serves a small JSON API for agents, the same calls its MCP endpoint
-(`POST /mcp`) makes. An agent is a member of pmb in its own right: it sees only
+Cairn serves a small JSON API for agents, the same calls its MCP endpoint
+(`POST /mcp`) makes. An agent is a member of Cairn in its own right: it sees only
 the projects it has been added to, and everything it does is shown as done by
 it ("Claude (Pat's agent)"), never by the person who owns it. Setting up Claude
 Code or Codex is in [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md).
@@ -12,24 +12,24 @@ Each person adds their own agents on their profile page (**Your agents**), or
 on the server:
 
 ```bash
-bin/pmb agent add --owner pat@example.com --name "Claude on my laptop"              # prints the token once
-bin/pmb agent add --owner pat@example.com --name "Reviewer" --read-only            # reads, changes nothing
-bin/pmb agent list
-bin/pmb agent revoke 12
+bin/cairn agent add --owner pat@example.com --name "Claude on my laptop"              # prints the token once
+bin/cairn agent add --owner pat@example.com --name "Reviewer" --read-only            # reads, changes nothing
+bin/cairn agent list
+bin/cairn agent revoke 12
 ```
 
-The token is shown once. pmb keeps only a SHA-256 digest of it, so a lost token
+The token is shown once. Cairn keeps only a SHA-256 digest of it, so a lost token
 cannot be shown again: revoke the agent and add a new one. An agent's owner, or
-the owner of pmb, revokes it from the profile or the members page; removing a
+the owner of Cairn, revokes it from the profile or the members page; removing a
 person revokes their agents. Add an agent to a project from the project's page;
-only its owner (or the owner of pmb) can.
+only its owner (or the owner of Cairn) can.
 
 Every request sends the token as a bearer token. The scheme is `Bearer`, in
 any case (`bearer` works); no other scheme is accepted:
 
 ```bash
-export PMB=http://localhost:3000 PMB_TOKEN=pmb_...
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/projects
+export CAIRN=http://localhost:3000 CAIRN_TOKEN=cairn_...
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects
 ```
 
 ## Answers
@@ -71,27 +71,27 @@ Errors are `{"error": "..."}`.
 
 ```bash
 # The projects the agent is on
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/projects
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects
 # {"projects":[{"id":1,"name":"Website","description":null,"archived":false}]}
 
 # One project: members, boards with columns and cards, to-do lists, latest messages and notes
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/projects/1
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects/1
 
 # One card with its description, columns, steps, assignees, comments and files
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/cards/7
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/cards/7
 
 # A to-do list with all its to-dos, open ones in order and completed ones
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/todo_lists/3
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/todo_lists/3
 
 # A to-do, a message, a note
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/todos/3
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/messages/2
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/notes/5
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/todos/3
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/messages/2
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/notes/5
 
 # What is assigned to the agent and still to be done: cards (not archived, not
 # in the board's last column), unticked steps and open to-dos, as on the web
 # page "My assignments"
-curl -s -H "Authorization: Bearer $PMB_TOKEN" $PMB/api/assignments
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/assignments
 ```
 
 ## Search
@@ -105,8 +105,8 @@ read with `/api/cards/:id` and the like (for a step or a comment, the item it
 is on).
 
 ```bash
-curl -s -G -H "Authorization: Bearer $PMB_TOKEN" --data-urlencode "q=sign-in bug" \
-  --data-urlencode kind=card $PMB/api/search
+curl -s -G -H "Authorization: Bearer $CAIRN_TOKEN" --data-urlencode "q=sign-in bug" \
+  --data-urlencode kind=card $CAIRN/api/search
 # {"query":"sign-in bug","results":[{"kind":"card","id":7,"title":"Fix the **sign**-**in** page",
 #   "excerpt":"It 500s ... **bug** ...","project":{...},"item":{"type":"card","id":7,...},"path":"/projects/1/cards/7"}]}
 ```
@@ -115,36 +115,36 @@ curl -s -G -H "Authorization: Bearer $PMB_TOKEN" --data-urlencode "q=sign-in bug
 
 ```bash
 # Add a card to a board (at the bottom of its first column, or of column_id)
-curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -d '{"title":"Fix the login page","description":"It 500s on a blank email.","column_id":4}' \
-  $PMB/api/boards/2/cards
+  $CAIRN/api/boards/2/cards
 
 # Edit it: any of title, description, due_on (YYYY-MM-DD), assignee_ids
-curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"Fix the sign-in page","assignee_ids":[9]}' $PMB/api/cards/7
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Fix the sign-in page","assignee_ids":[9]}' $CAIRN/api/cards/7
 
 # Move it: column_id and position (leave position out for the bottom)
-curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
-  -d '{"column_id":6,"position":0}' $PMB/api/cards/7
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"column_id":6,"position":0}' $CAIRN/api/cards/7
 
 # Add a step, then tick it (false unticks; title renames)
-curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
-  -d '{"title":"Write a failing test"}' $PMB/api/cards/7/steps
-curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
-  -d '{"completed":true}' $PMB/api/steps/31
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Write a failing test"}' $CAIRN/api/cards/7/steps
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"completed":true}' $CAIRN/api/steps/31
 ```
 
 ## To-dos
 
 ```bash
 # Add a to-do to a list
-curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -d '{"title":"Renew the certificate","notes":"Expires on the 30th.","due_on":"2026-12-20"}' \
-  $PMB/api/todo_lists/3/todos
+  $CAIRN/api/todo_lists/3/todos
 
 # Complete it (false reopens); title, notes and due_on edit it
-curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
-  -d '{"completed":true}' $PMB/api/todos/12
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"completed":true}' $CAIRN/api/todos/12
 ```
 
 ## Comments
@@ -152,9 +152,9 @@ curl -s -X PATCH -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: applica
 On a card, to-do, message or note:
 
 ```bash
-curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -d '{"body":"Fixed in the sign-in controller.\n\nThe test is in sessions_controller_test.rb."}' \
-  $PMB/api/cards/7/comments
+  $CAIRN/api/cards/7/comments
 # also /api/todos/:id/comments, /api/messages/:id/comments, /api/notes/:id/comments
 ```
 
@@ -171,8 +171,8 @@ read of their own yet: read the card or item they are on (a search result names
 it).
 
 ```bash
-curl -s -H "Authorization: Bearer $PMB_TOKEN" -H "Content-Type: application/json" \
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -H "Accept: application/json, text/event-stream" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"read_item","arguments":{"type":"card","id":7}}}' \
-  $PMB/mcp
+  $CAIRN/mcp
 ```
