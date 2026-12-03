@@ -1,8 +1,9 @@
 # Cairn — Build Plan
 
-Status: **draft**; M0 to M12 built (2026-11-28). Written from the original brief, the
-decisions made the same day (section 9) and the research in `docs/RESEARCH.md`, which says
-what was checked and what was not.
+Status: **active**; M0 to M12 built (2026-11-28), Cairn v2 design system spec
+finalized for pre-deployment UI polish (2026-12-03). Written from the original brief,
+the decisions made the same day (section 9) and the research in `docs/RESEARCH.md`,
+which says what was checked and what was not.
 
 ## 1. Goal
 
@@ -512,6 +513,38 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
   container. The search index is in the main database, so it comes back
   with it.
 
+### Design v2 (pre-deployment polish)
+
+The full visual and component specification lives in `docs/DESIGN.md`. The UI/UX
+architecture decisions that affect views, controllers, CSS and tests:
+
+- **Palette:** Alpine Pine primary accent (`#166534` light / `#1d7a46` dark) on
+  cool architectural stone and slate neutrals, with Steel Cobalt (`#1d4ed8` light /
+  `#60a5fa` dark) reserved strictly for Agents.
+- **Typography:** Self-hosted Figtree (served from `'self'` via Propshaft, no
+  external font CDN or Node build), a strict 3-size body scale (`18px / 15px /
+  13px`), `tabular-nums` for dates, counts and progress, and zero `< 13px` text
+  above the fold.
+- **Layout upgrades:**
+  - Sticky, aligned top header.
+  - Full-bleed horizontal boards with calm click-to-expand `+ Add card` and
+    `+ Add column` triggers, plus a header `•••` column menu.
+  - Two-column detail layout for Cards and To-dos, with a sticky right metadata
+    rail holding Column/Move, Due, Assignees and Agent work (removing the
+    mid-page Move form).
+  - Centered reading column (`<= 65ch`) for Messages and Notes.
+  - Single-line Step rows with hover-revealed drag and edit controls.
+  - Unified Trix composer surface for descriptions, notes, messages and comments.
+  - Segmented `Kind` filter control on Search (backing `Search`'s `kind:` filter).
+  - Centered Auth and first-run Setup surface.
+- **No decorative pill soup:** Plain typographic and avatar metadata for humans
+  and due dates; tinted badges are reserved strictly for Agents and live work
+  states (`queued`, `started`, `finished`, `failed`, `cancelled`).
+- **Visual verification gate:** Every v2 UI pass is verified at desktop
+  (`1440x900`) and mobile (`390x844`) viewports in both light and dark modes, and
+  `docs/images/cairn-light.png`, `docs/images/cairn-dark.png`, and
+  `docs/images/guide/*.png` are regenerated once the v2 UI pass lands.
+
 ### Dependencies and why
 
 Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-version`).
@@ -787,6 +820,11 @@ sign-ins per visitor behind the tunnel, and restores a backup taken while the
 app runs. `scripts/docker-check.sh` does the same round trip against the built
 image; it takes a minute or more, so it runs by hand, not in CI.
 
+For the Design v2 pre-deployment UI polish pass, acceptance also includes visual
+verification at desktop (`1440x900`) and mobile (`390x844`) in both light and
+dark modes, and regenerating `docs/images/cairn-light.png`,
+`docs/images/cairn-dark.png`, and `docs/images/guide/*.png` after the pass lands.
+
 ## 9. Decisions
 
 Decided on 2026-11-28:
@@ -805,6 +843,12 @@ Decided on 2026-11-28:
    `cairn.kodade.com`.
 
 Decided on 2026-11-30: the project is named Cairn; pmb was a working name.
+
+Decided on 2026-12-03: Cairn v2 design system (Alpine Pine accent on cool
+architectural stone/slate neutrals, Steel Cobalt reserved for Agents, self-hosted
+Figtree, 2-column card/to-do detail with sticky metadata rail, and no decorative
+pill soup) is finalized in `docs/DESIGN.md` for a pre-deployment UI polish pass
+(see section 4).
 
 Proposed in planning, open to challenge:
 
