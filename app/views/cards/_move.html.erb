@@ -1,15 +1,6 @@
-<%# Moving a card without dragging: pick a column and a place in it. %>
-<section class="card-move" aria-labelledby="move-heading">
-  <h2 id="move-heading">Move</h2>
-  <%= form_with scope: :placement, url: project_card_placement_path(project, card), method: :patch, class: "form form--inline" do |form| %>
-    <div class="field">
-      <%= form.label :column_id, "Column" %>
-      <%= form.select :column_id, card.board.columns.map { |column| [ column.name, column.id ] }, selected: card.column_id %>
-    </div>
-    <div class="field">
-      <%= form.label :place, "Place (1 is the top)" %>
-      <%= form.number_field :place, min: 1, value: card.position.to_i + 1 %>
-    </div>
-    <%= form.submit "Move card", class: "button button--secondary" %>
-  <% end %>
-</section>
+<%# Moving a card to another column from its detail rail. %>
+<%= form_with scope: :placement, url: project_card_placement_path(project, card), method: :patch, class: "card-move" do |form| %>
+  <%= form.label :column_id, "Column", class: "visually-hidden" %>
+  <%= form.select :column_id, card.board.columns.map { |column| [ column.name, column.id ] }, { selected: card.column_id }, class: "input card-move__select" %>
+  <%= form.submit "Move", class: "button button--secondary button--small" %>
+<% end %>

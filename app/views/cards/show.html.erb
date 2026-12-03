@@ -4,7 +4,7 @@
 <% can_change = access.change?(@card) %>
 <% done, total = @card.progress %>
 
-<div class="page page--reading card-page">
+<div class="page card-page">
   <%= page_header @card.title, crumbs: project_crumbs(@project, [ @card.board.name, project_board_path(@project, @card.board) ]) do %>
     <% if can_change %>
       <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--secondary" %>
@@ -23,23 +23,53 @@
     <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :cairn) %>. It is off the board until restored.</p>
   <% end %>
 
-  <dl class="facts">
-    <dt>Column</dt><dd id="card-column"><%= @card.column.name %></dd>
-    <dt>Due</dt><dd><%= @card.due_on ? l(@card.due_on, format: :cairn) : "No due date" %></dd>
-    <dt>Assigned to</dt><dd id="card-assignees"><%= @card.assignees.any? ? member_chips(@card.assignees) : "No one" %></dd>
-  </dl>
+  <div class="detail-layout">
+    <div class="detail-layout__main">
+      <% if @card.description.present? %>
+        <div class="card-description"><%= @card.description %></div>
+      <% end %>
 
-  <%= render "work_requests/work", item: @card %>
+      <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
 
-  <% if @card.description.present? %>
-    <div class="card-description"><%= @card.description %></div>
-  <% end %>
+      <%= render "comments/comments", commentable: @card, project: @project %>
+    </div>
 
-  <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
+    <aside class="detail-layout__rail" aria-label="Card details">
+      <div class="detail-rail-card">
+        <dl class="detail-rail__facts">
+          <div class="detail-rail__row">
+            <dt>Column</dt>
+            <dd>
+              <span class="detail-rail__value" id="card-column"><%= @card.column.name %></span>
+              <% if can_change && !@card.archived? %>
+                <%= render "cards/move", card: @card, project: @project %>
+              <% end %>
+            </dd>
+          </div>
+          <div class="detail-rail__row">
+            <dt>Due</dt>
+            <dd>
+              <% if @card.due_on %>
+                <%= due_chip(@card.due_on) %>
+              <% else %>
+                <span class="muted">No due date</span>
+              <% end %>
+            </dd>
+          </div>
+          <div class="detail-rail__row">
+            <dt>Assigned to</dt>
+            <dd id="card-assignees">
+              <% if @card.assignees.any? %>
+                <%= member_chips(@card.assignees) %>
+              <% else %>
+                <span class="muted">No one</span>
+              <% end %>
+            </dd>
+          </div>
+        </dl>
+      </div>
 
-  <% if can_change && !@card.archived? %>
-    <%= render "cards/move", card: @card, project: @project %>
-  <% end %>
-
-  <%= render "comments/comments", commentable: @card, project: @project %>
+      <%= render "work_requests/work", item: @card %>
+    </aside>
+  </div>
 </div>

@@ -1,4 +1,5 @@
 <% content_for :title, "#{@board.name} · #{@project.name}" %>
+<% content_for :full_bleed, true %>
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <%= turbo_stream_from @board %>
 <% can_change = access.change?(@board) %>
@@ -6,14 +7,21 @@
 <div class="board-page">
   <%= page_header @board.name, crumbs: project_crumbs(@project, [ "Boards", project_boards_path(@project) ]) do %>
     <% if can_change %>
+      <details class="menu board-help">
+        <summary class="menu__toggle" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
+          <%= icon "help-circle" %>
+        </summary>
+        <div class="menu__items board-help__panel" id="board-help">
+          <p class="board-help__title">Moving cards</p>
+          <p class="hint">Drag cards to move them. With the keyboard, focus a card's move handle and use the arrow keys.</p>
+        </div>
+      </details>
       <%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--secondary" %>
     <% end %>
   <% end %>
 
   <% if @project.archived? %>
     <p class="flash flash--alert">This project is archived. The board is read-only.</p>
-  <% elsif can_change %>
-    <p class="hint" id="board-help">Drag cards to move them. With the keyboard, focus a card's move handle and use the arrow keys.</p>
   <% end %>
 
   <div class="board" id="<%= dom_id(@board) %>"
@@ -23,13 +31,14 @@
     <% end %>
 
     <% if can_change %>
-      <section class="board-column board-column--new" aria-label="Add a column">
-        <%= form_with model: Column.new, url: project_board_columns_path(@project, @board), class: "form form--compact" do |form| %>
+      <details class="board-column board-column--add">
+        <summary class="board-column__add-trigger">+ Add column</summary>
+        <%= form_with model: Column.new, url: project_board_columns_path(@project, @board), class: "form form--compact board-column__add-form" do |form| %>
           <%= form.label :name, "New column", class: "board-column__label" %>
-          <%= form.text_field :name, required: true, maxlength: 60 %>
+          <%= form.text_field :name, required: true, maxlength: 60, placeholder: "Column name" %>
           <%= form.submit "Add column", class: "button button--secondary button--small" %>
         <% end %>
-      </section>
+      </details>
     <% end %>
     <p class="visually-hidden" aria-live="polite" data-board-target="status"></p>
   </div>

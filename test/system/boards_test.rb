@@ -34,6 +34,7 @@ class BoardsTest < ApplicationSystemTestCase
     assert_equal [ "To do", "Doing", "Done" ], all(".board-column h2").map(&:text)
 
     within(column("To do")) do
+      find("summary", text: "+ Add card").click
       fill_in "New card in To do", with: "Fix the gate latch"
       click_on "Add card"
     end
@@ -103,7 +104,7 @@ class BoardsTest < ApplicationSystemTestCase
     sign_in members(:person)
     visit project_card_path(@project, cards(:frame_walls))
     select "Done", from: "Column"
-    click_on "Move card"
+    click_on "Move"
     assert_text "Card moved."
     assert_selector "#card-column", text: "Done"
   end
@@ -112,7 +113,7 @@ class BoardsTest < ApplicationSystemTestCase
     sign_in members(:person)
     visit project_board_path(@project, @board)
     within(column("To do")) do
-      find("summary", text: "Column options").click
+      find("summary[aria-label^='Column options']").click
       select "Done", from: "Move its cards to"
       click_on "Remove column"
     end

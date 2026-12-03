@@ -29,6 +29,7 @@ class BoardLiveTest < ApplicationSystemTestCase
 
     using_session(:owner) do
       within(find(".board-column", text: "Done") { |s| s.find("h2").text == "Done" }) do
+        find("summary", text: "+ Add card").click
         fill_in "New card in Done", with: "Order the windows"
         click_on "Add card"
       end

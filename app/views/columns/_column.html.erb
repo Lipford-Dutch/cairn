@@ -1,8 +1,47 @@
 <%# One column on a board, with its cards and, for someone who may change it, its menu. %>
 <section class="board-column" id="<%= dom_id(column) %>" aria-labelledby="<%= dom_id(column, :name) %>">
   <header class="board-column__header">
-    <h2 id="<%= dom_id(column, :name) %>"><%= column.name %></h2>
-    <span class="muted board-column__count"><%= column.active_cards.size %></span>
+    <div class="board-column__heading">
+      <h2 id="<%= dom_id(column, :name) %>"><%= column.name %></h2>
+      <span class="board-column__count"><%= column.active_cards.size %></span>
+    </div>
+    <% if can_change %>
+      <%= render layout: "shared/menu", locals: { label: "Column options for #{column.name}", small: true, class: "column-menu" } do %>
+        <%= form_with model: column, url: project_column_path(project, column), class: "form form--compact column-menu__form" do |form| %>
+          <div class="field">
+            <%= form.label :name, "Name", for: dom_id(column, :rename) %>
+            <%= form.text_field :name, id: dom_id(column, :rename), required: true, maxlength: 60 %>
+          </div>
+          <%= form.submit "Rename column", class: "button button--secondary button--small" %>
+        <% end %>
+        <% if index > 0 || index < columns.size - 1 %>
+          <div class="menu__rule" role="separator"></div>
+          <% if index > 0 %>
+            <%= button_to "Move left", project_column_position_path(project, column), method: :patch, params: { position: index - 1 }, class: "menu__item" %>
+          <% end %>
+          <% if index < columns.size - 1 %>
+            <%= button_to "Move right", project_column_position_path(project, column), method: :patch, params: { position: index + 1 }, class: "menu__item" %>
+          <% end %>
+        <% end %>
+        <div class="menu__rule" role="separator"></div>
+        <% others = columns.reject { |other| other == column } %>
+        <%= form_with url: project_column_path(project, column), method: :delete, class: "form form--compact column-menu__form" do |form| %>
+          <% if column.cards.exists? %>
+            <% if others.any? %>
+              <div class="field">
+                <%= form.label :cards_to, "Move its cards to", for: dom_id(column, :cards_to) %>
+                <%= form.select :cards_to, others.map { |other| [ other.name, other.id ] }, {}, id: dom_id(column, :cards_to) %>
+              </div>
+              <%= form.submit "Remove column", class: "button button--secondary button--small button--danger" %>
+            <% else %>
+              <p class="hint">Add another column to move these cards to before removing this one.</p>
+            <% end %>
+          <% else %>
+            <%= form.submit "Remove column", class: "button button--secondary button--small button--danger" %>
+          <% end %>
+        <% end %>
+      <% end %>
+    <% end %>
   </header>
 
   <ol class="card-list" data-board-target="list" data-column-id="<%= column.id %>" data-column-name="<%= column.name %>">
@@ -12,44 +51,12 @@
   </ol>
 
   <% if can_change %>
-    <%= form_with model: Card.new, url: project_column_cards_path(project, column), class: "form form--compact" do |form| %>
-      <%= form.label :title, "New card in #{column.name}", class: "visually-hidden", for: dom_id(column, :new_card) %>
-      <%= form.text_field :title, id: dom_id(column, :new_card), required: true, maxlength: 200, placeholder: "New card" %>
-      <%= form.submit "Add card", class: "button button--secondary button--small" %>
-    <% end %>
-
-    <details class="column-menu">
-      <summary>Column options<span class="visually-hidden"> for <%= column.name %></span></summary>
-      <%= form_with model: column, url: project_column_path(project, column), class: "form" do |form| %>
-        <div class="field">
-          <%= form.label :name, "Name", for: dom_id(column, :rename) %>
-          <%= form.text_field :name, id: dom_id(column, :rename), required: true, maxlength: 60 %>
-        </div>
-        <%= form.submit "Rename column", class: "button button--secondary button--small" %>
-      <% end %>
-      <div class="actions">
-        <% if index > 0 %>
-          <%= button_to "Move left", project_column_position_path(project, column), method: :patch, params: { position: index - 1 }, class: "button button--secondary button--small" %>
-        <% end %>
-        <% if index < columns.size - 1 %>
-          <%= button_to "Move right", project_column_position_path(project, column), method: :patch, params: { position: index + 1 }, class: "button button--secondary button--small" %>
-        <% end %>
-      </div>
-      <% others = columns.reject { |other| other == column } %>
-      <%= form_with url: project_column_path(project, column), method: :delete, class: "form" do |form| %>
-        <% if column.cards.exists? %>
-          <% if others.any? %>
-            <div class="field">
-              <%= form.label :cards_to, "Move its cards to", for: dom_id(column, :cards_to) %>
-              <%= form.select :cards_to, others.map { |other| [ other.name, other.id ] }, {}, id: dom_id(column, :cards_to) %>
-            </div>
-            <%= form.submit "Remove column", class: "button button--secondary button--small" %>
-          <% else %>
-            <p class="hint">Add another column to move these cards to before removing this one.</p>
-          <% end %>
-        <% else %>
-          <%= form.submit "Remove column", class: "button button--secondary button--small" %>
-        <% end %>
+    <details class="column-add">
+      <summary class="column-add__trigger">+ Add card</summary>
+      <%= form_with model: Card.new, url: project_column_cards_path(project, column), class: "form form--compact column-add__form" do |form| %>
+        <%= form.label :title, "New card in #{column.name}", class: "visually-hidden", for: dom_id(column, :new_card) %>
+        <%= form.text_field :title, id: dom_id(column, :new_card), required: true, maxlength: 200, placeholder: "New card" %>
+        <%= form.submit "Add card", class: "button button--secondary button--small" %>
       <% end %>
     </details>
   <% end %>

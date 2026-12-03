@@ -3,31 +3,33 @@
 <% if work.any? %>
   <% kind = item.class.name.underscore %>
   <section class="agent-work" id="agent-work" aria-labelledby="agent-work-heading">
-    <h2 id="agent-work-heading">Agent work</h2>
-    <ul class="list">
+    <h2 id="agent-work-heading" class="agent-work__heading">Agent work</h2>
+    <ul class="list agent-work__list">
       <% work.each do |agent, requests| %>
         <% can_start = requests.none?(&:unfinished?) && access.change?(item) && access.start?(agent) && item.agent_work_blocker(agent).nil? %>
         <li class="list__item agent-work__agent" id="<%= dom_id(agent, :work) %>">
-          <span class="member-name"><%= member_avatar(agent, small: true) %><%= member_chip(agent) %></span>
+          <div class="agent-work__header">
+            <%= member_chip(agent) %>
+            <% if can_start %>
+              <%= button_to "Start #{agent.name}", work_requests_path(item_type: kind, item_id: item.id, agent_id: agent.id),
+                    class: "button button--secondary button--small" %>
+            <% end %>
+          </div>
           <% if requests.empty? %>
-            <span>
+            <p class="agent-work__note">
               <span class="work-status work-status--none">Assigned, not started:</span>
               <span class="muted">only <%= agent.owned_by.name %>, or someone they allow, can start <%= agent.name %> working, with Start here.</span>
-            </span>
-          <% end %>
-          <% if can_start %>
-            <%= button_to "Start #{agent.name}", work_requests_path(item_type: kind, item_id: item.id, agent_id: agent.id),
-                  class: "button button--secondary button--small" %>
+            </p>
           <% end %>
           <% if requests.any? %>
             <ul class="list list--plain agent-work__requests">
               <% requests.each do |request| %>
-                <li class="list__item" id="<%= dom_id(request) %>">
-                  <span>
+                <li class="list__item agent-work__request" id="<%= dom_id(request) %>">
+                  <div class="agent-work__request-body">
                     <span class="work-status work-status--<%= request.status %>"><%= work_status(request) %></span>
-                    <span class="muted">asked by <%= member_label(request.requested_by) %>,
+                    <span class="agent-work__meta">asked by <%= member_label(request.requested_by) %>,
                       <time datetime="<%= request.created_at.iso8601 %>"><%= l(request.created_at, format: :cairn) %></time></span>
-                  </span>
+                  </div>
                   <% if request.cancellable_by?(Current.member) %>
                     <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--secondary button--small",
                           aria: { label: "Cancel the request to #{agent.name}" } %>

@@ -1,6 +1,14 @@
 <%# The checklist inside a card. Ticking, reordering and editing are plain forms. %>
 <section class="card-steps" id="steps" aria-labelledby="steps-heading">
-  <h2 id="steps-heading">Steps <% if total > 0 %><span class="muted" id="steps-progress"><%= done %> of <%= total %> done</span><% end %></h2>
+  <div class="section-heading">
+    <h2 id="steps-heading">Steps</h2>
+    <% if total > 0 %>
+      <div class="todo-progress">
+        <span class="todo-progress__bar" aria-hidden="true"><span style="width: <%= (done * 100.0 / total).round %>%"></span></span>
+        <span class="tabular-nums" id="steps-progress"><%= done %> of <%= total %> done</span>
+      </div>
+    <% end %>
+  </div>
   <% members = card.assignable_members.to_a %>
   <ol class="step-list">
     <% card.steps.includes(:assignee).each_with_index do |step, index| %>
@@ -14,28 +22,36 @@
           <span class="todo__check<%= " todo__check--done" if step.completed? %>" aria-hidden="true"><%= icon "check" %></span>
         <% end %>
         <span class="step__title"><%= step.title %><span class="visually-hidden"><%= step.completed? ? " (done)" : "" %></span></span>
-        <span class="step__meta muted">
-          <%= member_chip(step.assignee) if step.assignee %>
-          <%= due_chip(step.due_on) %>
-        </span>
+        <% if step.assignee || step.due_on %>
+          <span class="step__meta">
+            <%= member_chip(step.assignee) if step.assignee %>
+            <%= due_chip(step.due_on) %>
+          </span>
+        <% end %>
         <% if can_change %>
           <span class="step__actions">
             <% if index > 0 %>
               <%= button_to "↑", project_step_position_path(project, step), method: :patch, params: { position: index - 1 },
-                    class: "button button--quiet button--small", title: "Move #{step.title} up", aria: { label: "Move #{step.title} up" } %>
+                    class: "button button--quiet button--small button--icon", title: "Move #{step.title} up", aria: { label: "Move #{step.title} up" } %>
             <% end %>
             <% if index < card.steps.size - 1 %>
               <%= button_to "↓", project_step_position_path(project, step), method: :patch, params: { position: index + 1 },
-                    class: "button button--quiet button--small", title: "Move #{step.title} down", aria: { label: "Move #{step.title} down" } %>
+                    class: "button button--quiet button--small button--icon", title: "Move #{step.title} down", aria: { label: "Move #{step.title} down" } %>
             <% end %>
           </span>
           <details class="step__edit">
-            <summary>Edit<span class="visually-hidden"> <%= step.title %></span></summary>
-            <%= form_with model: step, url: project_step_path(project, step), class: "form" do |form| %>
-              <%= render "cards/step_fields", form: form, step: step, members: members %>
-              <%= form.submit "Save step", class: "button button--secondary button--small" %>
-            <% end %>
-            <%= button_to "Remove step", project_step_path(project, step), method: :delete, class: "button button--quiet button--small" %>
+            <summary class="button button--quiet button--small button--icon step__edit-toggle" title="Edit <%= step.title %>">
+              <%= icon "pencil" %><span class="visually-hidden">Edit <%= step.title %></span>
+            </summary>
+            <div class="step__edit-panel">
+              <%= form_with model: step, url: project_step_path(project, step), class: "form" do |form| %>
+                <%= render "cards/step_fields", form: form, step: step, members: members %>
+                <div class="actions">
+                  <%= form.submit "Save step", class: "button button--secondary button--small" %>
+                </div>
+              <% end %>
+              <%= button_to "Remove step", project_step_path(project, step), method: :delete, class: "button button--quiet button--small button--danger" %>
+            </div>
           </details>
         <% end %>
       </li>
@@ -46,7 +62,7 @@
   <% if can_change %>
     <%= form_with model: Step.new, url: project_card_steps_path(project, card), class: "form form--step" do |form| %>
       <%= render "cards/step_fields", form: form, step: Step.new, members: members %>
-      <%= form.submit "Add step", class: "button" %>
+      <%= form.submit "Add step", class: "button button--secondary" %>
     <% end %>
   <% end %>
 </section>
