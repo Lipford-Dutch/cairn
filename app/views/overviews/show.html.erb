@@ -2,7 +2,7 @@
 
 <%= page_header "What is next",
       description: "Every project you are on: each board's columns with their card counts, and the next unticked step of each card in progress." do %>
-  <span class="muted" id="overview-summary">
+  <span class="meta" id="overview-summary">
     <%= pluralize(@rows.size, "project") %> ·
     <%= pluralize(@rows.sum { |row| row.boards.sum { |line| line.cards.size + line.more } }, "card") %> in progress
   </span>

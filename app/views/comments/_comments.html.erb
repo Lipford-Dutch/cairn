@@ -21,9 +21,13 @@
           data: { turbo_permanent: true, controller: "comment-form", action: "turbo:submit-end->comment-form#reset" } do |form| %>
       <div class="field">
         <%= form.label :body, "Add a comment" %>
-        <%= formatted_text_field form, :body, project: project %>
+        <div class="composer">
+          <%= formatted_text_field form, :body, project: project %>
+          <div class="composer__footer">
+            <%= form.submit "Post comment", class: "button" %>
+          </div>
+        </div>
       </div>
-      <%= form.submit "Post comment", class: "button button--secondary" %>
     <% end %>
   <% end %>
 </section>

@@ -17,9 +17,9 @@
       <% group.items.each do |item| %>
         <li class="list__item assignment" id="assignment_<%= dom_id(item.record) %>">
           <span>
-            <span><span class="kind"><%= ActivityHelper::KIND_NAMES.fetch(item.record.class.name) %></span>
+            <span><span class="kind"><%= ActivityHelper::KIND_NAMES.fetch(item.record.class.name) %> ·</span>
               <%= link_to item.title, item_path_for(item.record), class: "item-title" %></span>
-            <span class="muted"><%= item.context %></span>
+            <span class="list__meta"><%= item.context %></span>
           </span>
           <%= due_label(item.due_on) %>
         </li>

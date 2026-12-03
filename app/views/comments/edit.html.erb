@@ -7,11 +7,13 @@
     <%= render "shared/errors", record: @comment %>
     <div class="field">
       <%= form.label :body, "Comment" %>
-      <%= formatted_text_field form, :body, project: @project %>
-    </div>
-    <div class="actions">
-      <%= form.submit "Save comment", class: "button" %>
-      <%= link_to "Cancel", item, class: "button button--quiet" %>
+      <div class="composer">
+        <%= formatted_text_field form, :body, project: @project %>
+        <div class="composer__footer">
+          <%= link_to "Cancel", item, class: "button button--quiet" %>
+          <%= form.submit "Save comment", class: "button" %>
+        </div>
+      </div>
     </div>
   <% end %>
 </div>

@@ -8,17 +8,19 @@
   </div>
   <div class="field">
     <%= form.label :body %>
-    <%= formatted_text_field form, :body, project: project %>
-  </div>
-  <div class="actions">
-    <% if writing.new_record? %>
-      <%= form.submit publish_label, class: "button" %>
-      <%= form.submit "Save as draft", name: "draft", class: "button button--secondary" %>
-    <% elsif writing.draft? %>
-      <%= form.submit "Publish", name: "publish", class: "button" %>
-      <%= form.submit "Save draft", class: "button button--secondary" %>
-    <% else %>
-      <%= form.submit "Save changes", class: "button" %>
-    <% end %>
+    <div class="composer">
+      <%= formatted_text_field form, :body, project: project %>
+      <div class="composer__footer">
+        <% if writing.new_record? %>
+          <%= form.submit "Save as draft", name: "draft", class: "button button--secondary" %>
+          <%= form.submit publish_label, class: "button" %>
+        <% elsif writing.draft? %>
+          <%= form.submit "Save draft", class: "button button--secondary" %>
+          <%= form.submit "Publish", name: "publish", class: "button" %>
+        <% else %>
+          <%= form.submit "Save changes", class: "button" %>
+        <% end %>
+      </div>
+    </div>
   </div>
 <% end %>

@@ -3,12 +3,51 @@
 */
 
 trix-editor {
-  border: 1px solid var(--color-border);
-  border-radius: 3px;
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
   margin: 0;
-  padding: 0.4em 0.6em;
-  min-height: 5em;
-  outline: none; }
+  padding: 0.75rem 1rem;
+  min-height: 6rem;
+  outline: none;
+  transition: border-color var(--duration-fast) var(--ease-out); }
+
+trix-editor:focus {
+  border-color: var(--color-accent); }
+
+/* Unified composer wrapping Trix toolbar, editor, and submit footer. */
+.composer {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease-out); }
+
+.composer:focus-within {
+  border-color: var(--color-accent); }
+
+.composer trix-toolbar {
+  padding: 0.375rem 0.5rem;
+  background: var(--color-bg);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0; }
+
+.composer trix-editor {
+  border: 0;
+  border-radius: 0;
+  padding: 0.75rem 1rem;
+  background: transparent; }
+
+.composer__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0.5rem 0.75rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  border-radius: 0 0 calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px); }
 
 trix-toolbar * {
   box-sizing: border-box; }
@@ -16,86 +55,94 @@ trix-toolbar * {
 trix-toolbar .trix-button-row {
   display: flex;
   flex-wrap: nowrap;
-  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1);
   overflow-x: auto; }
 
 trix-toolbar .trix-button-group {
   display: flex;
-  margin-bottom: 10px;
-  border: 1px solid var(--color-border);
-  border-top-color: var(--color-border);
-  border-bottom-color: var(--color-border-strong);
-  border-radius: 3px; }
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0;
+  border: 0;
+  border-radius: 0; }
   trix-toolbar .trix-button-group:not(:first-child) {
-    margin-left: 1.5vw; }
+    margin-left: var(--space-1);
+    padding-left: var(--space-1);
+    border-left: 1px solid var(--color-border); }
     @media (max-width: 768px) {
       trix-toolbar .trix-button-group:not(:first-child) {
-        margin-left: 0; } }
+        margin-left: 0;
+        padding-left: var(--space-1); } }
 
 trix-toolbar .trix-button-group-spacer {
   flex-grow: 1; }
+  trix-toolbar .trix-button-group-spacer + .trix-button-group {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0; }
   @media (max-width: 768px) {
     trix-toolbar .trix-button-group-spacer {
       display: none; } }
 
 trix-toolbar .trix-button {
   position: relative;
-  float: left;
-  color: rgba(0, 0, 0, 0.6);
-  font-size: 0.75em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
   white-space: nowrap;
-  padding: 0 0.5em;
+  padding: 0.25rem 0.5rem;
   margin: 0;
   outline: none;
-  border: none;
-  border-bottom: 1px solid var(--color-border);
-  border-radius: 0;
-  background: transparent; }
-  trix-toolbar .trix-button:not(:first-child) {
-    border-left: 1px solid var(--color-border); }
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out); }
+  trix-toolbar .trix-button:not(:disabled):hover {
+    background: var(--color-surface-2);
+    color: var(--color-text); }
   trix-toolbar .trix-button.trix-active {
     background: var(--color-accent-tint);
-    color: black; }
+    color: var(--color-link); }
   trix-toolbar .trix-button:not(:disabled) {
     cursor: pointer; }
   trix-toolbar .trix-button:disabled {
-    color: rgba(0, 0, 0, 0.125); }
-  @media (max-width: 768px) {
-    trix-toolbar .trix-button {
-      letter-spacing: -0.01em;
-      padding: 0 0.3em; } }
+    color: var(--color-muted);
+    opacity: 0.35; }
+  trix-toolbar .trix-button:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px; }
 
 trix-toolbar .trix-button--icon {
   font-size: inherit;
-  width: 2.6em;
-  height: 1.6em;
-  max-width: calc(0.8em + 4vw);
+  width: 2rem;
+  height: 1.75rem;
+  padding: 0;
   text-indent: -9999px; }
   @media (max-width: 768px) {
     trix-toolbar .trix-button--icon {
-      height: 2em;
-      max-width: calc(0.8em + 3.5vw); } }
+      width: 2rem;
+      height: 2rem; } }
   trix-toolbar .trix-button--icon::before {
     display: inline-block;
     position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    opacity: 0.6;
+    inset: 0;
+    opacity: 0.65;
     content: "";
     background-position: center;
     background-repeat: no-repeat;
-    background-size: contain; }
-    @media (max-width: 768px) {
-      trix-toolbar .trix-button--icon::before {
-        right: 6%;
-        left: 6%; } }
+    background-size: 1.05rem 1.05rem;
+    transition: opacity var(--duration-fast) var(--ease-out); }
+  trix-toolbar .trix-button--icon:not(:disabled):hover::before {
+    opacity: 0.95; }
   trix-toolbar .trix-button--icon.trix-active::before {
     opacity: 1; }
   trix-toolbar .trix-button--icon:disabled::before {
-    opacity: 0.125; }
+    opacity: 0.3; }
 
 trix-toolbar .trix-button--icon-attach::before {
   background-image: url("data:image/svg+xml,%3Csvg%20width%3D%2224%22%20height%3D%2224%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cpath%20d%3D%22M10.5%2018V7.5c0-2.25%203-2.25%203%200V18c0%204.125-6%204.125-6%200V7.5c0-6.375%209-6.375%209%200V18%22%20stroke%3D%22%23000%22%20stroke-width%3D%222%22%20stroke-miterlimit%3D%2210%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E");
@@ -146,36 +193,43 @@ trix-toolbar .trix-dialogs {
 
 trix-toolbar .trix-dialog {
   position: absolute;
-  top: 0;
+  top: var(--space-1);
   left: 0;
   right: 0;
-  font-size: 0.75em;
-  padding: 15px 10px;
+  font-size: var(--text-sm);
+  padding: var(--space-2) var(--space-3);
   background: var(--color-surface);
   box-shadow: var(--shadow-menu);
-  border-top: 2px solid var(--color-border-strong);
-  border-radius: 5px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
   z-index: 5; }
 
 trix-toolbar .trix-input--dialog {
   font-size: inherit;
   font-weight: normal;
-  padding: 0.5em 0.8em;
-  margin: 0 10px 0 0;
-  border-radius: 3px;
-  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  padding: 0.375rem 0.625rem;
+  margin: 0 var(--space-2) 0 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border-input);
   background-color: var(--color-surface);
   box-shadow: none;
   outline: none;
   -webkit-appearance: none;
-  -moz-appearance: none; }
+  -moz-appearance: none;
+  transition: border-color var(--duration-fast) var(--ease-out); }
+  trix-toolbar .trix-input--dialog:focus {
+    border-color: var(--color-accent); }
   trix-toolbar .trix-input--dialog.validate:invalid {
-    box-shadow: var(--color-danger) 0px 0px 1.5px 1px; }
+    border-color: var(--color-danger); }
 
 trix-toolbar .trix-button--dialog {
   font-size: inherit;
-  padding: 0.5em;
-  border-bottom: none; }
+  padding: 0.375rem 0.625rem;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface); }
 
 trix-toolbar .trix-dialog--link {
   max-width: 600px; }
@@ -232,7 +286,7 @@ trix-editor .attachment__progress {
   left: 5%;
   width: 90%;
   opacity: 0.9;
-  transition: opacity 200ms ease-in; }
+  transition: opacity var(--duration-normal) var(--ease-out); }
   trix-editor .attachment__progress[value="100"] {
     opacity: 0; }
 
@@ -367,11 +421,12 @@ trix-editor .attachment__metadata {
     display: inline-block;
     width: 100%;
     vertical-align: top;
-    font-family: monospace;
-    font-size: 0.9em;
-    padding: 0.5em;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    padding: var(--space-2) var(--space-3);
     white-space: pre;
     background-color: var(--color-surface-2);
+    border-radius: var(--radius-sm);
     overflow-x: auto; }
   .trix-content img {
     max-width: 100%;

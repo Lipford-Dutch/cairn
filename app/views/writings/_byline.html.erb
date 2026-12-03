@@ -1,12 +1,13 @@
 <%# Who wrote a message or note, when, and who last edited it. %>
 <p class="byline muted">
   <% if writing.draft? %>
-    <span class="badge badge--draft">Draft</span> only you can see this ·
-    started <%= l(writing.created_at, format: :cairn) %>
+    <span class="badge badge--draft">Draft</span>
+    <span>Only you can see this · started <time datetime="<%= writing.created_at.iso8601 %>"><%= l(writing.created_at, format: :cairn) %></time></span>
   <% else %>
-    By <%= member_label(writing.author) %> · <%= l(writing.published_at, format: :cairn) %>
+    <%= member_avatar(writing.author, small: true) if writing.author %>
+    <span>By <strong class="byline__author"><%= member_label(writing.author) %></strong> · <time datetime="<%= writing.published_at.iso8601 %>"><%= l(writing.published_at, format: :cairn) %></time></span>
   <% end %>
   <% if writing.edited? %>
-    <span class="byline__edited">· Last edited by <%= member_label(writing.last_edited_by) %>, <%= l(writing.edited_at, format: :cairn) %></span>
+    <span class="byline__edited">· Last edited by <%= member_label(writing.last_edited_by) %>, <time datetime="<%= writing.edited_at.iso8601 %>"><%= l(writing.edited_at, format: :cairn) %></time></span>
   <% end %>
 </p>

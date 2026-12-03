@@ -14,7 +14,7 @@
       <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--secondary" %>
     <% end %>
   <% end %>
-  <% if @message.pinned? %><p><span class="chip">Pinned</span></p><% end %>
+  <% if @message.pinned? %><p class="writing__pinned meta">Pinned</p><% end %>
   <%= render "writings/byline", writing: @message %>
   <div class="writing__body"><%= @message.body %></div>
 

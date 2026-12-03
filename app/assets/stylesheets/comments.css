@@ -34,7 +34,8 @@
   align-items: center;
   gap: var(--space-1) var(--space-2);
   margin: 0 2.5rem var(--space-2) 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   color: var(--color-muted);
 }
 
@@ -51,8 +52,13 @@
 
 .comment-form trix-editor {
   min-height: 6rem;
-  background: var(--color-surface);
   color: var(--color-text);
+}
+
+#comment-count {
+  font-size: var(--text-body);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .formatted-text {
@@ -99,7 +105,13 @@
 
 .field-note {
   margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
   color: var(--color-danger);
+}
+
+.composer .field-note {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2);
 }
 
 .trix-content .attachment--preview img {

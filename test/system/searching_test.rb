@@ -14,7 +14,7 @@ class SearchingTest < ApplicationSystemTestCase
     assert_selector ".search-result mark", text: "hinge"
 
     fill_in "Look for", with: "doors"
-    select "Card", from: "Kind"
+    find(".segmented__option", text: "Cards").click
     click_on "Search", match: :first
     assert_selector ".search-result", count: 1
     click_on "Hang the doors"
