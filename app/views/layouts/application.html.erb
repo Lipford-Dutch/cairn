@@ -13,8 +13,8 @@
     <%= yield :head %>
 
     <link rel="manifest" href="<%= pwa_manifest_path(format: :json) %>">
-    <meta name="theme-color" content="#f4f3f0" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#161615" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -24,7 +24,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body>
+  <body class="<%= "page--full-bleed" if content_for?(:full_bleed) %>">
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="site-header">
@@ -41,12 +41,14 @@
             <%= link_to "Mentions", mentions_path, aria: { current: current_page?(mentions_path) ? "page" : nil } %>
             <%= link_to "Activity", activity_path, aria: { current: current_page?(activity_path) ? "page" : nil } %>
           </nav>
-          <%= form_with url: search_path, method: :get, class: "site-search", role: "search",
-                data: { controller: "search-shortcut", action: "keydown@document->search-shortcut#focus" } do |form| %>
-            <%= icon "search" %>
-            <%= form.search_field :q, id: "site-search-q", value: (params[:q] if controller_name == "searches"), placeholder: "Search",
-                  aria: { label: "Search", keyshortcuts: "/" }, data: { search_shortcut_target: "input" } %>
-            <kbd class="site-search__key" aria-hidden="true">/</kbd>
+          <% unless controller_name == "searches" %>
+            <%= form_with url: search_path, method: :get, class: "site-search", role: "search",
+                  data: { controller: "search-shortcut", action: "keydown@document->search-shortcut#focus" } do |form| %>
+              <%= icon "search" %>
+              <%= form.search_field :q, id: "site-search-q", placeholder: "Search",
+                    aria: { label: "Search", keyshortcuts: "/" }, data: { search_shortcut_target: "input" } %>
+              <kbd class="site-search__key" aria-hidden="true">/</kbd>
+            <% end %>
           <% end %>
           <details class="menu account-menu">
             <summary class="account-menu__toggle" aria-label="Account" title="<%= Current.member.name %>">
@@ -66,7 +68,7 @@
       </div>
     </header>
 
-    <main id="main" class="site-main" tabindex="-1">
+    <main id="main" class="site-main<%= " site-main--full-bleed" if content_for?(:full_bleed) %>" tabindex="-1">
       <% flash.each do |type, message| %>
         <div class="flash flash--<%= type == "alert" ? "alert" : "notice" %>" role="<%= type == "alert" ? "alert" : "status" %>">
           <%= message %>

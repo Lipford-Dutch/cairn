@@ -13,29 +13,50 @@ module MembersHelper
 
   # The initials are drawn by CSS from data-initials, so they stay out of the
   # text of the row: the name beside the avatar is what is read and copied.
-  def member_avatar(member, small: false)
-    tag.span class: [ "avatar", ("avatar--small" if small), ("avatar--agent" if member.agent?) ],
+  def member_avatar(member, small: false, size: nil)
+    size_class = case size&.to_sym
+    when :xs then "avatar--xs"
+    when :sm, :small then "avatar--small"
+    else ("avatar--small" if small)
+    end
+    tag.span class: [ "avatar", size_class, ("avatar--agent" if member.agent?) ],
       title: member_label(member), aria: { hidden: true }, data: { initials: member_initials(member) }
   end
 
   def member_chip(member)
-    tag.span member_label(member), class: [ "chip", (member.agent? ? "chip--agent" : "chip--person") ]
+    if member.agent?
+      tag.span member_label(member), class: [ "chip", "chip--agent" ]
+    else
+      tag.span class: "assignee-inline" do
+        safe_join([
+          member_avatar(member, size: :xs),
+          tag.span(member_label(member), class: "assignee-inline__name")
+        ])
+      end
+    end
   end
 
-  # The names of several members, each as a chip.
+  # The names of several members, each rendered with member_chip.
   def member_chips(members)
     safe_join(members.map { |member| member_chip(member) }, " ")
   end
 
-  # "Due 2026-12-04" on the quiet chip, in the danger color once it is past.
+  # "Due 2026-12-04" as plain tabular-nums metadata, switching color when overdue or due soon.
   def due_chip(due_on)
     return unless due_on
 
-    overdue = due_on < Date.current
-    tag.span "Due #{l(due_on, format: :cairn)}", class: [ "chip", "chip--due", ("chip--overdue" if overdue) ]
+    today = Date.current
+    state_class = if due_on < today
+      "due-meta--overdue"
+    elsif due_on <= today + 2
+      "due-meta--soon"
+    end
+    tag.span class: [ "due-meta", state_class ] do
+      safe_join([ icon("calendar"), "Due #{l(due_on, format: :cairn)}" ])
+    end
   end
 
-  # A work request's state, outlined in its color: Queued, Started, Finished, Failed, Cancelled.
+  # A work request's state, tinted in its semantic color: Queued, Started, Finished, Failed, Cancelled.
   def work_chip(request)
     tag.span request.status.capitalize, class: [ "chip", "work-status", "work-status--#{request.status}" ]
   end
