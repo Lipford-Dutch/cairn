@@ -19,7 +19,7 @@
       <%= render partial: "notes/note", collection: shown_notes, locals: { kind: true } %>
     </ul>
   <% else %>
-    <p class="surface empty">Nothing posted yet.</p>
+    <p class="empty empty--canvas">Nothing posted yet.</p>
   <% end %>
   <% if drafts.positive? %>
     <p class="muted section__note"><%= pluralize(drafts, "draft") %> only you can see.</p>

@@ -3,5 +3,5 @@
 <div class="todo-progress">
   <span class="todo-progress__bar" role="progressbar" aria-valuemin="0" aria-valuemax="<%= progress.total %>" aria-valuenow="<%= progress.done %>"
         aria-label="Progress of <%= todo_list.name %>"><span style="width: <%= progress.percent %>%"></span></span>
-  <span class="todo-progress__text"><%= progress %></span>
+  <span class="todo-progress__text tabular-nums"><%= progress %></span>
 </div>

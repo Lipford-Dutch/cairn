@@ -1,9 +1,14 @@
 <%# Boards on the project overview (M3). %>
+<% boards = Board.where(project: project).by_name %>
 <section class="section" id="project-boards" aria-labelledby="project-boards-heading">
   <%= section_header "Boards", id: "project-boards-heading" do %>
     <% if access.change?(project) %>
       <%= link_to "New board", new_project_board_path(project), class: "button button--secondary button--small" %>
     <% end %>
   <% end %>
-  <%= render "boards/list", project: project, boards: Board.where(project: project).by_name %>
+  <% if boards.any? %>
+    <%= render "boards/list", project: project, boards: boards %>
+  <% else %>
+    <p class="empty empty--canvas">No boards yet.</p>
+  <% end %>
 </section>

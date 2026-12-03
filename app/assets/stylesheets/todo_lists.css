@@ -1,5 +1,35 @@
-/* To-do lists and to-dos (M4), per docs/DESIGN.md section 8 and the
-   components.css reference. */
+/* To-do lists, to-dos, project overview people rail, and to-do detail rail,
+   per docs/DESIGN.md. */
+
+.empty--canvas {
+  padding: 0;
+}
+
+/* People rail on the project overview: compact 24px avatar + name rows. */
+.people-rail {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.people-rail__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.people-rail__name {
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .todo-lists {
   display: grid;
@@ -25,7 +55,7 @@
 .todo-list__name {
   margin: 0;
   min-width: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   line-height: 1.375rem;
   font-weight: 600;
 }
@@ -39,8 +69,9 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .todo-progress__bar {
@@ -56,6 +87,7 @@
   display: block;
   height: 100%;
   background: var(--color-accent);
+  transition: width var(--duration-normal) var(--ease-out);
 }
 
 .todos {
@@ -73,9 +105,13 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5625rem var(--space-3);
+  padding: 0.625rem var(--space-3);
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 }
 
 .todo form {
@@ -95,6 +131,10 @@
   border: 1.5px solid var(--color-border-strong);
   border-radius: 5px;
   cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 }
 
 span.todo__check {
@@ -125,7 +165,10 @@ button.todo__check:hover {
   flex: 1;
   min-width: 0;
   color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 500;
   text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out);
 }
 
 .todo__title:hover {
@@ -138,8 +181,9 @@ button.todo__check:hover {
   justify-content: flex-end;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .todo--done .todo__title,
@@ -165,6 +209,8 @@ h1.todo--done {
   cursor: grab;
   user-select: none;
   touch-action: none;
+  transition: color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
 }
 
 .todo .drag-handle,
@@ -191,39 +237,91 @@ h1.todo--done {
   opacity: 0.4;
 }
 
+.sortable-drag {
+  box-shadow: var(--shadow-menu);
+}
+
 .todo-list__empty {
   margin: 0;
   padding: 0.75rem var(--space-3);
+  font-size: var(--text-body);
   border-top: 1px solid var(--color-border);
 }
 
-/* The add row: the last row of the list. Enter adds. */
+/* The add row: the last row of the list. Quiet at rest; activates on focus. */
 .todo-add {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
-  padding: 0.75rem var(--space-3) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--color-border);
 }
 
 .todo-add .input {
   flex: 1;
   min-width: 0;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--text-body);
+  background: transparent;
+  border-color: transparent;
+  border-bottom-color: var(--color-border);
+  border-radius: var(--radius);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
 }
 
-/* With several lists on a page, only the list being typed into has the
-   primary Add; the others are secondary until focused. */
-.todo-lists:has(> .todo-list + .todo-list) .todo-add:not(:focus-within) .button {
-  color: var(--color-text);
+.todo-add .input:hover {
+  border-bottom-color: var(--color-border-input);
+}
+
+.todo-add:focus-within .input,
+.todo-add .input:focus,
+.todo-add .input:focus-visible {
   background: var(--color-surface);
+  border-color: var(--color-accent);
+}
+
+.todo-add .button {
+  color: var(--color-muted);
+  background: transparent;
   border-color: var(--color-border);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+
+.todo-add .button:hover {
+  color: var(--color-text);
+  background: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
+.todo-add:focus-within .button {
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.todo-add:focus-within .button:hover {
+  background: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
 }
 
 .todos-completed summary {
   padding: 0.625rem var(--space-3);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
   border-top: 1px solid var(--color-border);
+  transition: color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.todos-completed summary:hover {
+  color: var(--color-text);
 }
 
 .todos-completed .todo:last-child {
@@ -231,10 +329,66 @@ h1.todo--done {
 }
 
 .todo-notes {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .todo-assignees label {
   display: block;
   font-weight: 400;
+}
+
+/* Two-column to-do detail rail (docs/DESIGN.md section 5.4). */
+.todo-rail__card {
+  padding: var(--space-3);
+}
+
+.todo-rail__facts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.todo-rail__fact {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.todo-rail__fact dt {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.todo-rail__fact dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.todo-rail__move {
+  margin: var(--space-3) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.todo-rail__move .field label {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.todo-page .detail-layout__rail .agent-work {
+  margin: 0;
+}
+
+.todo-page .detail-layout__rail .agent-work h2 {
+  font-size: var(--text-body);
+  margin-bottom: var(--space-2);
+}
+
+.todo-page .detail-layout__rail .agent-work .list {
+  margin-bottom: 0;
 }

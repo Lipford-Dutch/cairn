@@ -11,7 +11,7 @@
 <nav class="tabs" aria-label="Project">
   <% tabs.each do |key, label, path, count| %>
     <%= link_to path, class: "tabs__tab", aria: { current: ("page" if key == current) } do %>
-      <%= label %><% if count&.positive? %> <span class="tabs__count"><%= count %></span><% end %>
+      <%= label %><% if count&.positive? %> <span class="tabs__count tabular-nums"><%= count %></span><% end %>
     <% end %>
   <% end %>
 </nav>

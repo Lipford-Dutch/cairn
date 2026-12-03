@@ -1,44 +1,57 @@
 <% content_for :title, "#{@todo.title} · #{@project.name}" %>
 <%= render "todo_lists/live", project: @project %>
 <% changeable = @todo.todo_list.changeable?(access) %>
+<% other_lists = changeable ? TodoList.where(project: @project).active.ordered.where.not(id: @todo.todo_list_id) : TodoList.none %>
 
-<div class="page page--reading todo-page" id="<%= dom_id(@todo) %>">
-  <%= page_header @todo.title, title_options: { class: ("todo--done" if @todo.completed?) },
-        crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ]) do %>
-    <% if changeable %>
-      <% if @todo.completed? %>
-        <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
-      <% else %>
-        <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
+<div class="detail-layout todo-page" id="<%= dom_id(@todo) %>">
+  <div class="detail-layout__main">
+    <%= page_header @todo.title, title_options: { class: ("todo--done" if @todo.completed?) },
+          crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ]) do %>
+      <% if changeable %>
+        <% if @todo.completed? %>
+          <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
+        <% else %>
+          <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
+        <% end %>
+        <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
       <% end %>
-      <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
     <% end %>
-  <% end %>
 
-  <dl class="facts">
-    <dt>Status</dt>
-    <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :cairn)}#{" by #{member_label(@todo.completed_by)}" if @todo.completed_by}" : "Open" %></dd>
-    <dt>Assigned to</dt>
-    <dd id="todo-assignees"><%= @todo.assignees.any? ? member_chips(@todo.assignees) : "No one" %></dd>
-    <dt>Due</dt>
-    <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? l(@todo.due_on, format: :cairn) : "No due date" %></dd>
-  </dl>
-
-  <%= render "work_requests/work", item: @todo %>
-
-  <% if @todo.notes.present? %>
-    <div class="todo-notes"><%= @todo.notes %></div>
-  <% end %>
-
-  <% if changeable && (others = TodoList.where(project: @project).active.ordered.where.not(id: @todo.todo_list_id)).any? %>
-    <%= form_with url: project_todo_position_path(@project, @todo), method: :patch, class: "form form--inline", id: "move-todo" do |form| %>
-      <div class="field">
-        <%= form.label :todo_list_id, "Move to another list" %>
-        <%= form.collection_select :todo_list_id, others, :id, :name %>
-      </div>
-      <%= form.submit "Move", class: "button button--secondary" %>
+    <% if @todo.notes.present? %>
+      <div class="todo-notes"><%= @todo.notes %></div>
     <% end %>
-  <% end %>
 
-  <%= render "comments/comments", commentable: @todo, project: @project %>
+    <%= render "comments/comments", commentable: @todo, project: @project %>
+  </div>
+
+  <aside class="detail-layout__rail" aria-label="To-do details">
+    <div class="surface todo-rail__card">
+      <dl class="todo-rail__facts">
+        <div class="todo-rail__fact">
+          <dt>Status</dt>
+          <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :cairn)}#{" by #{member_label(@todo.completed_by)}" if @todo.completed_by}" : "Open" %></dd>
+        </div>
+        <div class="todo-rail__fact">
+          <dt>Due</dt>
+          <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? due_chip(@todo.due_on) : tag.span("No due date", class: "muted") %></dd>
+        </div>
+        <div class="todo-rail__fact">
+          <dt>Assigned to</dt>
+          <dd id="todo-assignees"><%= @todo.assignees.any? ? member_chips(@todo.assignees) : tag.span("No one", class: "muted") %></dd>
+        </div>
+      </dl>
+
+      <% if other_lists.any? %>
+        <%= form_with url: project_todo_position_path(@project, @todo), method: :patch, class: "form todo-rail__move", id: "move-todo" do |form| %>
+          <div class="field">
+            <%= form.label :todo_list_id, "Move to another list" %>
+            <%= form.collection_select :todo_list_id, other_lists, :id, :name %>
+          </div>
+          <%= form.submit "Move", class: "button button--secondary button--small" %>
+        <% end %>
+      <% end %>
+    </div>
+
+    <%= render "work_requests/work", item: @todo %>
+  </aside>
 </div>

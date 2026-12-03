@@ -34,8 +34,8 @@
           data: { turbo_permanent: true, controller: "todo-add", action: "turbo:submit-end->todo-add#reset" } do |form| %>
       <%= form.label :title, "Add a to-do", for: dom_id(todo_list, :new_todo_title), class: "visually-hidden" %>
       <%= form.text_field :title, id: dom_id(todo_list, :new_todo_title), required: true, maxlength: 200,
-            autocomplete: "off", placeholder: "Add a to-do", class: "input", data: { todo_add_target: "title" } %>
-      <%= form.submit "Add", class: "button" %>
+            autocomplete: "off", placeholder: "+ Add a to-do", class: "input todo-add__input", data: { todo_add_target: "title" } %>
+      <%= form.submit "Add", class: "button button--small todo-add__submit" %>
     <% end %>
   <% end %>
 
