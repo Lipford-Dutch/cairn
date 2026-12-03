@@ -1,267 +1,569 @@
-# Cairn: Design
+# Cairn Design System (v2)
 
-How Cairn (called pmb until 2026-11-30) looks and talks. Written 2026-11-30,
-after v1 (M0 to M12) was built, to guide one restyle pass before more features
-land. The values below replace the `:root` block in
-`app/assets/stylesheets/application.css`; once that pass is merged, the CSS is
-the source of truth for values and this doc keeps the rules.
+This is the authoritative design specification for Cairn. It defines the visual
+direction, color and type tokens, spacing, motion, page archetypes, components,
+and pre-ship verification rules for `app/assets/stylesheets/application.css` and
+all views.
 
-Cairn is its own design. It does not imitate Basecamp's look, layout or
-wording (AGENTS.md), so the project page below is tabs plus an overview with a
-side column, not a grid of tool cards.
+Cairn is its own design. It does not imitate Basecamp's name, look, card grid,
+or wording. Every workspace screen opens directly into live work without
+marketing banners, decorative chrome, or nested card cages.
 
-## 1. What is wrong today
+## 1. Visual Direction & Brand Identity
 
-From screenshots of v1 on 2026-11-30:
+**Aesthetic: Alpine Pine & Architectural Stone.** Cairn uses cool stone and
+slate neutrals, crisp hairline borders, generous whitespace, and a
+high-conviction Alpine Pine accent paired with Steel Cobalt reserved for coding
+agents.
 
-1. **Boxes inside boxes.** Page background, then `.panel`, then
-   `.project-tool` or `.todo-list`, then rows: three or four nested borders on
-   one screen.
-2. **No button hierarchy.** Pin, Edit and Archive look the same, at the same
-   size as the one real action. Every action is a large outlined button.
-3. **A sea of underlined links.** Headings ("To-do lists"), item titles and
-   actions are all underlined accent text, so nothing stands out.
-4. **A flat header.** Nav links, search, the person's name and Sign out sit in
-   one row with equal weight.
-5. **Weak type scale.** Titles, headings and body are close in size; meta text
-   is not much smaller than body.
-6. **Relative dates** ("1 day ago") where the project convention is absolute
-   dates.
-7. **Controls that look unfinished:** the empty progress bar reads as an
-   input, the checkbox is a text glyph, drag handles are always visible.
+### Core Principles
 
-## 2. Principles
+- **One surface per thing.** Page titles, breadcrumbs, and section headings sit
+  directly on `--color-bg`. A list, card, or form gets one `--color-surface`
+  with a single `1px` `--color-border` and `--radius-lg`. Never nest bordered
+  cards inside bordered cards.
+- **One primary action per view.** Each screen has at most one filled
+  `--color-accent` primary CTA. Supporting actions use secondary or quiet
+  buttons; rare and destructive actions live in a `•••` `<details>` menu.
+- **Immediate workspaces.** Every view opens directly into projects, boards,
+  to-dos, messages, or search results. Never perch eyebrow kickers, tracked-out
+  `ALL CAPS` labels, or decorative numbering (`01`, `02`) above headings.
+- **Links look like links only in prose.** Item titles in lists and cards are
+  plain `--color-text` (weight `500`) that underline on hover. Section headings
+  are never links; `"All activity"` and `"Manage"` sit to the right of the
+  heading in `--color-link`.
+- **Agents look like members, marked by one color.** An agent always renders as
+  `Claude · Owner` (agent name, middle dot, owner name) on `--color-agent-tint`.
+  This matches `techat` so both apps speak the same visual language.
+- **Light and dark by system preference.** Both themes are first-class and
+  driven by `@media (prefers-color-scheme: dark)`.
 
-- **One surface per thing.** Page titles and section headings sit on the page
-  background. A list or card gets one surface (`--color-surface`, one border,
-  `--radius-lg`). Never put a surface inside a surface.
-- **One primary action per view,** filled with `--color-accent`. Everything
-  else is secondary (outlined, small) or quiet (text only). Destructive and
-  rare actions (Archive, Delete) go in the `•••` menu.
-- **Links look like links only in prose.** Item titles are plain text that
-  underline on hover. Section headings are never links; "All activity" style
-  links sit at the right of the heading in `--color-link`.
-- **Agents look like members, marked by one color.** An agent always shows as
-  "Claude · Keith" (agent, then owner) on `--color-agent-tint`. Same rule as
-  techat, so the two apps agree.
-- **Quiet chrome, plum accent.** Warm stone neutrals; plum is used sparingly.
-- **Light and dark,** following the system setting, as today.
+### Brand Mark & Wordmark
 
-## 3. Words
+- **Mark:** Three balanced, rounded cairn stones stacked narrowest-on-top,
+  rendered in the primary Alpine Pine accent (`#166534` in light mode, `#5ce08e`
+  in dark mode via `--color-link` for crisp contrast on dark surfaces).
+- **Wordmark:** Lowercase `cairn`, `1.125rem` to `1.25rem` (`18px` to `20px`),
+  weight `700`, tight letter-spacing `-0.02em`, rendered in `--color-text`.
+- **Hierarchy:** The brand lockup carries noticeably stronger visual weight than
+  the adjacent navigation links.
 
-- Product name in prose and UI: **Cairn**. The wordmark in the header is
-  lowercase **cairn**.
-- Keep the plan's words: project, board, column, card, step, to-do list,
-  to-do, message, note, comment, member, agent, owner, work request.
-- Work request states: queued, started, finished, failed, cancelled (shared
-  with techat).
-- **Dates are absolute.** `2026-11-29 17:31` for times, `2026-12-04` for due
-  dates. Replace `time_ago_in_words` in: `events/_event.html.erb`,
-  `mentions/index.html.erb`, `work_requests/_work.html.erb`,
-  `connector_tokens/_connector_tokens.html.erb`. Add a `:cairn` time format in
-  `config/locales/en.yml` (`"%Y-%m-%d %H:%M"`) and use `l(time, format: :cairn)`.
-- Empty states are one plain sentence: "Nothing posted yet." The action to
-  fill it is the section's button, not a link inside the sentence.
-- Sentence case everywhere, buttons included ("New list", not "New List").
+## 2. Color Tokens
 
-## 4. Color
+All foreground/background text pairs meet WCAG AA (`>= 4.5:1`), and high-contrast
+UI controls (`--color-border-strong`) meet or exceed `3:1` (`4.5:1` on white in
+light mode). Extra status colors are reserved strictly for genuine semantic or
+interactive state.
 
-Existing variable names are kept so the restyle is mostly a value change; new
-ones are marked **new**. Contrast checked 2026-11-30: every text color passes
-4.5:1 on `--color-bg`, `--color-surface`, `--color-surface-2` and
-`--color-accent-tint` in both themes; `--color-border-strong` passes 3:1.
+### Light Theme (`:root`)
 
-| Variable | Light | Dark | Use |
-|---|---|---|---|
-| `--color-bg` | `#f4f3f0` | `#161615` | Page background |
-| `--color-surface` | `#ffffff` | `#1e1d1c` | Header, lists, cards, inputs on bg |
-| `--color-surface-2` **new** | `#ecebe7` | `#282725` | Hover, current nav item, chips, progress track |
-| `--color-border` | `#dddbd5` | `#33312e` | Surface edges, row dividers. Decorative only |
-| `--color-border-strong` **new** | `#8c8a83` | `#6e6b66` | Inputs, checkboxes (3:1) |
-| `--color-text` | `#1d1c1a` | `#ecebe8` | Primary text |
-| `--color-muted` | `#5d5b56` | `#a5a29c` | Descriptions, meta, timestamps, counts |
-| `--color-accent` | `#7a3b69` | `#a8558a` | Primary button fill, done checkbox, progress, current tab underline, mark |
-| `--color-accent-text` | `#ffffff` | `#ffffff` | Text on accent fill (7.9:1, 4.9:1) |
-| `--color-link` **new** | `#7a3b69` | `#e3a3cd` | Links in prose, "All activity", item links in feeds |
-| `--color-accent-tint` **new** | `#f3e6ef` | `#3a2132` | Person avatars, selected rows |
-| `--color-focus` | `#7a3b69` | `#e3a3cd` | Focus ring (was orange; now matches the accent) |
-| `--color-agent` **new** | `#3a5f8f` | `#8fb3e6` | Agent name chip text, agent avatar |
-| `--color-agent-tint` **new** | `#e3ebf5` | `#1f2b3b` | Agent chip and avatar background |
-| `--color-waiting` **new** | `#8a5a00` | `#e8b34a` | Work queued or started; due soon |
-| `--color-done` **new** | `#2f6b3a` | `#6fcf87` | Work finished |
-| `--color-danger` **new** | `#b42318` | `#f97066` | Work failed, overdue, destructive menu items |
-| `--color-notice-bg` / `-text` | `#e7f1ea` / `#1f4d2c` | `#1d3325` / `#c5e6cf` | Flash notice (unchanged) |
-| `--color-alert-bg` / `-text` | `#fbe9e7` / `#7a1f14` | `#3d1f1b` / `#f5c9c2` | Flash alert, form errors (unchanged) |
-
-## 5. Type
-
-Figtree (SIL Open Font License), self-hosted from `app/assets/fonts/` so
-nothing loads from an outside service. System UI stays as the fallback.
-
-| Use | Size / line | Weight |
+| Token | Hex | Use |
 |---|---|---|
-| Page title (`h1`) | 26 / 32px, -0.015em | 700 |
-| Section heading (`h2`) | 17 / 24px | 600 |
-| List or card title (`h3`) | 15 / 22px | 600 |
-| Body, rows, inputs | 15 / 22px | 400 |
-| Buttons | 14px (small: 13px) | 600 |
-| Meta: timestamps, counts, chips | 13 / 18px (chips 12px) | 400 (chips 600) |
+| `--color-bg` | `#f6f7f9` | Page canvas |
+| `--color-surface` | `#ffffff` | Header, lists, cards, inputs on canvas |
+| `--color-surface-2` | `#eceff3` | Hover fill, active nav item, board columns, progress track |
+| `--color-border` | `#dfe3ea` | Surface edges, hairline row dividers |
+| `--color-border-input` | `#c5ccd6` | Idle text inputs (subtle at rest, accent on focus) |
+| `--color-border-strong` | `#6f7785` | Checkboxes, active/high-contrast UI controls (`4.5:1` on white) |
+| `--color-text` | `#111318` | Primary text |
+| `--color-muted` | `#525866` | Descriptions, metadata, timestamps, counts |
+| `--color-accent` | `#166534` | Alpine Pine: primary CTA fill, done checkbox, progress fill, active tab underline, light brand mark |
+| `--color-accent-hover` | `#14532d` | Primary CTA hover |
+| `--color-accent-text` | `#ffffff` | Text on accent fill (`7.13:1`) |
+| `--color-link` | `#166534` | Prose links, "All activity", feed item links |
+| `--color-accent-tint` | `#e8f5ec` | Person avatars, selected rows, mention highlight |
+| `--color-focus` | `#166534` | Focus ring (`2px`, offset `2px`) |
+| `--color-agent` | `#1d4ed8` | Steel Cobalt: agent badge text, agent avatar |
+| `--color-agent-tint` | `#e8f0fe` | Agent badge and avatar background |
+| `--color-waiting` | `#92400e` | Queued or started work text, due soon |
+| `--color-waiting-tint` | `#fef3c7` | Queued or started work background |
+| `--color-done` | `#166534` | Finished work text |
+| `--color-done-tint` | `#e8f5ec` | Finished work background |
+| `--color-danger` | `#b42318` | Failed work, overdue dates, destructive menu items |
+| `--color-danger-tint` | `#fef2f2` | Failed work background |
+| `--color-notice-bg` | `#e8f5ec` | Flash notice background |
+| `--color-notice-text` | `#14532d` | Flash notice text |
+| `--color-alert-bg` | `#fef2f2` | Flash alert and form error background |
+| `--color-alert-text` | `#991b1b` | Flash alert and form error text |
 
-## 6. Space and shape
+### Dark Theme (`@media (prefers-color-scheme: dark)`)
 
-Keep the existing scale and add one step:
-`--space-1` 4px, `--space-2` 8px, `--space-3` 16px, `--space-4` 24px,
-`--space-5` 40px, `--space-6` **new** 48px.
-
-| Variable | Value | Use |
+| Token | Hex | Use |
 |---|---|---|
-| `--radius-sm` **new** | 4px | Nav items, menu items |
-| `--radius` | 8px | Buttons, inputs |
-| `--radius-lg` **new** | 12px | List and card surfaces |
-| `--radius-full` **new** | 999px | Avatars, chips |
-| `--content-width` | 72rem (was 64rem) | Main column plus side column |
+| `--color-bg` | `#0f1115` | Page canvas |
+| `--color-surface` | `#161920` | Header, lists, cards, inputs on canvas |
+| `--color-surface-2` | `#1f242e` | Hover fill, active nav item, board columns, progress track |
+| `--color-border` | `#2a303c` | Surface edges, hairline row dividers |
+| `--color-border-input` | `#3d4656` | Idle text inputs |
+| `--color-border-strong` | `#687387` | Checkboxes, active/high-contrast UI controls |
+| `--color-text` | `#eef0f4` | Primary text |
+| `--color-muted` | `#9aa3b2` | Descriptions, metadata, timestamps, counts |
+| `--color-accent` | `#1d7a46` | Primary CTA fill, done checkbox, progress fill, active tab underline (`5.35:1` with `#ffffff`) |
+| `--color-accent-hover` | `#166534` | Primary CTA hover (`7.13:1` with `#ffffff`) |
+| `--color-accent-text` | `#ffffff` | Text on accent fill |
+| `--color-link` | `#5ce08e` | Prose links, "All activity", feed item links, dark brand mark |
+| `--color-accent-tint` | `#13291d` | Person avatars, selected rows, mention highlight |
+| `--color-focus` | `#5ce08e` | Focus ring (`2px`, offset `2px`) |
+| `--color-agent` | `#60a5fa` | Steel Cobalt: agent badge text, agent avatar |
+| `--color-agent-tint` | `#152238` | Agent badge and avatar background |
+| `--color-waiting` | `#f59e0b` | Queued or started work text, due soon |
+| `--color-waiting-tint` | `#2c2111` | Queued or started work background |
+| `--color-done` | `#4ade80` | Finished work text |
+| `--color-done-tint` | `#13291d` | Finished work background |
+| `--color-danger` | `#f87171` | Failed work, overdue dates, destructive menu items |
+| `--color-danger-tint` | `#2e1618` | Failed work background |
+| `--color-notice-bg` | `#13291d` | Flash notice background |
+| `--color-notice-text` | `#a7f3d0` | Flash notice text |
+| `--color-alert-bg` | `#2e1618` | Flash alert and form error background |
+| `--color-alert-text` | `#fecaca` | Flash alert and form error text |
 
-Borders, not shadows. The one exception: the `•••` menu and dialogs may use
-`0 8px 24px rgb(0 0 0 / .18)`.
+## 3. Typography Discipline
 
-## 7. Layout
+- **Font families (max 2):**
+  - `--font-body`: Self-hosted Figtree (`app/assets/fonts/Figtree-Variable.woff2`,
+    SIL Open Font License) with `system-ui` fallback. No external font CDNs.
+  - `--font-mono`: System monospace stack, used strictly for code blocks,
+    inline code, and API/connector token strings. Never use monospace for dates,
+    timestamps, or counts.
+- **Strict 3-size body scale** (`h1` and the header wordmark are exempt):
 
-**Header** (`layouts/application.html.erb`): 56px tall on
-`--color-surface` with a bottom border.
-Left to right: mark and wordmark; nav (Projects, Next, Mine, Mentions,
-Activity) as 500-weight muted text, the current one on `--color-surface-2`
-with `--radius-sm`; flexible space; search (240px, `/` focuses it); an avatar
-button that opens a menu with the person's name, Profile, Members (owners
-only) and Sign out. The name and Sign out leave the main nav.
+| Role | Token | Size / Line-height | Weight | Tracking |
+|---|---|---|---|---|
+| Page title (`h1`) | (exempt) | `1.75rem` (`28px` / `34px`) | `700` | `-0.025em` |
+| Header wordmark | (exempt) | `1.125rem`–`1.25rem` (`18px`–`20px`) | `700` | `-0.02em` |
+| Section heading (`h2`) | `--text-heading` | `1.125rem` (`18px` / `24px`) | `600` | `-0.015em` |
+| Body, `h3`, rows, inputs, buttons | `--text-body` | `0.9375rem` (`15px` / `22px`) | `400` (`500`/`600` for titles, labels, buttons) | `0` |
+| Meta, breadcrumbs, timestamps, counts, compact buttons, badges | `--text-sm` | `0.8125rem` (`13px` / `18px`) | `400` (`600` for badges and compact buttons) | `0` |
 
-**Pages:** no outer `.panel`. A page is a breadcrumb (13px muted), the title
-row (title and description on the left, actions on the right), then content.
+- **Floor:** Zero text smaller than `13px` (`0.8125rem`) anywhere above the
+  fold.
+- **Tabular figures:** Apply `font-variant-numeric: tabular-nums` to all dates,
+  timestamps, counts, tab counters, and progress indicators.
+- **Prose consistency:** Keep all body paragraphs and bullet/numbered lists at
+  `--text-body` (never introduce oversized `.lead` paragraphs or shrunk
+  caption-size body lists). Limit reading measure to `<= 65ch` (`max-width: 44rem`).
+- **Case:** Sentence case everywhere, including buttons, table headers, and tab
+  labels (`New list`, not `New List`).
 
-**Project page** (`projects/show.html.erb`):
+## 4. Space, Shape, Elevation & Motion
 
-1. Title row: name, description in `--color-muted`, actions Pin and Edit as
-   secondary buttons, Archive in the `•••` menu.
-2. Tabs: Overview, Boards, To-dos, Messages, Notes, Activity, People, with
-   counts in 12px muted. Current tab: `--color-text` with a 2px
-   `--color-accent` underline.
-3. Overview: two columns, main (`1fr`) and side (320px), `--space-6` gap.
-   Main: To-dos, Boards, Messages and notes, each a section heading with its
-   small secondary "New ..." button on the right and one surface below. Side:
-   Activity (last 3 to 5, "All activity" link) and People (avatars,
-   "Manage" link). Below 60rem the side column drops under the main one.
+### Spacing Scale
 
-## 8. Components
+| Token | Value | Pixels |
+|---|---|---|
+| `--space-1` | `0.25rem` | `4px` |
+| `--space-2` | `0.5rem` | `8px` |
+| `--space-3` | `1rem` | `16px` |
+| `--space-4` | `1.5rem` | `24px` |
+| `--space-5` | `2.5rem` | `40px` |
+| `--space-6` | `3rem` | `48px` |
 
-- **Buttons:** 32px tall, `--radius`, 14px 600.
-  `.button` primary: accent fill. `.button--secondary` **new**:
-  `--color-surface` with a `--color-border` edge, text in `--color-text`.
-  `.button--quiet`: no border, text only, `--color-surface-2` on hover.
-  `.button--small` **new**: 28px, 13px. Never more than one primary per view.
-- **Item titles in lists:** `--color-text`, weight 500, no underline until
-  hover.
-- **To-do row:** 18px checkbox (1.5px `--color-border-strong`, 5px radius;
-  done = accent fill with a white tick), title, then chips and meta on the
-  right. Done to-dos: muted and struck through. Rows divided by
-  `--color-border`, 8px by 16px padding. The drag handle shows only on row
-  hover or focus, to the left of the checkbox.
-- **Progress:** a 72px by 4px bar, `--color-surface-2` track,
-  `--color-accent` fill, plus "1 of 3 done" in meta. Replace the native
-  `<progress>` look so it never reads as an input.
-- **Add a to-do:** last row of the list surface: input with placeholder "Add a
-  to-do" (label kept for screen readers, visually hidden) and a primary
-  "Add" button. Enter adds.
-- **Chips:** 22px, `--radius-full`, 12px 600. Agent: "Claude · Keith" in
-  `--color-agent` on `--color-agent-tint`. Due: muted on `--color-surface-2`;
-  overdue in `--color-danger`. Work state: outlined in its state color
-  (`--color-waiting`, `--color-done`, `--color-danger`, muted for cancelled).
-- **Avatars:** initials on `--color-accent-tint` (people) or
-  `--color-agent-tint` (agents), `--radius-full`, 30px in the header, 24px in
-  feeds.
-- **Activity row:** 24px avatar, then "**Keith** added the card *title*"
-  (title in `--color-link`), the absolute time on the next line in meta.
-- **Board columns** (`boards.css`): columns on `--color-surface-2` with
-  `--radius-lg`, cards on `--color-surface` with a `--color-border` edge and
-  `--radius`; the handle shows on hover only, as with to-dos.
-- **Forms:** labels 14px 600; inputs 36px, `--color-surface`,
-  `--color-border-strong` edge, `--radius`.
-- **Focus:** keep the always-visible ring, now 2px `--color-focus`, offset 2px.
+### Shape & Width
 
-## 9. Starting `:root` block
+| Token | Value | Use |
+|---|---|---|
+| `--radius-sm` | `0.25rem` (`4px`) | Nav items, menu items, segmented control options |
+| `--radius` | `0.5rem` (`8px`) | Buttons, inputs, board cards |
+| `--radius-lg` | `0.75rem` (`12px`) | List surfaces, board columns, unified composer, auth card |
+| `--radius-full` | `999px` | Avatars, agent and work-state badges |
+| `--content-width` | `72rem` | Standard page container |
 
-Replaces the block at the top of `app/assets/stylesheets/application.css`.
+### Elevation
+
+- **Borders, not shadows.** Resting surfaces use a `1px solid var(--color-border)`
+  hairline with zero drop shadow.
+- **Floating exceptions only:** Use `0 8px 24px rgb(0 0 0 / 0.16)` exclusively
+  on floating `•••` menus, dialogs/popovers, and actively dragged cards or
+  to-dos.
+
+### Motion
+
+- **Tokens:**
+  - `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`
+  - `--duration-fast: 150ms`
+  - `--duration-normal: 200ms`
+- **Explicit properties only:** Transition named properties such as
+  `background-color`, `border-color`, `color`, `opacity`, or `transform`. Never
+  use `transition: all` and never use `ease-in`.
+- **Reduced motion:** Honor `@media (prefers-reduced-motion: reduce)` by
+  collapsing transition and animation durations to `0.01ms` and disabling
+  non-essential transforms.
+
+## 5. Layout & Page Archetypes
+
+Cairn's interface is organized around six page archetypes. No top-level page
+wraps its whole body in an outer `.panel` box.
+
+### 1. App Shell (`layouts/application.html.erb`)
+
+- **Header:** Sticky `56px` bar (`position: sticky; top: 0; z-index: 20`) on
+  `--color-surface` with a `1px solid var(--color-border)` bottom hairline and
+  subtle scrolled separation so content never collides behind links.
+- **Alignment:** Inner container aligns to `--content-width` (`72rem`) on
+  standard pages and expands full-bleed on board pages.
+- **Desktop layout (single line):** Left to right: brand mark + `cairn`
+  wordmark; primary nav (`Projects`, `Next`, `Mine`, `Mentions`, `Activity`) in
+  weight `500` `--color-muted` with active item on `--color-surface-2` and
+  `--radius-sm`; flexible spacer; search input (`240px`, `/` shortcut); `30px`
+  avatar button opening a `<details>` menu with the member's name, `Profile`,
+  `Members` (owners only), and `Sign out`.
+- **Mobile layout (`< 60rem`):** Compact top row for brand, search trigger, and
+  avatar menu, with a clean scrollable single-row nav bar underneath. Zero
+  horizontal page overflow.
+
+### 2. Project Overview (`projects/show.html.erb`)
+
+- **Header block:** Breadcrumb (`--text-sm`, muted), title row (`h1` and muted
+  description on the left; `Pin` and `Edit` as secondary buttons plus `Archive`
+  in the `•••` menu on the right).
+- **Tabs:** `Overview`, `Boards`, `To-dos`, `Messages`, `Notes`, `Activity`,
+  `People`. Tab counts use `--text-sm` muted with `tabular-nums`. Active tab
+  uses `--color-text` and a `2px` `--color-accent` bottom underline.
+- **Two-column body:** `minmax(0, 1fr)` main column and a sticky `20rem` side
+  rail separated by `--space-6` (`48px`), stacking into one column below
+  `60rem`.
+  - **Main column:** `To-dos`, `Boards`, and `Messages and notes`. Each section
+    opens with an `h2` heading and a small secondary `New ...` action on the
+    right. Populated sections render inside one `--color-surface` container;
+    empty sections sit cleanly on `--color-bg` as a single plain sentence
+    without an empty bordered box.
+  - **Side rail:** `Activity` (3 to 5 recent items with `"All activity"` link)
+    and `People` (compact `24px` avatar + name rows, with the agent badge on
+    agent members rather than bare unlabeled circles, plus `"Manage"` link).
+
+### 3. Full-Bleed Board (`boards/show.html.erb`)
+
+- **Full-bleed canvas:** Breaks out of `--content-width` to full viewport width
+  with horizontal scroll padding (`--space-4`).
+- **Header:** Breadcrumb, board `h1`, and a single compact `?` keyboard-help
+  popover trigger (`aria-describedby` / accessible disclosure) replacing any
+  permanent tutorial paragraph above the columns.
+- **Columns:** Calm `--color-surface-2` containers (`--radius-lg`, fixed column
+  width around `18rem`–`19rem`). Each column header displays the column title,
+  card count (`tabular-nums`), and a `•••` menu for rename, reorder, and delete
+  (no `▸ Column options` disclosure).
+- **Cards:** `--color-surface` with `1px solid var(--color-border)` and
+  `--radius`. Hover/focus reveals the drag handle.
+- **Progressive creation:** `+ Add card` at the bottom of each column and
+  `+ Add column` at the trailing edge act as quiet triggers that expand inline
+  into a focused input on click instead of rendering permanently open form
+  fields.
+
+### 4. Two-Column Detail View (Cards & To-dos)
+
+- **Main column (`minmax(0, 1fr)`, `max-width: 46rem`):** Breadcrumb, editable
+  title (`h1`), rich description, `Steps` checklist, and `Comments`.
+  - **Steps checklist:** Single-line rows with a `18px` checkbox, step title,
+    hover/focus drag handle on the left, and an inline edit or `•••` menu on the
+    right. Never show permanent `▸ Edit` disclosures or `↑`/`↓` arrow buttons.
+- **Sticky metadata rail (`18rem`, stacking below `60rem`):**
+  - `Column` (on cards): clean inline `<select>` move control replacing the old
+    mid-page `Move` form and `"Place (1 is the top)"` field.
+  - `Due`: date picker / plain `tabular-nums` date.
+  - `Assigned to`: compact member rows (`20px` avatar + name; agent badge for
+    agents).
+  - `Agent work`: active and recent work requests with state badges.
+  - Rare and destructive actions (`Archive`, `Delete`) anchored in a `•••` menu
+    or quiet footer section.
+
+### 5. Centered Reading View (Messages & Notes)
+
+- **Layout:** Centered `max-width: 44rem` reading column (`<= 65ch` prose
+  measure) on `--color-bg`.
+- **Structure:** Breadcrumb, `h1` title, clean single-line byline (author
+  avatar, name, absolute timestamp, and `•••` actions menu), body prose on a
+  single `--color-surface` sheet or directly on canvas with generous vertical
+  rhythm, followed by `Comments` and the unified comment composer.
+
+### 6. Utility & Entry Views
+
+- **Search (`search/index.html.erb`):**
+  - Single prominent search input at the top of the page (suppress duplicate
+    header search focus clutter while on `/search`).
+  - Connected segmented control for `Kind`: `All | Cards | To-dos | Messages | Notes | Comments`
+    (non-button selection control inside one `--color-surface-2` track, active
+    segment on `--color-surface`).
+  - Clean `Project` `<select>` filter alongside the segmented control.
+  - Scannable result rows on one `--color-surface` list with item title, plain
+    type label, project name, matched snippet, and absolute date.
+- **Auth, Setup & Invite (`sessions`, `setup`, `invites`):**
+  - Centered single-surface card (`max-width: 26rem`, `--color-surface`,
+    `--radius-lg`, `--space-5` padding) with the Cairn brand lockup centered at
+    the top and generous vertical spacing.
+
+## 6. Component Specifications
+
+### Buttons & Actions
+
+- **Hierarchy (one primary CTA per view):**
+  - `.button` (Primary): `--color-accent` fill, `--color-accent-text` label,
+    `--color-accent-hover` on hover. Height `36px` (`--text-body`, weight `600`,
+    `--radius`).
+  - `.button--secondary`: `--color-surface` fill, `1px solid var(--color-border)`,
+    `--color-text` label, `--color-surface-2` on hover.
+  - `.button--quiet`: transparent fill, no border, `--color-muted` (or
+    `--color-text`) label, `--color-surface-2` on hover.
+  - `.button--small`: height `30px`, `--text-sm` (`13px`), weight `600`.
+- **Overflow menus (`•••`):** Built with native `<details>` / `<summary>` (no
+  JavaScript required). Floating menu surface uses `--color-surface`,
+  `--color-border`, `--radius`, and the floating shadow. Destructive items
+  (`Delete`, `Remove`) render in `--color-danger`.
+
+### Metadata & Zero Pill Soup
+
+- **No decorative pills or chips for plain metadata.**
+  - Human assignees render as a `20px` initials avatar (`--color-accent-tint`)
+    plus plain name text, never inside a rounded pill.
+  - Due dates render as plain `--color-muted` `tabular-nums` text with a small
+    calendar icon, switching to `--color-danger` when overdue (or
+    `--color-waiting` when due soon).
+- **Reserved badges (two uses only):**
+  1. **Agent identity:** `Claude · Owner` in `--color-agent` on
+     `--color-agent-tint`, `--radius-full`, `--text-sm`, weight `600`.
+  2. **Live work request state:** `Queued` / `Started` (`--color-waiting` on
+     `--color-waiting-tint`), `Finished` (`--color-done` on `--color-done-tint`),
+     `Failed` (`--color-danger` on `--color-danger-tint`), `Cancelled`
+     (`--color-muted` on `--color-surface-2`).
+
+### To-do Rows, Checkboxes & Progress
+
+- **Checkbox:** Custom `18px` square with `1.5px solid var(--color-border-strong)`
+  and `5px` radius. Checked state fills with `--color-accent` and a crisp white
+  checkmark.
+- **Row layout:** `10px 16px` padding, divided by `1px solid var(--color-border)`.
+  Drag handle sits to the left of the checkbox and appears only on row hover or
+  `:focus-within`. Completed to-dos use `--color-muted` and `line-through`.
+- **Progress indicator:** `72px` by `4px` bar (`--color-surface-2` track,
+  `--color-accent` fill, `--radius-full`) paired with `1 of 3 done` in
+  `--text-sm` muted with `tabular-nums`. Never expose the native `<progress>`
+  widget chrome.
+- **Calm inline To-do add row:** The last row of a to-do list is a quiet
+  `+ Add a to-do` trigger/input with no heavy permanent box border or competing
+  primary `Add` button at rest. Focusing or clicking activates the input border
+  and reveals the compact submit button; pressing `Enter` adds the item.
+
+### Unified Trix / Action Text Composer
+
+- Wrap the Trix toolbar, editor content area, attachment bar, and submit footer
+  inside a single `--color-surface` container (`1px solid var(--color-border)`,
+  `--radius-lg`).
+- Separate toolbar, body, and footer with `1px solid var(--color-border)`
+  hairline dividers.
+- Place the primary submit button (`Post comment`, `Publish`, `Save draft`) in
+  the bottom-right of the composer footer. Focus on the editor highlights the
+  outer container border in `--color-accent`.
+
+### Avatars, Activity Rows & Forms
+
+- **Avatars:** Initials in `--radius-full` circles: `--color-accent-tint` with
+  `--color-accent` text for people, `--color-agent-tint` with `--color-agent`
+  text for agents. Sizes: `30px` in the header, `24px` in activity feeds and the
+  People rail, `20px` for inline assignees.
+- **Activity row:** `24px` avatar, `**Keith** added the card *title*` (item
+  title in `--color-link`), with the absolute timestamp on the next line in
+  `--text-sm` muted `tabular-nums`.
+- **Forms:** Labels in `--text-body` weight `600`. Text inputs `38px` tall on
+  `--color-surface` with `1px solid var(--color-border-input)` and `--radius`,
+  shifting border to `--color-accent` on focus. Keep `:focus-visible` visible
+  everywhere (`2px solid var(--color-focus); outline-offset: 2px;`).
+
+### Copy & Words
+
+- **Product name:** `Cairn` in prose and UI; lowercase `cairn` in the header
+  wordmark.
+- **Domain vocabulary:** `project`, `board`, `column`, `card`, `step`,
+  `to-do list`, `to-do`, `message`, `note`, `comment`, `member`, `agent`,
+  `owner`, `work request`.
+- **Work request states:** `Queued`, `Started`, `Finished`, `Failed`,
+  `Cancelled`.
+- **Absolute dates:** Always `%Y-%m-%d %H:%M` (`2026-11-29 17:31`) for
+  timestamps and `%Y-%m-%d` (`2026-12-04`) for due dates, formatted with
+  `l(time, format: :cairn)` and rendered with `tabular-nums`. Never use
+  relative `"1 day ago"` strings.
+- **Empty states:** One plain, direct sentence (`Nothing posted yet.`,
+  `No open to-dos.`). The action to create one is the section's button, not an
+  inline link inside the sentence.
+- **Punctuation:** Avoid em-dashes and spaced en-dashes in UI copy.
+
+## 7. Reference `:root` CSS Token Block
+
+This block defines the authoritative token layer for
+`app/assets/stylesheets/application.css`.
 
 ```css
-@font-face { font-family: "Figtree"; src: url("Figtree-Variable.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face {
+  font-family: "Figtree";
+  src: url("Figtree-Variable.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
 
 :root {
   --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem;
-  --space-4: 1.5rem; --space-5: 2.5rem; --space-6: 3rem;
+  --text-heading: 1.125rem;
+  --text-body: 0.9375rem;
+  --text-sm: 0.8125rem;
 
-  --radius-sm: 0.25rem; --radius: 0.5rem; --radius-lg: 0.75rem; --radius-full: 999px;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2.5rem;
+  --space-6: 3rem;
+
+  --radius-sm: 0.25rem;
+  --radius: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-full: 999px;
   --content-width: 72rem;
 
-  --color-bg: #f4f3f0; --color-surface: #ffffff; --color-surface-2: #ecebe7;
-  --color-border: #dddbd5; --color-border-strong: #8c8a83;
-  --color-text: #1d1c1a; --color-muted: #5d5b56;
-  --color-accent: #7a3b69; --color-accent-text: #ffffff;
-  --color-link: #7a3b69; --color-accent-tint: #f3e6ef; --color-focus: #7a3b69;
-  --color-agent: #3a5f8f; --color-agent-tint: #e3ebf5;
-  --color-waiting: #8a5a00; --color-done: #2f6b3a; --color-danger: #b42318;
-  --color-notice-bg: #e7f1ea; --color-notice-text: #1f4d2c;
-  --color-alert-bg: #fbe9e7; --color-alert-text: #7a1f14;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+
+  --color-bg: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-2: #eceff3;
+  --color-border: #dfe3ea;
+  --color-border-input: #c5ccd6;
+  --color-border-strong: #6f7785;
+  --color-text: #111318;
+  --color-muted: #525866;
+  --color-accent: #166534;
+  --color-accent-hover: #14532d;
+  --color-accent-text: #ffffff;
+  --color-link: #166534;
+  --color-accent-tint: #e8f5ec;
+  --color-focus: #166534;
+  --color-agent: #1d4ed8;
+  --color-agent-tint: #e8f0fe;
+  --color-waiting: #92400e;
+  --color-waiting-tint: #fef3c7;
+  --color-done: #166534;
+  --color-done-tint: #e8f5ec;
+  --color-danger: #b42318;
+  --color-danger-tint: #fef2f2;
+  --color-notice-bg: #e8f5ec;
+  --color-notice-text: #14532d;
+  --color-alert-bg: #fef2f2;
+  --color-alert-text: #991b1b;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-bg: #161615; --color-surface: #1e1d1c; --color-surface-2: #282725;
-    --color-border: #33312e; --color-border-strong: #6e6b66;
-    --color-text: #ecebe8; --color-muted: #a5a29c;
-    --color-accent: #a8558a; --color-accent-text: #ffffff;
-    --color-link: #e3a3cd; --color-accent-tint: #3a2132; --color-focus: #e3a3cd;
-    --color-agent: #8fb3e6; --color-agent-tint: #1f2b3b;
-    --color-waiting: #e8b34a; --color-done: #6fcf87; --color-danger: #f97066;
-    --color-notice-bg: #1d3325; --color-notice-text: #c5e6cf;
-    --color-alert-bg: #3d1f1b; --color-alert-text: #f5c9c2;
+    --color-bg: #0f1115;
+    --color-surface: #161920;
+    --color-surface-2: #1f242e;
+    --color-border: #2a303c;
+    --color-border-input: #3d4656;
+    --color-border-strong: #687387;
+    --color-text: #eef0f4;
+    --color-muted: #9aa3b2;
+    --color-accent: #1d7a46;
+    --color-accent-hover: #166534;
+    --color-accent-text: #ffffff;
+    --color-link: #5ce08e;
+    --color-accent-tint: #13291d;
+    --color-focus: #5ce08e;
+    --color-agent: #60a5fa;
+    --color-agent-tint: #152238;
+    --color-waiting: #f59e0b;
+    --color-waiting-tint: #2c2111;
+    --color-done: #4ade80;
+    --color-done-tint: #13291d;
+    --color-danger: #f87171;
+    --color-danger-tint: #2e1618;
+    --color-notice-bg: #13291d;
+    --color-notice-text: #a7f3d0;
+    --color-alert-bg: #2e1618;
+    --color-alert-text: #fecaca;
   }
 }
 
-body { font-size: 0.9375rem; line-height: 1.47; }
-h1 { font-size: 1.625rem; line-height: 2rem; font-weight: 700; letter-spacing: -0.015em; }
-h2 { font-size: 1.0625rem; line-height: 1.5rem; font-weight: 600; }
-h3 { font-size: 0.9375rem; line-height: 1.375rem; font-weight: 600; }
-:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+body {
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+  line-height: 1.47;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 2.125rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: var(--text-heading);
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+h3 {
+  font-size: var(--text-body);
+  line-height: 1.375rem;
+  font-weight: 600;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 ```
 
-Check the Figtree file name against the release you download; it is a
-placeholder.
+## 8. Pre-Ship Visual Verification Checklist
 
-## 10. The restyle pass
+Before merging any UI implementation pass, verify the live application across
+both viewports and both color schemes:
 
-One milestone, one PR. Suggested order, each step leaving the app working:
+- [ ] **Viewports & themes:** Inspect desktop (`1440x900`) and mobile
+  (`390x844`) in both Light and Dark modes across all six page archetypes.
+- [ ] **Zero horizontal overflow:** No unintended horizontal page scrolling on
+  desktop or mobile (only the full-bleed board lane track scrolls horizontally).
+- [ ] **Header & navigation:** Single-line desktop navigation, stronger brand
+  lockup weight than nav links, and clean sticky header separation when
+  scrolled.
+- [ ] **Typography discipline:** Figtree loaded from local assets, strict 3-size
+  body scale (`--text-heading`, `--text-body`, `--text-sm`), zero `< 13px`
+  (`0.8125rem`) text above the fold, `tabular-nums` on all dates and counts,
+  sentence case everywhere.
+- [ ] **Zero pill soup & clutter:** Human assignees and due dates render as
+  plain metadata (not pills); badges appear only for agents and work request
+  states; at most one primary CTA per view; no nested card-in-card boxes; no
+  permanent board tutorial paragraph or permanently open add-card forms.
+- [ ] **Transitions & accessibility:** Explicit CSS transition properties only
+  (zero `transition: all`, zero `ease-in`), `@media (prefers-reduced-motion: reduce)`
+  honored, visible `:focus-visible` rings, WCAG AA contrast verified.
+- [ ] **Copy hygiene:** Absolute dates (`%Y-%m-%d %H:%M` and `%Y-%m-%d`),
+  direct empty states, zero em-dashes in UI copy.
 
-1. `application.css`: new `:root` block, font, type scale, focus ring.
-2. Buttons and links: add `.button--secondary` and `.button--small`; turn
-   most `button--quiet` uses into secondary; item titles plain; Archive and
-   other rare actions into a `•••` menu (a `<details>` menu needs no JS).
-3. Header: new layout and the avatar menu.
-4. Drop the outer `.panel` on top-level pages; page title row and breadcrumb.
-5. Project page: tabs and the two-column overview; restyle
-   `overview.css`, `todo_lists.css`, `boards.css`, `comments.css`.
-6. To-do checkbox, progress bar, hover-only handles, chips.
-7. Absolute dates (section 3).
-8. UI rename to Cairn: `<title>`, `application-name`, `theme-color`, the PWA
-   manifest, the icons and the header wordmark. Renaming the repo, `bin/cairn`,
-   the `Cairn` namespace and the domain was done separately (issue #30).
-9. System tests: update selectors that relied on old classes or text; check
-   both themes and a 375px-wide phone screen.
+### Docs Screenshots to Regenerate After Implementation
 
-## 11. Still open
+Regenerate all documentation screenshots from the updated UI before closing the
+v2 implementation work:
 
-- Logo and app icon. The placeholder mark is three stacked rounded bars in
-  `--color-accent`, narrowest on top.
-- Whether plum is the accent for good.
-- Exact tab contents for Boards, To-dos and the rest (today these are
-  separate pages; the tabs can link to them first).
+- `docs/images/cairn-light.png`
+- `docs/images/cairn-dark.png`
+- `docs/images/board.png`
+- `docs/images/guide/project.png`
+- `docs/images/guide/board.png`
+- `docs/images/guide/card.png`
+- `docs/images/guide/todos.png`
+- `docs/images/guide/message.png`
+- `docs/images/guide/comments.png`
+- `docs/images/guide/agent-work.png`
+- `docs/images/guide/search.png`
