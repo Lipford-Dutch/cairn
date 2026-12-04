@@ -1,17 +1,39 @@
 name: CI
 
-# Linux runs on every pull request and push to main. macOS runner minutes cost
-# ten times Linux minutes on this plan, so the macOS job runs only by hand.
+# Linux runs on every pull request and push to main, except changes that only
+# touch the docs (docs.yml builds those). macOS and the Docker check run by
+# hand only (Actions > CI > Run workflow).
 on:
   pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - "LICENSE"
   push:
     branches: [ main ]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "mkdocs.yml"
+      - "requirements-docs.txt"
+      - "LICENSE"
   workflow_dispatch:
+
+# A newer push to the same branch cancels the run still going for the old one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   linux:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -28,6 +50,8 @@ jobs:
   macos:
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
+    timeout-minutes: 30
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -40,3 +64,13 @@ jobs:
           name: screenshots-macos
           path: tmp/screenshots
           if-no-files-found: ignore
+
+  # The Docker image built and run the way docs/DEPLOY.md runs it
+  # (scripts/docker-check.sh). A few minutes, so by hand only.
+  docker:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/docker-check.sh
