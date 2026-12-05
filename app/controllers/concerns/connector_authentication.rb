@@ -18,8 +18,10 @@ module ConnectorAuthentication
     def authenticate_connector
       token = request.authorization.to_s[AgentAuthentication::BEARER, 1]
       @connector_token = ConnectorToken.authenticate(token)
-      return if @connector_token
+      connector_token_stopped unless @connector_token
+    end
 
+    def connector_token_stopped(_error = nil)
       response.headers["WWW-Authenticate"] = %(Bearer realm="cairn connector")
       render_error "A working connector token is needed: Authorization: Bearer <token>.", :unauthorized
     end
@@ -30,7 +32,7 @@ module ConnectorAuthentication
     end
 
     def connector_api
-      @connector_api ||= Cairn::Work::ConnectorApi.new(@connector_token.member, base_url: request.base_url)
+      @connector_api ||= Cairn::Work::ConnectorApi.new(@connector_token, base_url: request.base_url)
     end
 
     def render_error(message, status)

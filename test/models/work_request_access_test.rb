@@ -78,7 +78,7 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
   test "an unfinished request is rechecked on every report" do
     request = take_and_start(assign_agent(@card))
     Project.where(id: @project.id).update_all(archived_at: Time.current)
-    api = Cairn::Work::ConnectorApi.new(@pat, base_url: "http://cairn.test")
+    api = Cairn::Work::ConnectorApi.new(ConnectorToken.issue!(@pat, name: "Laptop", by: @pat).first, base_url: "http://cairn.test")
     assert_equal "cancelled", api.show(request.id)[:status]
     assert_raises(WorkRequest::Conflict) { api.finished(request.id, request.claim, 0) }
   end
