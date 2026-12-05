@@ -15,24 +15,32 @@ module Todo::Completion
     completed_at.present?
   end
 
+  # Each is read afresh under the write lock (lock!), so two people
+  # completing it at once complete it, and record it, once.
   def complete!(by:)
     todo_list.check_change!(by)
     return if completed?
 
-    transaction do
+    changed = transaction do
+      lock!
+      next false if completed?
+
       update!(completed_at: Time.current, completed_by: by, position: nil)
       Todo.write_order(Todo.open.where(todo_list_id: todo_list_id).ordered.ids, todo_list_id: todo_list_id)
     end
-    announce_change
+    announce_change if changed
   end
 
   def reopen!(by:)
     todo_list.check_change!(by)
     return unless completed?
 
-    transaction do
+    changed = transaction do
+      lock!
+      next false unless completed?
+
       update!(completed_at: nil, completed_by: nil, position: Todo.next_position(todo_list_id: todo_list_id))
     end
-    announce_change
+    announce_change if changed
   end
 end

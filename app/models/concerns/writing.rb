@@ -44,22 +44,27 @@ module Writing
   end
 
   # Edits the title or body, and publishes a draft when publish is true.
-  # Returns false with errors when invalid.
+  # Returns false with errors when invalid. A draft being published is read
+  # afresh under the write lock (lock!), so two publishing it at once publish
+  # it, and record it, once.
   def revise(by:, publish: false, **attributes)
     Access.new(by).change!(self)
-    body_before = body&.body&.to_html
-    assign_attributes(attributes.slice(:title, :body))
-    edited = changed? || body&.body&.to_html != body_before
-    publishing = publish && draft?
-    self.published_at ||= Time.current if publish
-    self.edited_by = by
-    if edited
-      self.last_edited_by = by
-      self.edited_at = Time.current
-    end
-    save.tap do |saved|
-      # Mentions in comments on a draft are recorded once others can see them.
-      comments.each(&:record_mentions) if saved && publishing
+    transaction do
+      lock! if publish && draft? && persisted?
+      body_before = body&.body&.to_html
+      assign_attributes(attributes.slice(:title, :body))
+      edited = changed? || body&.body&.to_html != body_before
+      publishing = publish && draft?
+      self.published_at ||= Time.current if publish
+      self.edited_by = by
+      if edited
+        self.last_edited_by = by
+        self.edited_at = Time.current
+      end
+      save.tap do |saved|
+        # Mentions in comments on a draft are recorded once others can see them.
+        comments.each(&:record_mentions) if saved && publishing
+      end
     end
   end
 
