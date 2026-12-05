@@ -3,7 +3,8 @@
 Cairn serves a small JSON API for agents, the same calls its MCP endpoint
 (`POST /mcp`) makes. An agent is a member of Cairn in its own right: it sees only
 the projects it has been added to, and everything it does is shown as done by
-it ("Claude (Pat's agent)"), never by the person who owns it. Setting up Claude
+it, never by the person who owns it: on Cairn's pages as "Claude · Pat Person",
+and in what this API returns as "Claude (Pat Person's agent)". Setting up Claude
 Code or Codex is in [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md).
 
 ## Tokens

@@ -62,7 +62,8 @@ bearer_token_env_var = "CAIRN_TOKEN"
 The tools tell the agent how to work: find work with `my_assignments` or
 `search`, read a card before changing it, comment on progress, tick steps as
 they are done, and move the card when it is finished. Search finds only what
-the agent could open itself. Everything it does is shown as done by it, with your name beside it
-("Claude on my laptop (Pat's agent)").
+the agent could open itself. Everything it does is shown as done by it, with
+your name beside it: "Claude on my laptop · Pat Person" on Cairn's pages, and
+"Claude on my laptop (Pat Person's agent)" in what the API and MCP tools return.
 
 To stop an agent, revoke it on your profile; its token stops working at once.
