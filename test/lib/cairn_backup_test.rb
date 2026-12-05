@@ -67,6 +67,30 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_match(/already exists/, err)
   end
 
+  test "a missing or damaged database, or no folder to write in, is a sentence, not a traceback" do
+    # The last line of stderr (a system library may warn above it), and no traceback.
+    cairn = lambda do |data, out|
+      _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "backup", out)
+      assert_no_match(/\.rb:\d+:in /, err)
+      [ nil, err.lines.last, status ]
+    end
+    empty = File.join(@dir, "empty").tap { |dir| FileUtils.mkdir_p(dir) }
+    _, err, status = cairn.(empty, File.join(@dir, "a.tar.gz"))
+    assert_equal [ 1, "cairn: there is no database at #{empty}/test.sqlite3; is CAIRN_DATA set to this install's data folder?\n" ],
+      [ status.exitstatus, err ]
+
+    damaged = File.join(@dir, "damaged").tap { |dir| FileUtils.mkdir_p(dir) }
+    File.write(File.join(damaged, "test.sqlite3"), "not a sqlite db" * 100)
+    _, err, status = cairn.(damaged, File.join(@dir, "b.tar.gz"))
+    assert_equal [ 1, "cairn: the database at #{damaged}/test.sqlite3 cannot be read: file is not a database\n" ], [ status.exitstatus, err ]
+
+    data = File.join(@dir, "data")
+    rails("db:prepare", data: data)
+    _, err, status = cairn.(data, File.join(@dir, "no-such-dir", "c.tar.gz"))
+    assert_equal [ 1, "cairn: there is no folder #{@dir}/no-such-dir to write c.tar.gz in\n" ], [ status.exitstatus, err ]
+    assert_not File.exist?(File.join(@dir, "a.tar.gz")) || File.exist?(File.join(@dir, "b.tar.gz"))
+  end
+
   test "a backup made before the rename, with a pmb-backup.json manifest, still restores" do
     old = File.join(@dir, "old")
     _, err, status = rails("db:prepare", data: old)
