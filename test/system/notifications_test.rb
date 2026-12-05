@@ -35,6 +35,8 @@ class NotificationsTest < ApplicationSystemTestCase
 
   test "turn push on for this device, send a test, and remove the device" do
     browser_console_log # start from an empty log
+    # The device is named for the machine the browser runs on.
+    device = RbConfig::CONFIG["host_os"].include?("darwin") ? "Chrome on Mac" : "Chrome on Linux"
     sign_in members(:person)
     open_menu "Account"
     click_on "Profile"
@@ -43,7 +45,7 @@ class NotificationsTest < ApplicationSystemTestCase
     click_on "Turn on push for this device"
 
     assert_text "Push is on for this device."
-    assert_selector ".device.device--this .device__name", text: "Chrome on Linux"
+    assert_selector ".device.device--this .device__name", text: device
     assert page.evaluate_async_script(<<~JS), "Cairn's service worker is registered at the root"
       const done = arguments[arguments.length - 1]
       navigator.serviceWorker.getRegistration("/").then((r) => done(!!r && r.active?.scriptURL.endsWith("/service-worker.js")))
@@ -54,7 +56,7 @@ class NotificationsTest < ApplicationSystemTestCase
     perform_enqueued_jobs
     assert_equal "Test notification. Push works on this device.", JSON.parse(@browser.read(@push.requests_to("this-browser").sole))["body"]
 
-    click_on "Remove Chrome on Linux"
+    click_on "Remove #{device}"
     assert_text "That device no longer gets push."
     assert_text "No device gets push yet."
     assert_equal [], csp_refusals
