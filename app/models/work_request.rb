@@ -31,12 +31,18 @@ class WorkRequest < ApplicationRecord
 
   # Asks agent to work on item, for by. Returns the queued request, or nil
   # when by may not start the agent, or the agent could not work on the item:
-  # the assignment then stands and nothing starts.
+  # the assignment then stands and nothing starts. Raises Conflict when the
+  # agent already has unfinished work on the item (one at a time, kept by a
+  # unique index, so two asking at once cannot both queue it).
   def self.ask(agent:, item:, by:)
     return unless Access.new(by).start?(agent) && item.agent_work_blocker(agent).nil?
 
-    create!(agent: agent, requested_by: by, project: item.project, item: item,
-      title: item.title, description: item.work_description, path: item.work_path)
+    transaction(requires_new: true) do
+      create!(agent: agent, requested_by: by, project: item.project, item: item,
+        title: item.title, description: item.work_description, path: item.work_path)
+    end
+  rescue ActiveRecord::RecordNotUnique
+    raise Conflict, "#{agent.name} is already working on this"
   end
 
   # What the agent's session is given: the title, the description as plain

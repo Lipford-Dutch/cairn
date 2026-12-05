@@ -108,12 +108,14 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
     assert_raises(NotAllowed) { cards(:hang_doors).start_agent!(@agent, by: @pat) } # not assigned there
   end
 
-  test "an item shows every unfinished request for an agent, and the latest finished one" do
-    first = assign_agent(@card)
+  test "an item shows an agent's unfinished request, and the latest finished one" do
+    first = take_and_start(assign_agent(@card))
+    assert_equal [ first ], @card.agent_work.sole.last
+    first.finish!(0, claim: first.claim)
+    assert_equal [ first ], @card.agent_work.sole.last, "the latest, though finished"
+
     second = WorkRequest.ask(agent: @agent, item: @card, by: @pat)
-    WorkRequest.hand_out([ @agent.id ])
-    _agent, requests = @card.agent_work.sole
-    assert_equal [ first, second ], requests
+    assert_equal [ second ], @card.agent_work.sole.last
   end
 
   private
