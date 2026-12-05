@@ -148,8 +148,18 @@ module Cairn
       def put_back(dir)
         copy_database(File.join(dir, Backup::DATABASE))
         swap(File.join(dir, Backup::FILES), Backup.files_root, dir)
-        keys = File.join(dir, Backup::KEYS)
-        File.rename(keys, Backup.keys_path) if File.exist?(keys)
+        put_back_keys(File.join(dir, Backup::KEYS), dir)
+      end
+
+      # The backup's push keys, or none when it held none: keys left from
+      # before would not be the restored install's. The old ones are moved
+      # into the scratch folder (and the safety copy holds them).
+      def put_back_keys(keys, dir)
+        if File.exist?(keys)
+          File.rename(keys, Backup.keys_path)
+        elsif File.exist?(Backup.keys_path)
+          File.rename(Backup.keys_path, File.join(dir, "#{Backup::KEYS}-before"))
+        end
       end
 
       def copy_database(snapshot)

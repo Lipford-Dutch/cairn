@@ -110,6 +110,24 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_match(/Restored the backup made .* by Cairn #{Regexp.escape(Cairn::VERSION)}/, err)
   end
 
+  test "restoring a backup with no push keys leaves none; the safety copy keeps the old ones" do
+    cairn = ->(data, *args) { Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, *args) }
+    without_keys, with_keys = File.join(@dir, "without"), File.join(@dir, "with")
+    [ without_keys, with_keys ].each { |data| assert rails("db:prepare", data: data)[2].success? }
+    backup = File.join(@dir, "no-keys.tar.gz")
+    _, err, status = cairn.(without_keys, "backup", backup)
+    assert status.success?, err
+    File.write(File.join(with_keys, "vapid.json"), JSON.generate(public_key: "old", private_key: "old"))
+    _, err, status = rails("runner", %(Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")), data: with_keys)
+    assert status.success?, err
+
+    _, err, status = cairn.(with_keys, "restore", backup, "--replace")
+    assert status.success?, err
+    assert_not File.exist?(File.join(with_keys, "vapid.json")), "the old keys are not the restored install's"
+    safety = Dir[File.join(with_keys, "safety", "*.tar.gz")].sole
+    assert_includes Gem::Package::TarReader.new(Zlib::GzipReader.open(safety)).map(&:full_name), "vapid.json"
+  end
+
   test "a file that is not a backup is refused" do
     path = File.join(@dir, "junk.tar.gz")
     File.write(path, "not a backup")
