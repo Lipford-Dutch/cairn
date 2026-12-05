@@ -853,15 +853,20 @@ body.page--full-bleed .site-header__inner {
 }
 
 /* Forms: labels in body 600, inputs 38px on the surface with calm idle border. */
+/* One column no wider than the form: a wide child (the editor's toolbar)
+   scrolls inside it instead of widening the page. */
 .form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.375rem;
+  min-width: 0;
 }
 
 .field label,
