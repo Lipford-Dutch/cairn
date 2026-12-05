@@ -2,6 +2,7 @@
 
 .search-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
@@ -60,10 +61,18 @@
   outline-offset: 2px;
 }
 
+/* A select is as wide as its longest project name unless held to the row. */
 .search-form__project {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.search-form__project select {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .search-form__filter-label {

@@ -118,7 +118,9 @@ body {
   font-family: var(--font-body);
   font-size: var(--text-body);
   line-height: 1.47;
-  overflow-wrap: break-word;
+  /* A long unbroken word breaks rather than widen its box and the page:
+     unlike break-word, anywhere also lets flex and grid items shrink past it. */
+  overflow-wrap: anywhere;
 }
 
 img,
