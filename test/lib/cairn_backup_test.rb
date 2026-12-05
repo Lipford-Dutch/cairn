@@ -108,6 +108,16 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_match(/format 99/, assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }.message)
   end
 
+  test "another program's sound SQLite database is refused" do
+    other = File.join(@dir, "other.sqlite3")
+    SQLite3::Database.new(other) { |db| db.execute("CREATE TABLE other_app_table (id INTEGER PRIMARY KEY, secret TEXT)") }
+    path = tarball(File.join(@dir, "other.tar.gz"), "cairn-backup.json" => %({"format":#{Cairn::Backup::FORMAT}}),
+      "database.sqlite3" => File.binread(other))
+    # Without --replace: had the check passed, the test's own database is not replaced.
+    error = assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }
+    assert_equal "the backup's database is not Cairn's (it has no schema_migrations, members, projects, memberships table)", error.message
+  end
+
   test "usage" do
     err = StringIO.new
     assert_equal 2, Cairn::BackupCommand.new("backup", [], stderr: err).run

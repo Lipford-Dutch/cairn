@@ -5,7 +5,7 @@ require "json"
 # `bin/cairn restore`: puts a backup from Cairn::Backup back (M12).
 #
 # The backup is unpacked and checked (its manifest, its paths, SQLite's
-# integrity check) before anything is touched. An install that already has
+# integrity check, Cairn's tables) before anything is touched. An install that already has
 # people or files is replaced only when asked (replace: true), and then a
 # safety copy of it is written first, to safety/ in the data folder.
 #
@@ -20,6 +20,9 @@ module Cairn
     # What a backup made before the rename calls its manifest: the one file a
     # person cannot make again, so it is still read.
     LEGACY_MANIFEST = "pmb-backup.json".freeze
+
+    # Tables every Cairn database has had since the first release.
+    CAIRN_TABLES = %w[ schema_migrations members projects memberships ].freeze
 
     def self.run(source, replace: false, now: Time.now.utc)
       new(source, replace: replace, now: now).run
@@ -83,6 +86,7 @@ module Cairn
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE), readonly: true)
         result = db.get_first_value("PRAGMA integrity_check")
         raise Refused, "the backup's database is damaged: #{result}" unless result == "ok"
+        check_tables(db)
         manifest
       rescue Errno::ENOENT, JSON::ParserError
         raise Refused, "that is not a Cairn backup (no #{Backup::MANIFEST} or #{Backup::DATABASE})"
@@ -90,6 +94,13 @@ module Cairn
         raise Refused, "the backup's database cannot be read: #{e.message}"
       ensure
         db&.close
+      end
+
+      # A sound SQLite file can still be another program's: Cairn's has these.
+      def check_tables(db)
+        tables = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").flatten
+        missing = CAIRN_TABLES - tables
+        raise Refused, "the backup's database is not Cairn's (it has no #{missing.join(", ")} table)" if missing.any?
       end
 
       def existing_data?
