@@ -42,6 +42,20 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
     assert_cancelled request, "its agent is no longer on the project"
   end
 
+  test "taking a person off the project takes their agents off and cancels the agents' work there" do
+    @agent.allow_to_start!(@sam, by: @pat)
+    request = take_and_start(assign_agent(@card, by: @sam))
+    elsewhere = projects(:beta)
+    elsewhere.memberships.create!(member: @pat)
+    elsewhere.memberships.create!(member: @agent)
+
+    @project.remove_member!(@pat, by: @sam)
+    assert_not Membership.exists?(project: @project, member: @agent), "the agent left with its owner"
+    assert_not Access.new(@agent).see?(@project)
+    assert_cancelled request, "its agent is no longer on the project"
+    assert Membership.exists?(project: elsewhere, member: @agent), "only from that project"
+  end
+
   test "a requester taken off the project, or removed from Cairn, has their work cancelled" do
     @agent.allow_to_start!(@sam, by: @pat)
     off_project = assign_agent(@card, by: @sam)

@@ -64,7 +64,9 @@ class SearchTest < ActiveSupport::TestCase
     open_card = columns(:alpha_todo).add_card(by: @pat, title: "Blueprint on alpha")
 
     Member.kinds.each_value do |kind|
-      searcher = Member.find(Member.insert!({ name: "Searching #{kind}", kind: kind }).rows.first.first)
+      # An agent belongs to Pat, who is on Alpha: an agent is on a project only while its owner is.
+      owner = (@pat.id if kind == "agent")
+      searcher = Member.find(Member.insert!({ name: "Searching #{kind}", kind: kind, owned_by_id: owner }).rows.first.first)
       Membership.create!(project: projects(:alpha), member: searcher)
 
       assert_equal [ open_card ], found(searcher, "blueprint"), "a #{kind} found an item off their projects"

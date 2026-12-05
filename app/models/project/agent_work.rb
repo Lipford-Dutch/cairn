@@ -1,6 +1,8 @@
 # Archiving a project, or taking a member off it, rechecks the work
 # requested in it (WorkRequest::Rechecking), so an agent no longer on it, or
-# a requester who left it, stops being sent work at once.
+# a requester who left it, stops being sent work at once. Taking a person off
+# takes their agents off too, and cancels the agents' work there in the same
+# transaction.
 module Project::AgentWork
   extend ActiveSupport::Concern
 
@@ -14,7 +16,9 @@ module Project::AgentWork
     end
 
     def remove_member!(member, by:)
-      super.tap { WorkRequest.where(project_id: id).unfinished.find_each(&:recheck!) }
+      transaction do
+        super.tap { WorkRequest.where(project_id: id).unfinished.find_each(&:recheck!) }
+      end
     end
   end
 end

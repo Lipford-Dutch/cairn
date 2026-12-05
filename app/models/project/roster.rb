@@ -28,8 +28,12 @@ module Project::Roster
     memberships.find_or_create_by!(member: member)
   end
 
+  # Takes member off the project, and with a person their agents: an agent is
+  # on a project only while its owner is.
   def remove_member!(member, by:)
     Access.new(by).change!(self)
-    memberships.where(member: member).destroy_all
+    transaction do
+      memberships.where(member: member).or(memberships.where(member: member.agents)).destroy_all
+    end
   end
 end

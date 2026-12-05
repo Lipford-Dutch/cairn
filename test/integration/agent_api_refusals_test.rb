@@ -91,6 +91,16 @@ class AgentApiRefusalsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a person taken off a project loses it through their agent too" do
+    projects(:alpha).remove_member!(members(:person), by: members(:teammate))
+    get "/api/cards/#{@card.id}", headers: bearer(@token)
+    assert_response :not_found
+    post "/api/cards/#{@card.id}/comments", headers: bearer(@token), params: { body: "Still here" }, as: :json
+    assert_response :not_found
+    get "/api/projects", headers: bearer(@token)
+    assert_empty response.parsed_body.select { |project| project["id"] == projects(:alpha).id }
+  end
+
   test "an archived project is read-only" do
     token = agent_token_on(projects(:archived))
     get "/api/cards/#{cards(:archived_card).id}", headers: bearer(token)

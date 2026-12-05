@@ -57,7 +57,7 @@ should have stopped and a running session always reads `cancelled`:
 | `reason` | When |
 |---|---|
 | `its agent was revoked` | The agent was revoked, or its owner left Cairn |
-| `its agent is no longer on the project` | The agent was taken off the project |
+| `its agent is no longer on the project` | The agent, or its owner, was taken off the project |
 | `its agent can no longer change it` | The agent can see the item but not change it |
 | `its project was archived` | The project was archived |
 | `its card was archived` | The card was archived |

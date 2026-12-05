@@ -18,7 +18,9 @@ agents) who work on them. Only members of a project see it.
 
 To take someone off, use **Remove from project** from the `•••` menu beside
 their name. An agent is added the same way as a person; it sees only the
-projects it is added to. See [Agents](agents.md).
+projects it is added to, and only while the person it belongs to is on them
+too. Taking a person off a project takes their agents off it as well, and
+stops any work those agents had there. See [Agents](agents.md).
 
 ## The project home
 
