@@ -132,6 +132,14 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_match(/format 99/, assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }.message)
   end
 
+  test "a manifest that is not a JSON object is refused with a sentence" do
+    [ "[1,2]", "1", %("format"), "null" ].each do |manifest|
+      path = tarball(File.join(@dir, "odd.tar.gz"), "cairn-backup.json" => manifest, "database.sqlite3" => "")
+      error = assert_raises(Cairn::Restore::Refused, manifest) { Cairn::Restore.run(path) }
+      assert_equal "that is not a Cairn backup (its manifest is not a JSON object)", error.message
+    end
+  end
+
   test "another program's sound SQLite database is refused" do
     other = File.join(@dir, "other.sqlite3")
     SQLite3::Database.new(other) { |db| db.execute("CREATE TABLE other_app_table (id INTEGER PRIMARY KEY, secret TEXT)") }

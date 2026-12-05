@@ -82,6 +82,7 @@ module Cairn
         manifest_path = File.join(dir, Backup::MANIFEST)
         manifest_path = File.join(dir, LEGACY_MANIFEST) unless File.exist?(manifest_path)
         manifest = JSON.parse(File.read(manifest_path))
+        raise Refused, "that is not a Cairn backup (its manifest is not a JSON object)" unless manifest.is_a?(Hash)
         raise Refused, "that backup is format #{manifest["format"]}; this Cairn reads format #{Backup::FORMAT}" unless manifest["format"] == Backup::FORMAT
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE), readonly: true)
         result = db.get_first_value("PRAGMA integrity_check")
