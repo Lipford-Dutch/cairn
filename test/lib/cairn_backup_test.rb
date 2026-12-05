@@ -132,6 +132,21 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_match(/format 99/, assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }.message)
   end
 
+  test "a backup that unpacks larger than the room left is refused before it is written out" do
+    path = tarball(File.join(@dir, "big.tar.gz"), "cairn-backup.json" => %({"format":1}), "database.sqlite3" => "x" * 5_000)
+    restore = Cairn::Restore.new(path, replace: false, now: Time.now.utc)
+    restore.define_singleton_method(:ceiling) { |_dir| 1_000 }
+    error = assert_raises(Cairn::Restore::Refused) { restore.run }
+    assert_equal "the backup unpacks to more than there is room for in #{Cairn::Data.root}", error.message
+  end
+
+  test "the room left is the data folder's free space, less a reserve" do
+    restore = Cairn::Restore.new("unused", replace: false, now: Time.now.utc)
+    room = restore.send(:ceiling, @dir)
+    assert_operator room, :>, 0
+    assert_not_equal Cairn::Restore::FALLBACK_CEILING, room, "read from df"
+  end
+
   test "a manifest that is not a JSON object is refused with a sentence" do
     [ "[1,2]", "1", %("format"), "null" ].each do |manifest|
       path = tarball(File.join(@dir, "odd.tar.gz"), "cairn-backup.json" => manifest, "database.sqlite3" => "")

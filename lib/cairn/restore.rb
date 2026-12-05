@@ -1,6 +1,7 @@
 require "rubygems/package"
 require "zlib"
 require "json"
+require "open3"
 
 # `bin/cairn restore`: puts a backup from Cairn::Backup back (M12).
 #
@@ -20,6 +21,13 @@ module Cairn
     # What a backup made before the rename calls its manifest: the one file a
     # person cannot make again, so it is still read.
     LEGACY_MANIFEST = "pmb-backup.json".freeze
+
+    # Unpacking stops before it would leave less than this free in the data
+    # folder, so a backup that unpacks far larger than it is (a gzip bomb)
+    # is refused rather than filling the disk.
+    RESERVE = 256 * 1024 * 1024
+    # The ceiling when the free space cannot be read.
+    FALLBACK_CEILING = 64 * 1024 * 1024 * 1024
 
     # Tables every Cairn database has had since the first release.
     CAIRN_TABLES = %w[ schema_migrations members projects memberships ].freeze
@@ -46,10 +54,13 @@ module Cairn
 
     private
       def unpack(dir)
+        left = ceiling(dir)
         open_source do |io|
           Gem::Package::TarReader.new(Zlib::GzipReader.new(io)).each do |entry|
             name = entry.full_name
             raise Refused, "the backup holds an unsafe path: #{name}" unless safe?(name)
+            left -= entry.header.size
+            raise Refused, "the backup unpacks to more than there is room for in #{Cairn::Data.root}" if left.negative?
             target = File.join(dir, name)
             if entry.directory?
               FileUtils.mkdir_p(target)
@@ -63,6 +74,22 @@ module Cairn
         end
       rescue Zlib::Error, Gem::Package::Error, EOFError => e
         raise Refused, "that is not a Cairn backup (#{e.message})"
+      end
+
+      # How many bytes may be unpacked: the free space less RESERVE.
+      def ceiling(dir)
+        free = free_bytes(dir)
+        free ? [ free - RESERVE, 0 ].max : FALLBACK_CEILING
+      end
+
+      # From df -Pk, which Linux, macOS and the image all have: the 4th field
+      # of its 2nd line is the space available, in kilobytes.
+      def free_bytes(dir)
+        out, status = Open3.capture2("df", "-Pk", dir.to_s)
+        kilobytes = out.lines[1]&.split&.at(3)
+        Integer(kilobytes, 10) * 1024 if status.success? && kilobytes&.match?(/\A\d+\z/)
+      rescue SystemCallError
+        nil
       end
 
       def open_source(&block)
