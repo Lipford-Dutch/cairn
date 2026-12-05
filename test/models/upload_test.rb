@@ -89,6 +89,18 @@ class UploadTest < ActiveSupport::TestCase
     assert todos(:nails).revise(by: members(:teammate), notes: embed(blob))
   end
 
+  test "a file in someone else's draft cannot be carried out of it by its signed id, even within the project" do
+    blob = upload_file("notes.txt", by: @pat)
+    draft = messages(:pats_draft)
+    assert draft.revise(by: @pat, body: embed(blob))
+    sam = members(:teammate)
+
+    card = cards(:frame_walls)
+    assert_not card.revise(by: sam, description: embed(blob))
+    assert_match(/has a file that cannot be attached here: notes.txt/, card.errors.full_messages.to_sentence)
+    assert card.reload.revise(by: @pat, description: embed(blob)), "its author may"
+  end
+
   test "images are shown inline only when their bytes agree; everything else is a download" do
     png = upload_file("photo.png", by: @pat)
     assert_equal [ "image/png", "inline" ], serving(png)

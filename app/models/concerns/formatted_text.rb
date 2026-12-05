@@ -84,7 +84,7 @@ module FormattedText
 
     def files_allowed_here
       attachables.grep(ActiveStorage::Blob).each do |blob|
-        next if Upload.allowed_on?(blob, self)
+        next if Upload.allowed_on?(blob, self, by: edited_by)
 
         errors.add(formatted_text_name, "has a file that cannot be attached here: #{blob.filename}")
       end
