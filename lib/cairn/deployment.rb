@@ -23,6 +23,15 @@ module Cairn
       key
     end
 
+    # The largest file anyone may upload, in megabytes: CAIRN_MAX_FILE_MB, 25
+    # unless set. Checked in every environment.
+    def self.max_file_mb(env = ENV)
+      value = env.fetch("CAIRN_MAX_FILE_MB", "25").to_s.strip
+      mb = Integer(value, 10, exception: false)
+      raise Missing, "Set CAIRN_MAX_FILE_MB to a whole number of megabytes, 1 or more, such as 25 (it is #{value.inspect})" unless mb&.positive?
+      mb
+    end
+
     # Is Cairn reached over https? Yes unless CAIRN_URL says http://, which is for
     # trying the image on your own computer (http://localhost:3000). Then
     # cookies are not marked secure and links and redirects say http.

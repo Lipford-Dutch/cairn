@@ -37,7 +37,7 @@ module Cairn
     config.active_storage.previewers = []
 
     # The largest file anyone may upload, in megabytes (CAIRN_MAX_FILE_MB).
-    config.x.max_file_size = Integer(ENV.fetch("CAIRN_MAX_FILE_MB", "25")).megabytes
+    config.x.max_file_size = Cairn::Deployment.max_file_mb.megabytes
     # Push endpoints must be https; the test environment also takes http, for
     # the local fake push service the tests and scripts/accept.sh send to.
     config.x.push_insecure_endpoints = false
