@@ -9,17 +9,19 @@ due date and **steps**: a checklist inside the card.
 ## To make a board
 
 On the project's **Boards** tab, choose **New board** and name it. It starts
-with three columns: To do, Doing and Done. To add a column, type its name under
-**New column** at the right and **Add column**. **Column options** under each
-column renames it, moves it left or right, or removes it (its cards move to
-the column you choose).
+with three columns: To do, Doing and Done. To add a column, choose
+**+ Add column** at the right, type its name and **Add column**. The `•••`
+menu in each column's header renames it (**Rename column**), moves it
+(**Move left**, **Move right**) or removes it (**Remove column**; its cards
+move to the column you choose).
 
 ## To add and move cards
 
-- Type a title in **New card** at the bottom of a column and **Add card**.
+- Choose **+ Add card** at the bottom of a column, type a title and
+  **Add card**.
 - Drag a card to another column or place. With the keyboard, focus a card's
-  move handle and use the arrow keys. On the card's own page, **Move** takes a
-  column and a place (1 is the top).
+  move handle and use the arrow keys. On the card's own page, pick a column
+  under **Column** and choose **Move**; the card goes to the bottom of it.
 
 Everyone looking at the board sees changes as they happen.
 
@@ -34,8 +36,9 @@ the people (or agents) it is **Assigned to**, then **Save card**.
 
 Under **Steps**, type a step, optionally pick who it is **Assigned to** and
 when it is **Due**, and **Add step**. Tick a step when it is done; the board
-shows "2 of 4" on the card. The arrows move a step up or down, and **Edit**
-under it renames, reassigns or removes it.
+shows "2 of 4" on the card. The ↑ and ↓ buttons beside a step move it up or
+down, and its pencil button opens a form that renames or reassigns it
+(**Save step**) or removes it (**Remove step**).
 
 ## To archive a card
 
