@@ -40,3 +40,7 @@ plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
+
+# A stop ends connectors' long waits within a second, instead of after up to
+# 25 seconds (Cairn::Work::Waiting). Set after Puma has set its own handler.
+after_booted { Cairn::Work::Waiting.end_waits_on_term }

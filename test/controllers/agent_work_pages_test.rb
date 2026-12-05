@@ -88,18 +88,21 @@ class AgentWorkPagesTest < ActionDispatch::IntegrationTest
     assert_empty WorkRequest.all
   end
 
-  test "the agent's owner cancels work someone they allow asked for; the item lists each unfinished request" do
+  test "the agent's owner cancels work someone they allow asked for; the item lists the request asked for again" do
     @agent.allow_to_start!(@sam, by: @pat)
     first = assign_agent(@card, by: @sam)
-    second = WorkRequest.ask(agent: @agent, item: @card, by: @sam)
     sign_in_as @pat
     get project_card_path(@project, @card)
     assert_select "#agent-work ##{ActionView::RecordIdentifier.dom_id(first)} button", text: "Cancel"
-    assert_select "#agent-work ##{ActionView::RecordIdentifier.dom_id(second)} button", text: "Cancel"
 
     post work_request_cancellation_path(first)
     assert first.reload.cancelled?
     assert_equal @pat, first.cancelled_by
+
+    second = WorkRequest.ask(agent: @agent, item: @card, by: @sam)
+    get project_card_path(@project, @card)
+    assert_select "#agent-work ##{ActionView::RecordIdentifier.dom_id(second)} button", text: "Cancel"
+    assert_select "#agent-work ##{ActionView::RecordIdentifier.dom_id(first)}", count: 0
   end
 
   test "a to-do shows its request too, and its requester alone sees Cancel" do

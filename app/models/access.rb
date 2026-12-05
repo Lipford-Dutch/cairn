@@ -20,8 +20,10 @@
 # seen by whoever sees what it is on, so a comment on a draft is as private as
 # the draft, and changed by its author alone. A stored file is seen by whoever
 # sees an item it is on; before it is on one, by its uploader alone for a day.
-# An agent is a member like any other, seeing only the projects it is on; one
-# acting through a read-only token (Member#read_only?) changes nothing. Build a
+# An agent is a member like any other, seeing only the projects it is on, and
+# only while its owner is on them too (or is the install's owner): a person
+# taken off a project keeps no way in through their agent. One acting through
+# a read-only token (Member#read_only?) changes nothing. Build a
 # new Access per request or action; it caches roles and does not see
 # membership changes made after it looked.
 class Access
@@ -34,7 +36,10 @@ class Access
     return Project.none unless active?
     return Project.all if @member.owner?
 
-    Project.where(id: Membership.where(member: @member).select(:project_id))
+    on = Project.where(id: Membership.where(member: @member).select(:project_id))
+    return on unless agent_with_an_owner_to_check?
+
+    on.where(id: Membership.where(member_id: @member.owned_by_id).select(:project_id))
   end
 
   def see?(record)
@@ -128,8 +133,17 @@ class Access
 
     def role_on(project)
       @roles.fetch(project.id) do
-        @roles[project.id] = Membership.find_by(project: project, member: @member)&.role
+        @roles[project.id] = (Membership.find_by(project: project, member: @member)&.role if owner_on?(project))
       end
+    end
+
+    # An agent's owner must be on the project too; the install's owner is on every one.
+    def owner_on?(project)
+      !agent_with_an_owner_to_check? || Membership.exists?(project: project, member_id: @member.owned_by_id)
+    end
+
+    def agent_with_an_owner_to_check?
+      @member.agent? && !@member.owned_by&.owner?
     end
 
     # A client role (later) would see but not write.

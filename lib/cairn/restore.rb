@@ -1,11 +1,12 @@
 require "rubygems/package"
 require "zlib"
 require "json"
+require "open3"
 
 # `bin/cairn restore`: puts a backup from Cairn::Backup back (M12).
 #
 # The backup is unpacked and checked (its manifest, its paths, SQLite's
-# integrity check) before anything is touched. An install that already has
+# integrity check, Cairn's tables) before anything is touched. An install that already has
 # people or files is replaced only when asked (replace: true), and then a
 # safety copy of it is written first, to safety/ in the data folder.
 #
@@ -20,6 +21,16 @@ module Cairn
     # What a backup made before the rename calls its manifest: the one file a
     # person cannot make again, so it is still read.
     LEGACY_MANIFEST = "pmb-backup.json".freeze
+
+    # Unpacking stops before it would leave less than this free in the data
+    # folder, so a backup that unpacks far larger than it is (a gzip bomb)
+    # is refused rather than filling the disk.
+    RESERVE = 256 * 1024 * 1024
+    # The ceiling when the free space cannot be read.
+    FALLBACK_CEILING = 64 * 1024 * 1024 * 1024
+
+    # Tables every Cairn database has had since the first release.
+    CAIRN_TABLES = %w[ schema_migrations members projects memberships ].freeze
 
     def self.run(source, replace: false, now: Time.now.utc)
       new(source, replace: replace, now: now).run
@@ -43,10 +54,13 @@ module Cairn
 
     private
       def unpack(dir)
+        left = ceiling(dir)
         open_source do |io|
           Gem::Package::TarReader.new(Zlib::GzipReader.new(io)).each do |entry|
             name = entry.full_name
             raise Refused, "the backup holds an unsafe path: #{name}" unless safe?(name)
+            left -= entry.header.size
+            raise Refused, "the backup unpacks to more than there is room for in #{Cairn::Data.root}" if left.negative?
             target = File.join(dir, name)
             if entry.directory?
               FileUtils.mkdir_p(target)
@@ -60,6 +74,22 @@ module Cairn
         end
       rescue Zlib::Error, Gem::Package::Error, EOFError => e
         raise Refused, "that is not a Cairn backup (#{e.message})"
+      end
+
+      # How many bytes may be unpacked: the free space less RESERVE.
+      def ceiling(dir)
+        free = free_bytes(dir)
+        free ? [ free - RESERVE, 0 ].max : FALLBACK_CEILING
+      end
+
+      # From df -Pk, which Linux, macOS and the image all have: the 4th field
+      # of its 2nd line is the space available, in kilobytes.
+      def free_bytes(dir)
+        out, status = Open3.capture2("df", "-Pk", dir.to_s)
+        kilobytes = out.lines[1]&.split&.at(3)
+        Integer(kilobytes, 10) * 1024 if status.success? && kilobytes&.match?(/\A\d+\z/)
+      rescue SystemCallError
+        nil
       end
 
       def open_source(&block)
@@ -79,10 +109,12 @@ module Cairn
         manifest_path = File.join(dir, Backup::MANIFEST)
         manifest_path = File.join(dir, LEGACY_MANIFEST) unless File.exist?(manifest_path)
         manifest = JSON.parse(File.read(manifest_path))
+        raise Refused, "that is not a Cairn backup (its manifest is not a JSON object)" unless manifest.is_a?(Hash)
         raise Refused, "that backup is format #{manifest["format"]}; this Cairn reads format #{Backup::FORMAT}" unless manifest["format"] == Backup::FORMAT
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE), readonly: true)
         result = db.get_first_value("PRAGMA integrity_check")
         raise Refused, "the backup's database is damaged: #{result}" unless result == "ok"
+        check_tables(db)
         manifest
       rescue Errno::ENOENT, JSON::ParserError
         raise Refused, "that is not a Cairn backup (no #{Backup::MANIFEST} or #{Backup::DATABASE})"
@@ -90,6 +122,13 @@ module Cairn
         raise Refused, "the backup's database cannot be read: #{e.message}"
       ensure
         db&.close
+      end
+
+      # A sound SQLite file can still be another program's: Cairn's has these.
+      def check_tables(db)
+        tables = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").flatten
+        missing = CAIRN_TABLES - tables
+        raise Refused, "the backup's database is not Cairn's (it has no #{missing.join(", ")} table)" if missing.any?
       end
 
       def existing_data?
@@ -109,8 +148,18 @@ module Cairn
       def put_back(dir)
         copy_database(File.join(dir, Backup::DATABASE))
         swap(File.join(dir, Backup::FILES), Backup.files_root, dir)
-        keys = File.join(dir, Backup::KEYS)
-        File.rename(keys, Backup.keys_path) if File.exist?(keys)
+        put_back_keys(File.join(dir, Backup::KEYS), dir)
+      end
+
+      # The backup's push keys, or none when it held none: keys left from
+      # before would not be the restored install's. The old ones are moved
+      # into the scratch folder (and the safety copy holds them).
+      def put_back_keys(keys, dir)
+        if File.exist?(keys)
+          File.rename(keys, Backup.keys_path)
+        elsif File.exist?(Backup.keys_path)
+          File.rename(Backup.keys_path, File.join(dir, "#{Backup::KEYS}-before"))
+        end
       end
 
       def copy_database(snapshot)

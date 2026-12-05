@@ -5,10 +5,14 @@
   <p class="muted">You are told when a card, step or to-do is given to you, when someone mentions you, when someone comments on something you are assigned to or wrote, and when work you asked an agent for finishes or fails. Never about what you did yourself.</p>
 
   <h2 class="page-section">Push on this device</h2>
-  <div data-controller="push" data-push-key-value="<%= Cairn::Vapid.public_key %>" data-push-url-value="<%= notification_devices_path %>">
-    <p data-push-target="status" class="hint" role="status">Checking whether this browser can get push…</p>
-    <button type="button" class="button button--secondary" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
-  </div>
+  <% if @push_key %>
+    <div data-controller="push" data-push-key-value="<%= @push_key %>" data-push-url-value="<%= notification_devices_path %>">
+      <p data-push-target="status" class="hint" role="status">Checking whether this browser can get push…</p>
+      <button type="button" class="button button--secondary" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
+    </div>
+  <% else %>
+    <p class="hint" id="push-off">Push is off on this install: its push keys cannot be read. Its owner will find what to do in the server's log.</p>
+  <% end %>
   <p class="hint">On an iPhone or iPad, add Cairn to the Home Screen first (Share, then Add to Home Screen) and turn push on from there.</p>
 
   <h2 class="page-section">Your devices</h2>

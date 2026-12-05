@@ -55,6 +55,30 @@ class WorkRequestTest < ActiveSupport::TestCase
     end
   end
 
+  test "an agent has one unfinished request per item: a second ask is a conflict, kept by the database" do
+    first = assign_agent(@card)
+    error = assert_raises(WorkRequest::Conflict) { WorkRequest.ask(agent: @agent, item: @card, by: @pat) }
+    assert_equal "Builder Bot is already working on this", error.message
+    assert_equal [ first ], @card.work_requests.unfinished.where(agent: @agent).to_a
+
+    first.cancel!(by: @pat)
+    assert WorkRequest.ask(agent: @agent, item: @card, by: @pat).queued?, "once it is done, it can be asked again"
+  end
+
+  test "the migration cancels doubled unfinished requests, keeping the oldest, then adds the unique index" do
+    load Rails.root.join(Dir["db/migrate/*_one_unfinished_work_request_per_agent_and_item.rb"].sole).to_s
+    migration = OneUnfinishedWorkRequestPerAgentAndItem.new
+    ActiveRecord::Migration.suppress_messages { migration.down }
+    first = assign_agent(@card)
+    doubles = 2.times.map { WorkRequest.ask(agent: @agent, item: @card, by: @pat) }
+
+    ActiveRecord::Migration.suppress_messages { migration.up }
+    assert first.reload.queued?
+    assert doubles.map(&:reload).all?(&:cancelled?)
+    assert_equal "it was a second request for the same work", doubles.first.reason
+    assert_raises(WorkRequest::Conflict) { WorkRequest.ask(agent: @agent, item: @card, by: @pat) }
+  end
+
   test "unassigning the agent cancels its unfinished request; assigning it again asks afresh" do
     request = assign_agent(@card)
     @card.revise(by: @pat, assignee_ids: [])

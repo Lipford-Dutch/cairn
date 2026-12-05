@@ -94,7 +94,11 @@ module AgentWork
 
     def ask_agents(before, by:)
       after = agent_assignee_ids
-      Member.where(id: after - before).find_each { |agent| WorkRequest.ask(agent: agent, item: self, by: by) }
+      Member.where(id: after - before).find_each do |agent|
+        WorkRequest.ask(agent: agent, item: self, by: by)
+      rescue WorkRequest::Conflict
+        # It is already working on this: nothing more to ask.
+      end
       work_requests.unfinished.where(agent_id: before - after).find_each { |request| request.cancel_unassigned!(by: by) }
     end
 

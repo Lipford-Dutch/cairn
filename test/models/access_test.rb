@@ -27,6 +27,49 @@ class AccessTest < ActiveSupport::TestCase
     assert_equal Project.count, @owner.projects.count
   end
 
+  test "an agent sees a project only while its owner is on it too" do
+    agent = members(:pats_agent)
+    projects(:alpha).memberships.create!(member: agent)
+    assert Access.new(agent).see?(projects(:alpha))
+    assert_includes Access.new(agent).projects, projects(:alpha)
+
+    # Its owner gone from the project, with the agent's own membership left behind.
+    Membership.where(project: projects(:alpha), member: members(:person)).delete_all
+    access = Access.new(agent)
+    assert_not access.see?(projects(:alpha))
+    assert_not access.change?(Item.new(projects(:alpha)))
+    assert_not_includes access.projects, projects(:alpha)
+  end
+
+  test "the migration takes agents off the projects their owner already left" do
+    agent = members(:pats_agent)
+    owners_agent, = Member.add_agent!(owner: members(:owner), name: "Owner Bot", by: members(:owner))
+    projects(:alpha).memberships.create!(member: agent)
+    projects(:beta).memberships.create!(member: agent)
+    projects(:beta).memberships.create!(member: owners_agent)
+
+    load Rails.root.join(Dir["db/migrate/*_take_agents_off_projects_their_owner_left.rb"].sole).to_s
+    ActiveRecord::Migration.suppress_messages { TakeAgentsOffProjectsTheirOwnerLeft.new.up }
+    assert Membership.exists?(project: projects(:alpha), member: agent), "Pat is on Alpha"
+    assert_not Membership.exists?(project: projects(:beta), member: agent), "Pat is not on Beta"
+    assert Membership.exists?(project: projects(:beta), member: owners_agent), "the install's owner is on every project"
+  end
+
+  test "a person removed from Cairn leaves their agent no way in" do
+    agent = members(:pats_agent)
+    projects(:alpha).memberships.create!(member: agent)
+    members(:person).remove!(by: members(:owner))
+    assert_not Access.new(agent.reload).see?(projects(:alpha))
+    assert_empty Access.new(agent).projects
+  end
+
+  test "the install's owner's agent needs only its own place on a project" do
+    agent, = Member.add_agent!(owner: members(:owner), name: "Owner Bot", by: members(:owner))
+    projects(:beta).memberships.create!(member: agent)
+    assert Access.new(agent).see?(projects(:beta))
+    assert_equal [ projects(:beta) ], Access.new(agent).projects.to_a
+  end
+
   test "projects is the scope of what a member can see" do
     assert_equal [ projects(:alpha), projects(:archived) ].sort, @pat.projects.to_a.sort
     assert_raises(ActiveRecord::RecordNotFound) { @pat.projects.find(projects(:beta).id) }

@@ -73,6 +73,10 @@ class AgentInputTest < ActionDispatch::IntegrationTest
   test "ids must be whole numbers" do
     patch "/api/cards/#{@card.id}", headers: @headers, params: { column_id: "two" }, as: :json
     assert_refused "column_id"
+    [ 0, "0", "000" ].each do |zero|
+      patch "/api/cards/#{@card.id}", headers: @headers, params: { column_id: zero }, as: :json
+      assert_refused "column_id", zero
+    end
     patch "/api/cards/#{@card.id}", headers: @headers, params: { column_id: columns(:alpha_done).id, position: -1 }, as: :json
     assert_refused "position"
     assert_equal columns(:alpha_todo), @card.reload.column

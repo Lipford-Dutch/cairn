@@ -10,6 +10,9 @@ module Cairn
   module Vapid
     FILE = "vapid.json"
 
+    # vapid.json is there but holds no key pair: damaged, or not Cairn's.
+    class Unreadable < StandardError; end
+
     def self.public_key
       keys.fetch("public_key")
     end
@@ -36,7 +39,19 @@ module Cairn
     end
 
     def self.read
-      JSON.parse(File.read(path)) if File.exist?(path)
+      return unless File.exist?(path)
+
+      keys = JSON.parse(File.read(path))
+      return keys if keys.is_a?(Hash) && %w[ public_key private_key ].all? { |key| keys[key].is_a?(String) && keys[key].present? }
+
+      raise Unreadable, unreadable
+    rescue JSON::ParserError, SystemCallError
+      raise Unreadable, unreadable
+    end
+
+    def self.unreadable
+      "#{path} does not hold this install's push keys. Put back the one from your latest backup, " \
+        "or delete it and Cairn makes a new pair (each device then turns push on again)"
     end
 
     def self.create
@@ -53,6 +68,6 @@ module Cairn
       end
       read
     end
-    private_class_method :read, :create
+    private_class_method :read, :create, :unreadable
   end
 end

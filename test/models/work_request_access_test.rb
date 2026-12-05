@@ -42,6 +42,20 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
     assert_cancelled request, "its agent is no longer on the project"
   end
 
+  test "taking a person off the project takes their agents off and cancels the agents' work there" do
+    @agent.allow_to_start!(@sam, by: @pat)
+    request = take_and_start(assign_agent(@card, by: @sam))
+    elsewhere = projects(:beta)
+    elsewhere.memberships.create!(member: @pat)
+    elsewhere.memberships.create!(member: @agent)
+
+    @project.remove_member!(@pat, by: @sam)
+    assert_not Membership.exists?(project: @project, member: @agent), "the agent left with its owner"
+    assert_not Access.new(@agent).see?(@project)
+    assert_cancelled request, "its agent is no longer on the project"
+    assert Membership.exists?(project: elsewhere, member: @agent), "only from that project"
+  end
+
   test "a requester taken off the project, or removed from Cairn, has their work cancelled" do
     @agent.allow_to_start!(@sam, by: @pat)
     off_project = assign_agent(@card, by: @sam)
@@ -78,7 +92,7 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
   test "an unfinished request is rechecked on every report" do
     request = take_and_start(assign_agent(@card))
     Project.where(id: @project.id).update_all(archived_at: Time.current)
-    api = Cairn::Work::ConnectorApi.new(@pat, base_url: "http://cairn.test")
+    api = Cairn::Work::ConnectorApi.new(ConnectorToken.issue!(@pat, name: "Laptop", by: @pat).first, base_url: "http://cairn.test")
     assert_equal "cancelled", api.show(request.id)[:status]
     assert_raises(WorkRequest::Conflict) { api.finished(request.id, request.claim, 0) }
   end
@@ -108,12 +122,14 @@ class WorkRequestAccessTest < ActiveSupport::TestCase
     assert_raises(NotAllowed) { cards(:hang_doors).start_agent!(@agent, by: @pat) } # not assigned there
   end
 
-  test "an item shows every unfinished request for an agent, and the latest finished one" do
-    first = assign_agent(@card)
+  test "an item shows an agent's unfinished request, and the latest finished one" do
+    first = take_and_start(assign_agent(@card))
+    assert_equal [ first ], @card.agent_work.sole.last
+    first.finish!(0, claim: first.claim)
+    assert_equal [ first ], @card.agent_work.sole.last, "the latest, though finished"
+
     second = WorkRequest.ask(agent: @agent, item: @card, by: @pat)
-    WorkRequest.hand_out([ @agent.id ])
-    _agent, requests = @card.agent_work.sole
-    assert_equal [ first, second ], requests
+    assert_equal [ second ], @card.agent_work.sole.last
   end
 
   private

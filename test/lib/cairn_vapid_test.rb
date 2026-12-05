@@ -29,6 +29,21 @@ class CairnVapidTest < ActiveSupport::TestCase
     end
   end
 
+  test "a damaged vapid.json is refused with a sentence, and left alone" do
+    [ "{not json", "[1,2]", %({"public_key":1}), %({"public_key":"a"}) ].each do |content|
+      Dir.mktmpdir do |dir|
+        with_env("CAIRN_DATA" => dir) do
+          path = File.join(dir, "vapid.json")
+          File.write(path, content)
+          error = assert_raises(Cairn::Vapid::Unreadable, content) { Cairn::Vapid.public_key }
+          assert_equal "#{path} does not hold this install's push keys. Put back the one from your latest backup, " \
+            "or delete it and Cairn makes a new pair (each device then turns push on again)", error.message
+          assert_equal content, File.read(path), "never replaced behind the owner's back"
+        end
+      end
+    end
+  end
+
   test "the subject is the install's https address, or else its sender" do
     with_env("CAIRN_URL" => "https://cairn.example.org", "CAIRN_SMTP_FROM" => nil) do
       assert_equal "https://cairn.example.org", Cairn::Vapid.subject

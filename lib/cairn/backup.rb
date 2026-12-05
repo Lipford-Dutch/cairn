@@ -43,19 +43,28 @@ module Cairn
       new.write(path, io: io)
     end
 
+    # Raises Failed, with a sentence, when the database cannot be read or the
+    # backup cannot be written.
     def write(path, io: nil)
       Dir.mktmpdir("cairn-backup", Cairn::Data.root.tap(&:mkpath)) do |dir|
         snapshot = File.join(dir, DATABASE)
         take_snapshot(snapshot)
         io ? archive(io, snapshot) : write_file(path, snapshot)
       end
+    rescue SystemCallError => e
+      raise Failed, "the backup could not be written: #{e.message}"
     end
 
     private
       def take_snapshot(target)
-        db = SQLite3::Database.new(self.class.database_path, readonly: true)
+        source = self.class.database_path
+        raise Failed, "there is no database at #{source}; is CAIRN_DATA set to this install's data folder?" unless File.file?(source)
+
+        db = SQLite3::Database.new(source, readonly: true)
         db.busy_timeout = 10_000
         db.execute("VACUUM INTO ?", [ target ])
+      rescue SQLite3::Exception => e
+        raise Failed, "the database at #{source} cannot be read: #{e.message}"
       ensure
         db&.close
       end
@@ -64,6 +73,7 @@ module Cairn
       # under the name asked for.
       def write_file(path, snapshot)
         raise Failed, "#{path} already exists" if File.exist?(path)
+        raise Failed, "there is no folder #{File.dirname(path)} to write #{File.basename(path)} in" unless File.directory?(File.dirname(path))
         partial = "#{path}.partial"
         File.open(partial, "wb", 0o600) { |file| archive(file, snapshot) }
         File.rename(partial, path)

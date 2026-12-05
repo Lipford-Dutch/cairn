@@ -76,17 +76,19 @@ module Upload
     ActiveStorage::Blob.unattached.where(created_at: ...UNATTACHED_FOR.ago)
   end
 
-  # May this file go into this item's formatted text? Yes when it is already
-  # on the item, or on another item of the same project, or when it is new
-  # and its uploader can see the item. So a signed id seen once cannot carry
-  # a file into a project it was never on.
-  def self.allowed_on?(blob, item)
+  # May this file go into this item's formatted text, saved by by? Yes when
+  # it is already on the item, or on another item of the same project that by
+  # can see, or when it is new and its uploader can see the item. So a signed
+  # id seen once cannot carry a file into a project it was never on, nor out
+  # of someone else's draft.
+  def self.allowed_on?(blob, item, by:)
     items = items(blob)
     if items.empty?
       uploader = Member.find_by(id: uploader_id(blob))
       uploader.present? && fresh?(blob) && blob.byte_size <= limit && Access.new(uploader).see?(item)
     else
-      items.any? { |other| other == item || other.project == item.project }
+      access = Access.new(by)
+      items.any? { |other| other == item || (other.project == item.project && access.see?(other)) }
     end
   end
 end

@@ -67,6 +67,30 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_match(/already exists/, err)
   end
 
+  test "a missing or damaged database, or no folder to write in, is a sentence, not a traceback" do
+    # The last line of stderr (a system library may warn above it), and no traceback.
+    cairn = lambda do |data, out|
+      _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "backup", out)
+      assert_no_match(/\.rb:\d+:in /, err)
+      [ nil, err.lines.last, status ]
+    end
+    empty = File.join(@dir, "empty").tap { |dir| FileUtils.mkdir_p(dir) }
+    _, err, status = cairn.(empty, File.join(@dir, "a.tar.gz"))
+    assert_equal [ 1, "cairn: there is no database at #{empty}/test.sqlite3; is CAIRN_DATA set to this install's data folder?\n" ],
+      [ status.exitstatus, err ]
+
+    damaged = File.join(@dir, "damaged").tap { |dir| FileUtils.mkdir_p(dir) }
+    File.write(File.join(damaged, "test.sqlite3"), "not a sqlite db" * 100)
+    _, err, status = cairn.(damaged, File.join(@dir, "b.tar.gz"))
+    assert_equal [ 1, "cairn: the database at #{damaged}/test.sqlite3 cannot be read: file is not a database\n" ], [ status.exitstatus, err ]
+
+    data = File.join(@dir, "data")
+    rails("db:prepare", data: data)
+    _, err, status = cairn.(data, File.join(@dir, "no-such-dir", "c.tar.gz"))
+    assert_equal [ 1, "cairn: there is no folder #{@dir}/no-such-dir to write c.tar.gz in\n" ], [ status.exitstatus, err ]
+    assert_not File.exist?(File.join(@dir, "a.tar.gz")) || File.exist?(File.join(@dir, "b.tar.gz"))
+  end
+
   test "a backup made before the rename, with a pmb-backup.json manifest, still restores" do
     old = File.join(@dir, "old")
     _, err, status = rails("db:prepare", data: old)
@@ -84,6 +108,24 @@ class CairnBackupTest < ActiveSupport::TestCase
     _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => fresh }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "restore", legacy)
     assert status.success?, err
     assert_match(/Restored the backup made .* by Cairn #{Regexp.escape(Cairn::VERSION)}/, err)
+  end
+
+  test "restoring a backup with no push keys leaves none; the safety copy keeps the old ones" do
+    cairn = ->(data, *args) { Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, *args) }
+    without_keys, with_keys = File.join(@dir, "without"), File.join(@dir, "with")
+    [ without_keys, with_keys ].each { |data| assert rails("db:prepare", data: data)[2].success? }
+    backup = File.join(@dir, "no-keys.tar.gz")
+    _, err, status = cairn.(without_keys, "backup", backup)
+    assert status.success?, err
+    File.write(File.join(with_keys, "vapid.json"), JSON.generate(public_key: "old", private_key: "old"))
+    _, err, status = rails("runner", %(Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")), data: with_keys)
+    assert status.success?, err
+
+    _, err, status = cairn.(with_keys, "restore", backup, "--replace")
+    assert status.success?, err
+    assert_not File.exist?(File.join(with_keys, "vapid.json")), "the old keys are not the restored install's"
+    safety = Dir[File.join(with_keys, "safety", "*.tar.gz")].sole
+    assert_includes Gem::Package::TarReader.new(Zlib::GzipReader.open(safety)).map(&:full_name), "vapid.json"
   end
 
   test "a file that is not a backup is refused" do
@@ -106,6 +148,39 @@ class CairnBackupTest < ActiveSupport::TestCase
   test "a backup of another format is refused" do
     path = tarball(File.join(@dir, "future.tar.gz"), "cairn-backup.json" => '{"format":99}', "database.sqlite3" => "")
     assert_match(/format 99/, assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }.message)
+  end
+
+  test "a backup that unpacks larger than the room left is refused before it is written out" do
+    path = tarball(File.join(@dir, "big.tar.gz"), "cairn-backup.json" => %({"format":1}), "database.sqlite3" => "x" * 5_000)
+    restore = Cairn::Restore.new(path, replace: false, now: Time.now.utc)
+    restore.define_singleton_method(:ceiling) { |_dir| 1_000 }
+    error = assert_raises(Cairn::Restore::Refused) { restore.run }
+    assert_equal "the backup unpacks to more than there is room for in #{Cairn::Data.root}", error.message
+  end
+
+  test "the room left is the data folder's free space, less a reserve" do
+    restore = Cairn::Restore.new("unused", replace: false, now: Time.now.utc)
+    room = restore.send(:ceiling, @dir)
+    assert_operator room, :>, 0
+    assert_not_equal Cairn::Restore::FALLBACK_CEILING, room, "read from df"
+  end
+
+  test "a manifest that is not a JSON object is refused with a sentence" do
+    [ "[1,2]", "1", %("format"), "null" ].each do |manifest|
+      path = tarball(File.join(@dir, "odd.tar.gz"), "cairn-backup.json" => manifest, "database.sqlite3" => "")
+      error = assert_raises(Cairn::Restore::Refused, manifest) { Cairn::Restore.run(path) }
+      assert_equal "that is not a Cairn backup (its manifest is not a JSON object)", error.message
+    end
+  end
+
+  test "another program's sound SQLite database is refused" do
+    other = File.join(@dir, "other.sqlite3")
+    SQLite3::Database.new(other) { |db| db.execute("CREATE TABLE other_app_table (id INTEGER PRIMARY KEY, secret TEXT)") }
+    path = tarball(File.join(@dir, "other.tar.gz"), "cairn-backup.json" => %({"format":#{Cairn::Backup::FORMAT}}),
+      "database.sqlite3" => File.binread(other))
+    # Without --replace: had the check passed, the test's own database is not replaced.
+    error = assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }
+    assert_equal "the backup's database is not Cairn's (it has no schema_migrations, members, projects, memberships table)", error.message
   end
 
   test "usage" do

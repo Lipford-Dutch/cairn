@@ -59,7 +59,7 @@ module FormattedText
   private
     def formatted_text_within(max)
       html = formatted_text&.body&.to_html.to_s
-      return if html.bytesize <= max * 10 && formatted_text.to_plain_text.length <= max
+      return if html.bytesize <= max * 10 && formatted_text&.to_plain_text.to_s.length <= max
 
       errors.add(formatted_text_name, "is too long (at most #{max.to_fs(:delimited)} characters)")
     end
@@ -84,7 +84,7 @@ module FormattedText
 
     def files_allowed_here
       attachables.grep(ActiveStorage::Blob).each do |blob|
-        next if Upload.allowed_on?(blob, self)
+        next if Upload.allowed_on?(blob, self, by: edited_by)
 
         errors.add(formatted_text_name, "has a file that cannot be attached here: #{blob.filename}")
       end

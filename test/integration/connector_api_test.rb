@@ -161,7 +161,7 @@ class ConnectorApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a wait above the cap, of any size, is taken as 25 seconds" do
-    api = Cairn::Work::ConnectorApi.new(@pat, base_url: "http://cairn.test")
+    api = Cairn::Work::ConnectorApi.new(ConnectorToken.issue!(@pat, name: "Laptop", by: @pat).first, base_url: "http://cairn.test")
     slept = []
     api.define_singleton_method(:sleep) { |seconds| slept << seconds }
     api.define_singleton_method(:clock) { slept.sum }
@@ -170,6 +170,17 @@ class ConnectorApiTest < ActionDispatch::IntegrationTest
       assert_nil api.next_work(wait)
       assert_equal 25, slept.sum, wait.to_s.first(10)
     end
+  end
+
+  test "a server told to stop ends a wait at its next pass" do
+    api = Cairn::Work::ConnectorApi.new(ConnectorToken.issue!(@pat, name: "Desktop", by: @pat).first, base_url: "http://cairn.test")
+    slept = []
+    api.define_singleton_method(:sleep) { |seconds| slept << seconds && Cairn::Work::Waiting.stop! }
+    api.define_singleton_method(:clock) { slept.sum }
+    assert_nil api.next_work(25)
+    assert_equal [ 1 ], slept, "one second, not twenty-five"
+  ensure
+    Cairn::Work::Waiting.instance_variable_set(:@stopping, false)
   end
 
   test "the connector routes are limited per token, with Retry-After" do
@@ -194,7 +205,7 @@ class ConnectorApiTest < ActionDispatch::IntegrationTest
     assert_in_delta 1.0, Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, 0.9
 
     # Work that arrives while it waits is handed out at the next poll.
-    api = Cairn::Work::ConnectorApi.new(@pat, base_url: "http://cairn.test")
+    api = Cairn::Work::ConnectorApi.new(ConnectorToken.issue!(@pat, name: "Laptop", by: @pat).first, base_url: "http://cairn.test")
     card, pat, agent = @card, @pat, @agent
     api.define_singleton_method(:sleep) { |_seconds| WorkRequest.ask(agent: agent, item: card, by: pat) }
     assert_equal "Frame the walls", api.next_work(25)[:source][:title]

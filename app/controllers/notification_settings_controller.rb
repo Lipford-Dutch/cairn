@@ -4,6 +4,9 @@ class NotificationSettingsController < ApplicationController
   def show
     @member = Current.member
     @devices = @member.push_subscriptions.newest_first
+    @push_key = Cairn::Vapid.public_key
+  rescue Cairn::Vapid::Unreadable => error
+    Rails.logger.error(error.message)
   end
 
   def update

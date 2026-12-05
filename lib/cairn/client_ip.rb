@@ -20,9 +20,15 @@ module Cairn
     FORWARDING_HEADERS = %w[ HTTP_X_FORWARDED_FOR HTTP_FORWARDED HTTP_CLIENT_IP HTTP_X_REAL_IP
       HTTP_X_FORWARDED_HOST HTTP_X_FORWARDED_PROTO HTTP_X_FORWARDED_PORT ].freeze
 
-    # Loopback and the comma-separated addresses or ranges in CAIRN_TRUSTED_PROXIES.
+    # Loopback and the comma-separated addresses or ranges in
+    # CAIRN_TRUSTED_PROXIES; one that is neither stops the start with a sentence.
     def self.trusted_proxies(env = ENV)
-      LOOPBACK + env["CAIRN_TRUSTED_PROXIES"].to_s.split(",").map(&:strip).reject(&:empty?).map { |range| IPAddr.new(range) }
+      LOOPBACK + env["CAIRN_TRUSTED_PROXIES"].to_s.split(",").map(&:strip).reject(&:empty?).map do |range|
+        IPAddr.new(range)
+      rescue IPAddr::Error
+        raise Cairn::Deployment::Missing,
+          "CAIRN_TRUSTED_PROXIES holds #{range.inspect}, which is not an address or range; use addresses or ranges separated by commas, such as 10.0.0.0/8"
+      end
     end
 
     def self.tunnel?(env = ENV)

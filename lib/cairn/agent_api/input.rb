@@ -25,7 +25,7 @@ module Cairn
 
         case value
         when Integer then value.positive? ? value : refuse(name, "must be a whole-number id")
-        when String then value.match?(ID) ? value.to_i : refuse(name, "must be a whole-number id")
+        when String then value.match?(ID) && value.to_i.positive? ? value.to_i : refuse(name, "must be a whole-number id")
         else refuse(name, "must be a whole-number id")
         end
       end

@@ -12,6 +12,7 @@ class Api::Connector::WorkController < ActionController::API
   rescue_from ActionDispatch::Http::Parameters::ParseError,
     with: ->(_error) { render_error "The request body is not valid JSON.", :bad_request }
   rescue_from WorkRequest::Conflict, with: :conflict
+  rescue_from Cairn::Work::ConnectorApi::Revoked, with: :connector_token_stopped
 
   def take
     work = connector_api.next_work(params[:wait])

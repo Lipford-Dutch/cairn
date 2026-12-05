@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_102449) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -391,6 +391,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_102449) do
     t.datetime "updated_at", null: false
     t.index ["agent_id"], name: "index_work_requests_on_agent_id"
     t.index ["cancelled_by_id"], name: "index_work_requests_on_cancelled_by_id"
+    t.index ["item_type", "item_id", "agent_id"], name: "index_work_requests_one_unfinished", unique: true, where: "status IN ('queued', 'started')"
     t.index ["item_type", "item_id"], name: "index_work_requests_on_item"
     t.index ["project_id"], name: "index_work_requests_on_project_id"
     t.index ["requested_by_id"], name: "index_work_requests_on_requested_by_id"

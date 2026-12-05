@@ -36,8 +36,8 @@ cancels it too. Each step is in the project's activity.
 
 Work also stops by itself, cancelled with the reason, as soon as it may no
 longer go on: the card, its to-do list or its project is archived, the agent
-is taken off the project or revoked, or whoever asked leaves the project or
-Cairn or is taken off the agent's allow-list.
+or its owner is taken off the project, the agent is revoked, or whoever asked
+leaves the project or Cairn or is taken off the agent's allow-list.
 
 By default only you can start your agents. To let someone else, open your
 profile and, under the agent, **Also allow** them by name; remove them the same
