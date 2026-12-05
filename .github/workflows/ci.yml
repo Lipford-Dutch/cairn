@@ -1,18 +1,11 @@
 name: CI
 
-# Linux runs on every pull request and push to main, except changes that only
-# touch Markdown, the docs site or LICENSE. docs.yml builds the site for changes
-# under docs/ and its config; a change to root Markdown (README.md, AGENTS.md)
-# or LICENSE alone runs no workflow. macOS and the Docker check run by hand
-# only (Actions > CI > Run workflow).
+# Linux runs on every pull request: main requires the linux job, so none is
+# skipped. A push to main skips it for changes that only touch Markdown, the
+# docs site or LICENSE (docs.yml builds the site). macOS and the Docker check
+# run by hand only (Actions > CI > Run workflow).
 on:
   pull_request:
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-      - "LICENSE"
   push:
     branches: [ main ]
     paths-ignore:
@@ -53,7 +46,6 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     timeout-minutes: 30
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
