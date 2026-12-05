@@ -11,7 +11,8 @@ class Todo < ApplicationRecord
 
   belongs_to :todo_list
   belongs_to :created_by, class_name: "Member"
-  has_formatted_text :notes
+  # Capped as a message's body is.
+  has_formatted_text :notes, max: Writing::MAX_LENGTH
 
   delegate :project, :announce_change, to: :todo_list
 

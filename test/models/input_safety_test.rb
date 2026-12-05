@@ -55,4 +55,17 @@ class InputSafetyTest < ActiveSupport::TestCase
     assert_not message.persisted?
     assert_match(/too long/, message.errors.full_messages.to_sentence)
   end
+
+  test "card descriptions and to-do notes are capped as message bodies are" do
+    long, longest = "<p>#{"x" * (Writing::MAX_LENGTH + 1)}</p>", "<p>#{"x" * Writing::MAX_LENGTH}</p>"
+    assert_not @card.revise(by: @pat, description: long)
+    assert_match(/Description is too long/, @card.errors.full_messages.to_sentence)
+    assert @card.reload.revise(by: @pat, description: longest)
+
+    todo = todos(:nails)
+    assert_not todo.revise(by: @pat, notes: long)
+    assert_match(/Notes is too long/, todo.errors.full_messages.to_sentence)
+    assert todo.reload.revise(by: @pat, notes: longest)
+    assert_not todo_lists(:punch).add_todo(by: @pat, title: "Long", notes: long).persisted?
+  end
 end

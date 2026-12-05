@@ -15,7 +15,8 @@ class Card < ApplicationRecord
   has_many :card_assignments, dependent: :destroy
   has_many :assignees, through: :card_assignments, source: :member
   has_many :steps, -> { ordered }, dependent: :destroy
-  has_formatted_text :description
+  # Capped as a message's body is.
+  has_formatted_text :description, max: Writing::MAX_LENGTH
 
   delegate :project, to: :board
 
