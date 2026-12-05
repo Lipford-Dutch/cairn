@@ -22,6 +22,23 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=checkbox][checked]", 8, "push and email on for every kind by default"
   end
 
+  test "with damaged push keys the page says push is off, and a push is dropped, not retried" do
+    subscribe
+    device = @pat.push_subscriptions.sole
+    Dir.mktmpdir do |dir|
+      with_env("CAIRN_DATA" => dir) do
+        File.write(File.join(dir, "vapid.json"), "{not json")
+        get notification_settings_path
+        assert_response :success
+        assert_select "#push-off", text: /push keys cannot be read/
+        assert_select "[data-controller=push]", 0
+
+        assert_nothing_raised { PushJob.perform_now(device, "{}") }
+        assert_no_enqueued_jobs only: PushJob
+      end
+    end
+  end
+
   test "turning push on for a device lists it, named from its browser" do
     subscribe(headers: { "User-Agent" => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" })
     assert_response :created
