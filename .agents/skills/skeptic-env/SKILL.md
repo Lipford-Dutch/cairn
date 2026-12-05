@@ -103,5 +103,6 @@ Scratch data: `CAIRN_DATA` moves the databases, stored files and push keys.
 
 ## Earlier rounds
 
-None. M6, M8 and M9 each had an edge-case thread before merging; this file's
-first use is the release gate on main.
+M6, M8 and M9 each had an edge-case thread before merging.
+
+- 2026-12-05, main at ee6af43, worklog/reports/cairn-review-2026-12-05.md, issues #38 to #51
