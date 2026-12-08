@@ -5,7 +5,8 @@ class ProjectsController < ApplicationController
   def index
     @projects = access.projects.active.by_name.includes(memberships: { member: :owned_by }).to_a
     @pinned_ids = Current.member.pins.pluck(:project_id)
-    @project_summary = Project::IndexSummary.for(@projects)
+    team_ids = access.team_projects.ids.to_set
+    @project_summary = Project::IndexSummary.for(@projects.select { |project| team_ids.include?(project.id) })
   end
 
   def show
@@ -38,8 +39,10 @@ class ProjectsController < ApplicationController
   end
 
   private
+    # A client (v0.4) reaches the project's page and nothing else here.
     def set_project
       @project = access.projects.find(params[:id])
+      raise ActiveRecord::RecordNotFound if action_name != "show" && access.client_on?(@project)
     end
 
     def project_params

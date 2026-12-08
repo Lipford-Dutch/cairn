@@ -5,6 +5,7 @@ class Project < ApplicationRecord
   include Project::Archiving, Project::Roster, Project::Pinning, Project::Writings
   include Project::Vault
   include Project::AgentWork
+  include Project::Integrations
 
   belongs_to :created_by, class_name: "Member"
   has_many :labels, dependent: :destroy

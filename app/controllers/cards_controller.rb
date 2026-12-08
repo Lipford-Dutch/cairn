@@ -1,6 +1,7 @@
 # One card: reading it and editing its details.
 class CardsController < ApplicationController
   include ProjectScoped
+  open_to_clients :show
 
   before_action :set_card
 
@@ -22,6 +23,7 @@ class CardsController < ApplicationController
   private
     def set_card
       @card = Card.in_project(@project).find(params[:id])
+      require_sight!(@card)
     end
 
     def card_params

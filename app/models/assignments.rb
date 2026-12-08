@@ -47,7 +47,7 @@ class Assignments
 
   private
     def projects
-      @access.projects.active.select(:id)
+      @access.team_projects.active.select(:id)
     end
 
     def cards

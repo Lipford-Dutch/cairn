@@ -42,7 +42,7 @@ class Overview
 
   private
     def projects
-      @projects ||= @access.projects.active.by_name.to_a
+      @projects ||= @access.team_projects.active.by_name.to_a
     end
 
     def project_ids

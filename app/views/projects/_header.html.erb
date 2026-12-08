@@ -9,6 +9,8 @@
   <% if access.change?(project) %>
     <%= link_to "Edit", edit_project_path(project), class: "button button--secondary" %>
     <%= render layout: "shared/menu" do %>
+      <%= link_to project_webhooks_path(project), class: "menu__item" do %><%= icon "plug" %>Integrations<% end %>
+      <div class="menu__rule" role="separator"></div>
       <%= button_to project_archive_path(project), class: "menu__item menu__item--danger",
             form: { data: { turbo_confirm: "Archive #{project.name}? It becomes read-only and leaves the main list." } } do %><%= icon "archive" %>Archive<% end %>
     <% end %>

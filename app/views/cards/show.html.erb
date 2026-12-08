@@ -123,7 +123,11 @@
           </dl>
         </div>
 
-        <%= render "work_requests/work", item: @card %>
+        <% if access.team_on?(@project) %>
+          <%= render "github_links/card_section", card: @card, project: @project %>
+          <%= render "integrations/item_panel", item: @card, project: @project %>
+          <%= render "work_requests/work", item: @card %>
+        <% end %>
       </aside>
     </div>
   </div>

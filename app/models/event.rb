@@ -8,6 +8,7 @@
 # (M10; see Notifier).
 class Event < ApplicationRecord
   include Notifiable
+  include Event::Outbound
 
   ACTIONS = %w[ created moved archived completed completed_step published commented assigned
     work_requested work_started work_finished work_failed work_cancelled ].freeze

@@ -4,6 +4,26 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **GitHub pull requests and issues on cards.** Link a card to a pull request
+  or issue; GitHub's webhook (`POST /webhooks/github/:project_id`, checked by
+  `X-Hub-Signature-256` with a per-project secret Cairn makes) keeps its title,
+  state and checks current, shown on the card and its board tile. A merged pull
+  request moves its card to Done.
+- **Outbound webhooks.** A project's Integrations page sends signed JSON
+  (`X-Cairn-Event`, `X-Cairn-Signature-256`) for `card.created`, `card.moved`,
+  `todo.completed`, `message.published`, `work_request.finished`,
+  `work_request.failed` and `vote.completed`, in the background, with a 5-second
+  timeout and no delivery to private or loopback addresses
+  (`CAIRN_ALLOW_LOCAL_WEBHOOKS=1` lifts that for local testing).
+- **Client access.** Make someone a client on the People tab; they see only the
+  cards, to-do lists, messages and notes marked "Visible to clients", can
+  comment on them, and reach nothing else in the project.
+- **Public share links.** A read-only page for a card, note or message at
+  `/s/:token`, expiring after a day, a week, a month or never, and revocable.
+  Only the token's SHA-256 digest is stored.
+
 ## 0.3.0 (2026-12-08)
 
 Full Basecamp tool parity: Docs & Files Vault, Schedule/Calendar, Automatic Check-ins, and task/board workflow upgrades.

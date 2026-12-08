@@ -10,6 +10,9 @@
 #   access.readable(scope)   # narrows messages or notes to those they can see
 #   access.see_file?(blob)   # may they fetch this stored file?
 #   access.start?(agent)     # may they start this agent working by assigning it?
+#   access.comment_on?(record)  # may they comment on it? (a client may, on what they see)
+#   access.client_on?(project)  # are they a client there?
+#   access.team_projects     # the projects they are on as a team member
 #
 # A record is a Project or anything that answers #project (a board, a card, a
 # to-do). The rules: a removed member, or no member, has no access. The
@@ -41,7 +44,26 @@ class Access
     on = Project.where(id: Membership.where(member: @member).select(:project_id))
     return on unless agent_with_an_owner_to_check?
 
-    on.where(id: Membership.where(member_id: @member.owned_by_id).select(:project_id))
+    on.where(id: Membership.team.where(member_id: @member.owned_by_id).select(:project_id))
+  end
+
+  # The projects they see as a team member, leaving out those they are a
+  # client on. Pages that gather items across projects by project (what is
+  # next, assignments, the calendar) start here, so a client's project lends
+  # them nothing it has not shown.
+  def team_projects
+    ids = client_project_ids
+    ids.empty? ? projects : projects.where.not(id: ids)
+  end
+
+  # Is this member a client on project? Never the install's owner.
+  def client_on?(project)
+    active? && !@member.owner? && project.present? && role_on(project) == "client"
+  end
+
+  # On the project as a team member (or the install's owner).
+  def team_on?(project)
+    see?(project) && !client_on?(project)
   end
 
   def see?(record)
@@ -50,12 +72,26 @@ class Access
     project = project_of(record)
     return false unless active? && project&.persisted?
 
-    (@member.owner? || role_on(project).present?) && !someone_elses_draft?(record)
+    return false unless @member.owner? || role_on(project).present?
+    return false if someone_elses_draft?(record)
+
+    client_on?(project) ? shown_to_clients?(record) : true
   end
 
   def change?(record)
     project = project_of(record)
-    see?(record) && !project.archived? && writer?(project) && !someone_elses_comment?(record) && !@member.read_only?
+    return false unless see?(record) && !project.archived? && !@member.read_only?
+    return record.author_id == @member.id && commentable_by?(record.commentable, project) if comment?(record)
+
+    writer?(project)
+  end
+
+  # Commenting on an item: whoever may change it, and a client on what they see.
+  def comment_on?(record)
+    project = project_of(record)
+    return false unless see?(record) && !project.archived? && !@member.read_only?
+
+    commentable_by?(record, project)
   end
 
   # A file attached to items is seen through them (an item's formatted text,
@@ -84,7 +120,12 @@ class Access
   def readable(scope)
     return scope.none unless active?
 
-    scope.visible_to(@member)
+    scope = scope.visible_to(@member)
+    ids = client_project_ids
+    return scope if ids.empty?
+
+    table = scope.arel_table
+    scope.where(table[:visible_to_clients].eq(true).or(table[:project_id].not_in(ids)))
   end
 
   def see!(record)
@@ -126,8 +167,26 @@ class Access
       record.respond_to?(:commentable)
     end
 
-    def someone_elses_comment?(record)
-      comment?(record) && record.author_id != @member.id
+    def commentable_by?(item, project)
+      writer?(project) || client_on?(project)
+    end
+
+    # What a client may see in a project they are a client on: the project,
+    # and items shown to clients with what hangs off them. Nothing else.
+    def shown_to_clients?(record)
+      case record
+      when Project then true
+      when Card, TodoList, Message, Note then record.visible_to_clients?
+      when Step then record.card.visible_to_clients?
+      when Todo then record.todo_list.visible_to_clients?
+      else false
+      end
+    end
+
+    def client_project_ids
+      return [] if !active? || @member.owner?
+
+      @client_project_ids ||= Membership.where(member: @member, role: "client").pluck(:project_id)
     end
 
     def someone_elses_draft?(record)
@@ -140,16 +199,17 @@ class Access
       end
     end
 
-    # An agent's owner must be on the project too; the install's owner is on every one.
+    # An agent's owner must be on the project too, on the team; the install's
+    # owner is on every one. A client's agent has no way in: its owner sees only what is shown to them.
     def owner_on?(project)
-      !agent_with_an_owner_to_check? || Membership.exists?(project: project, member_id: @member.owned_by_id)
+      !agent_with_an_owner_to_check? || Membership.team.exists?(project: project, member_id: @member.owned_by_id)
     end
 
     def agent_with_an_owner_to_check?
       @member.agent? && !@member.owned_by&.owner?
     end
 
-    # A client role (later) would see but not write.
+    # A client sees what is shown to them but does not write.
     def writer?(project)
       @member.owner? || role_on(project) == "member"
     end

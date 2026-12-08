@@ -41,13 +41,15 @@ class Todo < ApplicationRecord
     save.tap { |saved| announce_change if saved }
   end
 
-  # Comments follow the list: none on an archived one.
+  # Comments follow the list: none on an archived one. A client comments on a
+  # to-do on a list shown to clients (Access#comment_on?).
   def commenting_allowed?(access)
-    todo_list.changeable?(access)
+    !todo_list.archived? && access.comment_on?(todo_list)
   end
 
   def check_commenting!(by)
-    todo_list.check_change!(by)
+    Access.new(by).comment_on?(todo_list) or raise NotAllowed, "you cannot comment on that"
+    raise NotAllowed, "this list is archived" if todo_list.archived?
   end
 
   def overdue?

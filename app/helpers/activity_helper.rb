@@ -51,6 +51,10 @@ module ActivityHelper
       when "work_cancelled" then safe_join([ "cancelled work on ", item, (": #{detail}" if detail) ].compact)
       when "assigned" then assigned_phrase(event, item)
       end
+    # A merged pull request moves its card (v0.4); there is no one to name.
+    if event.action == "moved" && event.actor.nil?
+      return safe_join([ item, " moved to #{detail} when its pull request merged" ])
+    end
     # Cairn itself cancels work whose access was lost; there is no one to name.
     if event.action == "work_cancelled" && event.actor.nil?
       return safe_join([ "Work on ", item, " was cancelled", (": #{detail}" if detail) ].compact)

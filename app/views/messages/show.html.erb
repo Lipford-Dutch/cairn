@@ -26,5 +26,7 @@
   <%= render "reactions/bar", reactable: @message, project: @project %>
   <%= render "votes/panel", votable: @message, project: @project unless @message.draft? %>
 
+  <%= render "integrations/item_panel", item: @message, project: @project %>
+
   <%= render "comments/comments", commentable: @message, project: @project %>
 </article>

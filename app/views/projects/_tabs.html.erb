@@ -11,6 +11,8 @@
      [ :activity, "Activity", project_activity_path(project), nil ],
      [ :people, "People", project_people_path(project), project.memberships.count ]
    ] %>
+<%# A client (v0.4) reaches the overview and the messages and notes shown to them. %>
+<% tabs = tabs.select { |key, *| %i[ overview messages notes ].include?(key) } if access.client_on?(project) %>
 <nav class="tabs" aria-label="Project">
   <% tabs.each do |key, label, path, count| %>
     <%= link_to path, class: "tabs__tab", aria: { current: ("page" if key == current) } do %>
