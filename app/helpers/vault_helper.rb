@@ -32,12 +32,11 @@ module VaultHelper
   # A short plain excerpt: a doc's text, a file's or link's description, or
   # a link's address.
   def vault_item_excerpt(item)
-    text = case item
-    when Note then item.body.to_plain_text if item.body.present?
-    when ProjectLink then item.description.presence || item.url
-    when ProjectFile then item.description
+    case item
+    when Note then plain_excerpt(item.body, length: 160) if item.body.present?
+    when ProjectLink then truncate((item.description.presence || item.url).to_s.squish, length: 160).presence
+    when ProjectFile then truncate(item.description.to_s.squish, length: 160).presence
     end
-    truncate(text.to_s.squish, length: 160).presence
   end
 
   # What the page's filter box matches against.

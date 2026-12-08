@@ -9,6 +9,6 @@ module Comment::Activity
 
   private
     def record_comment
-      Event.record(:commented, item: commentable, by: author, detail: body&.to_plain_text)
+      Event.record(:commented, item: commentable, by: author, detail: ExcerptsHelper.plain_text(body))
     end
 end
