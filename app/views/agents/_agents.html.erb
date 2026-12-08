@@ -16,6 +16,13 @@
             <%= render "agents/revoke_button", agent: agent %>
           <% end %>
           <%= render "agents/starters", agent: agent %>
+          <details class="mcp-setup" id="<%= dom_id(agent, :mcp_setup) %>">
+            <summary class="mcp-setup__toggle">MCP setup snippet</summary>
+            <div class="mcp-setup__body">
+              <p class="hint">Paste into your MCP client config and replace <code>&lt;YOUR_AGENT_TOKEN&gt;</code> with the token shown when you added this agent.</p>
+              <pre class="mcp-setup__code"><code><%= mcp_setup_snippet(agent) %></code></pre>
+            </div>
+          </details>
         </li>
       <% end %>
     </ul>

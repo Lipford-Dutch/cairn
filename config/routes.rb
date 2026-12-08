@@ -72,6 +72,9 @@ Rails.application.routes.draw do
   draw :transfers
   draw :bulk
 
+  # Agent Command Center & live execution telemetry (v0.4).
+  draw :agent_center
+
   # Planning and knowledge (v0.4): the hill chart, Markdown export and
   # project templates.
   draw :views_and_templates

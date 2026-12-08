@@ -1,0 +1,42 @@
+<% content_for :title, "Column automation · #{@column.name}" %>
+
+<div class="page page--narrow">
+  <%= page_header "Column automation",
+        description: "Actions that run when a card moves into #{@column.name}.",
+        crumbs: project_crumbs(@project, [ @column.board.name, project_board_path(@project, @column.board) ]) %>
+
+  <%= form_with model: @automation, url: project_column_automation_path(@project, @column), method: :patch, class: "form", id: "column-automation-form" do |form| %>
+    <%= render "shared/errors", record: @automation %>
+
+    <div class="field">
+      <%= form.label :auto_assign_agent_id, "Auto-assign and start agent" %>
+      <%= form.select :auto_assign_agent_id,
+            @agents.map { |agent| [ member_label(agent), agent.id ] },
+            { include_blank: "None" } %>
+      <p class="hint">
+        <% if @agents.any? %>
+          Only active agents on this project that you are allowed to start are listed.
+        <% else %>
+          No active agents on this project that you can start. Add an agent to the project first.
+        <% end %>
+      </p>
+    </div>
+
+    <div class="field field--check">
+      <%= form.check_box :auto_enable_vote %>
+      <%= form.label :auto_enable_vote, "Automatically open a vote when a card enters this column" %>
+    </div>
+
+    <div class="form__actions">
+      <%= form.submit "Save automation", class: "button" %>
+      <%= link_to "Cancel", project_board_path(@project, @column.board), class: "button button--secondary" %>
+    </div>
+  <% end %>
+
+  <% if @column.automation&.persisted? %>
+    <div class="column-automation__danger">
+      <%= button_to "Remove automation", project_column_automation_path(@project, @column), method: :delete,
+            class: "button button--secondary button--danger" %>
+    </div>
+  <% end %>
+</div>

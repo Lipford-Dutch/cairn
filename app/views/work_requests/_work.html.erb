@@ -1,4 +1,4 @@
-<%# Agent work on a card or to-do (M9): each agent assigned, its unfinished requests and the latest one, and a Start for whoever may start it. It refreshes with the item. %>
+<%# Agent work on a card or to-do (M9 & v0.4): each agent assigned, its connector presence, unfinished/latest requests, live progress logs, Start, and Re-run with note. %>
 <% work = item.agent_work %>
 <% if work.any? %>
   <% kind = item.class.name.underscore %>
@@ -7,9 +7,13 @@
     <ul class="list agent-work__list">
       <% work.each do |agent, requests| %>
         <% can_start = requests.none?(&:unfinished?) && access.change?(item) && access.start?(agent) && item.agent_work_blocker(agent).nil? %>
+        <% latest_finished = requests.last && !requests.last.unfinished? %>
         <li class="list__item agent-work__agent" id="<%= dom_id(agent, :work) %>">
           <div class="agent-work__header">
-            <%= member_chip(agent) %>
+            <div class="agent-work__identity">
+              <%= member_chip(agent) %>
+              <%= agent_presence_badge(agent) %>
+            </div>
             <% if can_start %>
               <%= button_to "Start #{agent.name}", work_requests_path(item_type: kind, item_id: item.id, agent_id: agent.id),
                     class: "button button--secondary button--small" %>
@@ -25,18 +29,46 @@
             <ul class="list list--plain agent-work__requests">
               <% requests.each do |request| %>
                 <li class="list__item agent-work__request" id="<%= dom_id(request) %>">
-                  <div class="agent-work__request-body">
-                    <span class="work-status work-status--<%= request.status %>"><%= work_status(request) %></span>
-                    <span class="agent-work__meta">asked by <%= member_label(request.requested_by) %>,
-                      <time datetime="<%= request.created_at.iso8601 %>"><%= l(request.created_at, format: :cairn) %></time></span>
+                  <div class="agent-work__request-row">
+                    <div class="agent-work__request-body">
+                      <span class="work-status work-status--<%= request.status %>"><%= work_status(request) %></span>
+                      <span class="agent-work__meta">asked by <%= member_label(request.requested_by) %>,
+                        <time datetime="<%= request.created_at.iso8601 %>"><%= l(request.created_at, format: :cairn) %></time></span>
+                    </div>
+                    <% if request.cancellable_by?(Current.member) %>
+                      <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--secondary button--small",
+                            aria: { label: "Cancel the request to #{agent.name}" } %>
+                    <% end %>
                   </div>
-                  <% if request.cancellable_by?(Current.member) %>
-                    <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--secondary button--small",
-                          aria: { label: "Cancel the request to #{agent.name}" } %>
+                  <% if request.logs.any? %>
+                    <ol class="agent-work__logs" id="<%= dom_id(request, :logs) %>" aria-label="Live progress for <%= agent.name %>">
+                      <% request.logs.last(15).each do |log| %>
+                        <li class="agent-work__log agent-work__log--<%= log.kind %>">
+                          <span class="agent-work__log-kind"><%= log.kind %></span>
+                          <span class="agent-work__log-message"><%= log.message %></span>
+                          <time class="agent-work__log-time" datetime="<%= log.created_at.iso8601 %>"><%= l(log.created_at, format: :cairn) %></time>
+                        </li>
+                      <% end %>
+                    </ol>
                   <% end %>
                 </li>
               <% end %>
             </ul>
+          <% end %>
+          <% if can_start && latest_finished %>
+            <details class="agent-work__rerun">
+              <summary class="agent-work__rerun-toggle">Re-run with note</summary>
+              <%= form_with url: project_work_requests_rerun_path(item.project), method: :post, class: "form form--compact agent-work__rerun-form" do |form| %>
+                <%= hidden_field_tag :item_type, kind %>
+                <%= hidden_field_tag :item_id, item.id %>
+                <%= hidden_field_tag :agent_id, agent.id %>
+                <div class="field">
+                  <%= form.label :note, "Note for #{agent.name} (optional)", for: dom_id(agent, :rerun_note) %>
+                  <%= form.text_area :note, id: dom_id(agent, :rerun_note), rows: 2, placeholder: "Add context or feedback to post as a comment and re-run..." %>
+                </div>
+                <%= form.submit "Re-run #{agent.name}", class: "button button--secondary button--small" %>
+              <% end %>
+            </details>
           <% end %>
         </li>
       <% end %>

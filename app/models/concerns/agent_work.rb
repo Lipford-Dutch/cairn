@@ -32,13 +32,13 @@ module AgentWork
 
   # Starts an agent already assigned here, for by, when it is not working on
   # this already: for an assignment that started nothing, or to go again.
-  def start_agent!(agent, by:)
+  def start_agent!(agent, by:, note: nil)
     Access.new(by).change!(self)
     raise NotAllowed, "only its owner, or someone they allow, starts #{agent.name}" unless Access.new(by).start?(agent)
     raise NotAllowed, "#{agent.name} is not assigned to this" unless assignees.include?(agent)
     raise WorkRequest::Conflict, "#{agent.name} is already working on this" if work_requests.unfinished.exists?(agent: agent)
 
-    WorkRequest.ask(agent: agent, item: self, by: by) or raise NotAllowed, agent_work_blocker(agent)
+    WorkRequest.ask(agent: agent, item: self, by: by, note: note) or raise NotAllowed, agent_work_blocker(agent)
   end
 
   # Each agent assigned, with its unfinished requests here and the latest
@@ -46,7 +46,7 @@ module AgentWork
   # it could not start it).
   def agent_work
     assignment_rows.includes(member: :owned_by).select { |row| row.member.agent? }.map do |row|
-      mine = work_requests.where(agent_id: row.member_id).order(:id)
+      mine = work_requests.where(agent_id: row.member_id).includes(:logs).order(:id)
       latest = mine.where(created_at: row.created_at..).last
       [ row.member, (mine.unfinished.to_a + [ latest ]).compact.uniq.sort_by(&:id) ]
     end

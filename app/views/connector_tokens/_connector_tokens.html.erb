@@ -9,8 +9,9 @@
     <ul class="list">
       <% tokens.each do |token| %>
         <li class="list__item" id="<%= dom_id(token) %>">
-          <span>
+          <span class="connector-token__summary">
             <strong><%= token.name %></strong>
+            <%= connector_presence_badge(token) %>
             <span class="muted"><% if token.last_used_at %>Last checked in <time datetime="<%= token.last_used_at.iso8601 %>"><%= l(token.last_used_at, format: :cairn) %></time><% else %>Never used<% end %></span>
           </span>
           <%= render layout: "shared/menu", locals: { label: "More actions for #{token.name}", small: true } do %>

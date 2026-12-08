@@ -15,6 +15,7 @@ class Api::Connector::WorkController < ActionController::API
   rescue_from Cairn::Work::ConnectorApi::Revoked, with: :connector_token_stopped
 
   def take
+    @connector_token.record_presence!(machine_name: request.headers["X-Cairn-Machine"].presence || params[:machine].presence)
     work = connector_api.next_work(params[:wait])
     if work
       render json: work
@@ -34,6 +35,10 @@ class Api::Connector::WorkController < ActionController::API
 
   def finished
     render json: connector_api.finished(params[:id], params[:claim], params[:exit_status])
+  end
+
+  def progress
+    render json: connector_api.progress(params[:id], params[:claim], params[:message], kind: params[:kind]), status: :created
   end
 
   private
