@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_180001) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -178,10 +178,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.string "recurrence_rule", default: "none", null: false
     t.boolean "on_hold", default: false, null: false
     t.string "on_hold_reason"
+    t.boolean "visible_to_clients", default: false, null: false
+    t.datetime "trashed_at"
+    t.integer "trashed_by_id"
     t.index ["board_id"], name: "index_cards_on_board_id"
     t.index ["column_id", "position"], name: "index_cards_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_cards_on_column_id"
     t.index ["created_by_id"], name: "index_cards_on_created_by_id"
+    t.index ["trashed_at"], name: "index_cards_on_trashed_at"
+    t.index ["trashed_by_id"], name: "index_cards_on_trashed_by_id"
   end
 
   create_table "check_in_answers", force: :cascade do |t|
@@ -224,6 +229,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.index ["project_id"], name: "index_check_ins_on_project_id"
   end
 
+  create_table "column_automations", force: :cascade do |t|
+    t.integer "column_id", null: false
+    t.integer "auto_assign_agent_id"
+    t.boolean "auto_enable_vote", default: false, null: false
+    t.integer "configured_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["auto_assign_agent_id"], name: "index_column_automations_on_auto_assign_agent_id"
+    t.index ["column_id"], name: "index_column_automations_on_column_id", unique: true
+    t.index ["configured_by_id"], name: "index_column_automations_on_configured_by_id"
+  end
+
   create_table "columns", force: :cascade do |t|
     t.integer "board_id", null: false
     t.string "name", null: false
@@ -253,6 +270,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "last_seen_at"
+    t.string "machine_name"
     t.index ["digest"], name: "index_connector_tokens_on_digest", unique: true
     t.index ["member_id"], name: "index_connector_tokens_on_member_id"
   end
@@ -286,6 +305,27 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.index ["parent_id"], name: "index_folders_on_parent_id"
     t.index ["project_id", "parent_id", "position"], name: "index_folders_on_project_id_and_parent_id_and_position"
     t.index ["project_id"], name: "index_folders_on_project_id"
+  end
+
+  create_table "github_links", force: :cascade do |t|
+    t.integer "card_id", null: false
+    t.integer "project_id", null: false
+    t.string "repo", null: false
+    t.string "kind", null: false
+    t.integer "number", null: false
+    t.string "url", null: false
+    t.string "title"
+    t.string "state", default: "open", null: false
+    t.string "ci_status"
+    t.string "head_sha"
+    t.boolean "auto_complete", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_id", "repo", "number"], name: "index_github_links_on_card_id_and_repo_and_number", unique: true
+    t.index ["card_id"], name: "index_github_links_on_card_id"
+    t.index ["project_id", "head_sha"], name: "index_github_links_on_project_id_and_head_sha"
+    t.index ["project_id", "repo", "number"], name: "index_github_links_on_project_id_and_repo_and_number"
+    t.index ["project_id"], name: "index_github_links_on_project_id"
   end
 
   create_table "hill_chart_points", force: :cascade do |t|
@@ -400,11 +440,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.datetime "updated_at", null: false
     t.string "category"
     t.integer "notified_count", default: 0, null: false
+    t.boolean "visible_to_clients", default: false, null: false
+    t.datetime "trashed_at"
+    t.integer "trashed_by_id"
     t.index ["author_id"], name: "index_messages_on_author_id"
     t.index ["last_edited_by_id"], name: "index_messages_on_last_edited_by_id"
     t.index ["project_id", "category"], name: "index_messages_on_project_id_and_category"
     t.index ["project_id", "published_at"], name: "index_messages_on_project_id_and_published_at"
     t.index ["project_id"], name: "index_messages_on_project_id"
+    t.index ["trashed_at"], name: "index_messages_on_trashed_at"
+    t.index ["trashed_by_id"], name: "index_messages_on_trashed_by_id"
   end
 
   create_table "note_revisions", force: :cascade do |t|
@@ -430,11 +475,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "folder_id"
+    t.boolean "visible_to_clients", default: false, null: false
+    t.datetime "trashed_at"
+    t.integer "trashed_by_id"
     t.index ["author_id"], name: "index_notes_on_author_id"
     t.index ["folder_id"], name: "index_notes_on_folder_id"
     t.index ["last_edited_by_id"], name: "index_notes_on_last_edited_by_id"
     t.index ["project_id", "position"], name: "index_notes_on_project_id_and_position"
     t.index ["project_id"], name: "index_notes_on_project_id"
+    t.index ["trashed_at"], name: "index_notes_on_trashed_at"
+    t.index ["trashed_by_id"], name: "index_notes_on_trashed_by_id"
   end
 
   create_table "notification_preferences", force: :cascade do |t|
@@ -497,9 +547,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "trashed_at"
+    t.integer "trashed_by_id"
     t.index ["folder_id"], name: "index_project_files_on_folder_id"
     t.index ["project_id", "folder_id", "position"], name: "index_project_files_on_project_id_and_folder_id_and_position"
     t.index ["project_id"], name: "index_project_files_on_project_id"
+    t.index ["trashed_at"], name: "index_project_files_on_trashed_at"
+    t.index ["trashed_by_id"], name: "index_project_files_on_trashed_by_id"
     t.index ["uploaded_by_id"], name: "index_project_files_on_uploaded_by_id"
   end
 
@@ -513,10 +567,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.integer "position", default: 0, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "trashed_at"
+    t.integer "trashed_by_id"
     t.index ["created_by_id"], name: "index_project_links_on_created_by_id"
     t.index ["folder_id"], name: "index_project_links_on_folder_id"
     t.index ["project_id", "folder_id", "position"], name: "index_project_links_on_project_id_and_folder_id_and_position"
     t.index ["project_id"], name: "index_project_links_on_project_id"
+    t.index ["trashed_at"], name: "index_project_links_on_trashed_at"
+    t.index ["trashed_by_id"], name: "index_project_links_on_trashed_by_id"
   end
 
   create_table "projects", force: :cascade do |t|
@@ -528,6 +586,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.datetime "updated_at", null: false
     t.boolean "template", default: false, null: false
     t.text "enabled_tools"
+    t.string "github_repo"
+    t.string "github_webhook_secret"
     t.index ["archived_at"], name: "index_projects_on_archived_at"
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
   end
@@ -568,6 +628,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["member_id"], name: "index_sessions_on_member_id"
+  end
+
+  create_table "share_links", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "shareable_type", null: false
+    t.integer "shareable_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "digest", null: false
+    t.datetime "expires_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_share_links_on_created_by_id"
+    t.index ["digest"], name: "index_share_links_on_digest", unique: true
+    t.index ["project_id"], name: "index_share_links_on_project_id"
+    t.index ["shareable_type", "shareable_id"], name: "index_share_links_on_shareable"
   end
 
   create_table "steps", force: :cascade do |t|
@@ -624,6 +700,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "visible_to_clients", default: false, null: false
     t.index ["created_by_id"], name: "index_todo_lists_on_created_by_id"
     t.index ["project_id", "position"], name: "index_todo_lists_on_project_id_and_position", unique: true
     t.index ["project_id"], name: "index_todo_lists_on_project_id"
@@ -643,11 +720,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.string "recurrence_rule", default: "none", null: false
     t.boolean "on_hold", default: false, null: false
     t.string "on_hold_reason"
+    t.datetime "trashed_at"
+    t.integer "trashed_by_id"
     t.index ["completed_by_id"], name: "index_todos_on_completed_by_id"
     t.index ["created_by_id"], name: "index_todos_on_created_by_id"
     t.index ["todo_group_id"], name: "index_todos_on_todo_group_id"
     t.index ["todo_list_id", "position"], name: "index_todos_on_todo_list_id_and_position", unique: true
     t.index ["todo_list_id"], name: "index_todos_on_todo_list_id"
+    t.index ["trashed_at"], name: "index_todos_on_trashed_at"
+    t.index ["trashed_by_id"], name: "index_todos_on_trashed_by_id"
   end
 
   create_table "votes", force: :cascade do |t|
@@ -662,6 +743,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
     t.index ["created_by_id"], name: "index_votes_on_created_by_id"
     t.index ["project_id"], name: "index_votes_on_project_id"
     t.index ["votable_type", "votable_id"], name: "index_votes_on_votable_type_and_votable_id", unique: true
+  end
+
+  create_table "webhooks", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "url", null: false
+    t.string "secret", null: false
+    t.text "events", default: "[]", null: false
+    t.boolean "active", default: true, null: false
+    t.integer "last_status_code"
+    t.datetime "last_delivered_at"
+    t.string "last_error"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_webhooks_on_created_by_id"
+    t.index ["project_id"], name: "index_webhooks_on_project_id"
+  end
+
+  create_table "work_request_logs", force: :cascade do |t|
+    t.integer "work_request_id", null: false
+    t.string "kind", default: "info", null: false
+    t.string "message", null: false
+    t.datetime "created_at", null: false
+    t.index ["work_request_id", "id"], name: "index_work_request_logs_on_work_request_id_and_id"
+    t.index ["work_request_id"], name: "index_work_request_logs_on_work_request_id"
   end
 
   create_table "work_requests", force: :cascade do |t|
@@ -716,12 +822,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
   add_foreign_key "cards", "boards"
   add_foreign_key "cards", "columns"
   add_foreign_key "cards", "members", column: "created_by_id"
+  add_foreign_key "cards", "members", column: "trashed_by_id"
   add_foreign_key "check_in_answers", "check_ins"
   add_foreign_key "check_in_answers", "members"
   add_foreign_key "check_in_participants", "check_ins"
   add_foreign_key "check_in_participants", "members"
   add_foreign_key "check_ins", "members", column: "created_by_id"
   add_foreign_key "check_ins", "projects"
+  add_foreign_key "column_automations", "columns"
+  add_foreign_key "column_automations", "members", column: "auto_assign_agent_id"
+  add_foreign_key "column_automations", "members", column: "configured_by_id"
   add_foreign_key "columns", "boards"
   add_foreign_key "comments", "members", column: "author_id"
   add_foreign_key "connector_tokens", "members"
@@ -732,6 +842,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
   add_foreign_key "folders", "folders", column: "parent_id"
   add_foreign_key "folders", "members", column: "created_by_id"
   add_foreign_key "folders", "projects"
+  add_foreign_key "github_links", "cards"
+  add_foreign_key "github_links", "projects"
   add_foreign_key "hill_chart_points", "members", column: "updated_by_id"
   add_foreign_key "hill_chart_points", "projects"
   add_foreign_key "hill_chart_snapshots", "hill_chart_points", on_delete: :cascade
@@ -748,12 +860,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
   add_foreign_key "mentions", "projects"
   add_foreign_key "messages", "members", column: "author_id"
   add_foreign_key "messages", "members", column: "last_edited_by_id"
+  add_foreign_key "messages", "members", column: "trashed_by_id"
   add_foreign_key "messages", "projects"
   add_foreign_key "note_revisions", "members", column: "editor_id"
   add_foreign_key "note_revisions", "notes"
   add_foreign_key "notes", "folders"
   add_foreign_key "notes", "members", column: "author_id"
   add_foreign_key "notes", "members", column: "last_edited_by_id"
+  add_foreign_key "notes", "members", column: "trashed_by_id"
   add_foreign_key "notes", "projects"
   add_foreign_key "notification_preferences", "members"
   add_foreign_key "notifications", "members"
@@ -762,10 +876,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
   add_foreign_key "pins", "members"
   add_foreign_key "pins", "projects"
   add_foreign_key "project_files", "folders"
+  add_foreign_key "project_files", "members", column: "trashed_by_id"
   add_foreign_key "project_files", "members", column: "uploaded_by_id"
   add_foreign_key "project_files", "projects"
   add_foreign_key "project_links", "folders"
   add_foreign_key "project_links", "members", column: "created_by_id"
+  add_foreign_key "project_links", "members", column: "trashed_by_id"
   add_foreign_key "project_links", "projects"
   add_foreign_key "projects", "members", column: "created_by_id"
   add_foreign_key "push_subscriptions", "members"
@@ -773,6 +889,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
   add_foreign_key "reactions", "members"
   add_foreign_key "reactions", "projects"
   add_foreign_key "sessions", "members"
+  add_foreign_key "share_links", "members", column: "created_by_id"
+  add_foreign_key "share_links", "projects"
   add_foreign_key "steps", "cards"
   add_foreign_key "steps", "members", column: "assignee_id"
   add_foreign_key "subscriptions", "members"
@@ -783,10 +901,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
   add_foreign_key "todo_lists", "projects"
   add_foreign_key "todos", "members", column: "completed_by_id"
   add_foreign_key "todos", "members", column: "created_by_id"
+  add_foreign_key "todos", "members", column: "trashed_by_id"
   add_foreign_key "todos", "todo_groups"
   add_foreign_key "todos", "todo_lists"
   add_foreign_key "votes", "members", column: "created_by_id"
   add_foreign_key "votes", "projects"
+  add_foreign_key "webhooks", "members", column: "created_by_id"
+  add_foreign_key "webhooks", "projects"
+  add_foreign_key "work_request_logs", "work_requests"
   add_foreign_key "work_requests", "members", column: "agent_id"
   add_foreign_key "work_requests", "members", column: "cancelled_by_id"
   add_foreign_key "work_requests", "members", column: "requested_by_id"

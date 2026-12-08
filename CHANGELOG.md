@@ -4,25 +4,37 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
-## Unreleased
+## 0.4.0 (2026-12-08)
 
-- **GitHub pull requests and issues on cards.** Link a card to a pull request
-  or issue; GitHub's webhook (`POST /webhooks/github/:project_id`, checked by
-  `X-Hub-Signature-256` with a per-project secret Cairn makes) keeps its title,
-  state and checks current, shown on the card and its board tile. A merged pull
-  request moves its card to Done.
-- **Outbound webhooks.** A project's Integrations page sends signed JSON
-  (`X-Cairn-Event`, `X-Cairn-Signature-256`) for `card.created`, `card.moved`,
-  `todo.completed`, `message.published`, `work_request.finished`,
-  `work_request.failed` and `vote.completed`, in the background, with a 5-second
-  timeout and no delivery to private or loopback addresses
-  (`CAIRN_ALLOW_LOCAL_WEBHOOKS=1` lifts that for local testing).
-- **Client access.** Make someone a client on the People tab; they see only the
-  cards, to-do lists, messages and notes marked "Visible to clients", can
-  comment on them, and reach nothing else in the project.
-- **Public share links.** A read-only page for a card, note or message at
-  `/s/:token`, expiring after a day, a week, a month or never, and revocable.
-  Only the token's SHA-256 digest is stored.
+Beyond Basecamp: Agent Command Center, multiple board views, Hill Charts, backlinks, GitHub & webhook integrations, client access, Basecamp importer, 30-day Trash bin, and Owner Ops dashboard.
+
+- **Agent Command Center.** Live streaming agent progress logs via
+  `POST /api/connector/work/:id/progress` broadcast over Turbo Streams,
+  connector online/offline presence (`Online · <machine>`), column-driven
+  automations (auto-assign agent & auto-open vote on column entry),
+  multi-agent step handoffs, 1-click "Re-run with note", copy-ready MCP setup
+  snippets on agent profiles, and an enhanced `Next` mission control with a
+  live active-agent-runs banner and filter bar.
+- **Board views, Hill Charts, backlinks & templates.** `Board | Table | Calendar`
+  view switcher on every board, interactive SVG Hill Charts with drag/keyboard
+  controls and snapshot ghost trails, automatic bi-directional `[[Backlinks]]`
+  with access-checked "Referenced by" lists, clean Markdown export (`.md`) on
+  cards/notes/messages/to-dos, per-project tool toggles, and Save/Start from
+  Project Templates.
+- **GitHub sync, outbound webhooks, client access & share links.** Link GitHub
+  PRs/issues to cards with HMAC-verified `POST /webhooks/github/:project_id`
+  sync (live PR/CI badges + automatic move to Done on merge), per-project
+  HMAC-signed outbound webhooks with SSRF protection for composable apps,
+  first-class `client` membership role with strict `visible_to_clients`
+  isolation in `Access`, and revocable/expiring SHA-256 public share links
+  (`/s/:token`).
+- **Basecamp importer, 30-day Trash bin, Owner Ops & keyboard chords.** Soft-delete
+  30-day Trash bin (`/projects/:id/trash`) with restore, permanent delete, and
+  nightly `PurgeTrashJob`, Basecamp JSON importer via CLI
+  (`bin/cairn import basecamp`) and `/admin/import`, owner-only Ops & Backup
+  dashboard (`/admin`) with live DB/storage/queue/connector health, FTS5
+  rebuild, and 1-click `.tar.gz` backup download, plus `?` shortcuts modal and
+  `g <key>` global navigation chords.
 
 ## 0.3.0 (2026-12-08)
 
