@@ -1,19 +1,65 @@
 <% content_for :title, "Your profile" %>
+<%# The saved profile, never a refused change (PasswordsController renders this too). %>
+<% saved = @saved || Current.member %>
 
 <div class="page page--narrow">
   <%= page_header "Your profile", description: "Signed in as #{Current.member.email_address}." %>
 
   <p><%= link_to "Notifications", notification_settings_path %>: push on your devices, email, and what you hear about.</p>
 
-  <h2 class="page-section">Name</h2>
-  <%= form_with model: @member, url: profile_path, method: :patch, class: "form", id: "name-form" do |form| %>
-    <%= render "shared/errors", record: @member, only: [ :name ] %>
+  <section class="profile-card surface" aria-label="Your picture">
+    <%= member_avatar(saved, size: :lg) %>
+    <div class="profile-card__text">
+      <p class="profile-card__name"><%= saved.name %></p>
+      <% details = [ saved.title, saved.location ].compact_blank %>
+      <% if details.any? %><p class="meta"><%= details.join(" · ") %></p><% end %>
+      <% if saved.status.present? %><p class="profile-card__status"><%= saved.status %></p><% end %>
+      <% if saved.avatar? %>
+        <%= button_to "Remove picture and show initials", profile_avatar_path, method: :delete,
+              class: "button button--quiet button--small", form: { class: "profile-card__remove" } %>
+      <% end %>
+    </div>
+  </section>
+
+  <h2 class="page-section">Profile</h2>
+  <%= form_with model: @member, url: profile_path, method: :patch, class: "form", id: "name-form", multipart: true do |form| %>
+    <%= render "shared/errors", record: @member, only: [ :name, :title, :location, :status, :avatar ] %>
+    <div class="field">
+      <%= form.label :avatar, "Change your picture" %>
+      <%= form.file_field :avatar, accept: Member::AVATAR_TYPES.join(","), class: "input profile-file" %>
+      <p class="hint">A PNG, JPEG, WebP or GIF image, up to 5 MB. Shown in a circle everywhere your initials are.</p>
+    </div>
     <div class="field">
       <%= form.label :name, "Your name" %>
       <%= form.text_field :name, required: true, autocomplete: "name", maxlength: 100 %>
     </div>
-    <%= form.submit "Save name", class: "button" %>
+    <div class="field">
+      <%= form.label :title, "Title" %>
+      <%= form.text_field :title, maxlength: 100, autocomplete: "organization-title" %>
+      <p class="hint">Optional. What you do, such as Site lead.</p>
+    </div>
+    <div class="field">
+      <%= form.label :location, "Location" %>
+      <%= form.text_field :location, maxlength: 100 %>
+      <p class="hint">Optional. Where you work from.</p>
+    </div>
+    <div class="field">
+      <%= form.label :status, "Current status" %>
+      <%= form.text_field :status, maxlength: 140 %>
+      <p class="hint">Optional. A short note others see, up to 140 characters.</p>
+    </div>
+    <%= form.submit "Save profile", class: "button" %>
   <% end %>
+
+  <h2 class="page-section" id="theme-heading">Theme</h2>
+  <div class="profile-theme surface" data-controller="theme">
+    <p class="profile-theme__text">How Cairn looks on this device. System follows your device's setting.</p>
+    <div class="segmented" role="group" aria-labelledby="theme-heading">
+      <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="system" data-action="theme#choose">System</button>
+      <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="light" data-action="theme#choose">Light</button>
+      <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="dark" data-action="theme#choose">Dark</button>
+    </div>
+  </div>
 
   <h2 class="page-section">Password</h2>
   <%= form_with model: @member, url: password_path, method: :patch, class: "form", id: "password-form" do |form| %>

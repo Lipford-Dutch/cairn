@@ -1,0 +1,14 @@
+<%# A folder's ••• menu: rename it, or delete it and keep its projects. %>
+<details class="menu folder-menu">
+  <summary class="menu__toggle<%= " menu__toggle--small" if local_assigns[:small] %>" aria-label="Folder actions for <%= folder.name %>"><%= icon "ellipsis" %></summary>
+  <div class="menu__items folder-form-popover">
+    <%= form_with model: folder, url: home_folder_path(folder), method: :patch, class: "folder-form" do |form| %>
+      <%= form.label :name, "Rename folder", class: "folder-form__label", for: "rename_#{dom_id(folder)}" %>
+      <%= form.text_field :name, required: true, maxlength: 80, class: "input", id: "rename_#{dom_id(folder)}" %>
+      <%= form.submit "Rename", class: "button button--secondary button--small" %>
+    <% end %>
+    <div class="menu__rule" role="separator"></div>
+    <%= button_to home_folder_path(folder), method: :delete, class: "menu__item menu__item--danger",
+          form: { data: { turbo_confirm: "Delete the folder #{folder.name}? Its projects stay, out of any folder." } } do %><%= icon "trash-2" %>Delete folder<% end %>
+  </div>
+</details>

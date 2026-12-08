@@ -36,6 +36,21 @@
       </ul>
     <% end %>
 
+    <% folders = local_assigns[:folders] %>
+    <% if folders.present? && access.change?(project) %>
+      <details class="menu project-item__move">
+        <summary class="menu__toggle menu__toggle--small" aria-label="Move <%= project.name %> to a folder"><%= icon "folder" %></summary>
+        <div class="menu__items folder-form-popover">
+          <%= form_with model: project, url: project_placement_path(project), method: :patch, class: "folder-form" do |form| %>
+            <%= form.label :project_folder_id, "Move to folder", class: "folder-form__label", for: "move_#{dom_id(project)}" %>
+            <%= form.select :project_folder_id, folders.map { |folder| [ folder.name, folder.id ] },
+                  { include_blank: "No folder" }, class: "input", id: "move_#{dom_id(project)}" %>
+            <%= form.submit "Move", class: "button button--secondary button--small" %>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
+
     <% if local_assigns[:pinned] %>
       <span class="project-item__pin project-item__pin--pinned">
         <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--quiet button--small", aria: { label: "Unpin #{project.name}" } %>

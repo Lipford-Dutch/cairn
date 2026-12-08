@@ -18,16 +18,27 @@ class Member < ApplicationRecord
   has_many :memberships, dependent: :destroy
   has_many :pins, dependent: :destroy
   has_many :calendar_feeds, dependent: :destroy
+  has_many :project_folders, foreign_key: :created_by_id, inverse_of: :created_by, dependent: :restrict_with_exception
+
+  # A profile picture, served only through AvatarsController to signed-in
+  # members. Raster images only: an SVG can carry script.
+  AVATAR_TYPES = %w[ image/png image/jpeg image/webp image/gif ].freeze
+  AVATAR_MAX_SIZE = 5.megabytes
+  has_one_attached :avatar
 
   enum :kind, { person: "person", agent: "agent" }, default: "person", validate: true
 
   normalizes :name, with: ->(name) { name.squish }
   normalizes :email_address, with: ->(email) { email.strip.downcase }
+  normalizes :title, :location, :status, with: ->(text) { text.squish.presence }
 
   validates :name, presence: true, length: { maximum: 100 }
   validates :email_address, presence: true, uniqueness: true, if: :person?,
     format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 255 }
   validates :password, length: { minimum: 8 }, allow_nil: true
+  validates :title, :location, length: { maximum: 100 }
+  validates :status, length: { maximum: 140 }
+  validate :avatar_is_a_small_image
 
   scope :active, -> { where(removed_at: nil) }
   scope :by_name, -> { order(:name, :id) }
@@ -76,4 +87,27 @@ class Member < ApplicationRecord
     sessions.where.not(id: keep&.id).destroy_all if changed
     changed
   end
+
+  # Whether a picture is attached and safe to show. The type was identified
+  # from the bytes when it was attached.
+  def avatar?
+    avatar.attached? && AVATAR_TYPES.include?(avatar.blob.content_type)
+  end
+
+  # Takes the picture away; the initials show again.
+  def remove_avatar
+    avatar.purge_later if avatar.attached?
+  end
+
+  private
+    def avatar_is_a_small_image
+      return unless avatar.attached? && attachment_changes["avatar"]
+
+      blob = avatar.blob
+      if AVATAR_TYPES.exclude?(blob.content_type)
+        errors.add(:avatar, "must be a PNG, JPEG, WebP or GIF image")
+      elsif blob.byte_size > AVATAR_MAX_SIZE
+        errors.add(:avatar, "must be 5 MB or smaller")
+      end
+    end
 end

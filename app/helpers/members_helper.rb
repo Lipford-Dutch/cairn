@@ -13,14 +13,21 @@ module MembersHelper
 
   # The initials are drawn by CSS from data-initials, so they stay out of the
   # text of the row: the name beside the avatar is what is read and copied.
+  # A member with a picture shows it instead, served by AvatarsController
+  # from Cairn itself; its URL changes with the picture. size: :lg is the
+  # profile page's preview.
   def member_avatar(member, small: false, size: nil)
     size_class = case size&.to_sym
     when :xs then "avatar--xs"
     when :sm, :small then "avatar--small"
+    when :lg, :large then "avatar--large"
     else ("avatar--small" if small)
     end
-    tag.span class: [ "avatar", size_class, ("avatar--agent" if member.agent?) ],
-      title: member_label(member), aria: { hidden: true }, data: { initials: member_initials(member) }
+    picture = member.avatar? ? member.avatar.blob : nil
+    tag.span class: [ "avatar", size_class, ("avatar--agent" if member.agent?), ("avatar--image" if picture) ],
+      title: member_label(member), aria: { hidden: true }, data: { initials: member_initials(member) } do
+      image_tag(member_avatar_path(member, v: picture.id), alt: "", class: "avatar__image", loading: "lazy", decoding: "async") if picture
+    end
   end
 
   def member_chip(member)
