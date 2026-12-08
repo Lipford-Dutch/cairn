@@ -8,12 +8,15 @@ class Card < ApplicationRecord
   include Card::Activity
   include Searchable
   include AgentWork
+  include Votable, Reactable, Subscribable
 
   belongs_to :board
   belongs_to :column
   belongs_to :created_by, class_name: "Member"
   has_many :card_assignments, dependent: :destroy
   has_many :assignees, through: :card_assignments, source: :member
+  has_many :card_labels, dependent: :destroy
+  has_many :labels, through: :card_labels
   has_many :steps, -> { ordered }, dependent: :destroy
   # Capped as a message's body is.
   has_formatted_text :description, max: Writing::MAX_LENGTH
@@ -71,6 +74,25 @@ class Card < ApplicationRecord
     end
     board.announce_change if step.persisted?
     step
+  end
+
+  def add_label(label, by:)
+    Access.new(by).change!(self)
+    card_label = card_labels.find_or_initialize_by(label: label)
+    return card_label if card_label.persisted?
+
+    board.announce_change if card_label.save
+    card_label
+  end
+
+  def remove_label(label, by:)
+    Access.new(by).change!(self)
+    card_label = card_labels.find_by(label: label)
+    return false unless card_label
+
+    card_label.destroy!
+    board.announce_change
+    true
   end
 
   private

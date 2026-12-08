@@ -1,0 +1,89 @@
+<%# Partnership vote panel for a card or message. Shows quorum progress,
+    each member's choice and optional note, and inline Approve / Discuss / Block
+    controls for human members who can change the item. %>
+<% vote = votable.vote %>
+<% can_change = access.change?(votable) && Current.member&.person? %>
+<% vote_path = votable.is_a?(Card) ? project_card_vote_path(project, votable) : project_message_vote_path(project, votable) %>
+<% ballot_path = votable.is_a?(Card) ? project_card_vote_ballot_path(project, votable) : project_message_vote_ballot_path(project, votable) %>
+
+<section class="vote-panel<%= " vote-panel--empty" unless vote %>" id="<%= dom_id(votable, :vote_panel) %>" aria-label="Decision vote">
+  <% if vote %>
+    <% ballots = vote.ballots.includes(:member).to_a %>
+    <% my_ballot = vote.ballot_for(Current.member) %>
+    <% approvals = vote.approvals_count %>
+    <% pct = [ (approvals.to_f / vote.quorum * 100).round, 100 ].min %>
+    <div class="vote-panel__header">
+      <h3 class="vote-panel__title">Decision vote</h3>
+      <span class="vote-panel__progress<%= " vote-panel__progress--approved" if vote.approved? %><%= " vote-panel__progress--blocked" if vote.blocked? %>">
+        <% if vote.closed? %>
+          Closed · <%= approvals %> of <%= vote.quorum %> approved
+        <% elsif vote.blocked? %>
+          Blocked · <%= approvals %> of <%= vote.quorum %> approved
+        <% elsif vote.approved? %>
+          Approved · <%= approvals %> of <%= vote.quorum %> approved
+        <% else %>
+          <%= approvals %> of <%= vote.quorum %> approved
+        <% end %>
+      </span>
+    </div>
+
+    <div class="vote-panel__bar" aria-hidden="true">
+      <div class="vote-panel__bar-fill<%= " vote-panel__bar-fill--blocked" if vote.blocked? %>" style="width: <%= pct %>%"></div>
+    </div>
+
+    <% if local_assigns[:ballot_error].present? %>
+      <p class="flash flash--alert"><%= ballot_error %></p>
+    <% end %>
+
+    <% if ballots.any? %>
+      <ul class="vote-panel__ballots">
+        <% ballots.each do |ballot| %>
+          <li class="vote-panel__ballot">
+            <%= member_avatar(ballot.member, small: true) %>
+            <span class="vote-panel__voter"><%= member_label(ballot.member) %></span>
+            <span class="vote-panel__choice vote-panel__choice--<%= ballot.choice %>"><%= ballot.choice_label %></span>
+            <% if ballot.note.present? %>
+              <span class="vote-panel__note"><%= ballot.note %></span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="muted">No ballots cast yet.</p>
+    <% end %>
+
+    <% if can_change && vote.open? %>
+      <%= form_with url: ballot_path, method: :post, class: "vote-panel__form" do |form| %>
+        <%= form.text_field "ballot[note]", value: my_ballot&.note, maxlength: 280, placeholder: "Optional note (e.g. ship after tests pass)",
+              aria: { label: "Ballot note" }, class: "vote-panel__note-input" %>
+        <div class="vote-panel__actions">
+          <% Ballot::CHOICES.each do |choice| %>
+            <button type="submit" name="ballot[choice]" value="<%= choice %>"
+                    class="vote-btn vote-btn--<%= choice %>"
+                    aria-pressed="<%= my_ballot&.choice == choice %>">
+              <%= Ballot::CHOICE_LABELS[choice] %>
+            </button>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+
+    <div class="vote-panel__footer">
+      <span>Quorum: <%= vote.quorum %></span>
+      <% if can_change %>
+        <% if vote.open? %>
+          <%= button_to "Close vote", vote_path, method: :patch, class: "button button--quiet button--small" %>
+        <% else %>
+          <%= button_to "Reopen vote", vote_path, method: :patch, params: { reopen: "1" }, class: "button button--quiet button--small" %>
+        <% end %>
+      <% end %>
+    </div>
+  <% elsif can_change %>
+    <span class="muted">Need a partnership decision?</span>
+    <%= form_with url: vote_path, method: :post, class: "vote-start-form" do |form| %>
+      <%= form.number_field "vote[quorum]", value: Vote.default_quorum(project), min: 1, max: 100,
+            aria: { label: "Approval quorum" }, class: "vote-start-form__quorum" %>
+      <%= form.submit "Start vote", class: "button button--secondary button--small" %>
+    <% end %>
+  <% end %>
+</section>

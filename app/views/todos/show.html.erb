@@ -7,6 +7,7 @@
   <div class="detail-layout__main">
     <%= page_header @todo.title, title_options: { class: ("todo--done" if @todo.completed?) },
           crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ]) do %>
+      <%= render "subscriptions/toggle", subscribable: @todo, project: @project %>
       <% if changeable %>
         <% if @todo.completed? %>
           <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>

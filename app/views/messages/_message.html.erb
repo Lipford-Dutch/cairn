@@ -12,7 +12,7 @@
       <span class="writing-item__excerpt"><%= excerpt %></span>
     <% end %>
     <span class="list__meta writing-item__meta">
-      <%= "Message · " if local_assigns[:kind] %><%= member_label(message.author) %> ·
+      <%= "Message · " if local_assigns[:kind] %><% if message.category.present? %><span class="message-category"><%= message.category_label %></span> · <% end %><%= member_label(message.author) %> ·
       <%= l(message.draft? ? message.updated_at : message.published_at, format: :cairn) %>
       <% if comments_count.positive? %>
         · <span class="writing-item__comments"><%= icon "message-square" %><%= comments_count %></span>

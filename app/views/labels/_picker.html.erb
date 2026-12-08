@@ -1,0 +1,54 @@
+<%# Compact <details> label picker for attaching/detaching labels on a card,
+    plus creating a new project label inline. %>
+<% project_labels = project.labels.by_name.to_a %>
+<% attached_ids = card.labels.pluck(:id) %>
+
+<div id="<%= dom_id(card, :label_picker) %>">
+  <% if local_assigns[:label_error].present? %>
+    <p class="flash flash--alert"><%= label_error %></p>
+  <% end %>
+  <details class="label-picker">
+    <summary class="label-picker__trigger">+ Labels</summary>
+    <div class="label-picker__menu">
+      <% if project_labels.any? %>
+        <ul class="label-picker__list">
+          <% project_labels.each do |label| %>
+            <% attached = attached_ids.include?(label.id) %>
+            <li class="label-picker__item">
+              <% if attached %>
+                <%= button_to project_card_label_path(project, card, label), method: :delete, class: "label-picker__option" do %>
+                  <span class="card-label card-label--<%= label.color %>">
+                    <span class="card-label__dot" aria-hidden="true"></span>
+                    <span><%= label.name %></span>
+                  </span>
+                  <span aria-hidden="true">✓</span>
+                <% end %>
+              <% else %>
+                <%= button_to project_card_labels_path(project, card), method: :post, params: { label_id: label.id }, class: "label-picker__option" do %>
+                  <span class="card-label card-label--<%= label.color %>">
+                    <span class="card-label__dot" aria-hidden="true"></span>
+                    <span><%= label.name %></span>
+                  </span>
+                <% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="muted">No project labels yet.</p>
+      <% end %>
+
+      <%= form_with url: project_card_labels_path(project, card), method: :post, class: "label-picker__new" do |form| %>
+        <div class="label-picker__new-row">
+          <%= form.text_field "label[name]", id: "new_label_name", required: true, maxlength: 40, placeholder: "New label",
+                aria: { label: "New label name" }, class: "label-picker__input" %>
+          <%= form.select "label[color]", Label::COLORS.map { |c| [ c.capitalize, c ] }, {},
+                id: "new_label_color", aria: { label: "New label color" }, class: "label-picker__select" %>
+        </div>
+        <%= form.submit "Create & add", class: "button button--secondary button--small" %>
+      <% end %>
+
+      <%= link_to "Manage labels", project_labels_path(project), class: "label-picker__manage" %>
+    </div>
+  </details>
+</div>

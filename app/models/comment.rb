@@ -9,6 +9,7 @@ class Comment < ApplicationRecord
   include FormattedText
   include Comment::Activity
   include Searchable
+  include Reactable
 
   belongs_to :commentable, polymorphic: true
   belongs_to :author, class_name: "Member"

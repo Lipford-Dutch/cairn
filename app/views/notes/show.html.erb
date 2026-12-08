@@ -3,12 +3,15 @@
 
 <article class="page page--reading writing" id="<%= dom_id(@note) %>">
   <%= page_header @note.title, crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ]) do %>
+    <%= render "subscriptions/toggle", subscribable: @note, project: @project unless @note.draft? %>
     <% if access.change?(@note) %>
       <%= link_to "Edit", edit_project_note_path(@project, @note), class: "button button--secondary" %>
     <% end %>
   <% end %>
   <%= render "writings/byline", writing: @note %>
   <div class="writing__body"><%= @note.body %></div>
+
+  <%= render "reactions/bar", reactable: @note, project: @project %>
 
   <%= render "comments/comments", commentable: @note, project: @project %>
 </article>

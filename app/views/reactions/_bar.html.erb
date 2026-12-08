@@ -1,0 +1,42 @@
+<%# Quiet single-line reaction bar with counts and a compact + <details> picker. %>
+<% can_react = Reaction.allowed?(reactable, Current.member) %>
+<% groups = reactable.reaction_groups(for_member: Current.member) %>
+<% reaction_path = case reactable
+   when Card then project_card_reaction_path(project, reactable)
+   when Message then project_message_reaction_path(project, reactable)
+   when Note then project_note_reaction_path(project, reactable)
+   when Comment then project_comment_reaction_path(project, reactable)
+   end %>
+
+<% if groups.any? || can_react %>
+  <div class="reactions-bar" id="<%= dom_id(reactable, :reactions) %>">
+    <% groups.each do |group| %>
+      <% if can_react %>
+        <%= button_to reaction_path, method: (group.reacted ? :delete : :post), params: { emoji: group.emoji },
+              class: "reactions-bar__btn#{ " reactions-bar__btn--active" if group.reacted }",
+              title: group.member_names.join(", "),
+              aria: { label: "#{group.emoji} #{group.count}", pressed: group.reacted } do %>
+          <span><%= group.emoji %></span>
+          <span class="reactions-bar__count"><%= group.count %></span>
+        <% end %>
+      <% else %>
+        <span class="reactions-bar__btn" title="<%= group.member_names.join(", ") %>">
+          <span><%= group.emoji %></span>
+          <span class="reactions-bar__count"><%= group.count %></span>
+        </span>
+      <% end %>
+    <% end %>
+
+    <% if can_react %>
+      <details class="reactions-picker">
+        <summary class="reactions-picker__trigger" aria-label="Add reaction" title="Add reaction">+</summary>
+        <div class="reactions-picker__menu">
+          <% Reaction::EMOJIS.each do |emoji| %>
+            <%= button_to emoji, reaction_path, method: :post, params: { emoji: emoji },
+                  class: "reactions-picker__option", aria: { label: "React with #{emoji}" } %>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
+  </div>
+<% end %>
