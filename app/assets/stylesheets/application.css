@@ -822,7 +822,8 @@ body.page--full-bleed .site-header__inner {
 }
 
 .page-heading__actions {
-  flex: none;
+  flex: 0 1 auto;
+  max-width: 100%;
 }
 
 .actions form {
