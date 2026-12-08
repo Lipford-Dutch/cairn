@@ -7,7 +7,7 @@ module NavigationToolsHelper
   def page_bookmarkable
     return unless action_name == "show"
 
-    record = [ @card, @todo, @message, @note, @board, @todo_list, @project ].compact.first
+    record = [ @card, @todo, @message, @note, @project_file, @project_link, @folder, @board, @todo_list, @project ].compact.first
     record if record.is_a?(ActiveRecord::Base) && record.persisted? && Bookmark.bookmarkable?(record) && access.see?(record)
   end
 

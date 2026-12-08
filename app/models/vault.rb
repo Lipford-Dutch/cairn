@@ -1,0 +1,116 @@
+# One folder of a project's Docs & Files (v0.3), or its top, as one member
+# sees it: the folders inside, then the docs (published notes), files and
+# links, filtered and sorted. The web page asks this; access is checked
+# through the records' own rules (Access#readable for docs).
+#
+#   vault = Vault.new(project, member, folder: nil)
+#   vault.folders                       # the folders inside, in their order
+#   vault.items(type: "all", sort: "manual")   # docs, files and links, mixed
+#   Vault.reorder!(project:, folder:, keys: ["note-3", "file-5"], by:)
+class Vault
+  TYPES = %w[ all docs files links ].freeze
+  SORTS = %w[ manual newest title ].freeze
+  # How an item is named in a page and in a reorder: "note-3", "file-5", "link-2".
+  KEY_MODELS = { "note" => "Note", "file" => "ProjectFile", "link" => "ProjectLink" }.freeze
+
+  attr_reader :project, :folder, :type, :sort
+
+  def initialize(project, member, folder: nil, type: nil, sort: nil)
+    @project, @member, @folder = project, member, folder
+    @access = Access.new(member)
+    @type = type.presence_in(TYPES) || "all"
+    @sort = sort.presence_in(SORTS) || "manual"
+  end
+
+  def folders
+    @folders ||= @type == "all" ? @project.folders.where(parent: @folder).ordered.includes(:children).to_a : []
+  end
+
+  def items
+    @items ||= sorted(docs + files + links)
+  end
+
+  def empty?
+    folders.empty? && items.empty?
+  end
+
+  def docs
+    return [] unless @type.in?(%w[ all docs ])
+
+    @access.readable(@project.notes).published.where(folder: @folder)
+      .includes({ author: :owned_by }, :rich_text_body, :comments).to_a
+  end
+
+  def files
+    return [] unless @type.in?(%w[ all files ])
+
+    @project.project_files.where(folder: @folder).includes({ uploaded_by: :owned_by }, :comments, file_attachment: :blob).to_a
+  end
+
+  def links
+    return [] unless @type.in?(%w[ all links ])
+
+    @project.project_links.where(folder: @folder).includes({ created_by: :owned_by }, :comments).to_a
+  end
+
+  # The folders from the top down to this one.
+  def trail
+    @folder ? @folder.ancestors + [ @folder ] : []
+  end
+
+  def self.key_for(record)
+    "#{KEY_MODELS.key(record.class.name)}-#{record.id}"
+  end
+
+  # The doc, file or link a key names in this project, or nil.
+  def self.find_item(project, key, access)
+    kind, id = key.to_s.split("-", 2)
+    model = KEY_MODELS[kind]
+    return unless model && id.to_s.match?(/\A\d+\z/)
+
+    scope = model == "Note" ? access.readable(project.notes).published : model.constantize.where(project: project)
+    scope.find_by(id: id)
+  end
+
+  # The place after everything already in a folder, across docs, files and links.
+  def self.next_position(project, folder)
+    [ project.notes.published.where(folder: folder), project.project_files.where(folder: folder),
+      project.project_links.where(folder: folder) ].map { |scope| scope.maximum(:position) || -1 }.max + 1
+  end
+
+  # Puts the docs, files and links of one folder in the order of keys, each
+  # given positions 0..n-1 by where it stands. Every key must name an item in
+  # that folder the member may change; anything else is refused whole.
+  def self.reorder!(project:, folder:, keys:, by:)
+    access = Access.new(by)
+    access.change!(folder || project)
+    items = Array(keys).first(1_000).map { |key| find_item(project, key, access) }
+    raise NotAllowed, "that is not in this folder" if items.any? { |item| item.nil? || item.folder_id != folder&.id }
+
+    items.each { |item| access.change!(item) }
+    ActiveRecord::Base.transaction do
+      items.each_with_index { |item, index| item.update_column(:position, index) unless item.position == index }
+    end
+  end
+
+  # Puts the folders inside parent in the order of ids.
+  def self.reorder_folders!(project:, parent:, ids:, by:)
+    access = Access.new(by)
+    access.change!(parent || project)
+    folders = Array(ids).first(1_000).map { |id| project.folders.find_by(id: id) }
+    raise NotAllowed, "that is not in this folder" if folders.any? { |f| f.nil? || f.parent_id != parent&.id }
+
+    ActiveRecord::Base.transaction do
+      folders.each_with_index { |f, index| f.update_column(:position, index) unless f.position == index }
+    end
+  end
+
+  private
+    def sorted(list)
+      case @sort
+      when "newest" then list.sort_by { |item| [ -item.created_at.to_f, item.id ] }
+      when "title" then list.sort_by { |item| [ item.title.downcase, item.id ] }
+      else list.sort_by { |item| [ item.position, item.created_at.to_f, item.id ] }
+      end
+    end
+end

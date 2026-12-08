@@ -1,0 +1,59 @@
+<% today = Date.current %>
+<div class="calendar-grid" id="calendar-grid" role="region" aria-label="6-week calendar">
+  <div class="calendar-grid__header" aria-hidden="true">
+    <% CalendarsHelper::DAY_NAMES.each do |day_name| %>
+      <div class="calendar-grid__weekday"><%= day_name %></div>
+    <% end %>
+  </div>
+
+  <% grid.weeks_rows.each do |week| %>
+    <div class="calendar-grid__week">
+      <% week.each do |day| %>
+        <% items = grid.items_on(day) %>
+        <% is_today = day == today %>
+        <% is_month_start = day.day == 1 %>
+        <div class="calendar-cell<%= " calendar-cell--today" if is_today %><%= " calendar-cell--month-start" if is_month_start %>"
+             data-date="<%= day.iso8601 %>">
+          <div class="calendar-cell__head">
+            <% if is_month_start %>
+              <span class="calendar-cell__ribbon"><%= calendar_month_ribbon(day) %></span>
+            <% else %>
+              <span class="calendar-cell__date"><%= day.day %></span>
+            <% end %>
+            <% if project && access.change?(project) %>
+              <%= link_to "+", new_project_calendar_event_path(project, date: day.iso8601),
+                    class: "calendar-cell__add",
+                    aria: { label: "New event on #{l(day, format: :cairn)}" },
+                    title: "New event on #{l(day, format: :cairn)}" %>
+            <% end %>
+          </div>
+
+          <% if items.any? %>
+            <ul class="calendar-cell__items">
+              <% items.each do |item| %>
+                <li>
+                  <%= link_to calendar_item_path(item),
+                        class: "calendar-entry calendar-entry--#{item.kind}#{ " calendar-entry--overdue" if item.overdue }" do %>
+                    <%= render "calendars/item_marker", item: item %>
+                    <span class="calendar-entry__body">
+                      <span class="calendar-entry__line">
+                        <% if (time_label = calendar_event_time_label(item)) %>
+                          <span class="calendar-entry__time"><%= time_label %></span>
+                        <% end %>
+                        <span class="calendar-entry__title"><%= item.title %></span>
+                      </span>
+                      <% meta_parts = [ (item.project.name unless project), item.context ].compact_blank %>
+                      <% if meta_parts.any? %>
+                        <span class="calendar-entry__context"><%= meta_parts.join(" · ") %></span>
+                      <% end %>
+                    </span>
+                  <% end %>
+                </li>
+              <% end %>
+            </ul>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

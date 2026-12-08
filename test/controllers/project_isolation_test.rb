@@ -7,7 +7,8 @@ class ProjectIsolationTest < ActionDispatch::IntegrationTest
   def project_routes
     Rails.application.routes.routes.select do |route|
       names = route.path.required_names
-      route.verb.present? &&
+      path = route.path.spec.to_s
+      route.verb.present? && !path.start_with?("/api/") &&
         (names.include?("project_id") || (route.defaults[:controller] == "projects" && names.include?("id")))
     end
   end
@@ -61,11 +62,107 @@ class ProjectIsolationTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "Docs & Files routes are walked like every other project route" do
+    paths = project_routes.map { |route| route.path.spec.to_s }
+    [ "/projects/:project_id/docs", "/projects/:project_id/docs/folders/:id", "/projects/:project_id/docs/files/:id",
+      "/projects/:project_id/docs/links/:id", "/projects/:project_id/notes/:note_id/revisions/:id/restore" ].each do |path|
+      assert paths.any? { |spec| spec.start_with?(path) }, path
+    end
+  end
+
+  test "another project's folders, files, links and history are not found through a project you are on" do
+    beta = projects(:beta)
+    quinn = members(:other)
+    folder = Folder.make(project: beta, by: quinn, name: "Secret plans")
+    file = ProjectFile.upload(project: beta, by: quinn, files: [ Rack::Test::UploadedFile.new(file_fixture("photo.png"), "image/png") ]).first
+    link = ProjectLink.add(project: beta, by: quinn, url: "https://example.com/secret")
+    note = Note.write(project: beta, by: quinn, title: "Secret note", body: "<p>v1</p>")
+    note.revise(by: quinn, body: "<p>v2</p>")
+    alpha = projects(:alpha)
+    sign_in_as members(:person)
+
+    [ project_folder_path(alpha, folder), project_project_file_path(alpha, file), project_project_link_path(alpha, link),
+      project_note_revisions_path(alpha, note), project_note_revision_path(alpha, note, note.revisions.first),
+      rails_service_blob_path(file.file.blob.signed_id, file.filename) ].each do |path|
+      get path
+      assert_response :not_found, path
+    end
+    patch project_vault_move_path(alpha), params: { item: "file-#{file.id}", to: "" }
+    assert_response :not_found
+    patch project_vault_move_path(alpha), params: { folder: folder.id, to: "" }
+    assert_response :not_found
+    patch project_vault_order_path(alpha), params: { keys: [ "link-#{link.id}" ] }, as: :json
+    assert_response :forbidden
+    post project_project_file_comments_path(alpha, file), params: { comment: { body: "<p>Hi</p>" } }
+    assert_response :not_found
+    post project_project_link_reaction_path(alpha, link), params: { emoji: "👍" }
+    assert_response :not_found
+    post bookmarks_path, params: { bookmarkable_type: "ProjectFile", bookmarkable_id: file.id }
+    assert_response :not_found
+    assert_equal [ beta.id ], [ folder.reload.project_id, file.reload.project_id, link.reload.project_id ].uniq
+    assert_equal 0, file.comments.count + link.reactions.count
+  end
+
   test "the projects list and archived list never show a project you are not on" do
     sign_in_as members(:person)
     [ projects_path, archived_projects_path ].each do |path|
       get path
       assert_no_match(/Beta Secret/, response.body, path)
     end
+  end
+
+  # v0.3: moving or duplicating needs change on both sides. A project you are
+  # not on is not found, and one you only see (archived) is refused.
+  test "a card cannot be moved or duplicated into a project you are not on" do
+    sign_in_as members(:person)
+    card = cards(:frame_walls)
+    %w[ move duplicate ].each do |mode|
+      assert_no_difference -> { Card.count } do
+        post project_card_transfer_path(projects(:alpha), card), params: { transfer: { mode: mode, column_id: columns(:beta_todo).id } }
+      end
+      assert_response :not_found
+    end
+    assert_equal boards(:alpha_board), card.reload.board
+  end
+
+  test "a card cannot be moved into an archived project you can only see" do
+    sign_in_as members(:person)
+    post project_card_transfer_path(projects(:alpha), cards(:frame_walls)), params: { transfer: { mode: "move", column_id: columns(:archived_todo).id } }
+    assert_response :forbidden
+    assert_equal boards(:alpha_board), cards(:frame_walls).reload.board
+  end
+
+  test "a card in a project you are not on cannot be pulled into yours" do
+    sign_in_as members(:person)
+    post project_card_transfer_path(projects(:alpha), cards(:beta_card)), params: { transfer: { mode: "move", column_id: columns(:alpha_todo).id } }
+    assert_response :not_found
+    post project_card_transfer_path(projects(:beta), cards(:beta_card)), params: { transfer: { mode: "move", column_id: columns(:alpha_todo).id } }
+    assert_response :not_found
+    assert_equal boards(:beta_board), cards(:beta_card).reload.board
+  end
+
+  test "a to-do cannot be moved or duplicated into a project you are not on" do
+    sign_in_as members(:person)
+    %w[ move duplicate ].each do |mode|
+      assert_no_difference -> { Todo.count } do
+        post project_todo_transfer_path(projects(:alpha), todos(:nails)), params: { transfer: { mode: mode, todo_list_id: todo_lists(:secret).id } }
+      end
+      assert_response :not_found
+    end
+    post project_todo_transfer_path(projects(:alpha), todos(:nails)), params: { transfer: { mode: "move", todo_list_id: todo_lists(:old).id } }
+    assert_response :forbidden
+    assert_equal todo_lists(:punch), todos(:nails).reload.todo_list
+  end
+
+  test "bulk changes never reach another project's cards or to-dos" do
+    sign_in_as members(:person)
+    post project_board_cards_bulk_path(projects(:alpha), boards(:alpha_board)), params: { card_ids: [ cards(:frame_walls).id, cards(:beta_card).id ], operation: "archive" }
+    assert_response :not_found
+    assert_not cards(:frame_walls).reload.archived?
+    assert_not cards(:beta_card).reload.archived?
+
+    post project_todo_list_todos_bulk_path(projects(:alpha), todo_lists(:punch)), params: { todo_ids: [ todos(:nails).id, todos(:hidden).id ], operation: "complete" }
+    assert_response :not_found
+    assert_not todos(:hidden).reload.completed?
   end
 end

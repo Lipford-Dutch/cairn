@@ -9,6 +9,14 @@
     <% end %>
   <% end %>
   <%= render "writings/byline", writing: @note %>
+  <% unless @note.draft? %>
+    <p class="writing__history meta">
+      <% if @note.folder %>
+        <%= link_to project_folder_path(@project, @note.folder), class: "writing__folder" do %><%= icon "folder" %><%= @note.folder.name %><% end %> ·
+      <% end %>
+      <%= link_to project_note_revisions_path(@project, @note), class: "writing__history-link" do %><%= icon "history" %>History (<%= @note.revisions.size %>)<% end %>
+    </p>
+  <% end %>
   <div class="writing__body"><%= @note.body %></div>
 
   <%= render "reactions/bar", reactable: @note, project: @project %>

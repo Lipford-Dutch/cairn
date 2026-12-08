@@ -12,7 +12,7 @@
 # them see (#visible_to?), and the count in the header is broadcast to the
 # member's own stream ([member, :notifications]) whenever it changes.
 class Notification < ApplicationRecord
-  KINDS = %w[ assigned mentioned commented work ].freeze
+  KINDS = %w[ assigned mentioned commented work check_in ].freeze
   EMAIL_WAIT = 2.minutes
 
   belongs_to :member

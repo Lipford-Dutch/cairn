@@ -1,5 +1,5 @@
-# Full-text search for one member: cards, steps, to-dos, messages, notes and
-# comments in the projects they can see, and nothing else. The web page, the
+# Full-text search for one member: cards, steps, to-dos, messages, notes,
+# comments, and the files and links in Docs & Files in the projects they can see, and nothing else. The web page, the
 # HTTP API and the MCP endpoint all ask this:
 #
 #   search = Search.new(member, "deploy notes", project_id: 3, kind: "card")
@@ -10,7 +10,9 @@
 # something they may not see. Each word matches as a prefix ("depl" finds
 # "deploy"), and every word must match.
 class Search
-  KINDS = %w[ card step todo message note comment ].freeze
+  KINDS = %w[ card step todo message note comment calendar_event file link ].freeze
+  # The model each kind searches, where it is not the kind's own name.
+  KIND_TYPES = { "file" => "ProjectFile", "link" => "ProjectLink" }.freeze
   LIMIT = 50
   MAX_WORDS = 12
   # The longest query taken, in characters; a longer one is refused (#error).
@@ -61,7 +63,7 @@ class Search
 
     def binds
       [ { match: match_expression, project_ids: project_ids.presence || [ nil ], member_id: @member&.id,
-          type: kind&.classify, limit: @limit, mark_start: SearchEntry::MARK_START, mark_end: SearchEntry::MARK_END } ]
+          type: kind && KIND_TYPES.fetch(kind) { kind.classify }, limit: @limit, mark_start: SearchEntry::MARK_START, mark_end: SearchEntry::MARK_END } ]
     end
 
     def project_ids

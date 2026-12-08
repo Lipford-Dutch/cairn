@@ -6,7 +6,7 @@ class TodoListsController < ApplicationController
   before_action :set_todo_list, only: %i[ show edit update ]
 
   def index
-    @todo_lists = project_todo_lists.active.ordered.includes(todos: :assignees)
+    @todo_lists = project_todo_lists.active.ordered.includes(:todo_groups, todos: :assignees)
   end
 
   def show

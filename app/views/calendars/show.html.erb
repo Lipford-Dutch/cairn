@@ -1,0 +1,9 @@
+<% content_for :title, "Calendar" %>
+
+<section class="page calendar-page">
+  <%= page_header "Calendar" do %>
+    <%= render "calendars/subscribe_popover", project: nil, active_feed: @active_feed %>
+  <% end %>
+
+  <%= render "calendars/calendar", grid: @grid, view: @view, project: nil, new_feed_url: @new_feed_url %>
+</section>

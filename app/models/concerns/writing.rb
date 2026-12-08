@@ -1,8 +1,8 @@
 # A piece of writing in a project: a message or a note. It has a title and a
 # formatted body, belongs to its author, and starts as a draft or published.
 # A draft is seen only by its author (Access asks #draft? and #author_id);
-# publishing cannot be undone. Edits keep no history, only who last edited
-# and when.
+# publishing cannot be undone. Edits record who last edited and when; a
+# published note also keeps its earlier versions (Note::History).
 module Writing
   extend ActiveSupport::Concern
 
@@ -29,10 +29,12 @@ module Writing
 
   class_methods do
     # Writes a new one in a project, published unless draft is true. Returns
-    # the record, unsaved with errors when the details are invalid.
-    def write(project:, by:, title:, body: nil, draft: false)
+    # the record, unsaved with errors when the details are invalid. A note
+    # may be written into a folder of the project's Docs & Files.
+    def write(project:, by:, title:, body: nil, draft: false, folder: nil)
       Access.new(by).change!(project)
       record = new(project: project, author: by, title: title, body: body, edited_by: by)
+      record.folder = folder if folder
       record.published_at = Time.current unless draft
       record.save
       record

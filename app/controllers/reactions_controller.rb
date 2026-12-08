@@ -29,11 +29,19 @@ class ReactionsController < ApplicationController
         access.readable(@project.messages).find(params[:message_id])
       elsif params.key?(:note_id)
         access.readable(@project.notes).find(params[:note_id])
+      elsif params.key?(:calendar_event_id) || params.key?(:event_id)
+        @project.calendar_events.find(params[:calendar_event_id] || params[:event_id])
+      elsif params.key?(:project_file_id)
+        @project.project_files.find(params[:project_file_id])
+      elsif params.key?(:project_link_id)
+        @project.project_links.find(params[:project_link_id])
       elsif params.key?(:comment_id)
         comment = Comment.find(params[:comment_id])
         raise ActiveRecord::RecordNotFound unless comment.project == @project && access.see?(comment)
 
         comment
+      elsif params.key?(:check_in_answer_id)
+        CheckInAnswer.in_project(@project).find(params[:check_in_answer_id])
       else
         raise ActiveRecord::RecordNotFound
       end
@@ -54,7 +62,14 @@ class ReactionsController < ApplicationController
 
     def return_path
       if @reactable.is_a?(Comment)
-        polymorphic_path([ @project, @reactable.commentable ], anchor: helpers.dom_id(@reactable))
+        target = @reactable.commentable
+        if target.is_a?(CheckInAnswer)
+          project_check_in_path(@project, target.check_in, anchor: helpers.dom_id(@reactable))
+        else
+          polymorphic_path([ @project, target ], anchor: helpers.dom_id(@reactable))
+        end
+      elsif @reactable.is_a?(CheckInAnswer)
+        project_check_in_path(@project, @reactable.check_in, anchor: helpers.dom_id(@reactable))
       else
         polymorphic_path([ @project, @reactable ])
       end

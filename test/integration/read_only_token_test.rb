@@ -12,7 +12,8 @@ class ReadOnlyTokenTest < ActionDispatch::IntegrationTest
     @records = { "boards" => boards(:alpha_board), "cards" => card, "steps" => steps(:layout),
       "todo_lists" => todo_lists(:punch), "todos" => todos(:nails),
       "messages" => Message.write(project: projects(:alpha), by: members(:person), title: "Kickoff", body: "<p>Hi</p>"),
-      "notes" => Note.write(project: projects(:alpha), by: members(:person), title: "Spec", body: "<p>Hi</p>") }
+      "notes" => Note.write(project: projects(:alpha), by: members(:person), title: "Spec", body: "<p>Hi</p>"),
+      "check_ins" => check_ins(:weekly_alpha) }
     @body = { title: "Changed", body: "Changed", completed: !steps(:layout).completed?, column_id: columns(:alpha_done).id, position: 0 }
   end
 

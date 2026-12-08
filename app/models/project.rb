@@ -3,12 +3,16 @@
 # is decided by Access, never here or in a controller.
 class Project < ApplicationRecord
   include Project::Archiving, Project::Roster, Project::Pinning, Project::Writings
+  include Project::Vault
   include Project::AgentWork
 
   belongs_to :created_by, class_name: "Member"
   has_many :labels, dependent: :destroy
   has_many :votes, dependent: :destroy
   has_many :reactions, dependent: :destroy
+  has_many :calendar_events, dependent: :destroy
+  has_many :calendar_feeds, dependent: :destroy
+  has_many :check_ins, dependent: :destroy
 
   normalizes :name, with: ->(name) { name.squish }
   normalizes :description, with: ->(text) { text.strip.presence }

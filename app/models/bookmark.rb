@@ -9,7 +9,7 @@
 # since lost (taken off the project, the item deleted or turned back into a
 # draft) is silently left out rather than shown.
 class Bookmark < ApplicationRecord
-  TYPES = %w[ Project Board Card TodoList Todo Message Note ].freeze
+  TYPES = %w[ Project Board Card TodoList Todo Message Note Folder ProjectFile ProjectLink ].freeze
   LIMIT = 200
 
   belongs_to :member
@@ -62,7 +62,7 @@ class Bookmark < ApplicationRecord
 
   def title
     case bookmarkable
-    when Project, Board, TodoList then bookmarkable.name
+    when Project, Board, TodoList, Folder then bookmarkable.name
     else bookmarkable.title
     end
   end
@@ -77,7 +77,7 @@ class Bookmark < ApplicationRecord
   end
 
   def self.kind_name(record)
-    { "TodoList" => "To-do list", "Todo" => "To-do" }.fetch(record.class.name, record.class.name)
+    { "TodoList" => "To-do list", "Todo" => "To-do", "ProjectFile" => "File", "ProjectLink" => "Link" }.fetch(record.class.name, record.class.name)
   end
 
   # Where it opens.

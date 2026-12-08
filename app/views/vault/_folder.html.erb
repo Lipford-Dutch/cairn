@@ -1,0 +1,23 @@
+<%# A folder in Docs & Files: its tabbed silhouette, name and how much is in it. %>
+<% count = folder_item.item_count %>
+<li class="vault-item vault-item--folder" id="<%= dom_id(folder_item) %>" data-vault-target="entry"
+    data-filter-text="<%= folder_item.name %>" <% if local_assigns[:movable] %>data-folder-id="<%= folder_item.id %>"<% end %>>
+  <% if local_assigns[:movable] %>
+    <button type="button" class="drag-handle vault-item__handle" data-vault-handle data-action="keydown->vault#moveWithKeys"
+            aria-label="Move <%= folder_item.name %>" title="Move <%= folder_item.name %>"><%= icon "grip-vertical" %></button>
+  <% end %>
+  <div class="vault-item__thumb vault-item__thumb--folder" aria-hidden="true">
+    <span class="vault-folder-shape"></span>
+  </div>
+  <div class="vault-item__icon" aria-hidden="true"><%= icon "folder" %></div>
+  <div class="vault-item__body">
+    <%= link_to folder_item.name, project_folder_path(project, folder_item), class: "item-title vault-item__title" %>
+    <span class="vault-item__meta tabular-nums"><%= pluralize(count, "item") %></span>
+  </div>
+  <% if can_change %>
+    <%= render layout: "shared/menu", locals: { label: "Actions for #{folder_item.name}", small: true, class: "vault-item__menu" } do %>
+      <%= link_to edit_project_folder_path(project, folder_item), class: "menu__item" do %><%= icon "pencil" %>Rename<% end %>
+      <%= render "vault/move_form", project: project, item: folder_item %>
+    <% end %>
+  <% end %>
+</li>

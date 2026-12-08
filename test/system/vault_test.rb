@@ -1,0 +1,108 @@
+require "application_system_test_case"
+
+class VaultTest < ApplicationSystemTestCase
+  def open_new_menu(choice)
+    find("details.vault-new > summary").click
+    within("details.vault-new[open]") { click_on choice }
+  end
+
+  def item_titles
+    all("#vault-items .vault-item__title").map(&:text)
+  end
+
+  test "folders, a multi-file upload, a link, grid and list, and the filter" do
+    sign_in members(:person)
+    click_on "Alpha Build"
+    within("nav.tabs") { click_on "Docs & Files" }
+    assert_selector "h2", text: "Docs & Files"
+
+    open_new_menu "New folder"
+    fill_in "Name", with: "Drawings"
+    click_on "Make folder"
+    assert_text "Folder made."
+    within("#vault-folders") { click_on "Drawings" }
+    assert_selector "h2", text: "Drawings"
+
+    open_new_menu "Upload files"
+    attach_file "files", [ file_fixture("photo.png").to_s, file_fixture("notes.txt").to_s ], make_visible: true
+    assert_selector ".vault-upload__chosen li", count: 2
+    click_on "Upload"
+    assert_text "Uploaded 2 files."
+    assert_selector "#vault-items .vault-item--file", count: 2
+    assert_selector "#vault-items img.vault-item__image"
+    assert_selector "#vault-items .vault-item__badge", text: "TXT"
+
+    open_new_menu "Add link"
+    fill_in "Address", with: "javascript:alert(document.cookie)"
+    fill_in "Title", with: "Sneaky"
+    click_on "Add link"
+    assert_selector ".form-errors", text: "http:// or https://"
+    fill_in "Address", with: "https://example.com/atlas"
+    fill_in "Title", with: "Survey atlas"
+    click_on "Add link"
+    assert_text "Link added."
+    assert_selector "#vault-items .vault-item--link", text: "Survey atlas"
+
+    assert_selector ".vault[data-vault-view=grid]"
+    click_on "List"
+    assert_selector ".vault[data-vault-view=list]"
+    assert_selector "#vault-items .vault-item__icon", visible: true, minimum: 3
+    visit current_path
+    assert_selector ".vault[data-vault-view=list]"
+
+    find("input[aria-label='Filter docs and files']").fill_in with: "atlas"
+    assert_selector "#vault-items .vault-item", visible: true, count: 1
+    find("input[aria-label='Filter docs and files']").fill_in with: "nothing like this"
+    assert_text "Nothing matches the filter."
+
+    click_on "Grid"
+    assert_selector ".vault[data-vault-view=grid]"
+  end
+
+  test "reorder docs with the keyboard, and move one into a folder" do
+    project = projects(:alpha)
+    Folder.make(project: project, by: members(:person), name: "Archive")
+    sign_in members(:person)
+    visit project_vault_path(project)
+    assert_equal [ "Spec", "Decisions", "How-to" ], item_titles
+
+    find_button("Move How-to").send_keys(:arrow_up)
+    assert_selector "#vault-items li:nth-child(2) .vault-item__title", text: "How-to"
+    visit current_path
+    assert_equal [ "Spec", "How-to", "Decisions" ], item_titles
+
+    find("#vault-items .vault-item", text: "Spec").hover
+    open_menu "Actions for Spec"
+    within("details[open]") do
+      select "Archive", from: "Move to"
+      click_on "Move"
+    end
+    assert_text "Moved Spec."
+    assert_selector "h2", text: "Archive"
+    assert_equal [ "Spec" ], item_titles
+  end
+
+  test "a doc's history shows what changed and restores a version" do
+    sign_in members(:person)
+    visit new_project_note_path(projects(:alpha))
+    fill_in "Title", with: "Slab spec"
+    fill_in_rich_textarea "Body", with: "Four inch slab."
+    click_on "Save note"
+    assert_text "Note saved."
+
+    click_on "Edit"
+    fill_in_rich_textarea "Body", with: "Six inch slab."
+    click_on "Save changes"
+    assert_selector ".writing__body", text: "Six inch slab."
+
+    click_on "History (1)"
+    assert_selector "#note-versions li", count: 2
+    click_on "Version from"
+    assert_selector ".note-diff__line--removed", text: "Four inch slab."
+    assert_selector ".note-diff__line--added", text: "Six inch slab."
+    accept_confirm { click_on "Restore this version" }
+    assert_text "Restored the version"
+    assert_selector ".writing__body", text: "Four inch slab."
+    assert_selector "a.writing__history-link", text: "History (2)"
+  end
+end

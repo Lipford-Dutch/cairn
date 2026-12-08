@@ -10,6 +10,7 @@ class TodoList < ApplicationRecord
   belongs_to :project
   belongs_to :created_by, class_name: "Member"
   has_many :todos, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :todo_list
+  has_many :todo_groups, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :todo_list
 
   normalizes :name, with: ->(name) { name.squish }
 
@@ -50,11 +51,12 @@ class TodoList < ApplicationRecord
     reload
   end
 
-  # Adds a to-do at the bottom of the open ones. Returns it, unsaved with
-  # errors when invalid.
-  def add_todo(by:, title:, notes: nil, due_on: nil, assignee_ids: nil)
+  # Adds a to-do at the bottom of the open ones, in a group of this list when
+  # given. Returns it, unsaved with errors when invalid.
+  def add_todo(by:, title:, notes: nil, due_on: nil, assignee_ids: nil, todo_group_id: nil, recurrence_rule: nil)
     check_change!(by)
-    todo = todos.build(created_by: by, title: title, notes: notes, due_on: due_on, edited_by: by)
+    todo = todos.build(created_by: by, title: title, notes: notes, due_on: due_on, edited_by: by,
+      todo_group_id: todo_group_id.presence, recurrence_rule: recurrence_rule.presence || "none")
     todo.assign_to(assignee_ids) unless assignee_ids.nil?
     transaction do
       todo.position = Todo.next_position(todo_list_id: id)
@@ -66,6 +68,14 @@ class TodoList < ApplicationRecord
 
   def open_todos
     todos.reject(&:completed?)
+  end
+
+  # Open to-dos in no group, then each group with its open to-dos, for the
+  # page that shows the list.
+  def open_todos_by_group
+    open = open_todos
+    [ open.select { |todo| todo.todo_group_id.nil? },
+      todo_groups.map { |group| [ group, open.select { |todo| todo.todo_group_id == group.id } ] } ]
   end
 
   # Completed to-dos, the most recently completed first.

@@ -27,6 +27,9 @@ Rails.application.routes.draw do
   draw :boards
   draw :todo_lists
   draw :messages
+  draw :check_ins
+  # Docs & Files (v0.3): folders, files, links and a note's history.
+  draw :vault
 
   # Comments on any of them, and the files in formatted text (M6).
   draw :comments
@@ -59,6 +62,15 @@ Rails.application.routes.draw do
   draw :bookmarks
   draw :inbox
   draw :personal_notes
+
+  # Schedule / Calendar tool (v0.3): global & project calendars, events, and .ics feeds.
+  draw :calendar
+
+  # Task and board workflow (v0.3): to-do groups, moving and duplicating
+  # across boards, lists and projects, and bulk changes.
+  draw :todo_groups
+  draw :transfers
+  draw :bulk
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.

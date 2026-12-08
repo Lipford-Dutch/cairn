@@ -1,0 +1,80 @@
+<%= form_with model: [ project, calendar_event ], class: "form" do |form| %>
+  <%= render "shared/errors", record: calendar_event %>
+
+  <div class="field">
+    <%= form.label :title %>
+    <%= form.text_field :title, required: true, maxlength: 200, autofocus: calendar_event.new_record? %>
+  </div>
+
+  <div class="field">
+    <label class="calendar-form__checkbox">
+      <%= form.check_box :all_day %>
+      <span>All-day event</span>
+    </label>
+  </div>
+
+  <div class="calendar-form__row">
+    <div class="field">
+      <%= form.label :starts_at, "Starts" %>
+      <%= form.datetime_local_field :starts_at, value: datetime_local_value(calendar_event.starts_at), required: true %>
+    </div>
+
+    <div class="field">
+      <%= form.label :ends_at, "Ends" %>
+      <%= form.datetime_local_field :ends_at, value: datetime_local_value(calendar_event.ends_at), required: true %>
+    </div>
+  </div>
+
+  <div class="calendar-form__row">
+    <div class="field">
+      <%= form.label :recurrence_rule, "Repeats" %>
+      <%= form.select :recurrence_rule, CalendarEvent::RECURRENCE_RULES.map { |rule| [ CalendarEvent::RECURRENCE_LABELS[rule], rule ] } %>
+    </div>
+
+    <div class="field">
+      <%= form.label :recurrence_until, "Repeat until" %>
+      <%= form.date_field :recurrence_until %>
+    </div>
+  </div>
+
+  <div class="calendar-form__row">
+    <div class="field">
+      <%= form.label :location %>
+      <%= form.text_field :location, maxlength: 200, placeholder: "Room, address, or call" %>
+    </div>
+
+    <div class="field">
+      <%= form.label :url, "Link" %>
+      <%= form.url_field :url, maxlength: 2000, placeholder: "https://example.com/meeting" %>
+    </div>
+  </div>
+
+  <% if assignable_members.any? %>
+    <div class="field">
+      <span class="label">Attendees</span>
+      <%= hidden_field_tag "calendar_event[attendee_ids][]", "" %>
+      <div class="calendar-form__attendees">
+        <% selected_ids = calendar_event.attendee_ids %>
+        <% assignable_members.each do |member| %>
+          <label class="calendar-form__attendee">
+            <%= check_box_tag "calendar_event[attendee_ids][]", member.id, selected_ids.include?(member.id),
+                  id: "calendar_event_attendee_#{member.id}" %>
+            <span><%= member_label(member) %></span>
+          </label>
+        <% end %>
+      </div>
+    </div>
+  <% end %>
+
+  <div class="field">
+    <%= form.label :description %>
+    <div class="composer">
+      <%= formatted_text_field form, :description, project: project %>
+      <div class="composer__footer">
+        <%= link_to "Cancel", calendar_event.persisted? ? project_calendar_event_path(project, calendar_event) : project_calendar_path(project),
+              class: "button button--secondary" %>
+        <%= form.submit submit_label, class: "button" %>
+      </div>
+    </div>
+  </div>
+<% end %>

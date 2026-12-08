@@ -1,0 +1,109 @@
+require "test_helper"
+
+class CheckInsControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @alpha = projects(:alpha)
+    @pat = members(:person)
+    @sam = members(:teammate)
+    @agent = members(:pats_agent)
+    @alpha.memberships.find_or_create_by!(member: @agent)
+    sign_in_as @pat
+  end
+
+  test "creates, lists, shows, edits, pauses, resumes, and deletes a check-in" do
+    get project_check_ins_path(@alpha)
+    assert_response :success
+    assert_select "a", text: "+ New check-in"
+
+    assert_difference -> { @alpha.check_ins.count }, 1 do
+      post project_check_ins_path(@alpha), params: {
+        check_in: {
+          question: "What are you working on this week?",
+          frequency: "weekly",
+          days_of_week: [ "", "1" ],
+          ask_time: "09:00",
+          timezone: "UTC",
+          participant_ids: [ "", @pat.id.to_s, @sam.id.to_s, @agent.id.to_s ]
+        }
+      }
+    end
+    check_in = @alpha.check_ins.order(:id).last
+    assert_redirected_to project_check_in_path(@alpha, check_in)
+
+    get project_check_ins_path(@alpha)
+    assert_response :success
+    assert_select ".check-in-row__question", text: "What are you working on this week?"
+    assert_match(/Every Mon at 09:00/, response.body)
+
+    get project_check_in_path(@alpha, check_in)
+    assert_response :success
+    assert_select "#check-in-prompt"
+    assert_select ".chip--agent", text: /Builder Bot/
+
+    patch project_check_in_path(@alpha, check_in), params: {
+      check_in: {
+        question: "What shipped this week?",
+        frequency: "weekdays",
+        days_of_week: [ "" ],
+        ask_time: "16:30",
+        timezone: "UTC",
+        participant_ids: [ "", @pat.id.to_s, @agent.id.to_s ]
+      }
+    }
+    assert_redirected_to project_check_in_path(@alpha, check_in)
+    assert_equal "What shipped this week?", check_in.reload.question
+
+    post pause_project_check_in_path(@alpha, check_in)
+    assert_redirected_to project_check_in_path(@alpha, check_in)
+    assert check_in.reload.paused?
+
+    delete pause_project_check_in_path(@alpha, check_in)
+    assert_redirected_to project_check_in_path(@alpha, check_in)
+    assert_not check_in.reload.paused?
+
+    delete project_check_in_path(@alpha, check_in)
+    assert_redirected_to project_check_ins_path(@alpha)
+    assert_not CheckIn.exists?(check_in.id)
+  end
+
+  test "posts, edits, reacts to, comments on, and deletes a check-in answer" do
+    check_in = CheckIn.start(project: @alpha, by: @pat, question: "Daily standup?")
+    date = Date.new(2026, 12, 8)
+
+    assert_difference -> { check_in.answers.count }, 1 do
+      post project_check_in_answers_path(@alpha, check_in), params: {
+        check_in_answer: { asked_on: date.iso8601, body: "<p>Finished migrations.</p>" }
+      }
+    end
+    answer = check_in.answers.last
+    assert_redirected_to project_check_in_path(@alpha, check_in, anchor: dom_id(answer))
+
+    # React and comment as Sam.
+    sign_in_as @sam
+    post project_check_in_answer_reaction_path(@alpha, answer), params: { emoji: "🚀" }
+    assert_redirected_to project_check_in_path(@alpha, check_in, anchor: dom_id(answer))
+    assert_equal 1, answer.reactions.count
+
+    post project_check_in_answer_comments_path(@alpha, answer), params: { comment: { body: "<p>Awesome!</p>" } }
+    comment = answer.comments.last
+    assert_redirected_to project_check_in_path(@alpha, check_in, anchor: dom_id(comment))
+
+    # Sam cannot edit or delete Pat's answer.
+    get edit_project_check_in_answer_path(@alpha, check_in, answer)
+    assert_response :forbidden
+    delete project_check_in_answer_path(@alpha, check_in, answer)
+    assert_response :forbidden
+
+    # Pat can edit and delete their own answer.
+    sign_in_as @pat
+    patch project_check_in_answer_path(@alpha, check_in, answer), params: {
+      check_in_answer: { body: "<p>Finished migrations and tests.</p>" }
+    }
+    assert_redirected_to project_check_in_path(@alpha, check_in, anchor: dom_id(answer))
+    assert_match(/Finished migrations and tests/, answer.reload.body.to_plain_text)
+
+    delete project_check_in_answer_path(@alpha, check_in, answer)
+    assert_redirected_to project_check_in_path(@alpha, check_in)
+    assert_not CheckInAnswer.exists?(answer.id)
+  end
+end

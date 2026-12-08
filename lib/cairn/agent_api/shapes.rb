@@ -122,6 +122,43 @@ module Cairn
           edited: comment.edited? }
       end
 
+      def check_in(check_in, for_member: nil)
+        current_date = check_in.current_asked_on
+        latest_answers = check_in.answers.select { |answer| answer.asked_on == current_date }
+        {
+          id: check_in.id,
+          project_id: check_in.project_id,
+          question: check_in.question,
+          frequency: check_in.frequency,
+          days_of_week: check_in.days_of_week,
+          ask_time: check_in.ask_time,
+          timezone: check_in.timezone,
+          schedule: check_in.schedule_summary,
+          paused: check_in.paused?,
+          last_asked_on: check_in.last_asked_on,
+          next_ask_on: check_in.next_ask_on,
+          current_asked_on: current_date,
+          answered_current: for_member.present? && latest_answers.any? { |answer| answer.member_id == for_member.id },
+          participants: check_in.active_participants.map { |person| member(person) },
+          latest_answers: latest_answers.map { |answer| check_in_answer(answer) },
+          path: url_helpers.project_check_in_path(check_in.project, check_in)
+        }
+      end
+
+      def check_in_answer(answer)
+        {
+          id: answer.id,
+          check_in_id: answer.check_in_id,
+          question: answer.check_in.question,
+          asked_on: answer.asked_on,
+          member: member(answer.member),
+          body: text(answer.body),
+          created_at: answer.created_at,
+          updated_at: answer.updated_at,
+          path: url_helpers.project_check_in_path(answer.project, answer.check_in, anchor: ActionView::RecordIdentifier.dom_id(answer))
+        }
+      end
+
       # A search hit, with the matched words in **bold** and, for a step or a
       # comment, the item it is on (which read_item reads).
       def search_result(result)

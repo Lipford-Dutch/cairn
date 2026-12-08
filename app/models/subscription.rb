@@ -3,7 +3,7 @@
 # without an @mention; subscribed: false mutes comment notifications for the
 # item even if the member is its author or assignee.
 class Subscription < ApplicationRecord
-  SUBSCRIBABLE_TYPES = %w[ Card Todo Message Note ].freeze
+  SUBSCRIBABLE_TYPES = %w[ Card Todo Message Note CalendarEvent ].freeze
 
   belongs_to :member
   belongs_to :subscribable, polymorphic: true

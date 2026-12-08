@@ -23,9 +23,9 @@ class Search::Result
     @record, @title, @excerpt = record, title.to_s, excerpt.to_s
   end
 
-  # card, step, todo, message, note or comment.
+  # card, step, todo, message, note, comment, file or link.
   def kind
-    record.class.name.underscore
+    Search::KIND_TYPES.key(record.class.name) || record.class.name.underscore
   end
 
   def project
@@ -36,7 +36,8 @@ class Search::Result
   def parent
     case record
     when Step then record.card
-    when Comment then record.commentable
+    when CheckInAnswer then record.check_in
+    when Comment then record.commentable.is_a?(CheckInAnswer) ? record.commentable.check_in : record.commentable
     end
   end
 end

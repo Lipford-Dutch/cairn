@@ -19,7 +19,7 @@
         <%= link_to row.project.name, row.project, class: "item-title next-row__name" %>
         <% if row.pinned %><span class="kind">Pinned</span><% end %>
         <% if row.open_todos > 0 %>
-          <span class="muted next-row__todos"><%= pluralize(row.open_todos, "open to-do") %><% if row.overdue_todos > 0 %>, <span class="due due--overdue"><%= row.overdue_todos %> overdue</span><% end %></span>
+          <span class="muted next-row__todos"><%= pluralize(row.open_todos, "open to-do") %><% if row.overdue_todos > 0 %>, <span class="due due--overdue"><%= row.overdue_todos %> overdue</span><% end %><% if row.held_todos > 0 %>, <span class="hold-note"><%= icon "circle-pause" %><%= row.held_todos %> on hold</span><% end %></span>
         <% end %>
       </div>
 
@@ -44,6 +44,7 @@
                 <% line.cards.each do |card_line| %>
                   <li class="next-card" id="next_<%= dom_id(card_line.card) %>">
                     <%= link_to card_line.card.title, project_card_path(row.project, card_line.card), class: "item-title next-card__title" %>
+                    <%= on_hold_note(card_line.card, reason: true) %>
                     <% if card_line.next_step %>
                       <span class="next-card__step"><span class="muted">next:</span> <%= card_line.next_step.title %><% if card_line.next_step.assignee %> <span class="muted">(<%= member_label(card_line.next_step.assignee) %>)</span><% end %></span>
                     <% elsif card_line.total > 0 %>

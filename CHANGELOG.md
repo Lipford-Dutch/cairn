@@ -4,6 +4,32 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## 0.3.0 (2026-12-08)
+
+Full Basecamp tool parity: Docs & Files Vault, Schedule/Calendar, Automatic Check-ins, and task/board workflow upgrades.
+
+- **Docs & Files Vault.** Nested project folders (up to 8 levels with circular
+  parent protection), direct multi-file uploads served through Cairn's
+  access-checked `/files` pipeline, external links (`http`/`https` only),
+  Grid preview and List views with manual drag ordering, filtering and sorting,
+  comments/reactions/bookmarks/search on files and links, and automatic
+  revision history with line diffs and 1-click restore on published notes.
+- **Schedule / Calendar.** Project and cross-project 6-week rolling calendar
+  grid and Agenda views, recurring and multi-day events with attendees,
+  automatic projection of Card, To-do, and Step due dates onto the calendar,
+  and revocable SHA-256 tokenized RFC 5545 `.ics` calendar subscription feeds.
+- **Automatic Check-ins.** Scheduled recurring async questions per project
+  (daily, weekdays, weekly, biweekly, monthly) powered by Solid Queue with
+  idempotent notification delivery, chronological answer digests with Lexxy
+  rich text, reactions and comments, plus HTTP API and MCP tools
+  (`list_check_ins`, `answer_check_in`) so coding agents can answer check-ins
+  alongside human members.
+- **Task & board workflow upgrades.** Named to-do list groups with drag-and-drop,
+  recurring to-dos and cards that automatically spawn the next occurrence on
+  completion, on-hold/blocked status with reasons across cards, to-dos and
+  `Next`, cross-project Move & Duplicate with dual-project access checks, and
+  transactional multi-select Bulk Actions on boards and to-do lists.
+
 ## 0.2.0 (2026-12-08)
 
 UI/UX redesign, Lexxy rich-text editor, global navigation tools, and team collaboration upgrades.

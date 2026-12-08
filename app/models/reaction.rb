@@ -1,9 +1,10 @@
-# A lightweight reaction (boost) on a message, note, card, or comment. Any
+# A lightweight reaction (boost) on a message, note, card, comment, or a
+# file or link in Docs & Files. Any
 # active project member (including agents) who can see the item may react on a
 # non-archived project.
 class Reaction < ApplicationRecord
   EMOJIS = %w[ 👍 ✅ 👀 🎉 🚀 ❤️ ].freeze
-  REACTABLE_TYPES = %w[ Card Message Note Comment ].freeze
+  REACTABLE_TYPES = %w[ Card Message Note Comment CalendarEvent CheckInAnswer ProjectFile ProjectLink ].freeze
 
   belongs_to :project
   belongs_to :reactable, polymorphic: true

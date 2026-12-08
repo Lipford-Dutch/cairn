@@ -1,0 +1,28 @@
+<% content_for :title, "Upload files · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "Upload files", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        *(@folder ? @folder.ancestors + [ @folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] }) %>
+
+  <%= form_with url: project_project_files_path(@project), multipart: true, class: "form vault-upload",
+        data: { controller: "vault-upload" } do %>
+    <% if @error %>
+      <div class="form-errors" role="alert"><p><%= @error %></p></div>
+    <% end %>
+    <% if @folder %><%= hidden_field_tag :folder_id, @folder.id %><% end %>
+    <div class="field">
+      <label for="files" class="vault-dropzone" data-vault-upload-target="zone">
+        <%= icon "upload", class: "vault-dropzone__icon" %>
+        <span class="vault-dropzone__title">Drop files here, or choose them</span>
+        <span class="vault-dropzone__hint">Up to <%= ProjectFile::MAX_PER_UPLOAD %> files at once, each at most <%= number_to_human_size(Upload.limit) %>.</span>
+        <input type="file" name="files[]" id="files" multiple required class="vault-dropzone__input"
+               data-vault-upload-target="input" data-action="change->vault-upload#list dragenter->vault-upload#over dragleave->vault-upload#leave drop->vault-upload#leave">
+      </label>
+      <ul class="vault-upload__chosen" data-vault-upload-target="chosen" aria-live="polite"></ul>
+    </div>
+    <div class="actions">
+      <%= submit_tag "Upload", name: nil, class: "button" %>
+      <%= link_to "Cancel", vault_location(@project, @folder), class: "button button--secondary" %>
+    </div>
+  <% end %>
+</div>

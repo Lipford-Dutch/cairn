@@ -1,0 +1,51 @@
+# Links in a project's Docs & Files (v0.3): adding one, its page, editing it
+# and deleting it. Only http:// and https:// addresses are taken (ProjectLink).
+class ProjectLinksController < ApplicationController
+  include ProjectScoped
+  include VaultScoped
+  before_action :set_project_link, only: %i[ show edit update destroy ]
+
+  def show
+  end
+
+  def new
+    access.change!(@project)
+    @project_link = @project.project_links.new(folder: folder_from(:folder_id))
+  end
+
+  def create
+    @project_link = ProjectLink.add(project: @project, by: Current.member, folder: folder_from(:folder_id), **link_params)
+    if @project_link.persisted?
+      redirect_to vault_location(@project_link.folder), notice: "Link added.", status: :see_other
+    else
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def edit
+    access.change!(@project_link)
+  end
+
+  def update
+    if @project_link.revise(by: Current.member, **link_params)
+      redirect_to project_project_link_path(@project, @project_link), notice: "Link saved.", status: :see_other
+    else
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def destroy
+    folder = @project_link.folder
+    @project_link.remove(by: Current.member)
+    redirect_to vault_location(folder), notice: "Link deleted.", status: :see_other
+  end
+
+  private
+    def set_project_link
+      @project_link = @project.project_links.find(params[:id])
+    end
+
+    def link_params
+      params.expect(project_link: [ :title, :url, :description ]).to_h.symbolize_keys
+    end
+end

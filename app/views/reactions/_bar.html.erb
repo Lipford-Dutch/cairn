@@ -5,7 +5,11 @@
    when Card then project_card_reaction_path(project, reactable)
    when Message then project_message_reaction_path(project, reactable)
    when Note then project_note_reaction_path(project, reactable)
+   when CalendarEvent then project_calendar_event_reaction_path(project, reactable)
    when Comment then project_comment_reaction_path(project, reactable)
+   when CheckInAnswer then project_check_in_answer_reaction_path(project, reactable)
+   when ProjectFile then project_project_file_reaction_path(project, reactable)
+   when ProjectLink then project_project_link_reaction_path(project, reactable)
    end %>
 
 <% if groups.any? || can_react %>

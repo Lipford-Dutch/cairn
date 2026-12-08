@@ -2,7 +2,7 @@
 # project, so the project isolation test walks them; those naming a message
 # or note are walked by the drafts test too.
 resources :projects, only: [] do
-  %i[ cards todos messages notes ].each do |items|
+  %i[ cards todos messages notes project_files project_links ].each do |items|
     resources items, only: [] do
       resources :comments, only: :create
     end

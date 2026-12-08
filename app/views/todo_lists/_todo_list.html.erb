@@ -19,24 +19,59 @@
     <%= render "todo_lists/progress", todo_list: todo_list %>
   </header>
 
-  <% shown = inline_completed ? todo_list.todos.to_a : todo_list.open_todos %>
-  <ul class="todos" id="<%= dom_id(todo_list, :todos) %>" data-todo-list-id="<%= todo_list.id %>"
-      <% if changeable %>data-controller="todo-sortable" data-todo-sortable-group-value="todos" data-todo-sortable-handle-value="[data-todo-handle]"<% end %>>
-    <%= render partial: "todos/todo", collection: shown, locals: { project: project, changeable: changeable } %>
-  </ul>
+  <% bulk_form = local_assigns[:bulk_form] %>
+  <% sortable = changeable ? { controller: "todo-sortable", todo_sortable_group_value: "todos", todo_sortable_handle_value: "[data-todo-handle]" } : {} %>
+  <% ungrouped, groups = inline_completed ? [ todo_list.todos.to_a, [] ] : todo_list.open_todos_by_group %>
+  <%= tag.ul class: "todos", id: dom_id(todo_list, :todos), data: { todo_list_id: todo_list.id, todo_group_id: "", **sortable } do %>
+    <%= render partial: "todos/todo", collection: ungrouped, locals: { project: project, changeable: changeable, bulk_form: bulk_form } %>
+  <% end %>
   <% if todo_list.open_todos.none? && !inline_completed %>
     <p class="muted todo-list__empty">Nothing left to do.</p>
   <% end %>
 
   <% if changeable %>
-    <%= form_with model: Todo.new, url: project_todo_list_todos_path(project, todo_list),
-          id: dom_id(todo_list, :new_todo), class: "todo-add",
-          data: { turbo_permanent: true, controller: "todo-add", action: "turbo:submit-end->todo-add#reset" } do |form| %>
-      <%= form.label :title, "Add a to-do", for: dom_id(todo_list, :new_todo_title), class: "visually-hidden" %>
-      <%= form.text_field :title, id: dom_id(todo_list, :new_todo_title), required: true, maxlength: 200,
-            autocomplete: "off", placeholder: "+ Add a to-do", class: "input todo-add__input", data: { todo_add_target: "title" } %>
-      <%= form.submit "Add", class: "button button--small todo-add__submit" %>
-    <% end %>
+    <%= render "todo_lists/add_todo", todo_list: todo_list, project: project, group: nil %>
+  <% end %>
+
+  <% groups.each do |group, todos| %>
+    <section class="todo-group" id="<%= dom_id(group) %>" aria-labelledby="<%= dom_id(group, :name) %>">
+      <header class="todo-group__header">
+        <h3 class="todo-group__name" id="<%= dom_id(group, :name) %>"><%= group.name %></h3>
+        <span class="todo-group__count"><%= todos.size %></span>
+        <% if changeable %>
+          <%= render layout: "shared/menu", locals: { label: "Group options for #{group.name}", small: true, class: "todo-group__menu" } do %>
+            <%= form_with model: group, url: project_todo_list_todo_group_path(project, todo_list, group), method: :patch, class: "form form--compact todo-group__rename" do |form| %>
+              <div class="field">
+                <%= form.label :name, "Name", for: dom_id(group, :rename) %>
+                <%= form.text_field :name, id: dom_id(group, :rename), required: true, maxlength: 100 %>
+              </div>
+              <%= form.submit "Rename group", class: "button button--secondary button--small" %>
+            <% end %>
+            <div class="menu__rule" role="separator"></div>
+            <%= button_to project_todo_list_todo_group_path(project, todo_list, group), method: :delete, class: "menu__item menu__item--danger",
+                  form: { data: { turbo_confirm: "Delete the group #{group.name}? Its to-dos stay on the list, ungrouped." } } do %><%= icon "trash-2" %>Delete group<% end %>
+          <% end %>
+        <% end %>
+      </header>
+      <%= tag.ul class: "todos", id: dom_id(group, :todos), data: { todo_list_id: todo_list.id, todo_group_id: group.id, **sortable } do %>
+        <%= render partial: "todos/todo", collection: todos, locals: { project: project, changeable: changeable, bulk_form: bulk_form } %>
+      <% end %>
+      <% if changeable %>
+        <%= render "todo_lists/add_todo", todo_list: todo_list, project: project, group: group %>
+      <% end %>
+    </section>
+  <% end %>
+
+  <% if changeable && local_assigns[:manage_groups] %>
+    <details class="todo-group-add" id="<%= dom_id(todo_list, :new_group) %>">
+      <summary class="todo-group-add__trigger">+ Add a group</summary>
+      <%= form_with model: TodoGroup.new, url: project_todo_list_todo_groups_path(project, todo_list), class: "todo-group-add__form" do |form| %>
+        <%= form.label :name, "Group name", for: dom_id(todo_list, :new_group_name), class: "visually-hidden" %>
+        <%= form.text_field :name, id: dom_id(todo_list, :new_group_name), required: true, maxlength: 100,
+              autocomplete: "off", placeholder: "Group name", class: "input" %>
+        <%= form.submit "Add group", class: "button button--secondary button--small" %>
+      <% end %>
+    </details>
   <% end %>
 
   <% if !inline_completed && (completed = todo_list.completed_todos).any? %>

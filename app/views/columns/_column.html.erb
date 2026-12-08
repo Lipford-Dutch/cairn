@@ -55,7 +55,7 @@
 
   <ol class="card-list" data-board-target="list" data-column-id="<%= column.id %>" data-column-name="<%= column.name %>">
     <% column.active_cards.each do |card| %>
-      <%= render "cards/tile", card: card, project: project, can_change: can_change %>
+      <%= render "cards/tile", card: card, project: project, can_change: can_change, bulk_form: local_assigns[:bulk_form] %>
     <% end %>
   </ol>
 

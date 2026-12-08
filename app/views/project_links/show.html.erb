@@ -1,0 +1,40 @@
+<% content_for :title, "#{@project_link.title} · #{@project.name}" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% folder = @project_link.folder %>
+
+<article class="page page--reading vault-detail" id="<%= dom_id(@project_link) %>">
+  <%= page_header @project_link.title, crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        *(folder ? folder.ancestors + [ folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] }) do %>
+    <% if access.change?(@project_link) %>
+      <%= link_to "Edit", edit_project_project_link_path(@project, @project_link), class: "button button--secondary" %>
+      <%= render layout: "shared/menu" do %>
+        <%= render "vault/move_form", project: @project, item: @project_link %>
+        <%= button_to project_project_link_path(@project, @project_link), method: :delete, class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Delete the link #{@project_link.title}?" } } do %><%= icon "trash-2" %>Delete link<% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <p class="byline muted">
+    <%= member_avatar(@project_link.created_by, small: true) %>
+    <span>Added by <strong class="byline__author"><%= member_label(@project_link.created_by) %></strong> ·
+      <time datetime="<%= @project_link.created_at.iso8601 %>"><%= l(@project_link.created_at, format: :cairn) %></time></span>
+  </p>
+
+  <p class="vault-detail__url">
+    <%= icon "link" %>
+    <% if ProjectLink.web_address?(@project_link.url) %>
+      <%= link_to @project_link.url, @project_link.url, rel: "noopener noreferrer nofollow", target: "_blank", class: "vault-detail__address" %>
+      <%= icon "external-link" %>
+    <% else %>
+      <span class="vault-detail__address"><%= @project_link.url %></span>
+    <% end %>
+  </p>
+
+  <% if @project_link.description.present? %>
+    <div class="vault-detail__description"><%= simple_format(@project_link.description) %></div>
+  <% end %>
+
+  <%= render "reactions/bar", reactable: @project_link, project: @project %>
+  <%= render "comments/comments", commentable: @project_link, project: @project %>
+</article>

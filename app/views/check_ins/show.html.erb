@@ -1,0 +1,80 @@
+<% content_for :title, "#{@check_in.question} · #{@project.name}" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+
+<article class="page page--reading check-in" id="<%= dom_id(@check_in) %>">
+  <%= turbo_stream_from @check_in, :comments %>
+
+  <%= page_header @check_in.question, crumbs: project_crumbs(@project, [ "Check-ins", project_check_ins_path(@project) ]) do %>
+    <% if access.change?(@check_in) %>
+      <%= link_to "Edit", edit_project_check_in_path(@project, @check_in), class: "button button--secondary" %>
+      <%= render layout: "shared/menu" do %>
+        <% if @check_in.paused? %>
+          <%= button_to pause_project_check_in_path(@project, @check_in), method: :delete, class: "menu__item" do %>Resume check-in<% end %>
+        <% else %>
+          <%= button_to pause_project_check_in_path(@project, @check_in), method: :post, class: "menu__item" do %>Pause check-in<% end %>
+        <% end %>
+        <%= button_to project_check_in_path(@project, @check_in), method: :delete, class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Delete this check-in and all its answers?" } } do %><%= icon "trash-2" %>Delete<% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <div class="check-in__summary">
+    <p class="meta check-in__schedule">
+      <span class="tabular-nums"><%= @check_in.schedule_summary %></span> (<%= @check_in.timezone %>)
+      <% if @check_in.paused? %>
+        · <strong class="check-in__paused-label">Paused</strong>
+      <% elsif @check_in.next_ask_on %>
+        · <span class="tabular-nums">Next <%= l(@check_in.next_ask_on, format: :cairn) %></span>
+      <% end %>
+    </p>
+    <% if @participants.any? %>
+      <div class="check-in__participants">
+        <span class="meta">Asking</span>
+        <%= member_chips(@participants) %>
+      </div>
+    <% end %>
+  </div>
+
+  <% if access.change?(@check_in) && !@check_in.paused? && @my_current_answer.nil? %>
+    <section class="check-in-prompt" id="check-in-prompt" aria-labelledby="check-in-prompt-heading">
+      <div class="check-in-prompt__header">
+        <h2 id="check-in-prompt-heading" class="tabular-nums">Answer for <%= l(@current_asked_on, format: :cairn) %></h2>
+        <% if @unanswered %>
+          <p class="meta">You have not answered this round yet.</p>
+        <% end %>
+      </div>
+
+      <%= form_with model: CheckInAnswer.new, url: project_check_in_answers_path(@project, @check_in),
+            class: "form check-in-prompt__form", id: "new-check-in-answer" do |form| %>
+        <%= form.hidden_field :asked_on, value: @current_asked_on.iso8601 %>
+        <div class="composer">
+          <%= formatted_text_field form, :body, project: @project %>
+          <div class="composer__footer">
+            <%= form.submit "Post answer", class: "button" %>
+          </div>
+        </div>
+      <% end %>
+    </section>
+  <% end %>
+
+  <section class="check-in-digest" aria-labelledby="check-in-digest-heading">
+    <h2 id="check-in-digest-heading" class="visually-hidden">Answers</h2>
+
+    <% if @answers_by_date.any? %>
+      <% @answers_by_date.each do |asked_on, answers| %>
+        <section class="check-in-round" id="round-<%= asked_on.iso8601 %>">
+          <header class="check-in-round__header">
+            <h3 class="check-in-round__date tabular-nums"><%= l(asked_on, format: :cairn) %></h3>
+            <span class="meta tabular-nums"><%= pluralize(answers.size, "answer") %></span>
+          </header>
+          <ol class="check-in-answers">
+            <%= render partial: "check_ins/answer", collection: answers, locals: { project: @project, check_in: @check_in } %>
+          </ol>
+        </section>
+      <% end %>
+    <% else %>
+      <p class="muted">No answers posted yet.</p>
+    <% end %>
+  </section>
+</article>

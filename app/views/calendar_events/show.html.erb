@@ -1,0 +1,80 @@
+<% content_for :title, "#{@calendar_event.title} · #{@project.name}" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+
+<article class="page page--reading" id="<%= dom_id(@calendar_event) %>">
+  <%= page_header @calendar_event.title, crumbs: project_crumbs(@project, [ "Calendar", project_calendar_path(@project) ]) do %>
+    <%= render "subscriptions/toggle", subscribable: @calendar_event, project: @project %>
+    <% if access.change?(@calendar_event) %>
+      <%= link_to "Edit", edit_project_calendar_event_path(@project, @calendar_event), class: "button button--secondary" %>
+      <details class="menu">
+        <summary class="button button--secondary" aria-label="Event actions" title="More actions">
+          <%= icon "ellipsis" %>
+        </summary>
+        <div class="menu__items">
+          <%= button_to "Delete event", project_calendar_event_path(@project, @calendar_event),
+                method: :delete,
+                class: "menu__item menu__item--danger",
+                data: { turbo_confirm: "Delete this event?" } %>
+        </div>
+      </details>
+    <% end %>
+  <% end %>
+
+  <div class="calendar-event-meta">
+    <div class="calendar-event-meta__group">
+      <span class="calendar-event-meta__label">When</span>
+      <span class="calendar-event-meta__value"><%= calendar_event_schedule(@calendar_event) %></span>
+    </div>
+
+    <% if @calendar_event.recurring? %>
+      <div class="calendar-event-meta__group">
+        <span class="calendar-event-meta__label">Repeats</span>
+        <span class="calendar-event-meta__value">
+          <%= @calendar_event.recurrence_label %>
+          <% if @calendar_event.recurrence_until.present? %>
+            until <%= l(@calendar_event.recurrence_until, format: :cairn) %>
+          <% end %>
+        </span>
+      </div>
+    <% end %>
+
+    <% if @calendar_event.location.present? %>
+      <div class="calendar-event-meta__group">
+        <span class="calendar-event-meta__label">Location</span>
+        <span class="calendar-event-meta__value"><%= @calendar_event.location %></span>
+      </div>
+    <% end %>
+
+    <% if (event_url = safe_event_url(@calendar_event.url)) %>
+      <div class="calendar-event-meta__group">
+        <span class="calendar-event-meta__label">Link</span>
+        <span class="calendar-event-meta__value">
+          <%= link_to event_url, event_url, target: "_blank", rel: "noopener noreferrer" %>
+        </span>
+      </div>
+    <% end %>
+
+    <div class="calendar-event-meta__group">
+      <span class="calendar-event-meta__label">Created by</span>
+      <span class="calendar-event-meta__value"><%= member_chip(@calendar_event.created_by) %></span>
+    </div>
+
+    <% if @attendees.any? %>
+      <div class="calendar-event-meta__group">
+        <span class="calendar-event-meta__label">Attendees</span>
+        <ul class="calendar-event-attendees">
+          <% @attendees.each do |attendee| %>
+            <li class="calendar-event-attendees__item"><%= member_chip(attendee) %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+  </div>
+
+  <% if @calendar_event.description.present? %>
+    <div class="writing__body"><%= @calendar_event.description %></div>
+  <% end %>
+
+  <%= render "reactions/bar", reactable: @calendar_event, project: @project %>
+  <%= render "comments/comments", commentable: @calendar_event, project: @project %>
+</article>

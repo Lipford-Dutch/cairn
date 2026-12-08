@@ -9,8 +9,10 @@ class Todo < ApplicationRecord
   include Searchable
   include AgentWork
   include Subscribable
+  include Recurring, Holdable
 
   belongs_to :todo_list
+  belongs_to :todo_group, optional: true
   belongs_to :created_by, class_name: "Member"
   # Capped as a message's body is.
   has_formatted_text :notes, max: Writing::MAX_LENGTH
@@ -20,17 +22,21 @@ class Todo < ApplicationRecord
   normalizes :title, with: ->(title) { title.squish }
 
   validates :title, presence: true, length: { maximum: 200 }
+  validate :group_in_same_list
 
   # Every to-do in a project's lists, archived ones included.
   scope :in_project, ->(project) { joins(:todo_list).where(todo_lists: { project_id: project }) }
 
-  # Changes any of title, notes, due date and assignees. Returns false with
-  # errors when invalid.
+  REVISABLE = %i[ title notes due_on recurrence_rule on_hold on_hold_reason todo_group_id ].freeze
+
+  # Changes any of title, notes, due date, assignees, repeat, hold and group.
+  # Returns false with errors when invalid.
   def revise(by:, **attributes)
     todo_list.check_change!(by)
     assignee_ids = attributes.delete(:assignee_ids)
     self.edited_by = by
-    assign_attributes(attributes.slice(:title, :notes, :due_on))
+    attributes[:todo_group_id] = attributes[:todo_group_id].presence if attributes.key?(:todo_group_id)
+    assign_attributes(attributes.slice(*REVISABLE))
     assign_to(assignee_ids) unless assignee_ids.nil?
     save.tap { |saved| announce_change if saved }
   end
@@ -47,4 +53,9 @@ class Todo < ApplicationRecord
   def overdue?
     due_on.present? && !completed? && due_on < Date.current
   end
+
+  private
+    def group_in_same_list
+      errors.add(:todo_group, "must be in the same list") if todo_group && todo_group.todo_list_id != todo_list_id
+    end
 end

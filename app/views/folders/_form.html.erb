@@ -1,0 +1,14 @@
+<%= form_with model: [ project, folder ], class: "form" do |form| %>
+  <%= render "shared/errors", record: folder %>
+  <% if folder.new_record? && folder.parent_id %>
+    <%= hidden_field_tag :parent_id, folder.parent_id %>
+  <% end %>
+  <div class="field">
+    <%= form.label :name %>
+    <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
+  </div>
+  <div class="actions">
+    <%= form.submit folder.new_record? ? "Make folder" : "Save folder", class: "button" %>
+    <%= link_to "Cancel", vault_location(project, folder.new_record? ? folder.parent : folder), class: "button button--secondary" %>
+  </div>
+<% end %>

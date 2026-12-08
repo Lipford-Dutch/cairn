@@ -1,0 +1,14 @@
+<%# Putting a card or to-do on hold, with an optional one-line reason. The
+    box saves on change; the reason saves on Enter or the button. %>
+<%= form_with model: item, scope: scope, url: url, method: :patch, class: "hold-form#{" hold-form--on" if item.on_hold?}", data: { controller: "auto-submit" } do |form| %>
+  <label class="hold-form__toggle" for="rail_<%= scope %>_on_hold">
+    <%= form.check_box :on_hold, id: "rail_#{scope}_on_hold", data: { action: "change->auto-submit#submit" } %>
+    <span><%= item.on_hold? ? "On hold" : "Put on hold" %></span>
+  </label>
+  <% if item.on_hold? %>
+    <%= form.label :on_hold_reason, "Reason", class: "visually-hidden", for: "rail_#{scope}_on_hold_reason" %>
+    <%= form.text_field :on_hold_reason, id: "rail_#{scope}_on_hold_reason", maxlength: Holdable::REASON_MAX,
+          placeholder: "Waiting on…", autocomplete: "off", class: "input hold-form__reason" %>
+    <%= form.submit "Save reason", class: "button button--quiet button--small hold-form__save" %>
+  <% end %>
+<% end %>
