@@ -5,7 +5,7 @@ class NotesController < ApplicationController
   before_action :set_note, only: %i[ show edit update ]
 
   def index
-    visible = access.readable(@project.notes).includes(:author)
+    visible = access.readable(@project.notes).includes(:author, :rich_text_body, :comments)
     @notes = visible.published.ordered
     @drafts = visible.drafts.order(updated_at: :desc)
   end

@@ -1,11 +1,49 @@
-<li class="list__item" id="<%= dom_id(project) %>">
-  <span>
-    <%= link_to project.name, project, class: "item-title" %>
-    <% if project.description %><span class="list__meta"><%= truncate(project.description, length: 140) %></span><% end %>
-  </span>
-  <% if local_assigns[:pinned] %>
-    <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--quiet button--small", aria: { label: "Unpin #{project.name}" } %>
-  <% elsif local_assigns[:pinned] == false %>
-    <%= button_to "Pin", project_pin_path(project), class: "button button--quiet button--small", aria: { label: "Pin #{project.name}" } %>
-  <% end %>
+<% summary = local_assigns[:summary] || @project_summary %>
+<% cards_count = summary ? summary.cards_count(project) : 0 %>
+<% open_todos_count = summary ? summary.open_todos_count(project) : 0 %>
+<% last_activity = summary ? summary.last_activity_at(project) : project.updated_at %>
+<% members = project.memberships.map(&:member).compact.sort_by { |m| [ m.name.downcase, m.id ] } %>
+<li class="list__item project-item" id="<%= dom_id(project) %>"
+    data-projects-view-target="item"
+    data-project-filter-text="<%= [ project.name, project.description ].compact.join(" ") %>">
+  <div class="project-item__main">
+    <div class="project-item__head">
+      <span class="project-dot project-dot--<%= project.id % 6 %>" aria-hidden="true"></span>
+      <%= link_to project.name, project, class: "item-title project-item__name" %>
+    </div>
+    <% if project.description.present? %>
+      <span class="list__meta project-item__desc"><%= truncate(project.description, length: 140) %></span>
+    <% end %>
+    <div class="project-item__stats list__meta">
+      <span><%= pluralize(cards_count, "card") %> · <%= pluralize(open_todos_count, "open to-do") %></span>
+      <% if last_activity %>
+        <span class="project-item__activity">
+          <time datetime="<%= last_activity.iso8601 %>"><%= l(last_activity, format: :cairn) %></time>
+        </span>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="project-item__side">
+    <% if members.any? %>
+      <ul class="project-avatars" aria-label="Project members">
+        <% members.first(5).each do |member| %>
+          <li><%= member_avatar(member, size: :xs) %></li>
+        <% end %>
+        <% if members.size > 5 %>
+          <li class="project-avatars__more list__meta">+<%= members.size - 5 %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% if local_assigns[:pinned] %>
+      <span class="project-item__pin project-item__pin--pinned">
+        <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--quiet button--small", aria: { label: "Unpin #{project.name}" } %>
+      </span>
+    <% elsif local_assigns[:pinned] == false %>
+      <span class="project-item__pin">
+        <%= button_to "Pin", project_pin_path(project), class: "button button--quiet button--small", aria: { label: "Pin #{project.name}" } %>
+      </span>
+    <% end %>
+  </div>
 </li>

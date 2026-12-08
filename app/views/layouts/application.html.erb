@@ -14,20 +14,29 @@
 
     <link rel="manifest" href="<%= pwa_manifest_path(format: :json) %>">
     <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#0b0e13" media="(prefers-color-scheme: dark)">
     <link rel="icon" href="/icon.png" type="image/png">
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+    <%= javascript_tag nonce: true do %>
+      (function() {
+        try {
+          var t = localStorage.getItem("cairn-theme");
+          if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    <% end %>
 
     <%# Includes all stylesheet files in app/assets/stylesheets %>
     <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="<%= "page--full-bleed" if content_for?(:full_bleed) %>">
+  <body class="<%= "page--full-bleed" if content_for?(:full_bleed) %>" data-controller="preserve-open">
     <a class="skip-link" href="#main">Skip to content</a>
 
-    <header class="site-header">
+    <header class="site-header" data-controller="header-scroll">
       <div class="site-header__inner">
         <%= link_to root_path, class: "site-name" do %>
           <%= brand_mark %><span>cairn</span>
@@ -50,7 +59,8 @@
               <kbd class="site-search__key" aria-hidden="true">/</kbd>
             <% end %>
           <% end %>
-          <details class="menu account-menu">
+          <%= render "layouts/header_tools" if lookup_context.exists?("layouts/_header_tools") %>
+          <details class="menu account-menu" id="account-menu">
             <summary class="account-menu__toggle" aria-label="Account" title="<%= Current.member.name %>">
               <%= member_avatar(Current.member) %>
             </summary>
@@ -60,6 +70,15 @@
               <% if Current.member.owner? %>
                 <%= link_to members_path, class: "menu__item", aria: { current: current_page?(members_path) ? "page" : nil } do %><%= icon "users" %>Members<% end %>
               <% end %>
+              <div class="menu__rule" role="separator"></div>
+              <div class="account-menu__theme" data-controller="theme">
+                <span class="menu__label" id="theme-switcher-label">Theme</span>
+                <div class="segmented" role="group" aria-labelledby="theme-switcher-label">
+                  <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="system" data-action="theme#choose">System</button>
+                  <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="light" data-action="theme#choose">Light</button>
+                  <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="dark" data-action="theme#choose">Dark</button>
+                </div>
+              </div>
               <div class="menu__rule" role="separator"></div>
               <%= button_to session_path, method: :delete, class: "menu__item" do %><%= icon "log-out" %>Sign out<% end %>
             </div>

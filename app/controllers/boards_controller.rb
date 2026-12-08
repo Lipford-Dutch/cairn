@@ -11,7 +11,9 @@ class BoardsController < ApplicationController
 
   def show
     @columns = @board.columns_for_display
+    @card_indicators = Board::CardIndicators.for(@columns)
     @archived_cards = @board.cards.archived.order(archived_at: :desc).limit(50)
+    @members = Member.active.where(id: @project.memberships.select(:member_id)).includes(:owned_by).by_name
   end
 
   def new

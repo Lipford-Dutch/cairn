@@ -1,9 +1,22 @@
+<% excerpt = truncate(message.body.to_plain_text.squish, length: 120) if message.body.present? %>
+<% comments_count = message.comments.size %>
 <li class="list__item writing-item" id="<%= dom_id(message) %>">
-  <span>
-    <span><%= link_to message.title, project_message_path(message.project, message), class: "item-title writing-item__title" %><% if message.pinned? %> <span class="chip">Pinned</span><% end %></span>
-    <span class="list__meta">
+  <span class="writing-item__body">
+    <span class="writing-item__head">
+      <% if message.pinned? %>
+        <span class="writing-item__pin" title="Pinned"><%= icon "pin" %><span class="visually-hidden">Pinned</span></span>
+      <% end %>
+      <%= link_to message.title, project_message_path(message.project, message), class: "item-title writing-item__title" %>
+    </span>
+    <% if excerpt.present? %>
+      <span class="writing-item__excerpt"><%= excerpt %></span>
+    <% end %>
+    <span class="list__meta writing-item__meta">
       <%= "Message · " if local_assigns[:kind] %><%= member_label(message.author) %> ·
       <%= l(message.draft? ? message.updated_at : message.published_at, format: :cairn) %>
+      <% if comments_count.positive? %>
+        · <span class="writing-item__comments"><%= icon "message-square" %><%= comments_count %></span>
+      <% end %>
     </span>
   </span>
 </li>

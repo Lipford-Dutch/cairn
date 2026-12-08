@@ -1,14 +1,22 @@
-<li class="list__item writing-item" id="<%= dom_id(note) %>">
-  <span>
-    <%= link_to note.title, project_note_path(note.project, note), class: "item-title writing-item__title" %>
-    <span class="list__meta"><%= "Note · " if local_assigns[:kind] %><%= member_label(note.author) %> · <%= l(note.edited_at || note.published_at || note.created_at, format: :cairn) %></span>
-  </span>
+<% excerpt = truncate(note.body.to_plain_text.squish, length: 120) if note.body.present? %>
+<% comments_count = note.comments.size %>
+<li class="list__item writing-item<%= " writing-item--movable" if local_assigns[:movable] %>" id="<%= dom_id(note) %>"
+    <% if local_assigns[:movable] %>data-sortable-url="<%= project_note_position_path(note.project, note) %>"<% end %>>
   <% if local_assigns[:movable] %>
-    <span class="actions">
-      <%= button_to "↑", project_note_position_path(note.project, note), method: :patch, params: { direction: "up" },
-            class: "button button--quiet button--small", disabled: note_counter.zero?, title: "Move #{note.title} up", aria: { label: "Move #{note.title} up" } %>
-      <%= button_to "↓", project_note_position_path(note.project, note), method: :patch, params: { direction: "down" },
-            class: "button button--quiet button--small", disabled: note_counter == movable - 1, title: "Move #{note.title} down", aria: { label: "Move #{note.title} down" } %>
-    </span>
+    <button type="button" class="drag-handle writing-item__handle" data-note-handle
+            data-action="keydown->todo-sortable#moveWithKeys"
+            aria-label="Move <%= note.title %>" title="Move <%= note.title %>"><%= icon "grip-vertical" %></button>
   <% end %>
+  <span class="writing-item__body">
+    <%= link_to note.title, project_note_path(note.project, note), class: "item-title writing-item__title" %>
+    <% if excerpt.present? %>
+      <span class="writing-item__excerpt"><%= excerpt %></span>
+    <% end %>
+    <span class="list__meta writing-item__meta">
+      <%= "Note · " if local_assigns[:kind] %><%= member_label(note.author) %> · <%= l(note.edited_at || note.published_at || note.created_at, format: :cairn) %>
+      <% if comments_count.positive? %>
+        · <span class="writing-item__comments"><%= icon "message-square" %><%= comments_count %></span>
+      <% end %>
+    </span>
+  </span>
 </li>

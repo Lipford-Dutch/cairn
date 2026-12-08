@@ -5,7 +5,7 @@ class MessagesController < ApplicationController
   before_action :set_message, only: %i[ show edit update ]
 
   def index
-    visible = access.readable(@project.messages).includes(:author)
+    visible = access.readable(@project.messages).includes(:author, :rich_text_body, :comments)
     @pinned = visible.published.pinned.newest_first
     @messages = visible.published.unpinned.newest_first
     @drafts = visible.drafts.order(updated_at: :desc)

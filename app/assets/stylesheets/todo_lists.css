@@ -31,6 +31,16 @@
   white-space: nowrap;
 }
 
+.people-rail__agent {
+  color: var(--color-agent);
+  font-weight: 600;
+}
+
+.people-rail__owner {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
 .todo-lists {
   display: grid;
   gap: var(--space-3);
@@ -265,14 +275,13 @@ h1.todo--done {
   font-size: var(--text-body);
   background: transparent;
   border-color: transparent;
-  border-bottom-color: var(--color-border);
   border-radius: var(--radius);
   transition: background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out);
 }
 
 .todo-add .input:hover {
-  border-bottom-color: var(--color-border-input);
+  background: var(--color-surface-2);
 }
 
 .todo-add:focus-within .input,
@@ -283,30 +292,36 @@ h1.todo--done {
 }
 
 .todo-add .button {
-  color: var(--color-muted);
-  background: transparent;
-  border-color: var(--color-border);
-  transition: background-color var(--duration-fast) var(--ease-out),
-    border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out),
-    opacity var(--duration-fast) var(--ease-out);
-}
-
-.todo-add .button:hover {
-  color: var(--color-text);
-  background: var(--color-surface-2);
-  border-color: var(--color-border);
-}
-
-.todo-add:focus-within .button {
+  opacity: 0;
+  transform: translateY(2px);
+  pointer-events: none;
   color: var(--color-accent-text);
   background: var(--color-accent);
   border-color: var(--color-accent);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.todo-add:focus-within .button {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
 }
 
 .todo-add:focus-within .button:hover {
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);
+}
+
+@media (pointer: coarse) {
+  .todo-add .button {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
 }
 
 .todos-completed summary {
