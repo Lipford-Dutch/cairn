@@ -1,0 +1,48 @@
+<% if new_feed_url.present? %>
+  <div class="calendar-feed-banner" id="calendar-feed-url-banner" role="status">
+    <p class="calendar-feed-banner__label">Your private calendar feed (.ics)</p>
+    <p class="calendar-feed-banner__hint">Copy this link into Apple Calendar, Google Calendar, or Fastmail. It is shown only once and stays active until you rotate or revoke it.</p>
+    <input type="text" readonly class="calendar-feed-banner__url" value="<%= new_feed_url %>" aria-label="Calendar subscription URL">
+  </div>
+<% end %>
+
+<div class="calendar-toolbar" role="toolbar" aria-label="Calendar controls">
+  <div class="calendar-toolbar__group">
+    <div class="segmented" role="group" aria-label="View">
+      <%= link_to "Calendar", calendar_nav_path(project: project, view: "grid"),
+            class: "segmented__option", aria: { current: ("page" if view == "grid") } %>
+      <%= link_to "Agenda", calendar_nav_path(project: project, view: "agenda"),
+            class: "segmented__option", aria: { current: ("page" if view == "agenda") } %>
+    </div>
+
+    <div class="calendar-nav" role="group" aria-label="Date navigation">
+      <%= link_to "←", calendar_nav_path(project: project, view: view, start: grid.prev_start_date),
+            class: "button button--secondary button--small", aria: { label: "Previous 6 weeks" }, title: "Previous 6 weeks" %>
+      <span class="calendar-nav__range"><%= calendar_range_label(grid) %></span>
+      <%= link_to "→", calendar_nav_path(project: project, view: view, start: grid.next_start_date),
+            class: "button button--secondary button--small", aria: { label: "Next 6 weeks" }, title: "Next 6 weeks" %>
+      <%= link_to "Today", calendar_nav_path(project: project, view: view, start: Date.current),
+            class: "button button--secondary button--small" %>
+    </div>
+  </div>
+
+  <div class="calendar-toolbar__group">
+    <div class="segmented" role="group" aria-label="Filter items">
+      <% CalendarsHelper::FILTER_OPTIONS.each do |value, label| %>
+        <%= link_to label, calendar_nav_path(project: project, view: view, filter: value),
+              class: "segmented__option", aria: { current: ("page" if grid.filter.to_s == value) } %>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<% if view == "agenda" %>
+  <%= render "calendars/agenda", grid: grid, project: project %>
+<% else %>
+  <div class="calendar-view--desktop-grid">
+    <%= render "calendars/grid", grid: grid, project: project %>
+  </div>
+  <div class="calendar-view--mobile-agenda">
+    <%= render "calendars/agenda", grid: grid, project: project %>
+  </div>
+<% end %>

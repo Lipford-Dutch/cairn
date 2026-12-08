@@ -1,0 +1,14 @@
+<% content_for :title, "Calendar · #{@project.name}" %>
+
+<section class="page calendar-page">
+  <%= page_header "Calendar", crumbs: project_crumbs(@project) do %>
+    <%= render "calendars/subscribe_popover", project: @project, active_feed: @active_feed %>
+    <% if access.change?(@project) %>
+      <%= link_to "+ New event", new_project_calendar_event_path(@project), class: "button" %>
+    <% end %>
+  <% end %>
+
+  <%= render "projects/tabs", project: @project, current: :calendar %>
+
+  <%= render "calendars/calendar", grid: @grid, view: @view, project: @project, new_feed_url: @new_feed_url %>
+</section>

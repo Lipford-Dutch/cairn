@@ -1,0 +1,6 @@
+<% content_for :title, "Edit event · #{@project.name}" %>
+
+<section class="page page--reading">
+  <%= page_header "Edit event", crumbs: project_crumbs(@project, [ "Calendar", project_calendar_path(@project) ], [ @calendar_event.title, project_calendar_event_path(@project, @calendar_event) ]) %>
+  <%= render "form", project: @project, calendar_event: @calendar_event, assignable_members: @assignable_members, submit_label: "Save changes" %>
+</section>

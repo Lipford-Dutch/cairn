@@ -17,6 +17,7 @@ class Member < ApplicationRecord
   has_many :sessions, dependent: :destroy
   has_many :memberships, dependent: :destroy
   has_many :pins, dependent: :destroy
+  has_many :calendar_feeds, dependent: :destroy
 
   enum :kind, { person: "person", agent: "agent" }, default: "person", validate: true
 

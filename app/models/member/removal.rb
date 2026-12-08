@@ -17,6 +17,7 @@ module Member::Removal
     transaction do
       update!(removed_at: Time.current)
       sessions.destroy_all
+      calendar_feeds.active.update_all(revoked_at: Time.current)
     end
   end
 end

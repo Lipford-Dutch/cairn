@@ -1,0 +1,226 @@
+# Projects a member's schedule across a 6-week (or N-week) calendar window:
+# single, multi-day, and recurring CalendarEvents, plus automatic due-date
+# projections for active Cards, open Steps on active cards, and open Todos on
+# active lists. Enforces Access#projects everywhere.
+class Calendar::Grid
+  FILTERS = %w[ all events cards todos ].freeze
+  DEFAULT_WEEKS = 6
+
+  Item = Data.define(:kind, :date, :title, :record, :project, :context, :starts_at, :ends_at, :all_day, :overdue) do
+    def event?
+      kind == :event
+    end
+
+    def card?
+      kind == :card
+    end
+
+    def step?
+      kind == :step
+    end
+
+    def todo?
+      kind == :todo
+    end
+  end
+
+  attr_reader :member, :start_date, :weeks, :project, :filter
+
+  def initialize(member, start_date: nil, weeks: DEFAULT_WEEKS, project: nil, filter: :all)
+    @member = member
+    @access = Access.new(member)
+    @project = project
+    @weeks = [ weeks.to_i, 1 ].max
+    @weeks = DEFAULT_WEEKS if @weeks > 12
+    @start_date = parse_start_date(start_date).beginning_of_week(:sunday)
+    @filter = normalize_filter(filter)
+  end
+
+  def end_date
+    @end_date ||= start_date + (weeks * 7 - 1).days
+  end
+
+  def days
+    @days ||= (start_date..end_date).to_a
+  end
+
+  def weeks_rows
+    @weeks_rows ||= days.each_slice(7).to_a
+  end
+
+  def prev_start_date
+    start_date - weeks.weeks
+  end
+
+  def next_start_date
+    start_date + weeks.weeks
+  end
+
+  def items_by_date
+    @items_by_date ||= build_items_by_date
+  end
+
+  def items_on(date)
+    items_by_date[date] || []
+  end
+
+  def agenda_days
+    @agenda_days ||= days.select { |day| items_on(day).any? }
+  end
+
+  def total_items_count
+    @total_items_count ||= items_by_date.values.sum(&:size)
+  end
+
+  def empty?
+    total_items_count.zero?
+  end
+
+  private
+    def parse_start_date(value)
+      return Date.current if value.blank?
+      return value.to_date if value.respond_to?(:to_date) && !value.is_a?(String)
+
+      Date.iso8601(value.to_s)
+    rescue ArgumentError, Date::Error
+      Date.current
+    end
+
+    def normalize_filter(value)
+      str = value.to_s
+      FILTERS.include?(str) ? str.to_sym : :all
+    end
+
+    def visible_project_ids
+      @visible_project_ids ||= if project
+        @access.see?(project) ? [ project.id ] : []
+      else
+        @access.projects.ids
+      end
+    end
+
+    def build_items_by_date
+      grouped = Hash.new { |h, k| h[k] = [] }
+      return grouped if visible_project_ids.empty?
+
+      project_events(grouped) if filter == :all || filter == :events
+      project_cards_and_steps(grouped) if filter == :all || filter == :cards
+      project_todos(grouped) if filter == :all || filter == :todos
+
+      grouped.each_value do |list|
+        list.sort_by! { |item| sort_key(item) }
+      end
+      grouped
+    end
+
+    def project_events(grouped)
+      window_start = start_date.beginning_of_day
+      window_end = end_date.end_of_day
+
+      events = CalendarEvent.where(project_id: visible_project_ids)
+        .where(
+          "(recurrence_rule = 'none' AND starts_at <= :window_end AND ends_at >= :window_start) OR " \
+          "(recurrence_rule != 'none' AND starts_at <= :window_end AND (recurrence_until IS NULL OR recurrence_until >= :start_date))",
+          window_start: window_start, window_end: window_end, start_date: start_date
+        )
+        .includes(:project)
+
+      events.each do |event|
+        event.occurrences_between(start_date, end_date).each do |occurrence|
+          occurrence.dates.each do |date|
+            next unless date.between?(start_date, end_date)
+
+            grouped[date] << Item.new(
+              kind: :event,
+              date: date,
+              title: event.title,
+              record: event,
+              project: event.project,
+              context: event.location,
+              starts_at: occurrence.starts_at,
+              ends_at: occurrence.ends_at,
+              all_day: event.all_day?,
+              overdue: false
+            )
+          end
+        end
+      end
+    end
+
+    def project_cards_and_steps(grouped)
+      today = Date.current
+
+      Card.joins(:board)
+        .where(boards: { project_id: visible_project_ids })
+        .where(archived_at: nil, due_on: start_date..end_date)
+        .includes(:column, board: :project)
+        .each do |card|
+          grouped[card.due_on] << Item.new(
+            kind: :card,
+            date: card.due_on,
+            title: card.title,
+            record: card,
+            project: card.project,
+            context: card.column.name,
+            starts_at: nil,
+            ends_at: nil,
+            all_day: true,
+            overdue: card.due_on < today
+          )
+        end
+
+      Step.joins(card: :board)
+        .where(boards: { project_id: visible_project_ids })
+        .where(cards: { archived_at: nil })
+        .where(completed_at: nil, due_on: start_date..end_date)
+        .includes(card: [ :column, { board: :project } ])
+        .each do |step|
+          grouped[step.due_on] << Item.new(
+            kind: :step,
+            date: step.due_on,
+            title: step.title,
+            record: step,
+            project: step.project,
+            context: "#{step.card.title} · #{step.card.column.name}",
+            starts_at: nil,
+            ends_at: nil,
+            all_day: true,
+            overdue: step.due_on < today
+          )
+        end
+    end
+
+    def project_todos(grouped)
+      today = Date.current
+
+      Todo.joins(:todo_list)
+        .where(todo_lists: { project_id: visible_project_ids, archived_at: nil })
+        .where(completed_at: nil, due_on: start_date..end_date)
+        .includes(todo_list: :project)
+        .each do |todo|
+          grouped[todo.due_on] << Item.new(
+            kind: :todo,
+            date: todo.due_on,
+            title: todo.title,
+            record: todo,
+            project: todo.project,
+            context: todo.todo_list.name,
+            starts_at: nil,
+            ends_at: nil,
+            all_day: true,
+            overdue: todo.due_on < today
+          )
+        end
+    end
+
+    def sort_key(item)
+      kind_rank = case item.kind
+      when :event then item.all_day ? 0 : 1
+      when :card then 2
+      when :step then 3
+      when :todo then 4
+      else 5
+      end
+      [ kind_rank, item.starts_at&.to_i || 0, item.title.downcase, item.record.id ]
+    end
+end

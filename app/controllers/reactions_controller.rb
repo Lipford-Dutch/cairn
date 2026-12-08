@@ -29,6 +29,8 @@ class ReactionsController < ApplicationController
         access.readable(@project.messages).find(params[:message_id])
       elsif params.key?(:note_id)
         access.readable(@project.notes).find(params[:note_id])
+      elsif params.key?(:calendar_event_id) || params.key?(:event_id)
+        @project.calendar_events.find(params[:calendar_event_id] || params[:event_id])
       elsif params.key?(:comment_id)
         comment = Comment.find(params[:comment_id])
         raise ActiveRecord::RecordNotFound unless comment.project == @project && access.see?(comment)

@@ -1,0 +1,31 @@
+<details class="menu calendar-subscribe" id="calendar-subscribe-popover">
+  <summary class="button button--secondary">
+    <%= icon "calendar" %> Subscribe (.ics)
+  </summary>
+  <div class="menu__items calendar-subscribe__menu">
+    <p class="calendar-subscribe__title">Subscribe via iCalendar (.ics)</p>
+    <% if active_feed %>
+      <p class="calendar-subscribe__copy">
+        You have an active private feed for <%= project ? project.name : "all your projects" %>.
+        Rotating creates a new link and revokes the previous one.
+      </p>
+      <div class="calendar-subscribe__actions">
+        <%= button_to "Rotate link", calendar_feeds_path,
+              params: { project_id: project&.id },
+              class: "button button--secondary button--small" %>
+        <%= button_to "Revoke link", calendar_feed_path(active_feed),
+              method: :delete,
+              class: "button button--quiet button--small" %>
+      </div>
+    <% else %>
+      <p class="calendar-subscribe__copy">
+        Generate a secret link to subscribe to <%= project ? project.name : "all your projects" %> in Apple Calendar, Google Calendar, or Fastmail.
+      </p>
+      <div class="calendar-subscribe__actions">
+        <%= button_to "Create subscription link", calendar_feeds_path,
+              params: { project_id: project&.id },
+              class: "button button--small" %>
+      </div>
+    <% end %>
+  </div>
+</details>

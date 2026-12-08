@@ -60,6 +60,9 @@ Rails.application.routes.draw do
   draw :inbox
   draw :personal_notes
 
+  # Schedule / Calendar tool (v0.3): global & project calendars, events, and .ics feeds.
+  draw :calendar
+
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
