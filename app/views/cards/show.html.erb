@@ -8,9 +8,22 @@
 <% card_body = capture do %>
   <% if in_drawer %>
     <div class="card-drawer__bar">
-      <%= link_to project_card_path(@project, @card), class: "button button--quiet button--small", data: { turbo_frame: "_top" } do %>
-        <%= icon "external-link" %>Open full page
-      <% end %>
+      <div class="card-drawer__bar-lead">
+        <%= link_to project_card_path(@project, @card), class: "button button--quiet button--small", data: { turbo_frame: "_top" } do %>
+          <%= icon "external-link" %>Open full page
+        <% end %>
+        <% if access.team_on?(@project) && @card.github_links.any? %>
+          <div class="card-drawer__github" aria-label="Linked GitHub pull requests and issues">
+            <% @card.github_links.each do |gh_link| %>
+              <%= link_to gh_link.url, class: [ "gh-chip", "gh-chip--link", "gh-chip--#{gh_link.state}", ("gh-chip--ci-#{gh_link.ci_status}" if gh_link.ci_status) ].compact,
+                    target: "_blank", rel: "noopener noreferrer",
+                    title: [ gh_link.repo, gh_link.title.presence, gh_link.label ].compact.join(" · ") do %>
+                <%= icon "git-pull-request" %><span><%= gh_link.label %></span>
+              <% end %>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
       <button type="button" class="button button--quiet button--small button--icon" data-action="card-drawer#close" aria-label="Close card preview" title="Close">
         <%= icon "x" %>
       </button>
@@ -29,6 +42,7 @@
       <%= render layout: "shared/menu" do %>
         <%= link_to markdown_export_path(@project, @card), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
         <% if can_change && !@card.archived? %>
+          <%= render "votes/menu_item", votable: @card, project: @project %>
           <%= link_to new_project_card_transfer_path(@project, @card), class: "menu__item", data: { turbo_frame: "_top" } do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
           <div class="menu__rule" role="separator"></div>
           <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
@@ -46,7 +60,7 @@
     <div class="detail-layout">
       <div class="detail-layout__main">
         <% if @card.description.present? %>
-          <div class="card-description"><%= @card.description %></div>
+          <div class="card-description"><%= render_formatted_text(@card.description, project: @project, source: @card) %></div>
         <% end %>
 
         <%= render "reactions/bar", reactable: @card, project: @project %>

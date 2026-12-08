@@ -26,4 +26,45 @@ module BacklinksHelper
   def markdown_export_path(project, item)
     project_markdown_export_path(project, item.class.name.underscore.pluralize, item, format: :md)
   end
+
+  # Resolves downcased/squished [[Title]] references to items in the project
+  # that the current viewer is allowed to see. Never leaks drafts or items
+  # outside the viewer's Access scope.
+  def resolve_backlink_targets(titles, project:, source: nil)
+    return {} if titles.blank? || project.nil?
+    return {} unless respond_to?(:access) && access.present?
+
+    wanted = titles.map { |t| t.to_s.squish.downcase }.compact_blank.uniq
+    return {} if wanted.empty?
+
+    targets = {}
+
+    if source&.respond_to?(:outgoing_item_links)
+      source.outgoing_item_links.includes(:target).each do |link|
+        target = link.target
+        next unless target && target != source && access.see?(target)
+
+        key = target.title.to_s.squish.downcase
+        targets[key] ||= target if wanted.include?(key)
+      end
+    end
+
+    remaining = wanted - targets.keys
+    if remaining.any?
+      Backlinkable::KINDS.values.each do |class_name|
+        break if remaining.empty?
+
+        klass = class_name.constantize
+        klass.linkable_in(project).where(klass.arel_table[:title].lower.in(remaining)).each do |item|
+          next if item == source || !access.see?(item)
+
+          key = item.title.to_s.squish.downcase
+          targets[key] ||= item
+        end
+        remaining = wanted - targets.keys
+      end
+    end
+
+    targets
+  end
 end

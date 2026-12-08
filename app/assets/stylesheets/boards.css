@@ -118,16 +118,22 @@
   display: none;
 }
 
-/* Collapsed column: slim 44px vertical rail with rotated title + count. */
+/* Collapsed column: crisp 44px vertical rail with count pill + vertical title. */
 .board-column--collapsed {
   width: 2.75rem;
   padding: 0.625rem 0.375rem;
   align-items: center;
+  border-color: var(--color-border);
+}
+
+.board-column--collapsed:hover {
+  background: var(--color-surface-3);
 }
 
 .board-column--collapsed .board-column__header {
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--space-2);
   padding: 0;
   height: 100%;
@@ -140,6 +146,7 @@
 .board-column--collapsed .column-menu,
 .board-column--collapsed .card-list,
 .board-column--collapsed .column-add,
+.board-column--collapsed .column-automation-badge,
 .board-column--collapsed .board-column__collapse-icon {
   display: none;
 }
@@ -149,12 +156,38 @@
 }
 
 .board-column--collapsed .board-column__heading {
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
   gap: var(--space-2);
+  overflow: hidden;
+}
+
+.board-column--collapsed .board-column__count {
+  order: -1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.375rem;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.board-column--collapsed .board-column__header h2 {
   writing-mode: vertical-rl;
   text-orientation: mixed;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
 }
 
 .board-column__header {

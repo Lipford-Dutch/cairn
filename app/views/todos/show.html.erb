@@ -28,7 +28,7 @@
     <% end %>
 
     <% if @todo.notes.present? %>
-      <div class="todo-notes"><%= @todo.notes %></div>
+      <div class="todo-notes"><%= render_formatted_text(@todo.notes, project: @project, source: @todo) %></div>
     <% end %>
 
     <%= render "backlinks/list", item: @todo, project: @project %>

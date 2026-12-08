@@ -14,6 +14,7 @@ export default class extends Controller {
   connect() {
     this.sortables = this.listTargets.map(list => Sortable.create(list, {
       group: this.groupValue,
+      draggable: ".card-tile",
       animation: 150,
       forceFallback: true,        // pointer events: the same on mouse and touch
       fallbackTolerance: 3,
@@ -25,7 +26,9 @@ export default class extends Controller {
       chosenClass: "card-tile--chosen",
       onEnd: event => {
         if (event.from === event.to && event.oldIndex === event.newIndex) return
-        this.save(event.item, event.to, event.newIndex)
+        const tiles = Array.from(event.to.querySelectorAll(":scope > .card-tile"))
+        const newIndex = Math.max(0, tiles.indexOf(event.item))
+        this.save(event.item, event.to, newIndex)
       }
     }))
   }
@@ -44,20 +47,21 @@ export default class extends Controller {
     const lists = this.listTargets
     const from = card.parentElement
     const listIndex = lists.indexOf(from)
-    const cards = Array.from(from.children)
+    const cards = Array.from(from.querySelectorAll(":scope > .card-tile"))
     const index = cards.indexOf(card)
     let to = from, newIndex = index
 
     if (move[0] !== 0) {
       to = lists[listIndex + move[0]]
       if (!to) return
-      newIndex = Math.min(index, to.children.length)
+      const targetCards = Array.from(to.querySelectorAll(":scope > .card-tile"))
+      newIndex = Math.min(index, targetCards.length)
     } else {
       newIndex = index + move[1]
       if (newIndex < 0 || newIndex >= cards.length) return
     }
 
-    const sibling = Array.from(to.children).filter(other => other !== card)[newIndex]
+    const sibling = Array.from(to.querySelectorAll(":scope > .card-tile")).filter(other => other !== card)[newIndex]
     to.insertBefore(card, sibling || null)
     card.querySelector(".card-tile__handle")?.focus()
     this.save(card, to, newIndex)
@@ -83,7 +87,7 @@ export default class extends Controller {
   updateCounts() {
     this.listTargets.forEach(list => {
       const count = list.closest(".board-column")?.querySelector(".board-column__count")
-      if (count) count.textContent = list.children.length
+      if (count) count.textContent = list.querySelectorAll(":scope > .card-tile").length
     })
   }
 

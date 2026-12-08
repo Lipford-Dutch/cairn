@@ -16,6 +16,7 @@
     <% end %>
     <%= render layout: "shared/menu" do %>
       <%= link_to markdown_export_path(@project, @message), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+      <%= render "votes/menu_item", votable: @message, project: @project unless @message.draft? %>
       <% if access.change?(@message) %>
         <div class="menu__rule" role="separator"></div>
         <%= button_to project_trash_item_path(@project, "message", @message), class: "menu__item menu__item--danger",
@@ -29,7 +30,7 @@
     </p>
   <% end %>
   <%= render "writings/byline", writing: @message %>
-  <div class="writing__body"><%= @message.body %></div>
+  <div class="writing__body"><%= render_formatted_text(@message.body, project: @project, source: @message) %></div>
 
   <%= render "reactions/bar", reactable: @message, project: @project %>
   <%= render "votes/panel", votable: @message, project: @project unless @message.draft? %>

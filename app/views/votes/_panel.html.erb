@@ -6,8 +6,8 @@
 <% vote_path = votable.is_a?(Card) ? project_card_vote_path(project, votable) : project_message_vote_path(project, votable) %>
 <% ballot_path = votable.is_a?(Card) ? project_card_vote_ballot_path(project, votable) : project_message_vote_ballot_path(project, votable) %>
 
-<section class="vote-panel<%= " vote-panel--empty" unless vote %>" id="<%= dom_id(votable, :vote_panel) %>" aria-label="Decision vote">
-  <% if vote %>
+<% if vote %>
+  <section class="vote-panel" id="<%= dom_id(votable, :vote_panel) %>" aria-label="Decision vote">
     <% ballots = vote.ballots.includes(:member).to_a %>
     <% my_ballot = vote.ballot_for(Current.member) %>
     <% approvals = vote.approvals_count %>
@@ -78,12 +78,7 @@
         <% end %>
       <% end %>
     </div>
-  <% elsif can_change %>
-    <span class="muted">Need a partnership decision?</span>
-    <%= form_with url: vote_path, method: :post, class: "vote-start-form" do |form| %>
-      <%= form.number_field "vote[quorum]", value: Vote.default_quorum(project), min: 1, max: 100,
-            aria: { label: "Approval quorum" }, class: "vote-start-form__quorum" %>
-      <%= form.submit "Start vote", class: "button button--secondary button--small" %>
-    <% end %>
-  <% end %>
-</section>
+  </section>
+<% else %>
+  <div id="<%= dom_id(votable, :vote_panel) %>" hidden></div>
+<% end %>

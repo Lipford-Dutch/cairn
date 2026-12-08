@@ -1,0 +1,15 @@
+<%# Collapsible "Start vote" form inside a card or message's ••• action menu. %>
+<% if votable.vote.nil? && access.change?(votable) && Current.member&.person? %>
+  <% vote_path = votable.is_a?(Card) ? project_card_vote_path(project, votable) : project_message_vote_path(project, votable) %>
+  <details class="menu__vote">
+    <summary class="menu__item"><%= icon "list-checks" %>Decision vote</summary>
+    <%= form_with url: vote_path, method: :post, class: "form form--compact menu__vote-form" do |form| %>
+      <div class="menu__vote-row">
+        <%= form.label "vote[quorum]", "Quorum", class: "menu__vote-label", for: dom_id(votable, :vote_quorum) %>
+        <%= form.number_field "vote[quorum]", id: dom_id(votable, :vote_quorum), value: Vote.default_quorum(project), min: 1, max: 100,
+              aria: { label: "Approval quorum" }, class: "vote-start-form__quorum" %>
+        <%= form.submit "Start vote", class: "button button--secondary button--small" %>
+      </div>
+    <% end %>
+  </details>
+<% end %>
