@@ -1,0 +1,74 @@
+<%# Unified Docs & Files tool card on the project hub: combines Notes, Folders,
+    Uploaded Files, and External Links into one calm surface. %>
+<% vault_enabled = project.tool_enabled?(:vault) %>
+<% primary_path = vault_enabled ? project_vault_path(project) : project_notes_path(project) %>
+<% title = vault_enabled ? "Docs & Files" : "Notes" %>
+<% total_count = vault.notes_count + vault.folders_count + vault.files_count + vault.links_count %>
+<% summary_parts = [
+     (pluralize(vault.notes_count, "doc") if vault.notes_count.positive?),
+     (pluralize(vault.folders_count, "folder") if vault.folders_count.positive?),
+     (pluralize(vault.files_count, "file") if vault.files_count.positive?),
+     (pluralize(vault.links_count, "link") if vault.links_count.positive?)
+   ].compact %>
+
+<article class="hub-card" id="project-vault" aria-labelledby="project-vault-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon vault_enabled ? "folder" : "file-text" %></span>
+    <h2 class="hub-card__title" id="project-vault-heading">
+      <%= link_to title, primary_path, class: "hub-card__title-link" %>
+    </h2>
+    <% if total_count.positive? %>
+      <span class="hub-card__count tabular-nums"><%= total_count %></span>
+    <% end %>
+  </div>
+
+  <div class="hub-card__body">
+    <% if summary_parts.any? %>
+      <p class="hub-card__summary tabular-nums"><%= summary_parts.join(" · ") %></p>
+    <% end %>
+
+    <% if vault.recent_items.any? %>
+      <ul class="hub-card__list">
+        <% vault.recent_items.first(3).each do |item| %>
+          <li class="hub-card__row" id="<%= dom_id(item) %>">
+            <div class="hub-card__row-head">
+              <span class="hub-card__item-with-icon">
+                <% item_icon = case item
+                               when Folder then "folder"
+                               when Note then "file-text"
+                               when ProjectFile then "paperclip"
+                               else "link"
+                               end %>
+                <span class="hub-card__mini-icon" aria-hidden="true"><%= icon item_icon %></span>
+                <%= link_to(item.is_a?(Folder) ? item.name : item.title, vault_item_path(project, item), class: "hub-card__item-link") %>
+              </span>
+              <% if item.is_a?(ProjectFile) %>
+                <span class="hub-card__meta tabular-nums"><%= number_to_human_size(item.byte_size) %></span>
+              <% elsif item.is_a?(ProjectLink) %>
+                <span class="hub-card__meta"><%= item.host %></span>
+              <% end %>
+            </div>
+            <% if item.is_a?(Note) && (excerpt = plain_excerpt(item.body, length: 90)).present? %>
+              <p class="hub-card__excerpt"><%= excerpt %></p>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="hub-card__empty">No docs or files yet.</p>
+    <% end %>
+
+    <% if vault.drafts_count.positive? %>
+      <p class="hub-card__note tabular-nums"><%= pluralize(vault.drafts_count, "draft") %> only you can see.</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <% if access.change?(project) %>
+      <%= link_to "New note", new_project_note_path(project), class: "hub-card__action" %>
+    <% end %>
+    <% if vault_enabled %>
+      <%= link_to "All notes", project_notes_path(project), class: "hub-card__action" %>
+    <% end %>
+  </div>
+</article>

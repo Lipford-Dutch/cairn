@@ -1,17 +1,56 @@
-<%# To-dos on the project overview: each active list with its open to-dos. %>
-<% todo_lists = TodoList.where(project: project).active.ordered %>
-<section class="section" id="project-todo_lists" aria-labelledby="project-todo_lists-heading">
-  <%= section_header "To-dos", id: "project-todo_lists-heading" do %>
-    <%= link_to "Hill chart", project_hill_chart_path(project), class: "hill-chart-link" %>
-    <% if access.change?(project) %>
-      <%= link_to "New list", new_project_todo_list_path(project), class: "button button--secondary button--small" %>
+<%# To-dos tool card on the project hub: active to-do lists with compact
+    progress bars and top open items. %>
+<article class="hub-card" id="project-todo_lists" aria-labelledby="project-todo_lists-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "check" %></span>
+    <h2 class="hub-card__title" id="project-todo_lists-heading">
+      <%= link_to "To-dos", project_todo_lists_path(project), class: "hub-card__title-link" %>
+    </h2>
+    <% if todo_lists.any? %>
+      <span class="hub-card__count tabular-nums"><%= todo_lists.size %></span>
     <% end %>
-  <% end %>
-  <% if todo_lists.any? %>
-    <div class="todo-lists">
-      <%= render partial: "todo_lists/todo_list", collection: todo_lists, locals: { project: project, link: true, heading: :h3, inline_completed: false } %>
-    </div>
-  <% else %>
-    <p class="empty empty--canvas">No to-do lists yet.</p>
-  <% end %>
-</section>
+  </div>
+
+  <div class="hub-card__body">
+    <% if todo_lists.any? %>
+      <ul class="hub-card__list">
+        <% todo_lists.first(3).each do |list| %>
+          <% progress = list.progress %>
+          <% open_items = list.open_todos.first(2) %>
+          <li class="hub-card__row">
+            <div class="hub-card__row-head">
+              <%= link_to list.name, project_todo_list_path(project, list), class: "hub-card__item-link" %>
+              <span class="hub-card__meta tabular-nums"><%= progress.done %> of <%= progress.total %> done</span>
+            </div>
+            <% if progress.total.positive? %>
+              <div class="hub-card__bar" aria-hidden="true">
+                <span class="hub-card__bar-fill" style="width: <%= progress.percent %>%"></span>
+              </div>
+            <% end %>
+            <% if open_items.any? %>
+              <ul class="hub-card__sublist">
+                <% open_items.each do |todo| %>
+                  <li class="hub-card__subitem">
+                    <span class="hub-card__check" aria-hidden="true"></span>
+                    <%= link_to todo.title, project_todo_path(project, todo), class: "hub-card__sublink" %>
+                  </li>
+                <% end %>
+              </ul>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+      <% if todo_lists.size > 3 %>
+        <p class="hub-card__more tabular-nums">+<%= todo_lists.size - 3 %> more</p>
+      <% end %>
+    <% else %>
+      <p class="hub-card__empty">No to-do lists yet.</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <% if access.change?(project) %>
+      <%= link_to "New list", new_project_todo_list_path(project), class: "hub-card__action" %>
+    <% end %>
+  </div>
+</article>

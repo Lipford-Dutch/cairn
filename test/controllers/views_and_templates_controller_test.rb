@@ -158,8 +158,8 @@ class ViewsAndTemplatesControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[ boards notes ], @project.reload.enabled_tools
 
     get project_path(@project)
-    tabs = css_select(".tabs .tabs__tab").map { |tab| tab.text.squish.sub(/ \d+\z/, "") }
-    assert_equal [ "Overview", "Boards", "Notes", "Activity", "People" ], tabs
+    tools = css_select(".project-tools-menu__item .project-tools-menu__label").map { |item| item.text.squish }
+    assert_equal [ "Overview", "Boards", "Notes", "Hill chart", "Activity", "People" ], tools
     assert_select "#project-todo_lists", count: 0
     assert_select "#project-boards"
 

@@ -1,13 +1,15 @@
-<%# The latest activity on the project overview (M7). %>
-<% events = Activity.new(Current.member, project: project).events(limit: 5) %>
-<section class="side-section" id="project-activity" aria-labelledby="project-activity-heading">
-  <%= section_header "Activity", id: "project-activity-heading" do %>
+<%# Recent activity below the tool gallery on the project hub. %>
+<% events = local_assigns[:events] || Activity.new(Current.member, project: project).events(limit: 5) %>
+<section class="hub-section" id="project-activity" aria-labelledby="project-activity-heading">
+  <%= section_header "Recent activity", id: "project-activity-heading" do %>
     <%= link_to "All activity", project_activity_path(project) %>
   <% end %>
   <% if events.any? %>
-    <ol class="feed">
-      <%= render partial: "events/event", collection: events, locals: { show_project: false } %>
-    </ol>
+    <div class="surface hub-section__surface">
+      <ol class="feed">
+        <%= render partial: "events/event", collection: events, locals: { show_project: false } %>
+      </ol>
+    </div>
   <% else %>
     <p class="muted">Nothing has happened yet.</p>
   <% end %>

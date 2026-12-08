@@ -6,19 +6,20 @@
 <% if access.client_on?(@project) %>
   <%= render "projects/client_overview", project: @project %>
 <% else %>
+  <div class="project-hub">
+    <div class="project-hub__gallery" aria-label="Project tools">
+      <%= render "projects/sections/boards", project: @project, boards: @hub.boards if @project.tool_enabled?(:boards) %>
+      <%= render "projects/sections/todo_lists", project: @project, todo_lists: @hub.todo_lists if @project.tool_enabled?(:todos) %>
+      <%= render "projects/sections/vault", project: @project, vault: @hub.vault if @project.tool_enabled?(:vault) || @project.tool_enabled?(:notes) %>
+      <%= render "projects/sections/messages", project: @project, messages: @hub.messages if @project.tool_enabled?(:messages) %>
+      <%= render "projects/sections/calendar", project: @project, calendar: @hub.calendar if @project.tool_enabled?(:calendar) %>
+      <%= render "projects/sections/check_ins", project: @project, check_ins: @hub.check_ins if @project.tool_enabled?(:check_ins) %>
+      <%= render "projects/sections/hill_chart", project: @project, hill_chart: @hub.hill_chart if @project.tool_enabled?(:boards) || @project.tool_enabled?(:todos) %>
+    </div>
 
-<%# The overview: To-dos, Boards and Messages and notes in the main column;
-    the latest activity and the people in the side column. Each section renders
-    its own partial in app/views/projects/sections/. %>
-<div class="project-overview">
-  <div class="project-overview__main">
-    <%= render "projects/sections/todo_lists", project: @project if @project.tool_enabled?(:todos) %>
-    <%= render "projects/sections/boards", project: @project if @project.tool_enabled?(:boards) %>
-    <%= render "projects/sections/messages", project: @project if @project.tool_enabled?(:messages) || @project.tool_enabled?(:notes) %>
+    <div class="project-hub__lower">
+      <%= render "projects/sections/activity", project: @project, events: @hub.activity_events %>
+      <%= render "projects/sections/people", project: @project, memberships: @memberships %>
+    </div>
   </div>
-  <div class="project-overview__side">
-    <%= render "projects/sections/activity", project: @project %>
-    <%= render "projects/sections/people", project: @project, memberships: @memberships %>
-  </div>
-</div>
 <% end %>

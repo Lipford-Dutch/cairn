@@ -1,4 +1,4 @@
-<% excerpt = truncate(message.body.to_plain_text.squish, length: 120) if message.body.present? %>
+<% excerpt = plain_excerpt(message.body, length: 120) if message.body.present? %>
 <% comments_count = message.comments.size %>
 <li class="list__item writing-item" id="<%= dom_id(message) %>">
   <span class="writing-item__body">
