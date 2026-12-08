@@ -58,7 +58,7 @@ class ProfileAndFoldersTest < ApplicationSystemTestCase
       click_on "Move"
     end
     assert_text "Moved to Client work."
-    within(".site-nav") { click_on "Projects" }
+    within(".dock__nav") { click_on "Projects" }
     assert_selector ".folder-card", text: "Client work"
     assert_selector ".folder-card", text: "1 project"
     assert_no_selector "#projects", text: "Alpha Build"
