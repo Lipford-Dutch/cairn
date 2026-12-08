@@ -48,9 +48,9 @@ class Calendar::Ics
 
     def visible_project_ids
       @visible_project_ids ||= if @feed.project
-        @access.see?(@feed.project) ? [ @feed.project.id ] : []
+        @access.team_on?(@feed.project) ? [ @feed.project.id ] : []
       else
-        @access.projects.ids
+        @access.team_projects.ids
       end
     end
 

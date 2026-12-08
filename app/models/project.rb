@@ -6,6 +6,7 @@ class Project < ApplicationRecord
   include Project::Vault
   include Project::AgentWork
   include Project::Tools, Project::Templating
+  include Project::Integrations
 
   belongs_to :created_by, class_name: "Member"
   has_many :labels, dependent: :destroy

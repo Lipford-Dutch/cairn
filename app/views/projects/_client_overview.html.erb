@@ -1,0 +1,42 @@
+<%# A client's project page (v0.4): only what the team has shown to clients —
+    cards, to-do lists, and messages and notes. Nothing else in the project is
+    linked from here, and nothing else is reachable. %>
+<% cards = Card.in_project(project).active.where(visible_to_clients: true).includes(:column, :steps).order(:updated_at, :id).reverse_order %>
+<% todo_lists = TodoList.where(project: project, visible_to_clients: true).active.ordered %>
+<p class="client-banner" id="client-banner"><%= icon "eye" %>You are a client on this project. You see what the team has shared with you, and can comment on it.</p>
+<div class="project-overview project-overview--client">
+  <div class="project-overview__main">
+    <section class="section" id="client-cards" aria-labelledby="client-cards-heading">
+      <%= section_header "Cards", id: "client-cards-heading" %>
+      <% if cards.any? %>
+        <ul class="list">
+          <% cards.each do |card| %>
+            <% done, total = card.progress %>
+            <li class="list__item" id="<%= dom_id(card, :client) %>">
+              <span>
+                <%= link_to card.title, project_card_path(project, card), class: "item-title" %>
+                <span class="list__meta"><%= card.column.name %><%= " · #{done} of #{total} steps" if total.positive? %></span>
+              </span>
+              <% if card.due_on %><%= due_chip(card.due_on) %><% end %>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="empty empty--canvas">No cards shared yet.</p>
+      <% end %>
+    </section>
+
+    <section class="section" id="client-todo_lists" aria-labelledby="client-todo_lists-heading">
+      <%= section_header "To-dos", id: "client-todo_lists-heading" %>
+      <% if todo_lists.any? %>
+        <div class="todo-lists">
+          <%= render partial: "todo_lists/todo_list", collection: todo_lists, locals: { project: project, link: true, heading: :h3, inline_completed: false } %>
+        </div>
+      <% else %>
+        <p class="empty empty--canvas">No to-do lists shared yet.</p>
+      <% end %>
+    </section>
+
+    <%= render "projects/sections/messages", project: project %>
+  </div>
+</div>

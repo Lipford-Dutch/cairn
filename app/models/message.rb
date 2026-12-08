@@ -13,7 +13,7 @@ class Message < ApplicationRecord
   include Writing, Message::Pinning
   include Writing::Activity
   include Searchable
-  include Votable, Reactable, Subscribable
+  include Votable, Reactable, Subscribable, Shareable
   include Backlinkable
   include Trashable
 

@@ -79,6 +79,10 @@ Rails.application.routes.draw do
   # project templates.
   draw :views_and_templates
 
+  # Integrations and sharing (v0.4): GitHub links and webhook sync, outbound
+  # webhooks, client access and public share links.
+  draw :integrations
+
   # Operations and trash bin (v0.4): 30-day trash, owner ops dashboard and Basecamp import.
   draw :ops_and_trash
 

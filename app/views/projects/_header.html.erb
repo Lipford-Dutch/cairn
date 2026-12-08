@@ -14,6 +14,7 @@
       <% else %>
         <%= button_to project_template_path(project), class: "menu__item" do %><%= icon "copy" %>Save as template<% end %>
       <% end %>
+      <%= link_to project_webhooks_path(project), class: "menu__item" do %><%= icon "plug" %>Integrations<% end %>
       <% trash_count = TrashBin.new(project, Current.member).count %>
       <%= link_to project_trash_path(project), class: "menu__item" do %><%= icon "trash-2" %>Trash<% if trash_count.positive? %> (<span class="tabular-nums"><%= trash_count %></span>)<% end %><% end %>
       <div class="menu__rule" role="separator"></div>

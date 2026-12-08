@@ -26,6 +26,10 @@
         bulk_form: (changeable ? "todos-bulk-form" : nil) %>
 </div>
 
+<div class="page--reading">
+  <%= render "integrations/item_panel", item: @todo_list, project: @project, share: false %>
+</div>
+
 <% if changeable %>
   <% other_lists = TodoList.where(project: @project).active.ordered.where.not(id: @todo_list.id) %>
   <%= form_with url: project_todo_list_todos_bulk_path(@project, @todo_list), id: "todos-bulk-form", class: "bulk-bar",

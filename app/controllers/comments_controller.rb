@@ -4,6 +4,7 @@
 # comment on it.
 class CommentsController < ApplicationController
   include ProjectScoped
+  open_to_clients :create, :edit, :update, :destroy
 
   COMMENTABLES = { card_id: :cards, todo_id: :todos, message_id: :messages, note_id: :notes,
                    calendar_event_id: :calendar_events, event_id: :calendar_events,
@@ -39,7 +40,7 @@ class CommentsController < ApplicationController
   private
     def find_commentable
       key = COMMENTABLES.keys.find { |name| params.key?(name) }
-      items_of(COMMENTABLES[key]).find(params[key])
+      items_of(COMMENTABLES[key]).find(params[key]).tap { |item| require_sight!(item) }
     end
 
     def items_of(kind)

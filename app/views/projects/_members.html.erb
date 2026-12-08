@@ -9,11 +9,22 @@
             <%= member_avatar(membership.member) %>
             <span>
               <span class="member-row__name"><%= member_label(membership.member) %></span>
-              <span class="list__meta"><%= membership.role.humanize %><%= " · removed from Cairn" unless membership.member.active? %></span>
+              <span class="list__meta"><% if membership.client? %><span class="role-badge" title="Sees only what is shown to clients">Client</span><% else %><%= membership.role.humanize %><% end %><%= " · removed from Cairn" unless membership.member.active? %></span>
             </span>
           </span>
           <% if access.change?(project) %>
             <%= render layout: "shared/menu", locals: { label: "More actions for #{membership.member.name}", small: true } do %>
+              <% if membership.member.person? && !membership.member.owner? %>
+                <% if membership.client? %>
+                  <%= button_to project_membership_role_path(project, membership), method: :patch, params: { membership: { role: "member" } }, class: "menu__item",
+                        aria: { label: "Move #{membership.member.name} to the team" } do %><%= icon "users" %>Move to the team<% end %>
+                <% else %>
+                  <%= button_to project_membership_role_path(project, membership), method: :patch, params: { membership: { role: "client" } }, class: "menu__item",
+                        aria: { label: "Make #{membership.member.name} a client" },
+                        form: { data: { turbo_confirm: "Make #{membership.member.name} a client? They will see only what is shown to clients." } } do %><%= icon "eye" %>Make a client<% end %>
+                <% end %>
+                <div class="menu__rule" role="separator"></div>
+              <% end %>
               <%= button_to project_membership_path(project, membership), method: :delete, class: "menu__item menu__item--danger",
                     aria: { label: "Remove #{membership.member.name} from the project" } do %><%= icon "x" %>Remove from project<% end %>
             <% end %>
@@ -30,6 +41,10 @@
       <div class="field">
         <%= form.label :member_id, "Add someone" %>
         <%= form.collection_select :member_id, addable, :id, ->(member) { member_label(member) } %>
+      </div>
+      <div class="field">
+        <%= form.label :role, "As" %>
+        <%= form.select :role, [ [ "Team member", "member" ], [ "Client (sees only what is shown to clients)", "client" ] ] %>
       </div>
       <%= form.submit "Add to project", class: "button" %>
     <% end %>

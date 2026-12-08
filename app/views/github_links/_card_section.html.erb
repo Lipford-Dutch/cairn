@@ -1,0 +1,35 @@
+<%# GitHub on the card rail (v0.4): the pull requests and issues linked to the
+    card with their state and checks, and adding or removing one. %>
+<% links = card.github_links.to_a %>
+<% can_change = access.change?(card) %>
+<% if links.any? || can_change %>
+  <section class="integration-panel" id="github-links" aria-labelledby="github-links-heading">
+    <h2 class="integration-panel__heading" id="github-links-heading"><%= icon "git-pull-request" %>GitHub</h2>
+    <% if links.any? %>
+      <ul class="list list--plain gh-links">
+        <% links.each do |link| %>
+          <li class="gh-links__item" id="<%= dom_id(link) %>">
+            <span class="gh-links__body">
+              <%= link_to link.title.presence || "#{link.repo}##{link.number}", link.url, class: "gh-links__title", target: "_blank", rel: "noopener noreferrer" %>
+              <span class="gh-links__meta"><%= link.repo %> <%= github_status_chip(link) %></span>
+            </span>
+            <% if can_change %>
+              <%= button_to project_card_github_link_path(project, card, link), method: :delete, class: "button button--quiet button--small button--icon",
+                    aria: { label: "Remove the link to #{link.repo}##{link.number}" }, title: "Remove link" do %><%= icon "x" %><% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if can_change && !card.archived? %>
+      <%= form_with url: project_card_github_links_path(project, card), scope: :github_link, class: "gh-form" do |form| %>
+        <%= form.label :url, "GitHub pull request or issue", class: "visually-hidden", for: "github_link_url" %>
+        <%= form.url_field :url, id: "github_link_url", class: "input gh-form__url", placeholder: "https://github.com/owner/repo/pull/52", required: true %>
+        <%= form.submit "Link", class: "button button--secondary button--small" %>
+      <% end %>
+      <% if links.any?(&:pull_request?) %>
+        <p class="integration-panel__note">When a linked pull request merges, the card moves to <%= card.board.finishing_column&.name || "the last column" %>.</p>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

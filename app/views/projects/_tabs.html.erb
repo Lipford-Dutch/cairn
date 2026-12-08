@@ -13,6 +13,8 @@
    ] %>
 <%# A tool the project has turned off (Project::Tools) shows no tab. %>
 <% tabs = tabs.select { |key, *| !Project::TOOLS.include?(key.to_s) || project.tool_enabled?(key) } %>
+<%# A client (v0.4) reaches the overview and the messages and notes shown to them. %>
+<% tabs = tabs.select { |key, *| %i[ overview messages notes ].include?(key) } if access.client_on?(project) %>
 <nav class="tabs" aria-label="Project">
   <% tabs.each do |key, label, path, count| %>
     <%= link_to path, class: "tabs__tab", aria: { current: ("page" if key == current) } do %>

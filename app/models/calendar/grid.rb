@@ -96,9 +96,9 @@ class Calendar::Grid
 
     def visible_project_ids
       @visible_project_ids ||= if project
-        @access.see?(project) ? [ project.id ] : []
+        @access.team_on?(project) ? [ project.id ] : []
       else
-        @access.projects.ids
+        @access.team_projects.ids
       end
     end
 

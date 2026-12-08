@@ -1,0 +1,28 @@
+<%# The public page for a share link (v0.4): the item's title and text, and
+    for a card its column, due date and steps. Nothing else: no navigation,
+    no people, no comments, no links into the project. %>
+<% content_for :title, @item.title %>
+<article class="share-item" id="shared-item">
+  <p class="share-item__kind"><%= { "Card" => "Card", "Note" => "Note", "Message" => "Message" }.fetch(@item.class.name) %> · <%= @share_link.project.name %></p>
+  <h1 class="share-item__title"><%= @item.title %></h1>
+  <% case @item %>
+  <% when Card %>
+    <% done, total = @item.progress %>
+    <p class="share-item__meta">
+      <%= @item.column.name %><%= " · Due #{l(@item.due_on, format: :cairn)}" if @item.due_on %><%= " · #{done} of #{total} steps done" if total.positive? %>
+    </p>
+    <% if @item.description.present? %>
+      <div class="share-item__body writing__body"><%= @item.description %></div>
+    <% end %>
+    <% if @item.steps.any? %>
+      <ul class="share-item__steps">
+        <% @item.steps.each do |step| %>
+          <li class="<%= "share-item__step--done" if step.completed? %>"><span aria-hidden="true"><%= step.completed? ? "☑" : "☐" %></span> <%= step.title %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  <% else %>
+    <p class="share-item__meta"><%= l(@item.published_at, format: :cairn) if @item.published_at %></p>
+    <div class="share-item__body writing__body"><%= @item.body %></div>
+  <% end %>
+</article>

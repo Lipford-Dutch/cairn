@@ -6,7 +6,7 @@ class Note < ApplicationRecord
   include Writing, Note::Ordering
   include Writing::Activity
   include Searchable
-  include Reactable, Subscribable
+  include Reactable, Subscribable, Shareable
   include VaultItem, Note::History
   include Backlinkable
   include Trashable

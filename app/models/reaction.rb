@@ -35,8 +35,10 @@ class Reaction < ApplicationRecord
     :removed
   end
 
+  # A client (v0.4) reads and comments but does not react.
   def self.allowed?(reactable, by)
-    Access.new(by).see?(reactable) && !reactable.project.archived?
+    access = Access.new(by)
+    access.see?(reactable) && !reactable.project.archived? && !access.client_on?(reactable.project)
   end
 
   def self.check_reacting!(reactable, by)

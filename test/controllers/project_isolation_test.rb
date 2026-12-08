@@ -4,11 +4,17 @@ require "test_helper"
 # walks every route that names a project, including those added by later
 # milestones under /projects/:project_id, so a new route is covered by default.
 class ProjectIsolationTest < ActionDispatch::IntegrationTest
+  # Public endpoints that name a project but use no session: GitHub's webhook
+  # (v0.4) proves itself by a signature with the project's secret instead, and
+  # answers 401 to anyone without it (tested below and in
+  # test/integration/integrations_security_test.rb).
+  PUBLIC = [ "/webhooks/github/:project_id(.:format)" ].freeze
+
   def project_routes
     Rails.application.routes.routes.select do |route|
       names = route.path.required_names
       path = route.path.spec.to_s
-      route.verb.present? && !path.start_with?("/api/") &&
+      route.verb.present? && !path.start_with?("/api/") && !PUBLIC.include?(path) &&
         (names.include?("project_id") || (route.defaults[:controller] == "projects" && names.include?("id")))
     end
   end
@@ -49,6 +55,16 @@ class ProjectIsolationTest < ActionDispatch::IntegrationTest
       process route.verb.downcase.to_sym, path_for(route, project)
       assert_redirected_to new_session_path, "#{route.verb} #{route.path.spec} did not ask for sign-in"
     end
+  end
+
+  test "the public GitHub webhook refuses anyone without the project's signature, signed in or not" do
+    project = projects(:beta)
+    project.update!(github_webhook_secret: "s3cret")
+    post github_webhook_path(project), params: { action: "closed" }.to_json, headers: { "Content-Type" => "application/json" }
+    assert_response :unauthorized
+    sign_in_as members(:person)
+    post github_webhook_path(project), params: { action: "closed" }.to_json, headers: { "Content-Type" => "application/json" }
+    assert_response :unauthorized
   end
 
   test "a removed member reaches nothing, though still on the project" do

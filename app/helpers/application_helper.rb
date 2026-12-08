@@ -15,7 +15,10 @@ module ApplicationHelper
   end
 
   # Projects › the project › whatever else is given.
+  # A client (v0.4) reaches only the project page and items shown to them,
+  # so their crumbs stop at the project.
   def project_crumbs(project, *more)
+    more = [] if access.client_on?(project)
     [ [ "Projects", projects_path ], [ project.name, project_path(project) ], *more ]
   end
 

@@ -2,6 +2,7 @@
 # Drafts are found only by their author; see Access#readable.
 class MessagesController < ApplicationController
   include ProjectScoped
+  open_to_clients :index, :show
   before_action :set_message, only: %i[ show edit update ]
 
   def index

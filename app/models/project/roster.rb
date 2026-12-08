@@ -20,12 +20,30 @@ module Project::Roster
     members.active.by_name
   end
 
-  def add_member!(member, by:)
+  # role is "member" (the team) or "client"; only a person can be a client.
+  def add_member!(member, by:, role: "member")
     Access.new(by).change!(self)
     raise NotAllowed, "a removed member cannot be added" unless member.active?
     raise NotAllowed, "only its owner adds an agent to a project" if member.agent? && !by.manages_agent?(member)
+    raise NotAllowed, "only a person can be a client" if role.to_s == "client" && !member.person?
+    raise NotAllowed, "the owner of Cairn sees everything and cannot be a client" if role.to_s == "client" && member.owner?
 
-    memberships.find_or_create_by!(member: member)
+    memberships.find_or_create_by!(member: member) { |membership| membership.role = role.presence || "member" }
+  end
+
+  # Makes someone on the project a client or a team member again. A person
+  # made a client takes their agents off the project with them, as on leaving.
+  def change_role!(membership, role:, by:)
+    Access.new(by).change!(self)
+    raise ArgumentError, "unknown role" unless Membership::ROLES.include?(role.to_s)
+    raise NotAllowed, "only a person can be a client" if role.to_s == "client" && !membership.member.person?
+    raise NotAllowed, "the owner of Cairn sees everything and cannot be a client" if role.to_s == "client" && membership.member.owner?
+
+    transaction do
+      membership.update!(role: role)
+      memberships.where(member: membership.member.agents).destroy_all if membership.client?
+    end
+    membership
   end
 
   # Takes member off the project, and with a person their agents: an agent is

@@ -102,6 +102,6 @@
       <% end %>
     </div>
 
-    <%= render "work_requests/work", item: @todo %>
+    <%= render "work_requests/work", item: @todo unless access.client_on?(@project) %>
   </aside>
 </div>

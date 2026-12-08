@@ -80,14 +80,14 @@ class CommandPalette
     end
 
     def boards
-      name_matches(Board.where(project_id: visible_projects.select(:id)), Board).includes(:project).by_name
+      name_matches(Board.where(project_id: @access.team_projects.active.select(:id)), Board).includes(:project).by_name
         .limit(PER_GROUP).map do |board|
           Item.new(group: "Boards", kind: "Board", title: board.name, detail: board.project.name, path: path_for(board))
         end
     end
 
     def todo_lists
-      name_matches(TodoList.active.where(project_id: visible_projects.select(:id)), TodoList).includes(:project)
+      name_matches(TodoList.active.where(project_id: @access.team_projects.active.select(:id)), TodoList).includes(:project)
         .order(:name, :id).limit(PER_GROUP).map do |list|
           Item.new(group: "To-do lists", kind: "To-do list", title: list.name, detail: list.project.name, path: path_for(list))
         end

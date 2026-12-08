@@ -2,6 +2,7 @@
 # Drafts are found only by their author; see Access#readable.
 class NotesController < ApplicationController
   include ProjectScoped
+  open_to_clients :index, :show
   before_action :set_note, only: %i[ show edit update ]
 
   def index
