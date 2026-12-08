@@ -50,7 +50,7 @@
   right: 0.5rem;
 }
 
-.comment-form trix-editor {
+.comment-form lexxy-editor {
   min-height: 6rem;
   color: var(--color-text);
 }
@@ -114,12 +114,14 @@
   padding: 0 var(--space-3) var(--space-2);
 }
 
+.lexxy-content .attachment--preview img,
 .trix-content .attachment--preview img {
   display: block;
   max-width: 100%;
   height: auto;
 }
 
+.lexxy-content .attachment--file .attachment__name,
 .trix-content .attachment--file .attachment__name {
   font-weight: 600;
 }

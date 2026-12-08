@@ -100,11 +100,12 @@
   line-height: 1.6;
 }
 
+.writing__body .lexxy-content > * + *,
 .writing__body .trix-content > * + * {
   margin-top: 0.75rem;
 }
 
-.writing-form trix-editor {
+.writing-form lexxy-editor {
   min-height: 12rem;
   color: var(--color-text);
 }

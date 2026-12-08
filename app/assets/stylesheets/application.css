@@ -958,7 +958,7 @@ body.page--full-bleed .site-header__inner {
   font-weight: 600;
 }
 
-.field input:not([type="checkbox"], [type="radio"]),
+.field input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="hidden"]),
 .field select,
 .field textarea,
 .input {
@@ -973,8 +973,8 @@ body.page--full-bleed .site-header__inner {
   transition: border-color var(--duration-fast) var(--ease-out);
 }
 
-.field input:not([type="checkbox"], [type="radio"]):focus,
-.field input:not([type="checkbox"], [type="radio"]):focus-visible,
+.field input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="hidden"]):focus,
+.field input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="hidden"]):focus-visible,
 .field select:focus,
 .field select:focus-visible,
 .field textarea:focus,
