@@ -1,0 +1,40 @@
+<% content_for :title, "Trash · #{@project.name}" %>
+<% can_change = access.change?(@project) %>
+
+<div class="page">
+  <%= page_header "Trash", crumbs: project_crumbs(@project),
+        description: "Items stay in trash for 30 days before they are permanently deleted." %>
+
+  <% if @entries.any? %>
+    <ul class="list trash-list" id="trash-list">
+      <% @entries.each do |entry| %>
+        <li class="list__item trash-row" id="trash_<%= entry.kind %>_<%= entry.record.id %>">
+          <div class="trash-row__main">
+            <span class="trash-row__title"><%= entry.title %></span>
+            <p class="trash-row__meta meta">
+              <span><%= entry.label %></span>
+              <span>·</span>
+              <span>Trashed <time class="tabular-nums" datetime="<%= entry.trashed_at.iso8601 %>"><%= l(entry.trashed_at, format: :cairn) %></time></span>
+              <% if entry.trashed_by %>
+                <span>by <%= member_label(entry.trashed_by) %></span>
+              <% end %>
+              <span>·</span>
+              <span>Deletes <time class="tabular-nums" datetime="<%= entry.expires_at.iso8601 %>"><%= entry.expires_at.strftime("%Y-%m-%d") %></time></span>
+            </p>
+          </div>
+          <% if can_change && access.change?(entry.record) %>
+            <div class="trash-row__actions">
+              <%= button_to "Restore", project_restore_trash_item_path(@project, entry.kind, entry.record.id),
+                    method: :patch, class: "button button--secondary button--small" %>
+              <%= button_to "Delete permanently", project_purge_trash_item_path(@project, entry.kind, entry.record.id),
+                    method: :delete, class: "button button--quiet button--small trash-row__purge",
+                    form: { data: { turbo_confirm: "Permanently delete \"#{entry.title}\"? This cannot be undone." } } %>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="empty empty--canvas">Trash is empty.</p>
+  <% end %>
+</div>

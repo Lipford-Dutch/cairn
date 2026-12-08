@@ -11,6 +11,7 @@ class Todo < ApplicationRecord
   include Subscribable
   include Recurring, Holdable
   include Backlinkable
+  include Trashable
 
   belongs_to :todo_list
   belongs_to :todo_group, optional: true

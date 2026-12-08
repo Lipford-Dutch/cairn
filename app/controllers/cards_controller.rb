@@ -21,7 +21,7 @@ class CardsController < ApplicationController
 
   private
     def set_card
-      @card = Card.in_project(@project).find(params[:id])
+      @card = Card.in_project(@project).not_trashed.find(params[:id])
     end
 
     def card_params

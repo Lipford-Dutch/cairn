@@ -20,11 +20,11 @@ module Writing
     normalizes :title, with: ->(title) { title.squish }
     validates :title, presence: true, length: { maximum: 200 }
 
-    scope :published, -> { where.not(published_at: nil) }
-    scope :drafts, -> { where(published_at: nil) }
+    scope :published, -> { where.not(published_at: nil).where(trashed_at: nil) }
+    scope :drafts, -> { where(published_at: nil, trashed_at: nil) }
     # What a member may see: everything published and their own drafts. Ask
     # through Access#readable rather than calling this directly.
-    scope :visible_to, ->(member) { published.or(where(author: member)) }
+    scope :visible_to, ->(member) { where(trashed_at: nil).where.not(published_at: nil).or(where(trashed_at: nil, author: member)) }
   end
 
   class_methods do

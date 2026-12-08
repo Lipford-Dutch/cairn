@@ -11,6 +11,7 @@ class Card < ApplicationRecord
   include Votable, Reactable, Subscribable
   include Recurring, Holdable, Card::Recurrence
   include Backlinkable
+  include Trashable
 
   belongs_to :board
   belongs_to :column

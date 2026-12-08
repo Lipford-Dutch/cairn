@@ -33,6 +33,8 @@
           <div class="menu__rule" role="separator"></div>
           <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
                 form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored.", turbo_frame: "_top" } } do %><%= icon "archive" %>Archive<% end %>
+          <%= button_to project_trash_item_path(@project, "card", @card), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Move this card to trash? It can be restored for 30 days.", turbo_frame: "_top" } } do %><%= icon "trash-2" %>Move to trash<% end %>
         <% end %>
       <% end %>
     <% end %>

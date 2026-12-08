@@ -1,0 +1,254 @@
+/* 30-Day Trash Bin, Owner Ops & Backup Dashboard, Basecamp Importer, and Global Keyboard Shortcuts (v0.4) */
+
+/* --- Trash Bin --- */
+.trash-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.trash-row__main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.trash-row__title {
+  display: block;
+  font-weight: 500;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.trash-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.trash-row__actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.trash-row__purge {
+  color: var(--color-danger);
+}
+
+.trash-row__purge:hover {
+  background-color: var(--color-danger-tint);
+  color: var(--color-danger);
+}
+
+.project-settings__trash {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.project-settings__trash-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-muted);
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.project-settings__trash-link:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+/* --- Owner Ops & Backup Dashboard (/admin) --- */
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.ops-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.ops-card__head h2 {
+  margin: 0;
+}
+
+.ops-facts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.ops-facts__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.ops-facts__row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ops-facts__row dt {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.ops-facts__row dd {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--color-text);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.ops-card__note {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.ops-card__actions {
+  margin-top: auto;
+  padding-top: var(--space-2);
+}
+
+/* --- Basecamp Importer (/admin/import) --- */
+.ops-import-form {
+  padding: var(--space-4);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.ops-schema {
+  margin-top: var(--space-5);
+}
+
+.ops-schema h2 {
+  margin-bottom: var(--space-2);
+}
+
+.ops-schema__code {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-x: auto;
+}
+
+/* --- Global Keyboard Shortcuts Dialog --- */
+.shortcuts-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: 0;
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+
+.shortcuts-dialog::backdrop {
+  background-color: rgb(11 14 19 / 0.45);
+}
+
+.shortcuts-dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.shortcuts-dialog__header h2 {
+  margin: 0;
+}
+
+.shortcuts-dialog__body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-4);
+}
+
+.shortcuts-group h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.shortcuts-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.shortcuts-list__row dt {
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.shortcuts-list__row dd {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.shortcuts-list__row kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0.125rem 0.375rem;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  background-color: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 48rem) {
+  .ops-grid,
+  .shortcuts-dialog__body {
+    grid-template-columns: 1fr;
+  }
+
+  .trash-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

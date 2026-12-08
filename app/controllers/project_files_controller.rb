@@ -44,7 +44,7 @@ class ProjectFilesController < ApplicationController
 
   private
     def set_project_file
-      @project_file = @project.project_files.find(params[:id])
+      @project_file = @project.project_files.not_trashed.find(params[:id])
     end
 
     # Only real uploads: a field sent as text (or anything else) is ignored.

@@ -23,6 +23,8 @@ class SearchEntry < ApplicationRecord
     # Rewrites the item's row from its current title and text.
     def refresh(record)
       remove(record)
+      return false if hidden_in_trash?(record)
+
       execute_sql(<<~SQL, *row_for(record))
         INSERT INTO search_entries (title, body, searchable_type, searchable_id, project_id, private_to_id)
         VALUES (?, ?, ?, ?, ?, ?)
@@ -45,13 +47,18 @@ class SearchEntry < ApplicationRecord
         connection.create_virtual_table :search_entries, :fts5, COLUMNS
         MODELS.sum do |name|
           count = 0
-          name.constantize.find_each { |record| refresh(record) && count += 1 }
+          name.constantize.find_each { |record| count += 1 if refresh(record) }
           count
         end
       end
     end
 
     private
+      def hidden_in_trash?(record)
+        record.try(:trashed?) ||
+          (record.is_a?(Step) && record.card&.trashed?) ||
+          (record.is_a?(Comment) && record.commentable.try(:trashed?))
+      end
       def execute_sql(sql, *binds)
         connection.execute(sanitize_sql_array([ sql, *binds ]))
       end

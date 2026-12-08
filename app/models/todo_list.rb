@@ -67,7 +67,7 @@ class TodoList < ApplicationRecord
   end
 
   def open_todos
-    todos.reject(&:completed?)
+    todos.reject { |todo| todo.trashed? || todo.completed? }
   end
 
   # Open to-dos in no group, then each group with its open to-dos, for the
@@ -80,11 +80,12 @@ class TodoList < ApplicationRecord
 
   # Completed to-dos, the most recently completed first.
   def completed_todos
-    todos.select(&:completed?).sort_by { |todo| [ -todo.completed_at.to_f, todo.id ] }
+    todos.select { |todo| !todo.trashed? && todo.completed? }.sort_by { |todo| [ -todo.completed_at.to_f, todo.id ] }
   end
 
   def progress
-    TodoList::Progress.new(done: todos.count(&:completed?), total: todos.size)
+    visible = todos.reject(&:trashed?)
+    TodoList::Progress.new(done: visible.count(&:completed?), total: visible.size)
   end
 
   # May this member, through their access, change the list and its to-dos?

@@ -8,8 +8,8 @@ module Todo::Completion
   included do
     belongs_to :completed_by, class_name: "Member", optional: true
 
-    scope :open, -> { where(completed_at: nil) }
-    scope :completed, -> { where.not(completed_at: nil) }
+    scope :open, -> { where(completed_at: nil, trashed_at: nil) }
+    scope :completed, -> { where.not(completed_at: nil).where(trashed_at: nil) }
   end
 
   def completed?
