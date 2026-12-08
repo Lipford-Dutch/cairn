@@ -108,7 +108,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
       "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tab, path|
       get path
       assert_response :success
-      assert_select "h1", "Alpha Build"
+      assert_select "h1", tab == "Calendar" ? "Calendar" : "Alpha Build"
       assert_select "nav.tabs a[aria-current=page]", /\A#{tab}/
     end
   end
