@@ -87,7 +87,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Alpha Build"
     assert_select "nav.tabs a[aria-current=page]", "Overview"
     assert_select ".site-nav a[aria-current=true]", "Projects"
-    assert_select "nav.tabs a", 7
+    assert_select "nav.tabs a", 8
     assert_select ".project-overview__main #project-todo_lists h2", "To-dos"
     assert_select ".project-overview__main #project-boards h2", "Boards"
     assert_select ".project-overview__main #project-messages h2", "Messages and notes"
@@ -101,6 +101,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     project = projects(:alpha)
     { "Boards" => project_boards_path(project), "To-dos" => project_todo_lists_path(project),
       "Messages" => project_messages_path(project), "Notes" => project_notes_path(project),
+      "Check-ins" => project_check_ins_path(project),
       "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tab, path|
       get path
       assert_response :success

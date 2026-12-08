@@ -5,7 +5,7 @@
 class CommentsController < ApplicationController
   include ProjectScoped
 
-  COMMENTABLES = { card_id: :cards, todo_id: :todos, message_id: :messages, note_id: :notes }.freeze
+  COMMENTABLES = { card_id: :cards, todo_id: :todos, message_id: :messages, note_id: :notes, check_in_answer_id: :check_in_answers }.freeze
 
   before_action :set_comment, only: %i[ edit update destroy ]
 
@@ -45,6 +45,7 @@ class CommentsController < ApplicationController
       when :todos then Todo.in_project(@project)
       when :messages then access.readable(@project.messages)
       when :notes then access.readable(@project.notes)
+      when :check_in_answers then CheckInAnswer.in_project(@project)
       end
     end
 
@@ -55,6 +56,10 @@ class CommentsController < ApplicationController
     end
 
     def item_path(commentable, comment = nil)
-      polymorphic_path([ @project, commentable ], anchor: comment && helpers.dom_id(comment))
+      if commentable.is_a?(CheckInAnswer)
+        project_check_in_path(@project, commentable.check_in, anchor: comment ? helpers.dom_id(comment) : helpers.dom_id(commentable))
+      else
+        polymorphic_path([ @project, commentable ], anchor: comment && helpers.dom_id(comment))
+      end
     end
 end

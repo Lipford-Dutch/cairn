@@ -170,6 +170,24 @@ module Cairn
       { query: search.query, results: search.results.map { |result| Shapes.search_result(result) } }
     end
 
+    def list_check_ins(project_id)
+      project = access.projects.find(Input.id("project_id", project_id, required: true))
+      check_ins = project.check_ins.ordered.includes({ participants: :owned_by }, answers: { member: :owned_by })
+      {
+        project: Shapes.project(project),
+        check_ins: check_ins.map { |check_in| Shapes.check_in(check_in, for_member: agent) }
+      }
+    end
+
+    def answer_check_in(id, body:, asked_on: nil)
+      check_in = CheckIn.where(project_id: project_ids).find(Input.id("check_in_id", id, required: true))
+      body = Input.text("body", body, required: true)
+      asked_on = Input.date("asked_on", asked_on)
+      answer = check_in.answer(by: agent, body: html(body), asked_on: asked_on)
+      invalid!(answer) unless answer.persisted?
+      Shapes.check_in_answer(answer)
+    end
+
     private
       def project_ids
         access.projects.select(:id)

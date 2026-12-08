@@ -6,6 +6,7 @@
    when Message then project_message_reaction_path(project, reactable)
    when Note then project_note_reaction_path(project, reactable)
    when Comment then project_comment_reaction_path(project, reactable)
+   when CheckInAnswer then project_check_in_answer_reaction_path(project, reactable)
    end %>
 
 <% if groups.any? || can_react %>

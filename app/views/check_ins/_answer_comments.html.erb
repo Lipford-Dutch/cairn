@@ -1,0 +1,29 @@
+<% comments = answer.comments_for_display %>
+<% can_comment = answer.commenting_allowed?(access) %>
+<% if comments.any? || can_comment %>
+  <div class="check-in-answer__comments" id="<%= dom_id(answer, :comments) %>">
+    <% if comments.any? %>
+      <ol class="comment-list check-in-answer__comment-list">
+        <%= render partial: "comments/comment", collection: comments, locals: { project: project, can_comment: can_comment } %>
+      </ol>
+    <% end %>
+
+    <% if can_comment %>
+      <details class="check-in-answer__reply">
+        <summary class="button button--quiet button--small">
+          <%= comments.any? ? "Add comment" : "Comment" %>
+        </summary>
+        <%= form_with model: Comment.new, url: project_check_in_answer_comments_path(project, answer),
+              id: dom_id(answer, :new_comment), class: "form check-in-answer__comment-form",
+              data: { turbo_permanent: true, controller: "comment-form", action: "turbo:submit-end->comment-form#reset" } do |form| %>
+          <div class="composer">
+            <%= formatted_text_field form, :body, project: project %>
+            <div class="composer__footer">
+              <%= form.submit "Post comment", class: "button button--small" %>
+            </div>
+          </div>
+        <% end %>
+      </details>
+    <% end %>
+  </div>
+<% end %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_110003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -137,6 +137,46 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
     t.index ["column_id", "position"], name: "index_cards_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_cards_on_column_id"
     t.index ["created_by_id"], name: "index_cards_on_created_by_id"
+  end
+
+  create_table "check_in_answers", force: :cascade do |t|
+    t.integer "check_in_id", null: false
+    t.integer "member_id", null: false
+    t.date "asked_on", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["check_in_id", "asked_on"], name: "index_check_in_answers_on_check_in_id_and_asked_on"
+    t.index ["check_in_id", "member_id", "asked_on"], name: "index_check_in_answers_uniqueness", unique: true
+    t.index ["check_in_id"], name: "index_check_in_answers_on_check_in_id"
+    t.index ["member_id"], name: "index_check_in_answers_on_member_id"
+  end
+
+  create_table "check_in_participants", force: :cascade do |t|
+    t.integer "check_in_id", null: false
+    t.integer "member_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["check_in_id", "member_id"], name: "index_check_in_participants_on_check_in_id_and_member_id", unique: true
+    t.index ["check_in_id"], name: "index_check_in_participants_on_check_in_id"
+    t.index ["member_id"], name: "index_check_in_participants_on_member_id"
+  end
+
+  create_table "check_ins", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "question", null: false
+    t.string "frequency", default: "weekly", null: false
+    t.string "days_of_week", default: "1", null: false
+    t.string "ask_time", default: "09:00", null: false
+    t.string "timezone", default: "UTC", null: false
+    t.boolean "paused", default: false, null: false
+    t.date "last_asked_on"
+    t.date "next_ask_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_check_ins_on_created_by_id"
+    t.index ["paused", "next_ask_on"], name: "index_check_ins_on_paused_and_next_ask_on"
+    t.index ["project_id"], name: "index_check_ins_on_project_id"
   end
 
   create_table "columns", force: :cascade do |t|
@@ -513,6 +553,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
   add_foreign_key "cards", "boards"
   add_foreign_key "cards", "columns"
   add_foreign_key "cards", "members", column: "created_by_id"
+  add_foreign_key "check_in_answers", "check_ins"
+  add_foreign_key "check_in_answers", "members"
+  add_foreign_key "check_in_participants", "check_ins"
+  add_foreign_key "check_in_participants", "members"
+  add_foreign_key "check_ins", "members", column: "created_by_id"
+  add_foreign_key "check_ins", "projects"
   add_foreign_key "columns", "boards"
   add_foreign_key "comments", "members", column: "author_id"
   add_foreign_key "connector_tokens", "members"

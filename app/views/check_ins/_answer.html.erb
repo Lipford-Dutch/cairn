@@ -1,0 +1,32 @@
+<li class="check-in-answer" id="<%= dom_id(answer) %>">
+  <header class="check-in-answer__header">
+    <div class="check-in-answer__byline">
+      <% if answer.member.agent? %>
+        <%= member_avatar(answer.member, small: true) %>
+        <%= member_chip(answer.member) %>
+      <% else %>
+        <%= member_avatar(answer.member, small: true) %>
+        <span class="check-in-answer__author"><%= member_label(answer.member) %></span>
+      <% end %>
+      <span class="meta tabular-nums">
+        · <time datetime="<%= answer.created_at.iso8601 %>"><%= l(answer.created_at, format: :cairn) %></time>
+      </span>
+    </div>
+
+    <% if access.change?(answer) && answer.member == Current.member %>
+      <%= render layout: "shared/menu", locals: { label: "More actions for this answer", small: true } do %>
+        <%= link_to edit_project_check_in_answer_path(project, check_in, answer), class: "menu__item" do %><%= icon "pencil" %>Edit<% end %>
+        <%= button_to project_check_in_answer_path(project, check_in, answer), method: :delete, class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Delete this answer?" } } do %><%= icon "trash-2" %>Delete<% end %>
+      <% end %>
+    <% end %>
+  </header>
+
+  <div class="check-in-answer__body"><%= answer.body %></div>
+
+  <div class="check-in-answer__reactions">
+    <%= render "reactions/bar", reactable: answer, project: project %>
+  </div>
+
+  <%= render "check_ins/answer_comments", answer: answer, project: project %>
+</li>

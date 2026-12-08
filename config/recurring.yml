@@ -27,3 +27,8 @@ production:
   expire_sessions:
     class: ExpireSessionsJob
     schedule: every day at 4:17am
+
+  # Automatic check-ins whose scheduled date and time have arrived.
+  deliver_check_ins:
+    class: DeliverCheckInsJob
+    schedule: every 15 minutes

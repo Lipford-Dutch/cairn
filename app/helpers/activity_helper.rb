@@ -1,14 +1,21 @@
 # Links to items and the sentences of the activity feed, the assignments and
 # the mentions pages (M7).
 module ActivityHelper
-  KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note", "Step" => "step" }.freeze
+  KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note",
+                 "Step" => "step", "CheckIn" => "check-in", "CheckInAnswer" => "check-in answer" }.freeze
 
   # The page an item lives on: a step's is its card's, a comment's is its
   # item's, scrolled to the comment.
   def item_path_for(item)
     case item
-    when Comment then polymorphic_path([ item.project, item.commentable ], anchor: dom_id(item))
+    when Comment
+      if item.commentable.is_a?(CheckInAnswer)
+        project_check_in_path(item.project, item.commentable.check_in, anchor: dom_id(item))
+      else
+        polymorphic_path([ item.project, item.commentable ], anchor: dom_id(item))
+      end
     when Step then project_card_path(item.project, item.card)
+    when CheckInAnswer then project_check_in_path(item.project, item.check_in, anchor: dom_id(item))
     else polymorphic_path([ item.project, item ])
     end
   end

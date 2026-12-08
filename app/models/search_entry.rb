@@ -16,7 +16,7 @@ class SearchEntry < ApplicationRecord
   ].freeze
 
   # The models that include Searchable, in the order a rebuild visits them.
-  MODELS = %w[ Card Step Todo Message Note Comment ].freeze
+  MODELS = %w[ Card Step Todo Message Note Comment CheckInAnswer ].freeze
 
   class << self
     # Rewrites the item's row from its current title and text.

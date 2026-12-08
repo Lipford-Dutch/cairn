@@ -15,7 +15,8 @@ class ApiIsolationTest < ActionDispatch::IntegrationTest
       "steps" => card.add_step(by: quinn, title: "Secret step"),
       "todo_lists" => todo_lists(:secret), "todos" => todo_lists(:secret).add_todo(by: quinn, title: "Secret todo"),
       "messages" => Message.write(project: beta, by: quinn, title: "Secret message", body: "<p>x</p>"),
-      "notes" => Note.write(project: beta, by: quinn, title: "Secret note", body: "<p>x</p>")
+      "notes" => Note.write(project: beta, by: quinn, title: "Secret note", body: "<p>x</p>"),
+      "check_ins" => CheckIn.start(project: beta, by: quinn, question: "Secret check-in?")
     }
   end
 

@@ -41,6 +41,22 @@ class Notifier
     end
   end
 
+  def self.check_in_notices(check_in, asked_on:)
+    path = Rails.application.routes.url_helpers.project_check_in_path(check_in.project, check_in)
+    body = "Time to answer for #{asked_on.iso8601}"
+    check_in.active_participants.filter_map do |member|
+      next unless member.person? && member.active? && Access.new(member).see?(check_in)
+
+      Notice.new(member: member, kind: "check_in", subject: check_in, title: check_in.question, body: body, path: path)
+    end
+  end
+
+  def self.notify_check_in(check_in, asked_on:)
+    check_in_notices(check_in, asked_on: asked_on).each do |notice|
+      Notification.deliver(notice, actor: nil)
+    end
+  end
+
   def initialize(source)
     @source = source
   end
@@ -148,7 +164,11 @@ class Notifier
     def path
       helpers = Rails.application.routes.url_helpers
       anchor = ActionView::RecordIdentifier.dom_id(subject) if subject.is_a?(Comment)
-      helpers.polymorphic_path([ item.project, item ], anchor: anchor)
+      if item.is_a?(CheckInAnswer)
+        helpers.project_check_in_path(item.project, item.check_in, anchor: anchor || ActionView::RecordIdentifier.dom_id(item))
+      else
+        helpers.polymorphic_path([ item.project, item ], anchor: anchor)
+      end
     end
 
     def actor_name

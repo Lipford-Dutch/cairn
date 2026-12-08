@@ -3,7 +3,7 @@
 # non-archived project.
 class Reaction < ApplicationRecord
   EMOJIS = %w[ 👍 ✅ 👀 🎉 🚀 ❤️ ].freeze
-  REACTABLE_TYPES = %w[ Card Message Note Comment ].freeze
+  REACTABLE_TYPES = %w[ Card Message Note Comment CheckInAnswer ].freeze
 
   belongs_to :project
   belongs_to :reactable, polymorphic: true

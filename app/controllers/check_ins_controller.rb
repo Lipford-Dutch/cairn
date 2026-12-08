@@ -1,0 +1,100 @@
+# Automatic Check-ins on a project: recurring questions for people and agents.
+class CheckInsController < ApplicationController
+  include ProjectScoped
+
+  before_action :set_check_in, only: %i[ show edit update destroy pause resume ]
+
+  def index
+    @check_ins = @project.check_ins.ordered.includes({ participants: :owned_by }, :answers)
+  end
+
+  def show
+    @current_asked_on = @check_in.current_asked_on
+    @unanswered = @check_in.unanswered_by?(Current.member)
+    @my_current_answer = @check_in.answers.find_by(member: Current.member, asked_on: @current_asked_on)
+    @answers = @check_in.answers.chronological_digest
+      .includes({ member: :owned_by }, { reactions: :member }, rich_text_body: { embeds_attachments: :blob })
+      .to_a
+    Attachables.preload(@answers)
+    @answers_by_date = @answers.group_by(&:asked_on)
+    @participants = @check_in.active_participants
+  end
+
+  def new
+    access.change!(@project)
+    @check_in = @project.check_ins.new(frequency: "weekly", days_of_week: "1", ask_time: "09:00", timezone: "UTC")
+    @project_members = eligible_members
+    @selected_participant_ids = @project_members.map(&:id)
+  end
+
+  def create
+    @check_in = CheckIn.start(project: @project, by: Current.member, **check_in_attributes, participant_ids: participant_ids_param)
+    if @check_in.persisted?
+      redirect_to project_check_in_path(@project, @check_in), notice: "Check-in created.", status: :see_other
+    else
+      @project_members = eligible_members
+      @selected_participant_ids = participant_ids_param.map(&:to_i)
+      render :new, status: :unprocessable_entity
+    end
+  end
+
+  def edit
+    access.change!(@check_in)
+    @project_members = eligible_members
+    @selected_participant_ids = @check_in.check_in_participants.pluck(:member_id)
+  end
+
+  def update
+    if @check_in.revise(by: Current.member, **check_in_attributes, participant_ids: participant_ids_param)
+      redirect_to project_check_in_path(@project, @check_in), notice: "Check-in updated.", status: :see_other
+    else
+      @project_members = eligible_members
+      @selected_participant_ids = participant_ids_param.map(&:to_i)
+      render :edit, status: :unprocessable_entity
+    end
+  end
+
+  def destroy
+    @check_in.remove(by: Current.member)
+    redirect_to project_check_ins_path(@project), notice: "Check-in deleted.", status: :see_other
+  end
+
+  def pause
+    @check_in.pause!(by: Current.member)
+    redirect_to project_check_in_path(@project, @check_in), notice: "Check-in paused.", status: :see_other
+  end
+
+  def resume
+    @check_in.resume!(by: Current.member)
+    redirect_to project_check_in_path(@project, @check_in), notice: "Check-in resumed.", status: :see_other
+  end
+
+  private
+    def set_check_in
+      @check_in = @project.check_ins.find(params[:id])
+    end
+
+    def eligible_members
+      @project.members.active.includes(:owned_by).by_name.select { |member| Access.new(member).see?(@project) }
+    end
+
+    def check_in_params
+      params.expect(check_in: [ :question, :frequency, :ask_time, :timezone, { days_of_week: [], participant_ids: [] } ])
+    end
+
+    def check_in_attributes
+      permitted = check_in_params
+      days = Array(permitted[:days_of_week]).reject(&:blank?)
+      {
+        question: permitted[:question],
+        frequency: permitted[:frequency],
+        days_of_week: days.any? ? days.join(",") : "",
+        ask_time: permitted[:ask_time],
+        timezone: permitted[:timezone]
+      }
+    end
+
+    def participant_ids_param
+      Array(check_in_params[:participant_ids]).reject(&:blank?)
+    end
+end

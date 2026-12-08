@@ -1,0 +1,310 @@
+/* Automatic Check-ins (v0.3) — follows docs/DESIGN.md tokens and principles. */
+
+.check-in-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check-in-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.check-in-row:last-child {
+  border-bottom: 0;
+}
+
+.check-in-row:hover {
+  background-color: var(--color-surface-2);
+}
+
+.check-in-row--paused {
+  opacity: 0.72;
+}
+
+.check-in-row__main {
+  min-width: 0;
+  flex: 1;
+}
+
+.check-in-row__question {
+  display: inline-block;
+  font-weight: 500;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.check-in-row__question:hover {
+  text-decoration: underline;
+}
+
+.check-in-row__meta {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.check-in-row__paused {
+  color: var(--color-waiting);
+  font-weight: 600;
+}
+
+.check-in-row__avatars {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.check-in-row__more {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  margin-left: var(--space-1);
+}
+
+/* Check-in detail page */
+
+.check-in__summary {
+  margin-bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.check-in__schedule {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.check-in__paused-label {
+  color: var(--color-waiting);
+}
+
+.check-in__participants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* Unanswered prompt banner with inline Lexxy composer */
+
+.check-in-prompt {
+  margin: var(--space-4) 0 var(--space-5);
+  padding: var(--space-4);
+  background-color: var(--color-accent-tint);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-lg);
+}
+
+.check-in-prompt__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.check-in-prompt__header h2 {
+  margin: 0;
+  font-size: var(--text-heading);
+  color: var(--color-text);
+}
+
+.check-in-prompt__header p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.check-in-prompt__form {
+  margin: 0;
+}
+
+/* Chronological digest grouped by asked_on date */
+
+.check-in-digest {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.check-in-round__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.check-in-round__date {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.check-in-answers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.check-in-answer {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.check-in-answer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.check-in-answer__byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.check-in-answer__author {
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.check-in-answer__body {
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--color-text);
+}
+
+.check-in-answer__reactions {
+  margin-top: var(--space-3);
+}
+
+.check-in-answer__comments {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.check-in-answer__comment-list {
+  margin: 0 0 var(--space-2);
+}
+
+.check-in-answer__reply > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.check-in-answer__reply > summary::-webkit-details-marker {
+  display: none;
+}
+
+.check-in-answer__comment-form {
+  margin-top: var(--space-2);
+}
+
+/* Check-in create / edit form */
+
+.check-in-form {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.check-in-form__schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.check-in-form__days,
+.check-in-form__participants {
+  border: 0;
+  padding: 0;
+  margin: var(--space-3) 0;
+}
+
+.check-in-form .field__label {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--color-text);
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.check-in-form__day-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.check-in-form__day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-bg);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.check-in-form__member-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.check-in-form__member {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-body);
+  cursor: pointer;
+}
+
+@media (max-width: 48rem) {
+  .check-in-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .check-in-form__schedule-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .check-in-prompt {
+    padding: var(--space-3);
+  }
+
+  .check-in-answer {
+    padding: var(--space-3);
+  }
+}
