@@ -342,9 +342,9 @@ wraps its whole body in an outer `.panel` box.
   primary `Add` button at rest. Focusing or clicking activates the input border
   and reveals the compact submit button; pressing `Enter` adds the item.
 
-### Unified Trix / Action Text Composer
+### Unified Lexxy / Action Text Composer
 
-- Wrap the Trix toolbar, editor content area, attachment bar, and submit footer
+- Wrap the Lexxy toolbar, editor content area, attachment bar, and submit footer
   inside a single `--color-surface` container (`1px solid var(--color-border)`,
   `--radius-lg`).
 - Separate toolbar, body, and footer with `1px solid var(--color-border)`

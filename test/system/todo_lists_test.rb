@@ -117,7 +117,7 @@ class TodoListsTest < ApplicationSystemTestCase
     visit project_todo_path(@alpha, todos(:nails))
     click_on "Edit"
     fill_in "Title", with: "Buy galvanised nails"
-    find("trix-editor").click.set("Three-inch, a full box")
+    type_in find("lexxy-editor"), "Three-inch, a full box"
     fill_in "Due date", with: Date.new(2026, 12, 4)
     check "Pat Person"
     click_on "Save to-do"

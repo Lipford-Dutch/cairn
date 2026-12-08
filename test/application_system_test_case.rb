@@ -94,6 +94,37 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_selector "summary[aria-label='Account']"
   end
 
+  # Formatted text is a Lexxy editor (<lexxy-editor>). This replaces Action
+  # Text's Trix-only helper: it finds the editor by its label and sets its HTML.
+  def fill_in_rich_textarea(locator, with:)
+    id = find("label", text: locator, exact_text: true)[:for]
+    find("lexxy-editor##{id}").execute_script("this.value = arguments[0]", "<p>#{ERB::Util.html_escape(with)}</p>")
+  end
+
+  # Types into an editor the way a person does, keys and all.
+  def type_in(editor, *keys)
+    editor.find(".lexxy-editor__content").send_keys(*keys)
+  end
+
+  # The HTML an editor will submit.
+  def editor_value(editor)
+    editor.evaluate_script("this.value")
+  end
+
+  # Waits until an editor holds this many uploaded files (an attachment gets
+  # its sgid once the server has the file).
+  def assert_uploaded(count = 1, editor: find("lexxy-editor"))
+    page.document.synchronize(10) do
+      found = editor_value(editor).scan(/<action-text-attachment[^>]*\bsgid=/).size
+      raise Capybara::ExpectationNotMet, "#{found} of #{count} files uploaded" unless found == count
+    end
+  end
+
+  # Chooses a file with the editor's upload button.
+  def attach_with_picker(name)
+    attach_file(file_fixture(name).to_s) { find("lexxy-toolbar button[name='file']").click }
+  end
+
   # Sign out from the account menu in the header.
   def sign_out
     open_menu "Account"

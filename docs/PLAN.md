@@ -110,8 +110,8 @@ Rules:
 
 ### Stored files (decided in M6)
 
-Files live in an item's formatted text: Trix's attach button, drag and drop and
-paste all upload through Action Text, so cards, to-dos, messages, notes and
+Files live in an item's formatted text: the editor's (Lexxy's) upload button,
+drag and drop and paste all upload through Action Text, so cards, to-dos, messages, notes and
 comments attach files one way. Cairn serves them itself; nothing new is added.
 - Active Storage's own routes are not drawn (`config.active_storage.draw_routes
   = false`): its blob, representation and redirect routes serve any signed id to
@@ -142,9 +142,18 @@ comments attach files one way. Cairn serves them itself; nothing new is added.
   kept only if it is a `/files/...` path, an attachment's `url` and `href` are
   dropped, and remote images render nothing. Pages carry a
   Content-Security-Policy (`config/initializers/content_security_policy.rb`):
-  everything from `'self'`, images also from `data:` and `blob:` (Trix's
-  previews), scripts by a per-session nonce, inline styles allowed (Trix and
-  Turbo add them).
+  everything from `'self'`, images also from `data:` and `blob:` (the editor's
+  previews), scripts by a per-session nonce, inline styles allowed (the editor
+  and Turbo add them).
+- The editor is Lexxy (v0.2, replacing Trix). It writes code blocks
+  (`<pre data-language>`), tables, highlights, strike-through and underline;
+  the render sanitiser allows exactly those, keeps a `style` attribute only on
+  `<mark>`/`<span>` and only for Lexxy's own `var(--highlight-N)` colours, and
+  drops everything else as before. A remote video attachment (Lexxy's
+  `RemoteVideo`) is dropped on save like a remote image. Code is coloured in
+  the reader's browser by Lexxy's bundled highlighter; nothing is fetched.
+  `@` opens a `<lexxy-prompt>` listing the project's mentionable members, and
+  the pick is an `application/vnd.cairn.mention` attachment as before.
 - An upload's size must be a positive whole number. A file on no item is its
   uploader's alone for a day (`Upload::UNATTACHED_FOR`), after which no one can
   fetch or attach it and `PurgeUnattachedFilesJob` (hourly, in
@@ -534,7 +543,7 @@ architecture decisions that affect views, controllers, CSS and tests:
     mid-page Move form).
   - Centered reading column (`<= 65ch`) for Messages and Notes.
   - Single-line Step rows with hover-revealed drag and edit controls.
-  - Unified Trix composer surface for descriptions, notes, messages and comments.
+  - Unified Lexxy composer surface for descriptions, notes, messages and comments.
   - Segmented `Kind` filter control on Search (backing `Search`'s `kind:` filter).
   - Centered Auth and first-run Setup surface.
 - **No decorative pill soup:** Plain typographic and avatar metadata for humans
@@ -556,6 +565,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 | `rubocop-rails-omakase`, `brakeman` | Lint and security scan; both ship with a new Rails app |
 | `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0, added in M8). It implements the streamable HTTP transport and both protocol lifecycles that clients speak today (Claude Code 2.1 opens with the 2026-07-28 `server/discover`), which Cairn would otherwise have to write and keep up with itself |
 | `web-push` | Encrypting push messages for each browser (RFC 8291, aes128gcm) and signing them with the install's VAPID keys (RFC 8292), which Cairn would otherwise write and keep correct itself. Checked on RubyGems on 2026-11-28: `web-push` 3.1.0 (2025-12-18, MIT, the pushpad fork, repository active in October 2026, about 7.7 million downloads, depends only on `jwt` and `openssl`) against `webpush` 1.1.0, whose last release was 2020-11-16. Added in M10 |
+| `lexxy` | The Action Text editor, replacing Trix in v0.2: code blocks with syntax highlighting, tables, Markdown shortcuts and paste, and @mention prompts, served through the import map and Propshaft with no Node and nothing fetched from elsewhere. Basecamp's MIT-licensed gem built on Meta's Lexical; it writes the same `<action-text-attachment>` markup Action Text stores, so files, mentions, cleaning, search (`to_plain_text`) and the API are unchanged. Checked on RubyGems on 2026-12-07: 1.0.4, depends only on `railties` |
 | SortableJS (one vendored JS file) | Drag and drop on boards and to-do lists. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is Cairn's own |
 
 ## 5. Data model
