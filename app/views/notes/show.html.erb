@@ -25,7 +25,7 @@
       <%= link_to project_note_revisions_path(@project, @note), class: "writing__history-link" do %><%= icon "history" %>History (<%= @note.revisions.size %>)<% end %>
     </p>
   <% end %>
-  <div class="writing__body"><%= @note.body %></div>
+  <div class="writing__body"><%= render_formatted_text(@note.body, project: @project, source: @note) %></div>
 
   <%= render "reactions/bar", reactable: @note, project: @project %>
 

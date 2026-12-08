@@ -6,6 +6,9 @@ class CollaborationTest < ApplicationSystemTestCase
     card = cards(:frame_walls)
     visit project_card_path(projects(:alpha), card)
 
+    assert_no_selector ".vote-panel"
+    find(".page-heading .menu__toggle").click
+    find(".menu__vote > summary").click
     click_on "Start vote"
     assert_selector ".vote-panel__progress", text: "0 of 2 approved"
 
