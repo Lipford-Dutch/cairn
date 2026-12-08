@@ -4,12 +4,32 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
-## Unreleased
+## 0.2.0 (2026-12-08)
 
-- **A new editor.** Formatted text uses Lexxy in place of Trix: code blocks
-  with syntax highlighting, tables, highlights, and Markdown shortcuts and
-  paste. Mentions, files and the size limit work as before, and rendered
-  text is cleaned as strictly as before.
+UI/UX redesign, Lexxy rich-text editor, global navigation tools, and team collaboration upgrades.
+
+- **UI/UX polish & themes.** Refined dark-mode surface hierarchy with a
+  `System | Light | Dark` theme switcher, scroll-separated header, enriched
+  Projects index (`Grid | List` toggle, live filter, counts and avatars),
+  folded completed to-dos and calm inline `+ Add a to-do` rows, equal-height
+  scrolling board columns with collapsible lanes, richer card tiles with mini
+  progress bars and quick-peek slide-over drawer, inline due-date editing,
+  drag handles replacing arrow buttons on card steps and notes, and a fix for
+  open menus closing during live Turbo morph refreshes (#33).
+- **Lexxy rich-text editor.** Replaced Trix with Lexxy across cards, to-dos,
+  messages, notes and comments: syntax-highlighted code blocks, tables,
+  highlights, and Markdown shortcuts/paste while preserving `@mentions`,
+  direct file uploads, size limits, and strict HTML sanitization.
+- **Command palette, bookmarks, inbox & scratchpad.** Global `Cmd+K` / `/`
+  command palette (`GET /jump`), universal Bookmarks (`My Bookmarks`), unified
+  in-app Notifications inbox with live unread counts and `Mark all read`,
+  private Personal Notes (`My notes`) with 1-click promotion to a project
+  card or note, and a mobile PWA bottom navigation bar.
+- **Collaboration & card-table tools.** Partnership voting/approvals on cards
+  and messages with quorum tracking, lightweight emoji reactions (boosts) on
+  messages, notes, cards and comments, project-scoped card labels (also
+  exposed in the Agent API), message categories with a "Notify specific
+  people" picker, and per-item subscribe/mute controls wired into `Notifier`.
 
 ## 0.1.0 (2026-12-05)
 
