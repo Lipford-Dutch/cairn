@@ -18,6 +18,20 @@ module ClearStorageForTestServer
 end
 Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageForTestServer)
 
+# Every signed-in page holds an Action Cable socket for the inbox's unread
+# count (v0.2), so a test process ends with Action Cable's event loop and
+# worker pool still running, and Ruby's exit can wait on them for good (a
+# parallel worker sat in "stopping" with scripts/accept.sh never finishing).
+# Close the connections and stop both before each test process exits.
+module CableShutdown
+  def self.call
+    ActionCable.server.restart
+    ActionCable.server.event_loop.stop
+  end
+end
+ActiveSupport::TestCase.parallelize_teardown { CableShutdown.call }
+Minitest.after_run { CableShutdown.call }
+
 # Headless Chrome. CHROME_BIN and CHROMEDRIVER_PATH point at a local Chrome and
 # driver when set (scripts/accept.sh sets them for a system Chromium);
 # otherwise Selenium finds Chrome itself.

@@ -60,7 +60,7 @@
               <kbd class="site-search__key" aria-hidden="true">/</kbd>
             <% end %>
           <% end %>
-          <%= render "layouts/header_tools" if lookup_context.exists?("layouts/_header_tools") %>
+          <%= render "layouts/header_tools" %>
           <details class="menu account-menu" id="account-menu">
             <summary class="account-menu__toggle" aria-label="Account" title="<%= Current.member.name %>">
               <%= member_avatar(Current.member) %>
@@ -68,6 +68,8 @@
             <div class="menu__items">
               <p class="menu__label account-menu__name"><%= Current.member.name %></p>
               <%= link_to profile_path, class: "menu__item", aria: { current: current_page?(profile_path) ? "page" : nil } do %><%= icon "user" %>Profile<% end %>
+              <%= link_to personal_notes_path, class: "menu__item", aria: { current: current_page?(personal_notes_path) ? "page" : nil } do %><%= icon "sticky-note" %>My notes<% end %>
+              <%= link_to bookmarks_path, class: "menu__item", aria: { current: current_page?(bookmarks_path) ? "page" : nil } do %><%= icon "book-marked" %>Bookmarks<% end %>
               <% if Current.member.owner? %>
                 <%= link_to members_path, class: "menu__item", aria: { current: current_page?(members_path) ? "page" : nil } do %><%= icon "users" %>Members<% end %>
               <% end %>
@@ -97,5 +99,7 @@
 
       <%= yield %>
     </main>
+
+    <%= render "layouts/mobile_nav" if authenticated? %>
   </body>
 </html>

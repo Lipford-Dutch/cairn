@@ -1,0 +1,5 @@
+<% content_for :title, "Edit #{@personal_note.title}" %>
+<div class="page--reading">
+  <%= page_header "Edit note", crumbs: [ [ "My notes", personal_notes_path ], [ @personal_note.title, personal_note_path(@personal_note) ] ] %>
+  <%= render "form", personal_note: @personal_note %>
+</div>

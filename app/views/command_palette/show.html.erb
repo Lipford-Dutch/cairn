@@ -1,0 +1,13 @@
+<% content_for :title, "Jump" %>
+
+<%= page_header "Jump" %>
+
+<%= form_with url: command_palette_path, method: :get, class: "command-palette__page-form" do |form| %>
+  <%= form.label :q, "Go, jump, or search", class: "visually-hidden" %>
+  <%= form.search_field :q, value: @palette.query, placeholder: "Go, jump, or search…", class: "input", autofocus: true %>
+  <%= form.submit "Go", name: nil, class: "button" %>
+<% end %>
+
+<div class="command-palette__page">
+  <%= render "command_palette/results", palette: @palette %>
+</div>

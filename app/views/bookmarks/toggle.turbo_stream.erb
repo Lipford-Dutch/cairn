@@ -1,0 +1,6 @@
+<% if @record %>
+  <%= turbo_stream.replace bookmark_button_id(@record), partial: "bookmarks/button", locals: { record: @record, bookmark: @bookmark } %>
+<% end %>
+<% if @bookmark.nil? && params[:id] %>
+  <%= turbo_stream.remove "bookmark_#{params[:id].to_i}" %>
+<% end %>

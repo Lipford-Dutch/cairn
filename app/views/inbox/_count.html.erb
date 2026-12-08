@@ -1,0 +1,5 @@
+<%# The unread badge on the bell and the bottom bar. Every one on a page is
+    replaced by Notification.broadcast_unread_count when the count changes. %>
+<span class="inbox-count" data-count="<%= count %>"<%= " hidden" if count.zero? %>>
+  <span class="visually-hidden"><%= pluralize(count, "unread notification") %>:</span><%= inbox_count_text(count) %>
+</span>

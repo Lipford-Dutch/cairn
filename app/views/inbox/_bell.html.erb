@@ -1,0 +1,17 @@
+<%# The header bell (v0.2): the unread count, the newest notifications
+    (loaded when opened), Mark all read and View all. %>
+<details class="menu header-tools__menu inbox-bell">
+  <summary class="menu__toggle header-tools__toggle" aria-label="Notifications" title="Notifications">
+    <%= icon "bell" %><%= render "inbox/count", count: unread_inbox_count %>
+  </summary>
+  <div class="menu__items header-popover">
+    <div class="header-popover__heading">
+      <h2>Notifications</h2>
+      <%= button_to "Mark all read", read_all_inbox_path, class: "button button--quiet button--small", form: { class: "header-popover__action" } %>
+    </div>
+    <turbo-frame id="inbox_popover" src="<%= inbox_path %>" loading="lazy" target="_top" class="header-popover__body">
+      <p class="header-popover__empty meta">Loading…</p>
+    </turbo-frame>
+    <%= link_to "View all", inbox_path, class: "header-popover__footer" %>
+  </div>
+</details>

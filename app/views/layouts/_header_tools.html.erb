@@ -1,0 +1,35 @@
+<%# The header's tools (v0.2): the command palette, the page's bookmark ribbon,
+    bookmarks and the inbox. Rendered from the layout for a signed-in member. %>
+<div class="header-tools" data-controller="command-palette" data-command-palette-url-value="<%= command_palette_path %>">
+  <%= turbo_stream_from(*Notification.stream(Current.member)) %>
+
+  <%= link_to command_palette_path, class: "header-tools__jump", data: { command_palette_open: true },
+        aria: { label: "Go, jump, or search", keyshortcuts: "Meta+K Control+K /" } do %>
+    <%= icon "search" %><span class="header-tools__jump-text">Go, jump, or search…</span>
+    <kbd class="header-tools__key" data-command-palette-target="key">⌘K</kbd>
+  <% end %>
+
+  <% if (record = page_bookmarkable) %>
+    <%= render "bookmarks/button", record: record %>
+  <% end %>
+  <%= render "bookmarks/popover" %>
+  <%= render "inbox/bell" %>
+
+  <dialog class="command-palette" aria-label="Go, jump, or search" data-command-palette-target="dialog"
+      data-action="click->command-palette#backdrop close->command-palette#closed">
+    <%= form_with url: command_palette_path, method: :get, class: "command-palette__form",
+          data: { action: "submit->command-palette#submit" } do |form| %>
+      <%= icon "search" %>
+      <%= form.search_field :q, id: "command-palette-q", placeholder: "Go, jump, or search…", autocomplete: "off",
+            spellcheck: false, role: "combobox",
+            aria: { label: "Go, jump, or search", controls: "command_palette_listbox", expanded: "true", autocomplete: "list" },
+            data: { command_palette_target: "input", action: "input->command-palette#search keydown->command-palette#navigate" } %>
+      <kbd class="header-tools__key" aria-hidden="true">Esc</kbd>
+    <% end %>
+    <turbo-frame id="command_palette_results" target="_top" class="command-palette__results"
+        data-command-palette-target="frame" data-action="turbo:frame-load->command-palette#loaded"></turbo-frame>
+    <p class="command-palette__help meta" aria-hidden="true">
+      <span><kbd>↑</kbd><kbd>↓</kbd> to move</span> <span><kbd>Enter</kbd> to open</span> <span><kbd>Esc</kbd> to close</span>
+    </p>
+  </dialog>
+</div>

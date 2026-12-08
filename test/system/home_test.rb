@@ -17,10 +17,13 @@ class HomeTest < ApplicationSystemTestCase
     assert_selector "a.skip-link", visible: true
   end
 
-  test "slash focuses search, but not while typing in a field" do
+  test "slash opens the command palette, but not while typing in a field" do
     sign_in members(:person)
     find("body").send_keys("/")
-    assert_equal "site-search-q", evaluate_script("document.activeElement.id")
+    assert_selector "dialog.command-palette[open]"
+    assert_equal "command-palette-q", evaluate_script("document.activeElement.id")
+    find("#command-palette-q").send_keys(:escape)
+    assert_no_selector "dialog.command-palette[open]"
 
     visit new_project_path
     fill_in "Name", with: "Inside/outside"
