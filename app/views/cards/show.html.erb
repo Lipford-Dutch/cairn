@@ -6,6 +6,7 @@
 
 <div class="page card-page">
   <%= page_header @card.title, crumbs: project_crumbs(@project, [ @card.board.name, project_board_path(@project, @card.board) ]) do %>
+    <%= render "subscriptions/toggle", subscribable: @card, project: @project %>
     <% if can_change %>
       <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--secondary" %>
       <% if @card.archived? %>
@@ -28,6 +29,9 @@
       <% if @card.description.present? %>
         <div class="card-description"><%= @card.description %></div>
       <% end %>
+
+      <%= render "reactions/bar", reactable: @card, project: @project %>
+      <%= render "votes/panel", votable: @card, project: @project %>
 
       <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
 
@@ -63,6 +67,15 @@
                 <%= member_chips(@card.assignees) %>
               <% else %>
                 <span class="muted">No one</span>
+              <% end %>
+            </dd>
+          </div>
+          <div class="detail-rail__row">
+            <dt>Labels</dt>
+            <dd>
+              <%= render "labels/card_labels", card: @card, project: @project, show_empty: true %>
+              <% if can_change %>
+                <%= render "labels/picker", card: @card, project: @project %>
               <% end %>
             </dd>
           </div>

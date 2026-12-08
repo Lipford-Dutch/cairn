@@ -1,0 +1,40 @@
+<% content_for :title, "Labels · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "Labels", crumbs: project_crumbs(@project) %>
+
+  <% if access.change?(@project) %>
+    <%= form_with model: [ @project, @label ], class: "form" do |form| %>
+      <%= render "shared/errors", record: @label %>
+      <div class="field">
+        <%= form.label :name, "New label" %>
+        <%= form.text_field :name, required: true, maxlength: 40, placeholder: "e.g. Blocked, Launch, Design" %>
+      </div>
+      <div class="field">
+        <%= form.label :color %>
+        <%= form.select :color, Label::COLORS.map { |c| [ c.capitalize, c ] } %>
+      </div>
+      <%= form.submit "Add label", class: "button" %>
+    <% end %>
+  <% end %>
+
+  <% if @labels.any? %>
+    <ul class="list" id="project-labels">
+      <% @labels.each do |label| %>
+        <li class="list__item" id="<%= dom_id(label) %>">
+          <span class="card-label card-label--<%= label.color %>">
+            <span class="card-label__dot" aria-hidden="true"></span>
+            <span><%= label.name %></span>
+          </span>
+          <% if access.change?(@project) %>
+            <%= button_to "Delete", project_label_path(@project, label), method: :delete,
+                  class: "button button--quiet button--small",
+                  form: { data: { turbo_confirm: "Delete label #{label.name}? It will be removed from all cards." } } %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">No labels yet.</p>
+  <% end %>
+</div>

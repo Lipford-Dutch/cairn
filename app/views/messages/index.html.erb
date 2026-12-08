@@ -9,6 +9,8 @@
     <% end %>
   <% end %>
 
+  <%= render "messages/category_filter", project: @project, current: @category %>
+
   <% if @pinned.any? %>
     <h3 class="list-heading">Pinned</h3>
     <ul class="list" id="pinned-messages"><%= render partial: "messages/message", collection: @pinned %></ul>

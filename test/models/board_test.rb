@@ -46,9 +46,15 @@ class BoardTest < ActiveSupport::TestCase
     assert_match "refresh", capture_turbo_stream_broadcasts(@board).first.to_s
   end
 
-  test "columns_for_display loads cards, assignees and steps in a fixed number of queries" do
-    queries = count_queries { @board.columns_for_display.each { |c| c.active_cards.each { |card| card.progress && card.assignees.to_a } } }
-    assert_operator queries, :<=, 6
+  test "columns_for_display loads cards, assignees, steps, labels and votes in a fixed number of queries" do
+    queries = count_queries do
+      @board.columns_for_display.each do |c|
+        c.active_cards.each do |card|
+          card.progress && card.assignees.to_a && card.labels.to_a && card.vote
+        end
+      end
+    end
+    assert_operator queries, :<=, 9
   end
 
   private

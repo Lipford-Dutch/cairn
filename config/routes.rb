@@ -32,6 +32,12 @@ Rails.application.routes.draw do
   draw :comments
   draw :files
 
+  # Collaboration: votes, reactions, card labels and per-item subscriptions.
+  draw :votes
+  draw :reactions
+  draw :labels
+  draw :subscriptions
+
   # What is next, assignments, mentions and activity across projects (M7).
   draw :overview
 

@@ -1,0 +1,7 @@
+<%# Compact metadata line for card tiles showing vote progress (e.g. "Vote 1/2"). %>
+<% if vote %>
+  <span class="vote-summary<%= " vote-summary--approved" if vote.approved? %><%= " vote-summary--blocked" if vote.blocked? %>"
+        aria-label="<%= vote.approvals_count %> of <%= vote.quorum %> approved">
+    <%= vote.summary_label %>
+  </span>
+<% end %>

@@ -6,6 +6,7 @@
     <% if comment.edited? %><span class="muted">· edited</span><% end %>
   </p>
   <div class="comment__body"><%= comment.body %></div>
+  <%= render "reactions/bar", reactable: comment, project: project %>
   <% if can_comment && access.change?(comment) %>
     <%= render layout: "shared/menu", locals: { label: "More actions for this comment", small: true, class: "comment__menu" } do %>
       <%= link_to edit_project_comment_path(project, comment), class: "menu__item", aria: { label: "Edit comment" } do %><%= icon "pencil" %>Edit<% end %>

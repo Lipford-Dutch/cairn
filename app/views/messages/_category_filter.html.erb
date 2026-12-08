@@ -1,0 +1,11 @@
+<%# Segmented category filter bar for the project's message board. %>
+<nav class="category-filter" aria-label="Filter messages by category">
+  <%= link_to "All", project_messages_path(project),
+        class: "category-filter__item#{ " category-filter__item--active" if current.blank? }",
+        aria: { current: (current.blank? ? "page" : nil) } %>
+  <% Message::CATEGORIES.each do |category| %>
+    <%= link_to Message::CATEGORY_LABELS[category], project_messages_path(project, category: category),
+          class: "category-filter__item#{ " category-filter__item--active" if current == category }",
+          aria: { current: (current == category ? "page" : nil) } %>
+  <% end %>
+</nav>

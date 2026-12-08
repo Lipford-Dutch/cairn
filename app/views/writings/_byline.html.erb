@@ -10,4 +10,7 @@
   <% if writing.edited? %>
     <span class="byline__edited">· Last edited by <%= member_label(writing.last_edited_by) %>, <time datetime="<%= writing.edited_at.iso8601 %>"><%= l(writing.edited_at, format: :cairn) %></time></span>
   <% end %>
+  <% if writing.is_a?(Message) && !writing.draft? && writing.notified_count.to_i > 0 %>
+    <span class="byline__notified">· Notified <%= pluralize(writing.notified_count, "person") %></span>
+  <% end %>
 </p>

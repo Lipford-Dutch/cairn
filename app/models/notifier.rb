@@ -22,6 +22,25 @@ class Notifier
     source.is_a?(Mention) || EVENT_ACTIONS.include?(source.action)
   end
 
+  def self.published_notices(message, recipients:, actor:)
+    return [] if message.draft?
+
+    actor_name = actor&.display_name || "Someone"
+    path = Rails.application.routes.url_helpers.polymorphic_path([ message.project, message ])
+    body = "#{actor_name} posted a message"
+    Array(recipients).uniq(&:id).filter_map do |member|
+      next unless member.person? && member.active? && member != actor && Access.new(member).see?(message)
+
+      Notice.new(member: member, kind: "mentioned", subject: message, title: message.title, body: body, path: path)
+    end
+  end
+
+  def self.notify_published(message, recipients:, actor:)
+    published_notices(message, recipients: recipients, actor: actor).each do |notice|
+      Notification.deliver(notice, actor: actor)
+    end
+  end
+
   def initialize(source)
     @source = source
   end
@@ -77,7 +96,10 @@ class Notifier
 
     def comment_notices
       mentioned = comment ? comment.mentions.pluck(:member_id) : []
-      people = (assignees_of(item) + [ writer_of(item) ]).compact.reject { |member| mentioned.include?(member.id) }
+      muted = Subscription.where(subscribable: item, subscribed: false).pluck(:member_id)
+      subscribed = Member.where(id: Subscription.where(subscribable: item, subscribed: true).select(:member_id)).to_a
+      people = (assignees_of(item) + [ writer_of(item) ] + subscribed).compact.uniq(&:id)
+        .reject { |member| mentioned.include?(member.id) || muted.include?(member.id) }
       body = [ "#{actor_name} commented", source.detail ].compact.join(": ")
       people.map { |member| notice(member, :commented, body) }
     end

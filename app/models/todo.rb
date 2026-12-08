@@ -8,6 +8,7 @@ class Todo < ApplicationRecord
   include Todo::Activity
   include Searchable
   include AgentWork
+  include Subscribable
 
   belongs_to :todo_list
   belongs_to :created_by, class_name: "Member"

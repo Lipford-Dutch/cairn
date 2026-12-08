@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -71,6 +71,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.index ["digest"], name: "index_agent_tokens_on_digest", unique: true
   end
 
+  create_table "ballots", force: :cascade do |t|
+    t.integer "vote_id", null: false
+    t.integer "member_id", null: false
+    t.string "choice", null: false
+    t.string "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id"], name: "index_ballots_on_member_id"
+    t.index ["vote_id", "member_id"], name: "index_ballots_on_vote_id_and_member_id", unique: true
+    t.index ["vote_id"], name: "index_ballots_on_vote_id"
+  end
+
   create_table "boards", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "created_by_id", null: false
@@ -89,6 +101,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.index ["card_id", "member_id"], name: "index_card_assignments_on_card_id_and_member_id", unique: true
     t.index ["card_id"], name: "index_card_assignments_on_card_id"
     t.index ["member_id"], name: "index_card_assignments_on_member_id"
+  end
+
+  create_table "card_labels", force: :cascade do |t|
+    t.integer "card_id", null: false
+    t.integer "label_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_id", "label_id"], name: "index_card_labels_on_card_id_and_label_id", unique: true
+    t.index ["card_id"], name: "index_card_labels_on_card_id"
+    t.index ["label_id"], name: "index_card_labels_on_label_id"
   end
 
   create_table "cards", force: :cascade do |t|
@@ -171,6 +193,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.index ["used_by_id"], name: "index_invitations_on_used_by_id"
   end
 
+  create_table "labels", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "name", null: false
+    t.string "color", default: "stone", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id", "name"], name: "index_labels_on_project_id_and_name", unique: true
+    t.index ["project_id"], name: "index_labels_on_project_id"
+  end
+
   create_table "members", force: :cascade do |t|
     t.string "name", null: false
     t.string "kind", default: "person", null: false
@@ -221,8 +253,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.datetime "pinned_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "category"
+    t.integer "notified_count", default: 0, null: false
     t.index ["author_id"], name: "index_messages_on_author_id"
     t.index ["last_edited_by_id"], name: "index_messages_on_last_edited_by_id"
+    t.index ["project_id", "category"], name: "index_messages_on_project_id_and_category"
     t.index ["project_id", "published_at"], name: "index_messages_on_project_id_and_published_at"
     t.index ["project_id"], name: "index_messages_on_project_id"
   end
@@ -307,6 +342,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.index ["session_id"], name: "index_push_subscriptions_on_session_id"
   end
 
+  create_table "reactions", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "reactable_type", null: false
+    t.integer "reactable_id", null: false
+    t.integer "member_id", null: false
+    t.string "emoji", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id"], name: "index_reactions_on_member_id"
+    t.index ["project_id"], name: "index_reactions_on_project_id"
+    t.index ["reactable_type", "reactable_id", "member_id", "emoji"], name: "index_reactions_uniqueness", unique: true
+    t.index ["reactable_type", "reactable_id"], name: "index_reactions_on_reactable"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "ip_address"
@@ -328,6 +377,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.index ["assignee_id"], name: "index_steps_on_assignee_id"
     t.index ["card_id", "position"], name: "index_steps_on_card_id_and_position", unique: true
     t.index ["card_id"], name: "index_steps_on_card_id"
+  end
+
+  create_table "subscriptions", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.string "subscribable_type", null: false
+    t.integer "subscribable_id", null: false
+    t.boolean "subscribed", default: true, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id", "subscribable_type", "subscribable_id"], name: "index_subscriptions_uniqueness", unique: true
+    t.index ["member_id"], name: "index_subscriptions_on_member_id"
+    t.index ["subscribable_type", "subscribable_id", "subscribed"], name: "index_subscriptions_on_subscribable_and_subscribed"
   end
 
   create_table "todo_assignments", force: :cascade do |t|
@@ -369,6 +430,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.index ["todo_list_id"], name: "index_todos_on_todo_list_id"
   end
 
+  create_table "votes", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "votable_type", null: false
+    t.integer "votable_id", null: false
+    t.integer "created_by_id", null: false
+    t.integer "quorum", default: 2, null: false
+    t.datetime "closed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_votes_on_created_by_id"
+    t.index ["project_id"], name: "index_votes_on_project_id"
+    t.index ["votable_type", "votable_id"], name: "index_votes_on_votable_type_and_votable_id", unique: true
+  end
+
   create_table "work_requests", force: :cascade do |t|
     t.integer "agent_id", null: false
     t.integer "requested_by_id", null: false
@@ -403,10 +478,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
   add_foreign_key "agent_starters", "members"
   add_foreign_key "agent_starters", "members", column: "agent_id"
   add_foreign_key "agent_tokens", "members", column: "agent_id"
+  add_foreign_key "ballots", "members"
+  add_foreign_key "ballots", "votes"
   add_foreign_key "boards", "members", column: "created_by_id"
   add_foreign_key "boards", "projects"
   add_foreign_key "card_assignments", "cards"
   add_foreign_key "card_assignments", "members"
+  add_foreign_key "card_labels", "cards"
+  add_foreign_key "card_labels", "labels"
   add_foreign_key "cards", "boards"
   add_foreign_key "cards", "columns"
   add_foreign_key "cards", "members", column: "created_by_id"
@@ -419,6 +498,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
   add_foreign_key "events", "work_requests", on_delete: :cascade
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
+  add_foreign_key "labels", "projects"
   add_foreign_key "members", "members", column: "owned_by_id"
   add_foreign_key "memberships", "members"
   add_foreign_key "memberships", "projects"
@@ -439,9 +519,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
   add_foreign_key "projects", "members", column: "created_by_id"
   add_foreign_key "push_subscriptions", "members"
   add_foreign_key "push_subscriptions", "sessions", on_delete: :cascade
+  add_foreign_key "reactions", "members"
+  add_foreign_key "reactions", "projects"
   add_foreign_key "sessions", "members"
   add_foreign_key "steps", "cards"
   add_foreign_key "steps", "members", column: "assignee_id"
+  add_foreign_key "subscriptions", "members"
   add_foreign_key "todo_assignments", "members"
   add_foreign_key "todo_assignments", "todos"
   add_foreign_key "todo_lists", "members", column: "created_by_id"
@@ -449,6 +532,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
   add_foreign_key "todos", "members", column: "completed_by_id"
   add_foreign_key "todos", "members", column: "created_by_id"
   add_foreign_key "todos", "todo_lists"
+  add_foreign_key "votes", "members", column: "created_by_id"
+  add_foreign_key "votes", "projects"
   add_foreign_key "work_requests", "members", column: "agent_id"
   add_foreign_key "work_requests", "members", column: "cancelled_by_id"
   add_foreign_key "work_requests", "members", column: "requested_by_id"

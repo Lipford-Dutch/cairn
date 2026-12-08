@@ -3,10 +3,18 @@
 <li class="card-tile" id="<%= dom_id(card) %>" data-card-id="<%= card.id %>"
     data-placement-url="<%= project_card_placement_path(project, card, format: :json) %>">
   <%= link_to card.title, project_card_path(project, card), class: "card-tile__title" %>
-  <% if total > 0 || card.due_on || card.assignees.any? %>
+  <% if card.labels.any? %>
+    <div class="card-tile__labels">
+      <%= render "labels/card_labels", card: card, project: project %>
+    </div>
+  <% end %>
+  <% if total > 0 || card.due_on || card.assignees.any? || card.vote.present? %>
     <div class="card-tile__meta">
       <% if total > 0 %>
         <span class="card-tile__progress" aria-label="<%= done %> of <%= total %> steps done"><%= done %> of <%= total %></span>
+      <% end %>
+      <% if card.vote.present? %>
+        <%= render "votes/summary", vote: card.vote %>
       <% end %>
       <% if card.due_on %>
         <span class="card-tile__due"><%= due_chip(card.due_on) %></span>
