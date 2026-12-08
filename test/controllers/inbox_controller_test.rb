@@ -23,7 +23,6 @@ class InboxControllerTest < ActionDispatch::IntegrationTest
     assert_select "#inbox-list .inbox-item", 2
     assert_select "#inbox-list .inbox-item--unread", 1
     assert_select ".inbox-bell .inbox-count[data-count='1']"
-    assert_select ".mobile-nav .inbox-count[data-count='1']"
     assert_select "turbo-cable-stream-source", 1
   end
 

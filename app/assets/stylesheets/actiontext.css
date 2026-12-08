@@ -55,7 +55,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --lexxy-color-code-token-att: #ff7b72;
     --lexxy-color-code-token-comment: #9aa3b2;
     --lexxy-color-code-token-function: #d2a8ff;
@@ -66,6 +66,18 @@
     --lexxy-color-code-token-variable: #ffa657;
     --lexxy-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
   }
+}
+
+:root[data-theme="dark"] {
+  --lexxy-color-code-token-att: #ff7b72;
+  --lexxy-color-code-token-comment: #9aa3b2;
+  --lexxy-color-code-token-function: #d2a8ff;
+  --lexxy-color-code-token-operator: #ff7b72;
+  --lexxy-color-code-token-property: #79c0ff;
+  --lexxy-color-code-token-punctuation: #c9d1d9;
+  --lexxy-color-code-token-selector: #7ee787;
+  --lexxy-color-code-token-variable: #ffa657;
+  --lexxy-shadow: 0 4px 16px rgb(0 0 0 / 0.45);
 }
 
 /* The editor on its own (a card's description, a to-do's notes). */

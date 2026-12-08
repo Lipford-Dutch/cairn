@@ -1,8 +1,8 @@
 require "application_system_test_case"
 
 # The v0.2 tools in a browser: the command palette from the keyboard,
-# bookmarking from a page's ribbon, the bell, the scratchpad, and the phone's
-# bottom bar.
+# bookmarking from a page's ribbon, the bell, the theme toggle, the
+# scratchpad, and the bottom dock.
 class NavigationToolsTest < ApplicationSystemTestCase
   setup do
     @pat = members(:person)
@@ -90,19 +90,23 @@ class NavigationToolsTest < ApplicationSystemTestCase
     assert_text "Copied into Alpha Build."
   end
 
-  test "on a phone the bottom bar replaces the trigger and the bell, and Jump opens the palette" do
-    page.current_window.resize_to(390, 844)
+  test "on a phone the dock keeps five places, the account menu holds the rest, and the trigger opens the palette" do
+    page.current_window.resize_to(360, 740)
     sign_in @pat
-    assert_selector "nav.mobile-nav", visible: true
-    assert_no_selector "a.header-tools__jump", visible: true
-    assert_no_selector ".inbox-bell", visible: true
+    within("nav.dock__nav") do
+      %w[Projects Next Mine Calendar Activity].each { |name| assert_link name, visible: true }
+      assert_no_link "Mentions", visible: true
+      assert_no_link "My notes", visible: true
+    end
+    assert_selector ".inbox-bell", visible: true
 
-    within("nav.mobile-nav") { click_on "Jump" }
+    find("a.header-tools__jump").click
     assert_selector "dialog.command-palette[open]"
     find("#command-palette-q").send_keys(:escape)
 
-    within("nav.mobile-nav") { click_on "Inbox" }
-    assert_selector "h1", text: "Notifications"
+    open_menu "Account"
+    within("#account-menu") { click_on "Mentions" }
+    assert_current_path mentions_path
 
     [ inbox_path, bookmarks_path, personal_notes_path, new_personal_note_path, command_palette_path(q: "alpha"),
       project_card_path(@project, @card) ].each do |path|
@@ -119,5 +123,70 @@ class NavigationToolsTest < ApplicationSystemTestCase
     assert_operator overflow, :<=, 0
     heights = page.evaluate_script("document.querySelector('.site-header__inner').getBoundingClientRect().height")
     assert_operator heights, :<=, 57, "the header stays one line"
+  end
+
+  test "the dock's account menu opens upward, inside the window, with nothing clipped" do
+    sign_in @pat
+    visit activity_path
+    within("nav.dock__nav") { assert_selector "a[aria-current=page]", text: "Activity" }
+    open_menu "Account"
+    box = page.evaluate_script(<<~JS)
+      (() => { const r = document.querySelector("#account-menu .menu__items").getBoundingClientRect()
+               return [r.top, r.bottom, r.left, r.right, window.innerHeight, window.innerWidth] })()
+    JS
+    top, bottom, left, right, height, width = box
+    assert_operator top, :>=, 0
+    assert_operator bottom, :<=, height
+    assert_operator left, :>=, 0
+    assert_operator right, :<=, width
+    dock_top = page.evaluate_script("document.querySelector('.dock').getBoundingClientRect().top")
+    assert_operator bottom, :<=, dock_top, "the menu opens above the dock"
+  end
+
+  test "the top bar's theme toggle cycles system, dark and light, in step with the account menu" do
+    sign_in @pat
+    toggle = find("header button.theme-toggle")
+    assert_equal "Theme: System. Switch to Dark", toggle["aria-label"]
+
+    toggle.click
+    assert_selector "html[data-theme=dark]", visible: :all
+    assert_equal "Theme: Dark. Switch to Light", find("header button.theme-toggle")["aria-label"]
+    assert_selector "#account-menu .segmented__option[data-theme-mode=dark][aria-pressed=true]", visible: :all
+
+    find("header button.theme-toggle").click
+    assert_selector "html[data-theme=light]", visible: :all
+    assert_equal "light", evaluate_script("localStorage.getItem('cairn-theme')")
+
+    open_menu "Account"
+    within("#account-menu") { click_on "System" }
+    assert_no_selector "html[data-theme]", visible: :all
+    assert_equal "Theme: System. Switch to Dark", find("header button.theme-toggle")["aria-label"]
+  end
+
+  test "the page keeps clear of the dock at the bottom" do
+    sign_in @pat
+    visit new_project_path
+    padding = page.evaluate_script("parseFloat(getComputedStyle(document.body).paddingBottom)")
+    dock = page.evaluate_script("document.querySelector('.dock').getBoundingClientRect().height")
+    assert_operator padding, :>=, dock - 1
+  end
+
+  test "times read in the reader's own words, with the exact moment in the title" do
+    sign_in @pat
+    words = evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      import("controllers/local_time_controller").then(({ humanize }) => {
+        const now = new Date(2026, 11, 8, 15, 0)
+        done([
+          humanize(new Date(2026, 11, 8, 14, 59, 30), now),
+          humanize(new Date(2026, 11, 8, 14, 55), now),
+          humanize(new Date(2026, 11, 8, 1, 12), now),
+          humanize(new Date(2026, 11, 7, 16, 30), now),
+          humanize(new Date(2026, 10, 2, 9, 0), now),
+          humanize(new Date(2025, 11, 8, 9, 0), now)
+        ])
+      })
+    JS
+    assert_equal [ "Just now", "5m ago", "Today 1:12am", "Yesterday 4:30pm", "Nov 2", "Dec 8, 2025" ], words
   end
 end

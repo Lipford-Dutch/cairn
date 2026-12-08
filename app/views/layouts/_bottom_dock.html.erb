@@ -1,0 +1,52 @@
+<%# The bottom dock (v0.4.1), on every width: the account menu on the left
+    (it opens upward), the places in the middle, and the keyboard shortcuts
+    and bookmarks on the right. On a phone the middle keeps five places;
+    Mentions and My notes move into the account menu. %>
+<div class="dock">
+  <div class="dock__inner">
+    <details class="menu account-menu dock__account" id="account-menu">
+      <summary class="account-menu__toggle" aria-label="Account" title="<%= Current.member.name %>">
+        <%= member_avatar(Current.member) %>
+      </summary>
+      <div class="menu__items">
+        <p class="menu__label account-menu__name"><%= Current.member.name %></p>
+        <%= link_to profile_path, class: "menu__item", aria: { current: current_page?(profile_path) ? "page" : nil } do %><%= icon "user" %>Profile<% end %>
+        <%= link_to mentions_path, class: "menu__item account-menu__phone-only", aria: { current: current_page?(mentions_path) ? "page" : nil } do %><%= icon "at-sign" %>Mentions<% end %>
+        <%= link_to personal_notes_path, class: "menu__item", aria: { current: current_page?(personal_notes_path) ? "page" : nil } do %><%= icon "sticky-note" %>My notes<% end %>
+        <%= link_to bookmarks_path, class: "menu__item", aria: { current: current_page?(bookmarks_path) ? "page" : nil } do %><%= icon "book-marked" %>Bookmarks<% end %>
+        <% if Current.member.owner? %>
+          <%= link_to members_path, class: "menu__item", aria: { current: current_page?(members_path) ? "page" : nil } do %><%= icon "users" %>Members<% end %>
+          <%= link_to admin_path, class: "menu__item", aria: { current: request.path.start_with?("/admin") ? "page" : nil } do %><%= icon "compass" %>Admin<% end %>
+        <% end %>
+        <div class="menu__rule" role="separator"></div>
+        <div class="account-menu__theme" data-controller="theme">
+          <span class="menu__label" id="theme-switcher-label">Theme</span>
+          <div class="segmented" role="group" aria-labelledby="theme-switcher-label">
+            <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="system" data-action="theme#choose">System</button>
+            <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="light" data-action="theme#choose">Light</button>
+            <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="dark" data-action="theme#choose">Dark</button>
+          </div>
+        </div>
+        <div class="menu__rule" role="separator"></div>
+        <%= button_to session_path, method: :delete, class: "menu__item" do %><%= icon "log-out" %>Sign out<% end %>
+      </div>
+    </details>
+
+    <nav class="dock__nav" aria-label="Main">
+      <% dock_places.each do |place| %>
+        <%= link_to place[:path], class: [ "dock__place", ("dock__place--wide" if place[:wide]) ],
+              aria: { current: place[:current] } do %>
+          <%= icon place[:icon] %><span class="dock__label"><%= place[:label] %></span>
+        <% end %>
+      <% end %>
+    </nav>
+
+    <div class="dock__end">
+      <button type="button" class="header-tools__toggle dock__shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"
+          aria-controls="keyboard-shortcuts-dialog" aria-keyshortcuts="?" data-keyboard-shortcuts-open>
+        <%= icon "keyboard" %>
+      </button>
+      <%= render "bookmarks/popover" %>
+    </div>
+  </div>
+</div>

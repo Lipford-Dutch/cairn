@@ -24,7 +24,7 @@ class ProjectsTest < ApplicationSystemTestCase
 
     click_on "Pin"
     assert_button "Unpin"
-    within(".site-nav") { click_on "Projects" }
+    within("nav.dock__nav") { click_on "Projects" }
     assert_selector "#pinned-projects", text: "Kitchen and Bath"
 
     click_on "Kitchen and Bath"
@@ -33,7 +33,7 @@ class ProjectsTest < ApplicationSystemTestCase
     accept_confirm { click_on "Archive" }
     assert_selector "#archived-notice"
     assert_no_link "Edit"
-    within(".site-nav") { click_on "Projects" }
+    within("nav.dock__nav") { click_on "Projects" }
     assert_no_text "Kitchen and Bath"
     click_on "Archived projects"
     click_on "Kitchen and Bath"

@@ -16,9 +16,15 @@ class OpsAndTrashTest < ApplicationSystemTestCase
     find("body").send_keys(:escape)
     assert_no_selector "dialog#keyboard-shortcuts-dialog[open]"
 
+    # The dock's keyboard button opens it too.
+    find(".dock button[aria-label='Keyboard shortcuts']").click
+    assert_selector "dialog#keyboard-shortcuts-dialog[open]"
+    find("body").send_keys(:escape)
+    assert_no_selector "dialog#keyboard-shortcuts-dialog[open]"
+
     # Pressing ? inside an input does NOT open the dialog.
-    find("#site-search-q").click
-    find("#site-search-q").send_keys("?")
+    visit new_project_path
+    fill_in "Name", with: "What?"
     assert_no_selector "dialog#keyboard-shortcuts-dialog[open]"
     find("h1").click
 

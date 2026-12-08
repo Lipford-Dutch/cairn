@@ -10,7 +10,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a.skip-link[href='#main']"
     assert_select "main#main h1", "Projects"
     assert_select ".account-menu a", text: "Members", count: 0
-    assert_select ".site-nav a[href='#{projects_path}']", "Projects"
+    assert_select "nav.dock__nav a[href='#{projects_path}']", "Projects"
   end
 
   test "the owner's account menu links to members" do
@@ -86,7 +86,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h1", "Alpha Build"
     assert_select "nav.tabs a[aria-current=page]", "Overview"
-    assert_select ".site-nav a[aria-current=true]", "Projects"
+    assert_select "nav.dock__nav a[aria-current=true]", "Projects"
     assert_select "nav.tabs a", 10
     assert_select "nav.tabs a[href=?]", project_vault_path(projects(:alpha)), text: "Docs & Files"
     assert_select ".project-overview__main #project-todo_lists h2", "To-dos"

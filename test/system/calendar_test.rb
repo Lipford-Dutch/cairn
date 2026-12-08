@@ -56,7 +56,7 @@ class CalendarTest < ApplicationSystemTestCase
     assert_selector "input.calendar-feed-banner__url"
 
     # Global calendar shows the event too
-    within("header.site-header") { click_on "Calendar" }
+    within("nav.dock__nav") { click_on "Calendar" }
     assert_selector "h1", text: "Calendar"
     assert_text "Architecture review"
   end

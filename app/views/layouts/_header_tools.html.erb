@@ -1,19 +1,32 @@
-<%# The header's tools (v0.2): the command palette, the page's bookmark ribbon,
-    bookmarks and the inbox. Rendered from the layout for a signed-in member. %>
+<%# The top bar's tools (v0.4.1): the one "Go, jump, or search" trigger in the
+    middle, and on the right the page's bookmark ribbon, the theme toggle and
+    the bell. The command palette's <dialog> lives here too. Rendered from the
+    layout for a signed-in member; the places live in the bottom dock. %>
 <div class="header-tools" data-controller="command-palette" data-command-palette-url-value="<%= command_palette_path %>">
   <%= turbo_stream_from(*Notification.stream(Current.member)) %>
 
-  <%= link_to command_palette_path, class: "header-tools__jump", data: { command_palette_open: true },
-        aria: { label: "Go, jump, or search", keyshortcuts: "Meta+K Control+K /" } do %>
-    <%= icon "search" %><span class="header-tools__jump-text">Go, jump, or search…</span>
-    <kbd class="header-tools__key" data-command-palette-target="key">⌘K</kbd>
-  <% end %>
+  <div class="header-tools__center">
+    <%= link_to command_palette_path, class: "header-tools__jump", data: { command_palette_open: true },
+          aria: { label: "Go, jump, or search", keyshortcuts: "Meta+K Control+K /" } do %>
+      <%= icon "search" %><span class="header-tools__jump-text">Go, jump, or search…</span>
+      <kbd class="header-tools__key" data-command-palette-target="key">⌘K</kbd>
+    <% end %>
+  </div>
 
-  <% if (record = page_bookmarkable) %>
-    <%= render "bookmarks/button", record: record %>
-  <% end %>
-  <%= render "bookmarks/popover" %>
-  <%= render "inbox/bell" %>
+  <div class="header-tools__end">
+    <% if (record = page_bookmarkable) %>
+      <%= render "bookmarks/button", record: record %>
+    <% end %>
+    <span data-controller="theme">
+      <button type="button" class="header-tools__toggle theme-toggle" data-theme-target="toggle" data-action="theme#cycle"
+          aria-label="Theme: System. Switch to Dark" title="Theme: System. Switch to Dark">
+        <%= icon "monitor", class: "theme-toggle__icon theme-toggle__icon--system" %>
+        <%= icon "moon", class: "theme-toggle__icon theme-toggle__icon--dark" %>
+        <%= icon "sun", class: "theme-toggle__icon theme-toggle__icon--light" %>
+      </button>
+    </span>
+    <%= render "inbox/bell" %>
+  </div>
 
   <dialog class="command-palette" aria-label="Go, jump, or search" data-command-palette-target="dialog"
       data-action="click->command-palette#backdrop close->command-palette#closed">
@@ -29,7 +42,8 @@
     <turbo-frame id="command_palette_results" target="_top" class="command-palette__results"
         data-command-palette-target="frame" data-action="turbo:frame-load->command-palette#loaded"></turbo-frame>
     <p class="command-palette__help meta" aria-hidden="true">
-      <span><kbd>↑</kbd><kbd>↓</kbd> to move</span> <span><kbd>Enter</kbd> to open</span> <span><kbd>Esc</kbd> to close</span>
+      <span><kbd>↑</kbd><kbd>↓</kbd> to move</span> <span><kbd>Enter</kbd> to open</span>
+      <span><kbd>⌘</kbd><kbd>Enter</kbd> to search everything</span> <span><kbd>Esc</kbd> to close</span>
     </p>
   </dialog>
 </div>

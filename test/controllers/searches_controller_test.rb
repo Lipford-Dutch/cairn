@@ -54,10 +54,12 @@ class SearchesControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "&lt;b&gt;"
   end
 
-  test "every signed-in page has the search box" do
+  test "every signed-in page has one search: the palette's trigger, and no second search box" do
     [ root_path, project_path(projects(:alpha)), profile_path ].each do |path|
       get path
-      assert_select "header form.site-search[action=?] input[name=q]", search_path
+      assert_select "header a.header-tools__jump", 1
+      assert_select "header form[action=?]", search_path, 0
+      assert_select "header .site-search", 0
     end
   end
 end
