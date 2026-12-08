@@ -1,4 +1,4 @@
-<%# The checklist inside a card. Ticking, reordering and editing are plain forms. %>
+<%# The checklist inside a card. Drag handles reorder via SortableJS; inline add reveals extras on focus. %>
 <section class="card-steps" id="steps" aria-labelledby="steps-heading">
   <div class="section-heading">
     <h2 id="steps-heading">Steps</h2>
@@ -10,59 +10,69 @@
     <% end %>
   </div>
   <% members = card.assignable_members.to_a %>
-  <ol class="step-list">
-    <% card.steps.includes(:assignee).each_with_index do |step, index| %>
-      <li class="step<%= " step--done" if step.completed? %>" id="<%= dom_id(step) %>">
-        <% if can_change %>
-          <% tick_label = step.completed? ? "Untick #{step.title}" : "Tick #{step.title}" %>
-          <%= button_to project_step_completion_path(project, step),
-                method: step.completed? ? :delete : :post, class: "todo__check#{" todo__check--done" if step.completed?}", title: tick_label,
-                aria: { label: tick_label, pressed: step.completed? } do %><%= icon "check" %><% end %>
-        <% else %>
-          <span class="todo__check<%= " todo__check--done" if step.completed? %>" aria-hidden="true"><%= icon "check" %></span>
-        <% end %>
-        <span class="step__title"><%= step.title %><span class="visually-hidden"><%= step.completed? ? " (done)" : "" %></span></span>
-        <% if step.assignee || step.due_on %>
-          <span class="step__meta">
-            <%= member_chip(step.assignee) if step.assignee %>
-            <%= due_chip(step.due_on) %>
-          </span>
-        <% end %>
-        <% if can_change %>
-          <span class="step__actions">
-            <% if index > 0 %>
-              <%= button_to "↑", project_step_position_path(project, step), method: :patch, params: { position: index - 1 },
-                    class: "button button--quiet button--small button--icon", title: "Move #{step.title} up", aria: { label: "Move #{step.title} up" } %>
-            <% end %>
-            <% if index < card.steps.size - 1 %>
-              <%= button_to "↓", project_step_position_path(project, step), method: :patch, params: { position: index + 1 },
-                    class: "button button--quiet button--small button--icon", title: "Move #{step.title} down", aria: { label: "Move #{step.title} down" } %>
-            <% end %>
-          </span>
-          <details class="step__edit">
-            <summary class="button button--quiet button--small button--icon step__edit-toggle" title="Edit <%= step.title %>">
-              <%= icon "pencil" %><span class="visually-hidden">Edit <%= step.title %></span>
-            </summary>
-            <div class="step__edit-panel">
-              <%= form_with model: step, url: project_step_path(project, step), class: "form" do |form| %>
-                <%= render "cards/step_fields", form: form, step: step, members: members %>
-                <div class="actions">
-                  <%= form.submit "Save step", class: "button button--secondary button--small" %>
-                </div>
-              <% end %>
-              <%= button_to "Remove step", project_step_path(project, step), method: :delete, class: "button button--quiet button--small button--danger" %>
-            </div>
-          </details>
-        <% end %>
-      </li>
-    <% end %>
-  </ol>
-  <% if card.steps.none? %><p class="muted">No steps yet.</p><% end %>
+  <div class="step-surface">
+    <ol class="step-list"
+        <% if can_change %>data-controller="todo-sortable" data-todo-sortable-group-value="steps-<%= card.id %>" data-todo-sortable-handle-value="[data-step-handle]"<% end %>>
+      <% card.steps.includes(:assignee).each do |step| %>
+        <li class="step<%= " step--done" if step.completed? %>" id="<%= dom_id(step) %>"
+            <% if can_change %>data-sortable-url="<%= project_step_position_path(project, step) %>"<% end %>>
+          <% if can_change %>
+            <button type="button" class="drag-handle step__handle" data-step-handle
+                    data-action="keydown->todo-sortable#moveWithKeys"
+                    aria-label="Move <%= step.title %>" title="Move <%= step.title %>"><%= icon "grip-vertical" %></button>
+            <% tick_label = step.completed? ? "Untick #{step.title}" : "Tick #{step.title}" %>
+            <%= button_to project_step_completion_path(project, step),
+                  method: step.completed? ? :delete : :post, class: "todo__check#{" todo__check--done" if step.completed?}", title: tick_label,
+                  aria: { label: tick_label, pressed: step.completed? } do %><%= icon "check" %><% end %>
+          <% else %>
+            <span class="todo__check<%= " todo__check--done" if step.completed? %>" aria-hidden="true"><%= icon "check" %></span>
+          <% end %>
+          <span class="step__title"><%= step.title %><span class="visually-hidden"><%= step.completed? ? " (done)" : "" %></span></span>
+          <% if step.assignee || step.due_on %>
+            <span class="step__meta">
+              <%= member_chip(step.assignee) if step.assignee %>
+              <%= due_chip(step.due_on) %>
+            </span>
+          <% end %>
+          <% if can_change %>
+            <details class="step__edit">
+              <summary class="button button--quiet button--small button--icon step__edit-toggle" title="Edit <%= step.title %>">
+                <%= icon "pencil" %><span class="visually-hidden">Edit <%= step.title %></span>
+              </summary>
+              <div class="step__edit-panel">
+                <%= form_with model: step, url: project_step_path(project, step), class: "form" do |form| %>
+                  <%= render "cards/step_fields", form: form, step: step, members: members %>
+                  <div class="actions">
+                    <%= form.submit "Save step", class: "button button--secondary button--small" %>
+                  </div>
+                <% end %>
+                <%= button_to "Remove step", project_step_path(project, step), method: :delete, class: "button button--quiet button--small button--danger" %>
+              </div>
+            </details>
+          <% end %>
+        </li>
+      <% end %>
+    </ol>
+    <% if card.steps.none? && !can_change %><p class="empty">No steps yet.</p><% end %>
 
-  <% if can_change %>
-    <%= form_with model: Step.new, url: project_card_steps_path(project, card), class: "form form--step" do |form| %>
-      <%= render "cards/step_fields", form: form, step: Step.new, members: members %>
-      <%= form.submit "Add step", class: "button button--secondary" %>
+    <% if can_change %>
+      <%= form_with model: Step.new, url: project_card_steps_path(project, card), class: "step-add" do |form| %>
+        <div class="step-add__primary">
+          <%= form.label :title, "New step", class: "visually-hidden", for: "new_step_title" %>
+          <%= form.text_field :title, id: "new_step_title", required: true, maxlength: 200, placeholder: "+ Add a step", class: "input step-add__input" %>
+          <%= form.submit "Add step", class: "button button--small step-add__submit" %>
+        </div>
+        <div class="step-add__extras">
+          <div class="step-add__extra">
+            <%= form.label :assignee_id, "Assigned to", for: "new_step_assignee", class: "visually-hidden" %>
+            <%= form.collection_select :assignee_id, members, :id, ->(member) { member_label(member) }, { include_blank: "No assignee" }, id: "new_step_assignee", class: "input step-add__select" %>
+          </div>
+          <div class="step-add__extra">
+            <%= form.label :due_on, "Due", for: "new_step_due_on", class: "visually-hidden" %>
+            <%= form.date_field :due_on, id: "new_step_due_on", class: "input step-add__date" %>
+          </div>
+        </div>
+      <% end %>
     <% end %>
-  <% end %>
+  </div>
 </section>

@@ -10,9 +10,11 @@
   <% end %>
 
   <% if @notes.any? %>
-    <ol class="list" id="notes">
+    <% movable = access.change?(@project) && @notes.size > 1 %>
+    <ol class="list" id="notes"
+        <% if movable %>data-controller="todo-sortable" data-todo-sortable-group-value="notes-<%= @project.id %>" data-todo-sortable-handle-value="[data-note-handle]"<% end %>>
       <%= render partial: "notes/note", collection: @notes,
-            locals: { movable: access.change?(@project) && @notes.size > 1 ? @notes.size : nil } %>
+            locals: { movable: movable ? @notes.size : nil } %>
     </ol>
   <% else %>
     <p class="muted">No notes yet.</p>

@@ -1,10 +1,30 @@
-<%# A project's boards, each with its card counts. %>
+<%# A project's boards, each with a proportional column-distribution bar and inline column counts. %>
 <% if boards.any? %>
   <ul class="list board-list">
     <% boards.each do |board| %>
-      <li class="list__item" id="<%= dom_id(board) %>">
-        <%= link_to board.name, project_board_path(project, board), class: "item-title" %>
-        <span class="list__meta"><%= board_summary(board) %></span>
+      <% distribution = board_column_distribution(board) %>
+      <% total = distribution.sum { |col| col[:count] } %>
+      <li class="list__item board-list__item" id="<%= dom_id(board) %>">
+        <div class="board-list__main">
+          <%= link_to board.name, project_board_path(project, board), class: "item-title" %>
+          <span class="list__meta board-list__counts">
+            <% if distribution.any? %>
+              <%= distribution.map { |col| "#{col[:count]} #{col[:name]}" }.join(" · ") %>
+            <% else %>
+              0 cards
+            <% end %>
+          </span>
+        </div>
+        <% if total.positive? %>
+          <div class="board-dist" aria-hidden="true">
+            <% distribution.each do |col| %>
+              <% next if col[:count].zero? %>
+              <span class="board-dist__seg board-dist__seg--<%= col[:stage] %>"
+                    style="flex-grow: <%= col[:count] %>"
+                    title="<%= col[:count] %> <%= col[:name] %>"></span>
+            <% end %>
+          </div>
+        <% end %>
       </li>
     <% end %>
   </ul>

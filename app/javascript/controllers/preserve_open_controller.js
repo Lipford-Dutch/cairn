@@ -1,0 +1,69 @@
+import { Controller } from "@hotwired/stimulus"
+
+// Preserves open <details> menus/drawers and in-progress inline form inputs
+// across Turbo morph refreshes (e.g., Solid Cable broadcasts on boards and to-dos).
+export default class extends Controller {
+  connect() {
+    this.submittingDetails = new WeakSet()
+    this.submittingForms = new WeakSet()
+
+    this.onSubmitStart = (event) => {
+      const form = event.target.closest?.("form")
+      if (form) this.submittingForms.add(form)
+      const details = event.target.closest?.("details")
+      if (details) this.submittingDetails.add(details)
+    }
+
+    this.onBeforeMorphAttribute = (event) => {
+      const target = event.target
+      if (target.tagName === "DETAILS" && event.detail.attributeName === "open" && target.open) {
+        if (!this.submittingDetails.has(target)) event.preventDefault()
+      }
+    }
+
+    this.onBeforeMorphElement = (event) => {
+      const current = event.target
+      const incoming = event.detail.newElement
+
+      if (current.tagName === "DETAILS" && current.open && !this.submittingDetails.has(current)) {
+        incoming?.setAttribute("open", "")
+        return
+      }
+
+      if (this.shouldPreserveField(current)) {
+        event.preventDefault()
+      }
+    }
+
+    this.onMorph = () => {
+      this.submittingDetails = new WeakSet()
+      this.submittingForms = new WeakSet()
+    }
+
+    document.addEventListener("turbo:submit-start", this.onSubmitStart)
+    document.addEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute)
+    document.addEventListener("turbo:before-morph-element", this.onBeforeMorphElement)
+    document.addEventListener("turbo:morph", this.onMorph)
+  }
+
+  disconnect() {
+    document.removeEventListener("turbo:submit-start", this.onSubmitStart)
+    document.removeEventListener("turbo:before-morph-attribute", this.onBeforeMorphAttribute)
+    document.removeEventListener("turbo:before-morph-element", this.onBeforeMorphElement)
+    document.removeEventListener("turbo:morph", this.onMorph)
+  }
+
+  shouldPreserveField(element) {
+    if (!element) return false
+    const tag = element.tagName
+    if (tag !== "INPUT" && tag !== "TEXTAREA") return false
+    if (tag === "INPUT" && [ "hidden", "submit", "button", "reset", "checkbox", "radio" ].includes(element.type)) {
+      return false
+    }
+    if (element.form && this.submittingForms.has(element.form)) return false
+
+    const isFocused = document.activeElement === element
+    const hasTypedValue = element.value !== "" && element.value !== element.defaultValue
+    return isFocused || hasTypedValue
+  }
+}

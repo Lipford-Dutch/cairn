@@ -1,15 +1,22 @@
-# How a board reads in a list (docs/DESIGN.md section 7).
+# How a board reads in a list (docs/DESIGN.md).
 module BoardsHelper
-  # "3 cards · 1 in Doing": its active cards, then those in each column between
-  # the first and the last (Board::Stage), where there are any.
-  def board_summary(board)
+  # Column breakdown for stacked distribution bar and inline counts ("5 To do · 0 Doing · 16 Done").
+  def board_column_distribution(board)
     columns = board.columns.includes(:active_cards).to_a
     last = columns.size - 1
-    in_progress = columns.each_with_index.filter_map do |column, index|
-      count = column.active_cards.size
-      "#{count} in #{column.name}" if count.positive? && Board::Stage.of(index, last) == :in_progress
+    columns.each_with_index.map do |column, index|
+      {
+        name: column.name,
+        count: column.active_cards.size,
+        stage: Board::Stage.of(index, last)
+      }
     end
-    total = columns.sum { |column| column.active_cards.size }
-    [ pluralize(total, "card"), *in_progress ].join(" · ")
+  end
+
+  def board_summary(board)
+    distribution = board_column_distribution(board)
+    return "0 cards" if distribution.empty?
+
+    distribution.map { |col| "#{col[:count]} #{col[:name]}" }.join(" · ")
   end
 end

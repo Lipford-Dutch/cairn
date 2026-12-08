@@ -3,8 +3,9 @@ class ProjectsController < ApplicationController
   before_action :set_project, only: %i[ show edit update ]
 
   def index
-    @projects = access.projects.active.by_name
+    @projects = access.projects.active.by_name.includes(memberships: { member: :owned_by }).to_a
     @pinned_ids = Current.member.pins.pluck(:project_id)
+    @project_summary = Project::IndexSummary.for(@projects)
   end
 
   def show

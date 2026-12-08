@@ -48,6 +48,8 @@ module MembersHelper
     today = Date.current
     state_class = if due_on < today
       "due-meta--overdue"
+    elsif due_on == today
+      "due-meta--today"
     elsif due_on <= today + 2
       "due-meta--soon"
     end

@@ -10,7 +10,9 @@
         <li class="people-rail__item">
           <%= member_avatar(member, small: true) %>
           <% if member.agent? %>
-            <%= member_chip(member) %>
+            <span class="people-rail__name">
+              <span class="people-rail__agent"><%= member.name %></span><% if member.owned_by %><span class="people-rail__owner"> · <%= member.owned_by.name %></span><% end %>
+            </span>
           <% else %>
             <span class="people-rail__name"><%= member_label(member) %></span>
           <% end %>
