@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_150003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -224,6 +224,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
     t.index ["project_id"], name: "index_check_ins_on_project_id"
   end
 
+  create_table "column_automations", force: :cascade do |t|
+    t.integer "column_id", null: false
+    t.integer "auto_assign_agent_id"
+    t.boolean "auto_enable_vote", default: false, null: false
+    t.integer "configured_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["auto_assign_agent_id"], name: "index_column_automations_on_auto_assign_agent_id"
+    t.index ["column_id"], name: "index_column_automations_on_column_id", unique: true
+    t.index ["configured_by_id"], name: "index_column_automations_on_configured_by_id"
+  end
+
   create_table "columns", force: :cascade do |t|
     t.integer "board_id", null: false
     t.string "name", null: false
@@ -253,6 +265,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "last_seen_at"
+    t.string "machine_name"
     t.index ["digest"], name: "index_connector_tokens_on_digest", unique: true
     t.index ["member_id"], name: "index_connector_tokens_on_member_id"
   end
@@ -626,6 +640,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
     t.index ["votable_type", "votable_id"], name: "index_votes_on_votable_type_and_votable_id", unique: true
   end
 
+  create_table "work_request_logs", force: :cascade do |t|
+    t.integer "work_request_id", null: false
+    t.string "kind", default: "info", null: false
+    t.string "message", null: false
+    t.datetime "created_at", null: false
+    t.index ["work_request_id", "id"], name: "index_work_request_logs_on_work_request_id_and_id"
+    t.index ["work_request_id"], name: "index_work_request_logs_on_work_request_id"
+  end
+
   create_table "work_requests", force: :cascade do |t|
     t.integer "agent_id", null: false
     t.integer "requested_by_id", null: false
@@ -684,6 +707,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
   add_foreign_key "check_in_participants", "members"
   add_foreign_key "check_ins", "members", column: "created_by_id"
   add_foreign_key "check_ins", "projects"
+  add_foreign_key "column_automations", "columns"
+  add_foreign_key "column_automations", "members", column: "auto_assign_agent_id"
+  add_foreign_key "column_automations", "members", column: "configured_by_id"
   add_foreign_key "columns", "boards"
   add_foreign_key "comments", "members", column: "author_id"
   add_foreign_key "connector_tokens", "members"
@@ -744,6 +770,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
   add_foreign_key "todos", "todo_lists"
   add_foreign_key "votes", "members", column: "created_by_id"
   add_foreign_key "votes", "projects"
+  add_foreign_key "work_request_logs", "work_requests"
   add_foreign_key "work_requests", "members", column: "agent_id"
   add_foreign_key "work_requests", "members", column: "cancelled_by_id"
   add_foreign_key "work_requests", "members", column: "requested_by_id"

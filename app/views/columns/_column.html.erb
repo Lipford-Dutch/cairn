@@ -4,6 +4,9 @@
     <div class="board-column__heading">
       <h2 id="<%= dom_id(column, :name) %>"><%= column.name %></h2>
       <span class="board-column__count"><%= column.active_cards.size %></span>
+      <% if column.automation.present? %>
+        <span class="column-automation-badge" title="<%= [ (column.automation.auto_assign_agent ? "Auto-assign #{column.automation.auto_assign_agent.name}" : nil), ("Auto-open vote" if column.automation.auto_enable_vote?) ].compact.join(" · ") %>"><%= icon "zap" %></span>
+      <% end %>
     </div>
     <div class="board-column__controls">
       <button type="button" class="button button--quiet button--small button--icon board-column__collapse"
@@ -22,6 +25,7 @@
             <%= form.submit "Rename column", class: "button button--secondary button--small" %>
           <% end %>
           <div class="menu__rule" role="separator"></div>
+          <%= link_to edit_project_column_automation_path(project, column), class: "menu__item" do %><%= icon "zap" %>Column automation<% end %>
           <button type="button" class="menu__item" data-action="column-collapse#toggle">Collapse column</button>
           <% if index > 0 || index < columns.size - 1 %>
             <% if index > 0 %>

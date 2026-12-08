@@ -36,6 +36,20 @@ module Member::Work
     agent? && (owned_by_id == member.id || agent_starters.exists?(member_id: member.id))
   end
 
+  # Is an online connector polling for this member (for an agent, its active owner)?
+  def connector_online?
+    owner = agent? ? owned_by : self
+    owner.present? && owner.active? && ConnectorToken.online.exists?(member_id: owner.id)
+  end
+
+  # The most recently seen online connector token for this member (or agent's owner).
+  def online_connector
+    owner = agent? ? owned_by : self
+    return nil unless owner.present? && owner.active?
+
+    ConnectorToken.online.where(member_id: owner.id).order(last_seen_at: :desc, id: :desc).first
+  end
+
   private
     def check_starters_change!(by)
       raise NotAllowed, "only its owner chooses who may start an agent" unless agent? && by.active? && by.id == owned_by_id

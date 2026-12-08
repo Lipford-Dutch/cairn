@@ -62,6 +62,17 @@ module Cairn
         shape(request)
       end
 
+      def progress(id, claim, message, kind: nil)
+        claim = Input.text("claim", claim, required: true)
+        message = Input.text("message", message, required: true)
+        raise Cairn::AgentApi::Invalid, "message is required" if message.strip.empty?
+
+        kind = Input.choice("kind", kind, WorkRequestLog::KINDS) || "info"
+        request = find(id)
+        log = request.log_progress!(message: message, claim: claim, kind: kind)
+        { id: log.id, work_request_id: log.work_request_id, kind: log.kind, message: log.message, created_at: log.created_at.iso8601 }
+      end
+
       # The request, rechecked: one whose access was lost comes back cancelled.
       def find(id)
         WorkRequest.for_owner(person).find(id).tap(&:recheck!)

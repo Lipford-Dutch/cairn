@@ -1,0 +1,239 @@
+/* Agent Command Center & live execution telemetry (v0.4). */
+
+/* Quiet connector presence dot and label */
+.connector-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--text-sm);
+  line-height: 1.125rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.connector-presence__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-border-strong);
+  flex-shrink: 0;
+}
+
+.connector-presence--online {
+  color: var(--color-done);
+}
+
+.connector-presence--online .connector-presence__dot {
+  background: var(--color-done);
+}
+
+.connector-token__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Work panel: identity, live progress logs, and Re-run with note */
+.agent-work__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agent-work__request {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.agent-work__request-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.agent-work__logs {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--color-surface-2);
+  border-radius: var(--radius);
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
+.agent-work__log {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.25rem;
+}
+
+.agent-work__log-kind {
+  font-weight: 600;
+  font-size: var(--text-sm);
+  padding: 0 0.375rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-muted);
+}
+
+.agent-work__log--step .agent-work__log-kind {
+  color: var(--color-agent);
+  background: var(--color-agent-tint);
+}
+
+.agent-work__log--tool .agent-work__log-kind {
+  color: var(--color-waiting);
+  background: var(--color-waiting-tint);
+}
+
+.agent-work__log--error .agent-work__log-kind {
+  color: var(--color-danger);
+  background: var(--color-danger-tint);
+}
+
+.agent-work__log-message {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.agent-work__log-time {
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agent-work__rerun {
+  margin-top: var(--space-2);
+}
+
+.agent-work__rerun-toggle {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+.agent-work__rerun-form {
+  margin-top: var(--space-2);
+}
+
+/* Profile MCP setup snippet */
+.mcp-setup {
+  margin-top: var(--space-2);
+  width: 100%;
+}
+
+.mcp-setup__toggle {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+.mcp-setup__body {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mcp-setup__code {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+  overflow-x: auto;
+}
+
+/* Column automation indicator and form */
+.column-automation-badge {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-agent);
+}
+
+.column-automation-badge .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.column-automation__danger {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Next mission control: active agent runs & segmented filters */
+.active-runs {
+  margin-bottom: var(--space-4);
+}
+
+.active-runs__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.active-runs__title {
+  margin: 0;
+  font-size: var(--text-heading);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.active-runs__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.active-runs__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.active-runs__project {
+  font-size: var(--text-sm);
+}
+
+.active-runs__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.active-runs__elapsed {
+  font-variant-numeric: tabular-nums;
+}
+
+.next-filters {
+  margin-bottom: var(--space-4);
+}
