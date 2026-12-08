@@ -6,6 +6,9 @@ class Project < ApplicationRecord
   include Project::AgentWork
 
   belongs_to :created_by, class_name: "Member"
+  has_many :labels, dependent: :destroy
+  has_many :votes, dependent: :destroy
+  has_many :reactions, dependent: :destroy
 
   normalizes :name, with: ->(name) { name.squish }
   normalizes :description, with: ->(text) { text.strip.presence }

@@ -1,0 +1,14 @@
+<li class="bookmark-row" id="<%= dom_id(bookmark) %>">
+  <%= link_to bookmark.path, class: "bookmark-row__link" do %>
+    <span class="bookmark-row__title"><%= bookmark.title %></span>
+    <span class="bookmark-row__meta meta">
+      <%= bookmark.kind_name %><% unless bookmark.bookmarkable.is_a?(Project) %> · <%= bookmark.project.name %><% end %>
+    </span>
+  <% end %>
+  <% if local_assigns[:removable] %>
+    <%= button_to bookmark_path(bookmark), method: :delete, class: "button button--quiet button--small button--icon",
+          aria: { label: "Remove bookmark on #{bookmark.title}" }, title: "Remove bookmark" do %>
+      <%= icon "x" %>
+    <% end %>
+  <% end %>
+</li>

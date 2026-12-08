@@ -6,6 +6,12 @@
     <%= form.label :title %>
     <%= form.text_field :title, required: true, maxlength: 200, autofocus: writing.new_record? %>
   </div>
+  <% if writing.is_a?(Message) %>
+    <div class="field">
+      <%= form.label :category %>
+      <%= form.select :category, Message::CATEGORIES.map { |c| [ Message::CATEGORY_LABELS[c], c ] }, { include_blank: "No category" } %>
+    </div>
+  <% end %>
   <div class="field">
     <%= form.label :body %>
     <div class="composer">
@@ -23,4 +29,22 @@
       </div>
     </div>
   </div>
+  <% if writing.is_a?(Message) && (writing.new_record? || writing.draft?) %>
+    <% notifiable = writing.notifiable_members(excluding: Current.member).to_a %>
+    <% if notifiable.any? %>
+      <fieldset class="notify-picker">
+        <legend class="notify-picker__legend">Notify when published</legend>
+        <p class="notify-picker__hint">Uncheck everyone to post quietly without sending notifications.</p>
+        <%= hidden_field_tag :notify_selection_present, "1" %>
+        <div class="notify-picker__list">
+          <% notifiable.each do |member| %>
+            <label class="notify-picker__member">
+              <%= check_box_tag "notify_member_ids[]", member.id, true, id: "notify_member_#{member.id}" %>
+              <span><%= member_label(member) %></span>
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
+    <% end %>
+  <% end %>
 <% end %>

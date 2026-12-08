@@ -1,12 +1,38 @@
 <% content_for :title, "Archived projects" %>
 
-<%= page_header "Archived projects", crumbs: [ [ "Projects", projects_path ] ],
-      description: "Read-only until someone on the project restores it." %>
+<div class="projects-page" data-controller="projects-view" data-projects-view="list">
+  <%= page_header "Archived projects", crumbs: [ [ "Projects", projects_path ] ],
+        description: "Read-only until someone on the project restores it." %>
 
-<% if @projects.any? %>
-  <ul class="list" id="archived-projects">
-    <%= render partial: "projects/project", collection: @projects %>
-  </ul>
-<% else %>
-  <p class="muted">Nothing is archived.</p>
-<% end %>
+  <div class="projects-toolbar">
+    <div class="projects-toolbar__filter">
+      <%= icon "search" %>
+      <input type="search" class="input projects-toolbar__input" placeholder="Filter projects..."
+             aria-label="Filter projects" data-projects-view-target="input" data-action="input->projects-view#filter">
+    </div>
+
+    <div class="projects-toolbar__controls">
+      <nav class="segmented" aria-label="Project status">
+        <%= link_to "Active", projects_path, class: "segmented__option" %>
+        <%= link_to "Archived", archived_projects_path, class: "segmented__option segmented__option--active", aria: { current: "true" } %>
+      </nav>
+
+      <div class="segmented" role="group" aria-label="Layout">
+        <button type="button" class="segmented__option segmented__option--active" data-projects-view-target="viewOption" data-view-mode="list" data-action="projects-view#switchView" aria-pressed="true">List</button>
+        <button type="button" class="segmented__option" data-projects-view-target="viewOption" data-view-mode="grid" data-action="projects-view#switchView" aria-pressed="false">Grid</button>
+      </div>
+    </div>
+  </div>
+
+  <% if @projects.any? %>
+    <section class="projects-group" data-projects-view-target="group">
+      <ul class="list projects-list" id="archived-projects">
+        <%= render partial: "projects/project", collection: @projects, locals: { summary: @project_summary } %>
+      </ul>
+    </section>
+  <% else %>
+    <p class="muted">Nothing is archived.</p>
+  <% end %>
+
+  <p class="muted" data-projects-view-target="empty" hidden>No matching projects.</p>
+</div>

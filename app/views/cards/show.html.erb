@@ -3,73 +3,112 @@
 <%= turbo_stream_from @card.board %>
 <% can_change = access.change?(@card) %>
 <% done, total = @card.progress %>
+<% in_drawer = turbo_frame_request_id == "card_drawer" %>
 
-<div class="page card-page">
-  <%= page_header @card.title, crumbs: project_crumbs(@project, [ @card.board.name, project_board_path(@project, @card.board) ]) do %>
-    <% if can_change %>
-      <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--secondary" %>
-      <% if @card.archived? %>
-        <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--secondary" %>
-      <% else %>
-        <%= render layout: "shared/menu" do %>
-          <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
-                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored." } } do %><%= icon "archive" %>Archive<% end %>
+<% card_body = capture do %>
+  <% if in_drawer %>
+    <div class="card-drawer__bar">
+      <%= link_to project_card_path(@project, @card), class: "button button--quiet button--small", data: { turbo_frame: "_top" } do %>
+        <%= icon "external-link" %>Open full page
+      <% end %>
+      <button type="button" class="button button--quiet button--small button--icon" data-action="card-drawer#close" aria-label="Close card preview" title="Close">
+        <%= icon "x" %>
+      </button>
+    </div>
+  <% end %>
+
+  <div class="page card-page">
+    <%= page_header @card.title, crumbs: project_crumbs(@project, [ @card.board.name, project_board_path(@project, @card.board) ]) do %>
+      <%= render "subscriptions/toggle", subscribable: @card, project: @project %>
+      <% if can_change %>
+        <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--secondary", data: { turbo_frame: "_top" } %>
+        <% if @card.archived? %>
+          <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--secondary", form: { data: { turbo_frame: "_top" } } %>
+        <% else %>
+          <%= render layout: "shared/menu" do %>
+            <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
+                  form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored.", turbo_frame: "_top" } } do %><%= icon "archive" %>Archive<% end %>
+          <% end %>
         <% end %>
       <% end %>
     <% end %>
-  <% end %>
 
-  <% if @card.archived? %>
-    <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :cairn) %>. It is off the board until restored.</p>
-  <% end %>
+    <% if @card.archived? %>
+      <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :cairn) %>. It is off the board until restored.</p>
+    <% end %>
 
-  <div class="detail-layout">
-    <div class="detail-layout__main">
-      <% if @card.description.present? %>
-        <div class="card-description"><%= @card.description %></div>
-      <% end %>
+    <div class="detail-layout">
+      <div class="detail-layout__main">
+        <% if @card.description.present? %>
+          <div class="card-description"><%= @card.description %></div>
+        <% end %>
 
-      <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
+        <%= render "reactions/bar", reactable: @card, project: @project %>
+        <%= render "votes/panel", votable: @card, project: @project %>
 
-      <%= render "comments/comments", commentable: @card, project: @project %>
-    </div>
+        <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
 
-    <aside class="detail-layout__rail" aria-label="Card details">
-      <div class="detail-rail-card">
-        <dl class="detail-rail__facts">
-          <div class="detail-rail__row">
-            <dt>Column</dt>
-            <dd>
-              <span class="detail-rail__value" id="card-column"><%= @card.column.name %></span>
-              <% if can_change && !@card.archived? %>
-                <%= render "cards/move", card: @card, project: @project %>
-              <% end %>
-            </dd>
-          </div>
-          <div class="detail-rail__row">
-            <dt>Due</dt>
-            <dd>
-              <% if @card.due_on %>
-                <%= due_chip(@card.due_on) %>
-              <% else %>
-                <span class="muted">No due date</span>
-              <% end %>
-            </dd>
-          </div>
-          <div class="detail-rail__row">
-            <dt>Assigned to</dt>
-            <dd id="card-assignees">
-              <% if @card.assignees.any? %>
-                <%= member_chips(@card.assignees) %>
-              <% else %>
-                <span class="muted">No one</span>
-              <% end %>
-            </dd>
-          </div>
-        </dl>
+        <%= render "comments/comments", commentable: @card, project: @project %>
       </div>
 
-      <%= render "work_requests/work", item: @card %>
-    </aside>
+      <aside class="detail-layout__rail" aria-label="Card details">
+        <div class="detail-rail-card">
+          <dl class="detail-rail__facts">
+            <div class="detail-rail__row">
+              <dt>Column</dt>
+              <dd>
+                <span class="detail-rail__value" id="card-column"><%= @card.column.name %></span>
+                <% if can_change && !@card.archived? %>
+                  <%= render "cards/move", card: @card, project: @project %>
+                <% end %>
+              </dd>
+            </div>
+            <div class="detail-rail__row">
+              <dt>Due</dt>
+              <dd>
+                <% if @card.due_on %>
+                  <%= due_chip(@card.due_on) %>
+                <% elsif !can_change %>
+                  <span class="muted">No due date</span>
+                <% end %>
+                <% if can_change && !@card.archived? %>
+                  <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
+                    <%= form.label :due_on, "Due date", class: "visually-hidden", for: "rail_card_due_on" %>
+                    <%= form.date_field :due_on, id: "rail_card_due_on", class: "input rail-date-form__input", data: { action: "change->auto-submit#submit" } %>
+                  <% end %>
+                <% end %>
+              </dd>
+            </div>
+            <div class="detail-rail__row">
+              <dt>Assigned to</dt>
+              <dd id="card-assignees">
+                <% if @card.assignees.any? %>
+                  <%= member_chips(@card.assignees) %>
+                <% else %>
+                  <span class="muted">No one</span>
+                <% end %>
+              </dd>
+            </div>
+            <div class="detail-rail__row">
+              <dt>Labels</dt>
+              <dd>
+                <%= render "labels/card_labels", card: @card, project: @project, show_empty: true %>
+                <% if can_change %>
+                  <%= render "labels/picker", card: @card, project: @project %>
+                <% end %>
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        <%= render "work_requests/work", item: @card %>
+      </aside>
+    </div>
   </div>
-</div>
+<% end %>
+
+<% if in_drawer %>
+  <turbo-frame id="card_drawer"><%= card_body %></turbo-frame>
+<% else %>
+  <%= card_body %>
+<% end %>

@@ -3,6 +3,7 @@
 
 <article class="page page--reading writing" id="<%= dom_id(@message) %>">
   <%= page_header @message.title, crumbs: project_crumbs(@project, [ "Messages", project_messages_path(@project) ]) do %>
+    <%= render "subscriptions/toggle", subscribable: @message, project: @project unless @message.draft? %>
     <% if access.change?(@message) %>
       <% unless @message.draft? %>
         <% if @message.pinned? %>
@@ -14,9 +15,16 @@
       <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--secondary" %>
     <% end %>
   <% end %>
-  <% if @message.pinned? %><p class="writing__pinned meta">Pinned</p><% end %>
+  <% if @message.pinned? || @message.category.present? %>
+    <p class="writing__pinned meta">
+      <%= safe_join([ ("Pinned" if @message.pinned?), (@message.category_label if @message.category.present?) ].compact, " · ") %>
+    </p>
+  <% end %>
   <%= render "writings/byline", writing: @message %>
   <div class="writing__body"><%= @message.body %></div>
+
+  <%= render "reactions/bar", reactable: @message, project: @project %>
+  <%= render "votes/panel", votable: @message, project: @project unless @message.draft? %>
 
   <%= render "comments/comments", commentable: @message, project: @project %>
 </article>

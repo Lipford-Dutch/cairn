@@ -1,0 +1,23 @@
+<%= form_with model: personal_note, class: "form personal-note-form" do |form| %>
+  <% if personal_note.errors.any? %>
+    <div class="form-errors" role="alert">
+      <ul><% personal_note.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <div class="field">
+    <%= form.label :title %>
+    <%= form.text_field :title, required: true, maxlength: 200, autofocus: personal_note.new_record? %>
+  </div>
+  <div class="field">
+    <%= form.label :body, "Note" %>
+    <%= form.text_area :body, rows: 12, class: "personal-note-form__body" %>
+  </div>
+  <div class="field field--checkbox">
+    <%= form.check_box :pinned %>
+    <%= form.label :pinned, "Keep at the top" %>
+  </div>
+  <div class="actions">
+    <%= form.submit "Save note", class: "button" %>
+    <%= link_to "Cancel", personal_note.persisted? ? personal_note : personal_notes_path, class: "button button--quiet" %>
+  </div>
+<% end %>

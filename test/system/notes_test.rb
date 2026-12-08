@@ -25,9 +25,9 @@ class NotesTest < ApplicationSystemTestCase
     click_on "Notes", match: :first
     assert_equal [ "Spec", "Decisions", "How-to", "Punch list rules" ], note_titles
 
-    click_on "Move Punch list rules up"
+    find_button("Move Punch list rules").send_keys(:arrow_up)
     assert_selector "#notes li:nth-child(3) .writing-item__title", text: "Punch list rules"
-    click_on "Move Spec down"
+    find_button("Move Spec").send_keys(:arrow_down)
     assert_selector "#notes li:nth-child(1) .writing-item__title", text: "Decisions"
     assert_equal [ "Decisions", "Spec", "Punch list rules", "How-to" ], note_titles
 

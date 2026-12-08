@@ -4,7 +4,7 @@
 <%= turbo_stream_from @board %>
 <% can_change = access.change?(@board) %>
 
-<div class="board-page">
+<div class="board-page" data-controller="board-filter card-drawer column-collapse" data-column-collapse-board-id-value="<%= @board.id %>">
   <%= page_header @board.name, crumbs: project_crumbs(@project, [ "Boards", project_boards_path(@project) ]) do %>
     <% if can_change %>
       <details class="menu board-help">
@@ -23,6 +23,24 @@
   <% if @project.archived? %>
     <p class="flash flash--alert">This project is archived. The board is read-only.</p>
   <% end %>
+
+  <div class="board-filter" role="search" aria-label="Filter board">
+    <div class="board-filter__search">
+      <%= icon "search" %>
+      <input type="search" class="input board-filter__input" placeholder="Filter cards..."
+             aria-label="Filter cards" data-board-filter-target="query" data-action="input->board-filter#filter">
+    </div>
+    <select class="input board-filter__select" aria-label="Filter by assignee"
+            data-board-filter-target="assignee" data-action="change->board-filter#filter">
+      <option value="">All assignees</option>
+      <option value="unassigned">Unassigned</option>
+      <% @members.each do |member| %>
+        <option value="<%= member.id %>"><%= member_label(member) %></option>
+      <% end %>
+    </select>
+    <button type="button" class="button button--quiet button--small" data-board-filter-target="clear"
+            data-action="board-filter#clear" hidden>Clear</button>
+  </div>
 
   <div class="board" id="<%= dom_id(@board) %>"
        <% if can_change %>data-controller="board" data-board-group-value="<%= dom_id(@board) %>"<% end %>>
@@ -53,4 +71,9 @@
       </ul>
     </details>
   <% end %>
+
+  <div class="card-drawer-backdrop" data-card-drawer-target="backdrop" data-action="click->card-drawer#close" hidden></div>
+  <aside class="card-drawer" data-card-drawer-target="drawer" aria-label="Card quick peek" hidden>
+    <turbo-frame id="card_drawer" data-card-drawer-target="frame"></turbo-frame>
+  </aside>
 </div>

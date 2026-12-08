@@ -7,6 +7,7 @@
   <div class="detail-layout__main">
     <%= page_header @todo.title, title_options: { class: ("todo--done" if @todo.completed?) },
           crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ]) do %>
+      <%= render "subscriptions/toggle", subscribable: @todo, project: @project %>
       <% if changeable %>
         <% if @todo.completed? %>
           <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
@@ -33,7 +34,19 @@
         </div>
         <div class="todo-rail__fact">
           <dt>Due</dt>
-          <dd class="<%= "todo__overdue" if @todo.overdue? %>"><%= @todo.due_on ? due_chip(@todo.due_on) : tag.span("No due date", class: "muted") %></dd>
+          <dd class="<%= "todo__overdue" if @todo.overdue? %>">
+            <% if @todo.due_on %>
+              <%= due_chip(@todo.due_on) %>
+            <% elsif !changeable %>
+              <span class="muted">No due date</span>
+            <% end %>
+            <% if changeable %>
+              <%= form_with model: @todo, url: project_todo_path(@project, @todo), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
+                <%= form.label :due_on, "Due date", class: "visually-hidden", for: "rail_todo_due_on" %>
+                <%= form.date_field :due_on, id: "rail_todo_due_on", class: "input rail-date-form__input", data: { action: "change->auto-submit#submit" } %>
+              <% end %>
+            <% end %>
+          </dd>
         </div>
         <div class="todo-rail__fact">
           <dt>Assigned to</dt>

@@ -1,15 +1,44 @@
-<%# A card on the board. Its data attributes drive drag and drop and keyboard moves. %>
+<%# A card on the board. Its data attributes drive drag and drop, filtering, and keyboard moves. %>
 <% done, total = card.progress %>
+<% indicators = local_assigns[:indicators] || @card_indicators %>
+<% has_description = indicators ? indicators.description?(card) : card.description.present? %>
+<% comments_count = indicators ? indicators.comments_count(card) : card.comments.size %>
+<% attachments_count = indicators ? indicators.attachments_count(card) : 0 %>
+<% active_work = indicators ? indicators.active_work(card) : nil %>
+<% has_meta = total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>
 <li class="card-tile" id="<%= dom_id(card) %>" data-card-id="<%= card.id %>"
-    data-placement-url="<%= project_card_placement_path(project, card, format: :json) %>">
-  <%= link_to card.title, project_card_path(project, card), class: "card-tile__title" %>
-  <% if total > 0 || card.due_on || card.assignees.any? %>
+    data-placement-url="<%= project_card_placement_path(project, card, format: :json) %>"
+    data-card-search="<%= [ card.title, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" ") ].join(" ") %>"
+    data-card-assignees="<%= card.assignees.map(&:id).join(",") %>">
+  <%= link_to card.title, project_card_path(project, card), class: "card-tile__title",
+        data: { turbo_frame: "card_drawer", action: "click->card-drawer#open" } %>
+  <% if card.labels.any? %>
+    <div class="card-tile__labels">
+      <%= render "labels/card_labels", card: card, project: project %>
+    </div>
+  <% end %>
+  <% if has_meta %>
     <div class="card-tile__meta">
       <% if total > 0 %>
-        <span class="card-tile__progress" aria-label="<%= done %> of <%= total %> steps done"><%= done %> of <%= total %></span>
+        <span class="card-tile__progress" aria-label="<%= done %> of <%= total %> steps done"><span class="card-tile__progress-bar" aria-hidden="true"><span style="width: <%= (done * 100.0 / total).round %>%"></span></span><%= done %> of <%= total %></span>
+      <% end %>
+      <% if has_description %>
+        <span class="card-tile__indicator" title="Has description"><%= icon "file-text" %></span>
+      <% end %>
+      <% if comments_count.positive? %>
+        <span class="card-tile__indicator" title="<%= pluralize(comments_count, "comment") %>"><%= icon "message-square" %><%= comments_count %></span>
+      <% end %>
+      <% if attachments_count.positive? %>
+        <span class="card-tile__indicator" title="<%= pluralize(attachments_count, "attachment") %>"><%= icon "paperclip" %><%= attachments_count %></span>
+      <% end %>
+      <% if card.vote.present? %>
+        <%= render "votes/summary", vote: card.vote %>
       <% end %>
       <% if card.due_on %>
         <span class="card-tile__due"><%= due_chip(card.due_on) %></span>
+      <% end %>
+      <% if active_work %>
+        <%= work_chip(active_work) %>
       <% end %>
       <% if card.assignees.any? %>
         <span class="card-tile__assignees"><%= member_chips(card.assignees) %></span>

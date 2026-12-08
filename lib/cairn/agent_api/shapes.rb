@@ -13,7 +13,7 @@ module Cairn
       # A project home: its boards with their columns and cards, its to-do
       # lists, and its latest messages and notes the agent can see.
       def project_detail(project, access)
-        boards = Board.where(project: project).by_name.includes(columns: { active_cards: [ { assignees: :owned_by }, :steps ] })
+        boards = Board.where(project: project).by_name.includes(columns: { active_cards: [ { assignees: :owned_by }, :steps, :labels ] })
         lists = TodoList.active.where(project: project).ordered.includes(:todos)
         messages = access.readable(project.messages).published.newest_first.includes(:author).limit(20)
         notes = access.readable(project.notes).published.ordered.limit(50)
@@ -67,6 +67,7 @@ module Cairn
           board: { id: card.board_id, name: card.board.name },
           columns: card.board.columns.map { |column| { id: column.id, name: column.name } },
           assignees: card.assignees.includes(:owned_by).map { |member| member(member) },
+          labels: labels(card),
           steps: card.steps.includes(:assignee).map { |step| step(step) },
           comments: comments(card),
           attachments: attachments(card, card.comments)
@@ -76,7 +77,8 @@ module Cairn
       def card_tile(card)
         done, total = card.progress
         { id: card.id, title: card.title, position: card.position, due_on: card.due_on,
-          assignees: card.assignees.map { |member| member(member) }, steps_done: done, steps_total: total }
+          assignees: card.assignees.map { |member| member(member) }, labels: labels(card),
+          steps_done: done, steps_total: total }
       end
 
       def card_summary(card)
@@ -149,6 +151,12 @@ module Cairn
       end
 
       private
+        def labels(card)
+          card.labels.sort_by { |label| [ label.name.downcase, label.id ] }.map do |label|
+            { id: label.id, name: label.name, color: label.color }
+          end
+        end
+
         def comments(item)
           item.comments_for_display.map { |comment| comment(comment) }
         end

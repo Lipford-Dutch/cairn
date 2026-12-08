@@ -1,29 +1,55 @@
 <% content_for :title, "Projects" %>
 
-<%= page_header "Projects" do %>
-  <% if access.create_project? %>
-    <%= link_to "Start a project", new_project_path, class: "button" %>
+<div class="projects-page" data-controller="projects-view" data-projects-view="list">
+  <%= page_header "Projects" do %>
+    <% if access.create_project? %>
+      <%= link_to "Start a project", new_project_path, class: "button" %>
+    <% end %>
   <% end %>
-<% end %>
 
-<% pinned, others = @projects.partition { |project| @pinned_ids.include?(project.id) } %>
+  <div class="projects-toolbar">
+    <div class="projects-toolbar__filter">
+      <%= icon "search" %>
+      <input type="search" class="input projects-toolbar__input" placeholder="Filter projects..."
+             aria-label="Filter projects" data-projects-view-target="input" data-action="input->projects-view#filter">
+    </div>
 
-<% if @projects.none? %>
-  <p class="muted">No projects yet. Start one, or ask someone to add you to theirs.</p>
-<% end %>
+    <div class="projects-toolbar__controls">
+      <nav class="segmented" aria-label="Project status">
+        <%= link_to "Active", projects_path, class: "segmented__option segmented__option--active", aria: { current: "true" } %>
+        <%= link_to "Archived", archived_projects_path, class: "segmented__option", title: "Archived projects", aria: { label: "Archived projects" } %>
+      </nav>
 
-<% if pinned.any? %>
-  <h2>Pinned</h2>
-  <ul class="list" id="pinned-projects">
-    <%= render partial: "projects/project", collection: pinned, locals: { pinned: true } %>
-  </ul>
-<% end %>
+      <div class="segmented" role="group" aria-label="Layout">
+        <button type="button" class="segmented__option segmented__option--active" data-projects-view-target="viewOption" data-view-mode="list" data-action="projects-view#switchView" aria-pressed="true">List</button>
+        <button type="button" class="segmented__option" data-projects-view-target="viewOption" data-view-mode="grid" data-action="projects-view#switchView" aria-pressed="false">Grid</button>
+      </div>
+    </div>
+  </div>
 
-<% if others.any? %>
-  <% if pinned.any? %><h2>Everything else</h2><% end %>
-  <ul class="list" id="projects">
-    <%= render partial: "projects/project", collection: others, locals: { pinned: false } %>
-  </ul>
-<% end %>
+  <% pinned, others = @projects.partition { |project| @pinned_ids.include?(project.id) } %>
 
-<p><%= link_to "Archived projects", archived_projects_path %></p>
+  <% if @projects.none? %>
+    <p class="muted">No projects yet. Start one, or ask someone to add you to theirs.</p>
+  <% end %>
+
+  <% if pinned.any? %>
+    <section class="projects-group" data-projects-view-target="group">
+      <h2>Pinned</h2>
+      <ul class="list projects-list" id="pinned-projects">
+        <%= render partial: "projects/project", collection: pinned, locals: { pinned: true, summary: @project_summary } %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if others.any? %>
+    <section class="projects-group" data-projects-view-target="group">
+      <% if pinned.any? %><h2>Everything else</h2><% end %>
+      <ul class="list projects-list" id="projects">
+        <%= render partial: "projects/project", collection: others, locals: { pinned: false, summary: @project_summary } %>
+      </ul>
+    </section>
+  <% end %>
+
+  <p class="muted" data-projects-view-target="empty" hidden>No matching projects.</p>
+</div>

@@ -1,0 +1,9 @@
+<turbo-frame id="bookmarks_popover" target="_top">
+  <% if @bookmarks.empty? %>
+    <p class="header-popover__empty meta">No bookmarks yet.</p>
+  <% else %>
+    <ul class="bookmark-list bookmark-list--compact">
+      <%= render partial: "bookmarks/bookmark", collection: @bookmarks.first(8) %>
+    </ul>
+  <% end %>
+</turbo-frame>

@@ -17,9 +17,9 @@ class ContentSecurityPolicyTest < ApplicationSystemTestCase
     assert_selector "[aria-live]", text: "Moved Frame the walls to Doing", visible: :all
     click_on "Pour the footing"
     within(".comment-form") do
-      find("trix-editor").send_keys("Under the policy")
-      attach_file(file_fixture("photo.png").to_s) { find("trix-toolbar .trix-button--icon-attach").click }
-      assert_selector "trix-editor figure[data-trix-attachment*='sgid']", wait: 10
+      type_in find("lexxy-editor"), "Under the policy"
+      attach_with_picker("photo.png")
+      assert_uploaded
       click_on "Post comment"
     end
     image = find(".comment__body img")

@@ -1,8 +1,8 @@
 <%# Messages and notes on the project overview (M5): pinned and latest
     messages, then the first notes in their order, and the member's own drafts
     counted. %>
-<% messages = access.readable(project.messages).includes(:author) %>
-<% notes = access.readable(project.notes).includes(:author) %>
+<% messages = access.readable(project.messages).includes(:author, :rich_text_body, :comments) %>
+<% notes = access.readable(project.notes).includes(:author, :rich_text_body, :comments) %>
 <% shown_messages = messages.published.pinned.newest_first.to_a + messages.published.unpinned.newest_first.limit(3).to_a %>
 <% shown_notes = notes.published.ordered.limit(5).to_a %>
 <% drafts = messages.drafts.count + notes.drafts.count %>

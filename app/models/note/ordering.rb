@@ -29,6 +29,21 @@ module Note::Ordering
     reload
   end
 
+  # Moves a published note to an exact zero-based index in the project's list.
+  def move_to!(position, by:)
+    Access.new(by).change!(self)
+    raise NotAllowed, "a draft has no place in the list" if draft?
+
+    target = Integer(position)
+    transaction do
+      notes = project.notes.published.ordered.to_a
+      notes.delete(self)
+      notes.insert(target.clamp(0, notes.size), self)
+      notes.each_with_index { |note, index| note.update_column(:position, index) unless note.position == index }
+    end
+    reload
+  end
+
   private
     def place_at_end
       self.position = (project.notes.published.where.not(id: id).maximum(:position) || -1) + 1

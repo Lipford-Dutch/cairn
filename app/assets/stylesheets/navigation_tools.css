@@ -1,0 +1,594 @@
+/* Navigation and personal tools (v0.2): the header's command palette
+   trigger, bookmarks and inbox popovers, the palette dialog, the inbox,
+   bookmarks and scratchpad pages, and the phone's bottom bar. Tokens from
+   docs/DESIGN.md; light and dark come from them. */
+
+/* Header tools: one quiet row between the search box and the account menu. */
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.header-tools__toggle {
+  position: relative;
+  color: var(--color-muted);
+  background: none;
+  border: 0;
+  padding: 0;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.header-tools__toggle:hover,
+.header-tools__menu[open] > .header-tools__toggle {
+  color: var(--color-text);
+}
+
+.header-tools__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 2.125rem;
+  margin-right: var(--space-1);
+  padding: 0 0.5rem 0 0.625rem;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  white-space: nowrap;
+  text-decoration: none;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius);
+  transition: border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.header-tools__jump:hover {
+  color: var(--color-text);
+  border-color: var(--color-border-strong);
+}
+
+.header-tools__key,
+.command-palette__help kbd {
+  display: inline-block;
+  min-width: 1.25rem;
+  padding: 0 0.25rem;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.125rem;
+  text-align: center;
+  color: var(--color-muted);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The header search's own "/" hint: "/" opens the palette now. */
+.site-search__key {
+  display: none;
+}
+
+/* The page's bookmark ribbon. */
+.bookmark-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bookmark-button form {
+  display: contents;
+}
+
+.bookmark-button__icon--on {
+  color: var(--color-accent);
+  fill: currentColor;
+}
+
+@media (prefers-color-scheme: dark) {
+  .bookmark-button__icon--on {
+    color: var(--color-link);
+  }
+}
+
+/* The unread count on the bell and in the bottom bar. */
+.inbox-count {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.0625rem;
+  min-width: 1.0625rem;
+  height: 1.0625rem;
+  padding: 0 0.25rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.0625rem;
+  text-align: center;
+  color: var(--color-accent-text);
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px var(--color-surface);
+  transform: scale(0.85);
+  transform-origin: top right;
+}
+
+.inbox-count[hidden] {
+  display: none;
+}
+
+/* Header popovers (bookmarks and notifications). */
+.header-popover {
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0;
+  white-space: normal;
+}
+
+.header-popover__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.header-popover__heading h2 {
+  margin: 0;
+  font-size: var(--text-body);
+}
+
+.header-popover__action {
+  display: contents;
+}
+
+.header-popover__link,
+.header-popover__footer {
+  font-size: var(--text-sm);
+  color: var(--color-link);
+  text-decoration: none;
+}
+
+.header-popover__link:hover,
+.header-popover__footer:hover {
+  text-decoration: underline;
+}
+
+.header-popover__body {
+  display: block;
+  max-height: min(24rem, 60vh);
+  overflow-y: auto;
+}
+
+.header-popover__empty {
+  margin: 0;
+  padding: 0.75rem;
+}
+
+.header-popover__footer {
+  display: block;
+  padding: 0.625rem 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+/* The command palette dialog. */
+.command-palette {
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: min(32rem, calc(100dvh - 4rem));
+  margin: 12vh auto auto;
+  padding: 0;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu, 0 8px 24px rgb(0 0 0 / 0.16));
+  overflow: hidden;
+}
+
+.command-palette[open] {
+  display: flex;
+  flex-direction: column;
+  animation: command-palette-in var(--duration-normal) var(--ease-out);
+}
+
+.command-palette::backdrop {
+  background: rgb(15 17 21 / 0.4);
+}
+
+@keyframes command-palette-in {
+  from { opacity: 0; transform: translateY(-0.5rem); }
+  to { opacity: 1; transform: none; }
+}
+
+.command-palette__form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 0.75rem 0 var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+
+.command-palette__form input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  height: 3rem;
+  font: inherit;
+  font-size: var(--text-body);
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  outline: none;
+}
+
+.command-palette__form input[type="search"]::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+
+.command-palette__results {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.command-palette__list {
+  padding: 0.375rem;
+}
+
+.command-palette__group + .command-palette__group {
+  margin-top: 0.25rem;
+}
+
+.command-palette__group-name {
+  margin: 0;
+  padding: 0.375rem 0.625rem 0.25rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.command-palette__option {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0.5rem 0.625rem;
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.command-palette__option[aria-selected="true"] {
+  background: var(--color-surface-2);
+}
+
+.command-palette__title {
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.command-palette__detail {
+  flex-shrink: 0;
+  max-width: 45%;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-palette__empty {
+  margin: 0;
+  padding: 0.75rem 0.625rem;
+}
+
+.command-palette__help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0.5rem var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.command-palette__help kbd + kbd {
+  margin-left: 0.125rem;
+}
+
+.command-palette__page-form {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 40rem;
+  margin-bottom: var(--space-4);
+}
+
+.command-palette__page-form .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.command-palette__page .command-palette__list {
+  max-width: 40rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+/* Bookmarks: one surface of rows. */
+.bookmark-list,
+.inbox-list {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.bookmark-list--compact,
+.inbox-list--compact {
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.bookmark-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: 0.5rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.bookmark-row:first-child {
+  border-top: 0;
+}
+
+.bookmark-row form {
+  display: contents;
+}
+
+.bookmark-row__link {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 0.625rem 0.75rem;
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.bookmark-list:not(.bookmark-list--compact) .bookmark-row__link {
+  padding: 0.75rem var(--space-3);
+}
+
+.bookmark-row__link:hover .bookmark-row__title {
+  text-decoration: underline;
+}
+
+.bookmark-row__title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.bookmark-row__meta {
+  overflow-wrap: anywhere;
+}
+
+/* The inbox: unread rows carry a dot in the accent. */
+.inbox-filters {
+  margin-bottom: var(--space-4);
+}
+
+.inbox-item {
+  border-top: 1px solid var(--color-border);
+}
+
+.inbox-item:first-child {
+  border-top: 0;
+}
+
+.inbox-item__form {
+  display: contents;
+}
+
+.inbox-item__open {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  width: 100%;
+  padding: 0.75rem var(--space-3);
+  font: inherit;
+  text-align: left;
+  color: var(--color-text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.inbox-list--compact .inbox-item__open {
+  padding: 0.625rem 0.75rem;
+}
+
+.inbox-item__open:hover {
+  background: var(--color-surface-2);
+}
+
+.inbox-item__dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-top: 0.4375rem;
+  border-radius: var(--radius-full);
+  background: transparent;
+}
+
+.inbox-item--unread .inbox-item__dot {
+  background: var(--color-accent);
+}
+
+.inbox-item__text {
+  display: grid;
+  min-width: 0;
+}
+
+.inbox-item__title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.inbox-item--unread .inbox-item__title {
+  font-weight: 600;
+}
+
+.inbox-item__body {
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.inbox-item__meta time {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The scratchpad. */
+.personal-notes__excerpt {
+  overflow-wrap: anywhere;
+}
+
+.personal-note {
+  padding: var(--space-4);
+  margin-bottom: var(--space-5);
+  overflow-wrap: anywhere;
+}
+
+.personal-note p:last-child {
+  margin-bottom: 0;
+}
+
+.personal-note-form__body {
+  min-height: 14rem;
+  resize: vertical;
+}
+
+.field--checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.field--checkbox label {
+  font-weight: 500;
+}
+
+.personal-note-promote__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.personal-note-promote__label {
+  font-weight: 600;
+}
+
+.personal-note-promote__form .input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  width: auto;
+}
+
+/* Between 48 and 80rem the trigger keeps its key but drops its words. */
+@media (max-width: 80rem) {
+  .header-tools__jump-text {
+    display: none;
+  }
+}
+
+/* Below 60rem the header is a grid (application.css); the tools take a cell. */
+@media (max-width: 60rem) {
+  .site-header__inner {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "brand search tools account" "nav nav nav nav";
+  }
+
+  .header-tools {
+    grid-area: tools;
+  }
+}
+
+/* The phone's bottom bar, below 48rem. The header's trigger and bell give
+   way to its Jump and Inbox. */
+.mobile-nav {
+  display: none;
+}
+
+@media (max-width: 48rem) {
+  .header-tools__jump,
+  .inbox-bell {
+    display: none;
+  }
+
+  body:has(> .mobile-nav) {
+    padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0.25rem 0.25rem env(safe-area-inset-bottom, 0px);
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+  }
+
+  .mobile-nav__item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.125rem;
+    min-height: 3.25rem;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    color: var(--color-muted);
+    text-decoration: none;
+    border-radius: var(--radius-sm);
+    transition: color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .mobile-nav__item:hover,
+  .mobile-nav__item[aria-current] {
+    color: var(--color-text);
+    background: var(--color-surface-2);
+  }
+
+  .mobile-nav__icon {
+    position: relative;
+    display: inline-flex;
+  }
+
+  .mobile-nav__icon .inbox-count {
+    top: -0.375rem;
+    right: -0.75rem;
+  }
+}
+
+.command-palette__form input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* The page's ribbon is about this page; a hairline sets it off from the
+   tools that are about everywhere. */
+.bookmark-button {
+  margin-right: 0.25rem;
+  padding-right: 0.25rem;
+  border-right: 1px solid var(--color-border);
+}

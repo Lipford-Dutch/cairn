@@ -67,6 +67,45 @@ class FormattedTextRenderingTest < ActionDispatch::IntegrationTest
     assert_match members(:person).name, rendered_comment(comment)
   end
 
+  test "code blocks, tables and highlights render; scripts in them do not" do
+    comment = store_body(<<~HTML)
+      <pre data-language="javascript" onclick="alert(1)">const x = "&lt;script&gt;alert(1)&lt;/script&gt;"</pre>
+      <table><tbody><tr><th colspan="2">Rooms</th></tr><tr><td>Hall</td><td style="position: fixed">Blue</td></tr></tbody></table>
+      <p><mark style="background-color: var(--highlight-bg-2)">warm</mark> <mark style="color: red; position: fixed">loud</mark></p>
+      <script>alert("in-body")</script><a href="javascript:alert(1)">bad link</a>
+    HTML
+    html = rendered_comment(comment)
+    assert_match %(<pre data-language="javascript">), html
+    assert_match %(<th colspan="2">Rooms</th>), html
+    assert_match "<td>Blue</td>", html
+    assert_match %(<mark style="background-color:var(--highlight-bg-2);">warm</mark>), html
+    assert_match "<mark>loud</mark>", html
+    assert_no_match "onclick", html
+    assert_no_match "<script", html
+    assert_no_match "position", html
+    assert_no_match %r{href="javascript:}i, html
+  end
+
+  test "a video from another site is not rendered" do
+    comment = store_body(%(<p>Watch</p><action-text-attachment url="https://tracker.example/clip.mp4" content-type="video/mp4"></action-text-attachment>))
+    html = rendered_comment(comment)
+    assert_match "Watch", html
+    assert_no_match "tracker.example", html
+    assert_no_match "<video", html
+  end
+
+  test "the editor offers the project's members to mention and uploads to Cairn" do
+    get edit_project_card_path(projects(:alpha), cards(:frame_walls))
+    assert_response :success
+    editor = css_select("lexxy-editor").sole
+    assert_equal "/uploads", URI(editor["data-direct-upload-url"]).path
+    prompt = css_select("lexxy-editor lexxy-prompt[trigger='@']").sole
+    names = prompt.css("lexxy-prompt-item").map { |item| item["search"] }
+    assert_equal projects(:alpha).mentionable_members.map(&:name).sort, names.sort
+    assert_not_includes names, members(:other).name
+    assert prompt.css("template[type=editor][content-type='application/vnd.cairn.mention']").any?
+  end
+
   test "pages carry a content security policy that keeps images to Cairn" do
     get project_message_path(projects(:alpha), @message)
     policy = response.headers["Content-Security-Policy"]

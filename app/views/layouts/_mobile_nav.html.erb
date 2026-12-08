@@ -1,0 +1,19 @@
+<%# The phone's bottom bar (v0.2), shown below 48rem: the places reached most,
+    and the command palette. Rendered from the layout for a signed-in member. %>
+<nav class="mobile-nav" aria-label="Quick">
+  <%= link_to projects_path, class: "mobile-nav__item", aria: { current: current_page?(projects_path) ? "page" : nil } do %>
+    <%= icon "folder" %><span>Projects</span>
+  <% end %>
+  <%= link_to overview_path, class: "mobile-nav__item", aria: { current: current_page?(overview_path) ? "page" : nil } do %>
+    <%= icon "compass" %><span>Next</span>
+  <% end %>
+  <%= link_to assignments_path, class: "mobile-nav__item", aria: { current: current_page?(assignments_path) ? "page" : nil } do %>
+    <%= icon "user" %><span>Mine</span>
+  <% end %>
+  <%= link_to inbox_path, class: "mobile-nav__item", aria: { current: current_page?(inbox_path) ? "page" : nil } do %>
+    <span class="mobile-nav__icon"><%= icon "bell" %><%= render "inbox/count", count: unread_inbox_count %></span><span>Inbox</span>
+  <% end %>
+  <%= link_to command_palette_path, class: "mobile-nav__item", data: { command_palette_open: true } do %>
+    <%= icon "command" %><span>Jump</span>
+  <% end %>
+</nav>

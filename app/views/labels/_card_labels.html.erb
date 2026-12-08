@@ -1,0 +1,14 @@
+<%# Renders a card's labels with Cairn's curated muted palette. %>
+<% labels = card.labels.loaded? ? card.labels.sort_by { |l| [ l.name.downcase, l.id ] } : card.labels.by_name.to_a %>
+<div class="card-labels" id="<%= dom_id(card, :labels) %>">
+  <% if labels.any? %>
+    <% labels.each do |label| %>
+      <span class="card-label card-label--<%= label.color %>">
+        <span class="card-label__dot" aria-hidden="true"></span>
+        <span><%= label.name %></span>
+      </span>
+    <% end %>
+  <% elsif local_assigns[:show_empty] %>
+    <span class="muted">None</span>
+  <% end %>
+</div>

@@ -1,0 +1,18 @@
+<%# The quiet ribbon that bookmarks a record for the member, or takes the
+    bookmark off. Give it record:, and bookmark: when it is already known. %>
+<% bookmark = local_assigns.fetch(:bookmark) { Bookmark.for(record, Current.member) } %>
+<span class="bookmark-button" id="<%= bookmark_button_id(record) %>">
+  <% if bookmark %>
+    <%= button_to bookmark_path(bookmark), method: :delete, class: "menu__toggle header-tools__toggle bookmark-button__toggle",
+          aria: { label: "Remove bookmark", pressed: "true" }, title: "Remove bookmark" do %>
+      <%= icon "bookmark", class: "bookmark-button__icon bookmark-button__icon--on" %>
+    <% end %>
+  <% else %>
+    <%= button_to bookmarks_path, params: { bookmarkable_type: record.class.name, bookmarkable_id: record.id },
+          class: "menu__toggle header-tools__toggle bookmark-button__toggle",
+          aria: { label: "Bookmark this #{Bookmark.kind_name(record).downcase}", pressed: "false" },
+          title: "Bookmark this #{Bookmark.kind_name(record).downcase}" do %>
+      <%= icon "bookmark", class: "bookmark-button__icon" %>
+    <% end %>
+  <% end %>
+</span>

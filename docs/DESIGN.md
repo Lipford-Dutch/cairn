@@ -35,8 +35,11 @@ agents.
 - **Agents look like members, marked by one color.** An agent always renders as
   `Claude · Owner` (agent name, middle dot, owner name) on `--color-agent-tint`.
   This matches `techat` so both apps speak the same visual language.
-- **Light and dark by system preference.** Both themes are first-class and
-  driven by `@media (prefers-color-scheme: dark)`.
+- **Light, dark, and system theme.** Both themes are first-class, driven by
+  `@media (prefers-color-scheme: dark)` and explicit `[data-theme="light"]` /
+  `[data-theme="dark"]` overrides switched from a `System | Light | Dark`
+  segmented control in the Account menu (restored before paint via a
+  CSP-nonced inline `<head>` script).
 
 ### Brand Mark & Wordmark
 
@@ -62,7 +65,9 @@ interactive state.
 | `--color-bg` | `#f6f7f9` | Page canvas |
 | `--color-surface` | `#ffffff` | Header, lists, cards, inputs on canvas |
 | `--color-surface-2` | `#eceff3` | Hover fill, active nav item, board columns, progress track |
+| `--color-surface-3` | `#e2e6ed` | Elevated hover / tertiary surface |
 | `--color-border` | `#dfe3ea` | Surface edges, hairline row dividers |
+| `--color-border-highlight` | `transparent` | Subtle top/outer highlight on dark surfaces |
 | `--color-border-input` | `#c5ccd6` | Idle text inputs (subtle at rest, accent on focus) |
 | `--color-border-strong` | `#6f7785` | Checkboxes, active/high-contrast UI controls (`4.5:1` on white) |
 | `--color-text` | `#111318` | Primary text |
@@ -77,6 +82,7 @@ interactive state.
 | `--color-agent-tint` | `#e8f0fe` | Agent badge and avatar background |
 | `--color-waiting` | `#92400e` | Queued or started work text, due soon |
 | `--color-waiting-tint` | `#fef3c7` | Queued or started work background |
+| `--color-today-tint` | `#fef7e6` | Subtle tint for items due today |
 | `--color-done` | `#166534` | Finished work text |
 | `--color-done-tint` | `#e8f5ec` | Finished work background |
 | `--color-danger` | `#b42318` | Failed work, overdue dates, destructive menu items |
@@ -86,28 +92,31 @@ interactive state.
 | `--color-alert-bg` | `#fef2f2` | Flash alert and form error background |
 | `--color-alert-text` | `#991b1b` | Flash alert and form error text |
 
-### Dark Theme (`@media (prefers-color-scheme: dark)`)
+### Dark Theme (`@media (prefers-color-scheme: dark)` & `[data-theme="dark"]`)
 
 | Token | Hex | Use |
 |---|---|---|
-| `--color-bg` | `#0f1115` | Page canvas |
-| `--color-surface` | `#161920` | Header, lists, cards, inputs on canvas |
-| `--color-surface-2` | `#1f242e` | Hover fill, active nav item, board columns, progress track |
-| `--color-border` | `#2a303c` | Surface edges, hairline row dividers |
-| `--color-border-input` | `#3d4656` | Idle text inputs |
+| `--color-bg` | `#0b0e13` | Page canvas |
+| `--color-surface` | `#141922` | Header, lists, cards, inputs on canvas |
+| `--color-surface-2` | `#1b222e` | Hover fill, active nav item, board columns, progress track |
+| `--color-surface-3` | `#232b3a` | Elevated hover / tertiary surface |
+| `--color-border` | `#262e3d` | Surface edges, hairline row dividers |
+| `--color-border-highlight` | `rgb(255 255 255 / 0.06)` | Subtle surface edge highlight |
+| `--color-border-input` | `#364154` | Idle text inputs |
 | `--color-border-strong` | `#687387` | Checkboxes, active/high-contrast UI controls |
 | `--color-text` | `#eef0f4` | Primary text |
 | `--color-muted` | `#9aa3b2` | Descriptions, metadata, timestamps, counts |
 | `--color-accent` | `#1d7a46` | Primary CTA fill, done checkbox, progress fill, active tab underline (`5.35:1` with `#ffffff`) |
 | `--color-accent-hover` | `#166534` | Primary CTA hover (`7.13:1` with `#ffffff`) |
 | `--color-accent-text` | `#ffffff` | Text on accent fill |
-| `--color-link` | `#5ce08e` | Prose links, "All activity", feed item links, dark brand mark |
+| `--color-link` | `#5ce08e` | Prose links, "All activity", dark brand mark |
 | `--color-accent-tint` | `#13291d` | Person avatars, selected rows, mention highlight |
 | `--color-focus` | `#5ce08e` | Focus ring (`2px`, offset `2px`) |
 | `--color-agent` | `#60a5fa` | Steel Cobalt: agent badge text, agent avatar |
 | `--color-agent-tint` | `#152238` | Agent badge and avatar background |
 | `--color-waiting` | `#f59e0b` | Queued or started work text, due soon |
 | `--color-waiting-tint` | `#2c2111` | Queued or started work background |
+| `--color-today-tint` | `#26221a` | Subtle tint for items due today |
 | `--color-done` | `#4ade80` | Finished work text |
 | `--color-done-tint` | `#13291d` | Finished work background |
 | `--color-danger` | `#f87171` | Failed work, overdue dates, destructive menu items |
@@ -222,32 +231,44 @@ wraps its whole body in an outer `.panel` box.
 - **Two-column body:** `minmax(0, 1fr)` main column and a sticky `20rem` side
   rail separated by `--space-6` (`48px`), stacking into one column below
   `60rem`.
-  - **Main column:** `To-dos`, `Boards`, and `Messages and notes`. Each section
-    opens with an `h2` heading and a small secondary `New ...` action on the
-    right. Populated sections render inside one `--color-surface` container;
-    empty sections sit cleanly on `--color-bg` as a single plain sentence
-    without an empty bordered box.
-  - **Side rail:** `Activity` (3 to 5 recent items with `"All activity"` link)
-    and `People` (compact `24px` avatar + name rows, with the agent badge on
-    agent members rather than bare unlabeled circles, plus `"Manage"` link).
+  - **Main column:** `To-dos` (with completed items folded inside the collapsed
+    drawer and calm focus-reveal add rows), `Boards` (with a compact
+    proportional stacked column-distribution bar and inline column counts), and
+    `Messages and notes` (quiet pin icon, 1-line plain-text excerpt, and comment
+    count). Each section opens with an `h2` heading and a small secondary
+    `New ...` action on the right. Populated sections render inside one
+    `--color-surface` container; empty sections sit cleanly on `--color-bg` as a
+    single plain sentence without an empty bordered box.
+  - **Side rail:** `Activity` (3 to 5 recent items with item titles in
+    `--color-text` weight `500` and `"All activity"` link) and `People` (compact
+    `24px` avatar + name rows; agents render once with a Cobalt avatar, agent
+    name in `--color-agent`, and muted `· Owner`, plus `"Manage"` link).
 
 ### 3. Full-Bleed Board (`boards/show.html.erb`)
 
 - **Full-bleed canvas:** Breaks out of `--content-width` to full viewport width
   with horizontal scroll padding (`--space-4`).
-- **Header:** Breadcrumb, board `h1`, and a single compact `?` keyboard-help
-  popover trigger (`aria-describedby` / accessible disclosure) replacing any
-  permanent tutorial paragraph above the columns.
-- **Columns:** Calm `--color-surface-2` containers (`--radius-lg`, fixed column
-  width around `18rem`–`19rem`). Each column header displays the column title,
-  card count (`tabular-nums`), and a `•••` menu for rename, reorder, and delete
-  (no `▸ Column options` disclosure).
-- **Cards:** `--color-surface` with `1px solid var(--color-border)` and
-  `--radius`. Hover/focus reveals the drag handle.
-- **Progressive creation:** `+ Add card` at the bottom of each column and
-  `+ Add column` at the trailing edge act as quiet triggers that expand inline
-  into a focused input on click instead of rendering permanently open form
-  fields.
+- **Header & filter bar:** Breadcrumb, board `h1`, a single compact `?`
+  keyboard-help popover trigger (`aria-describedby` / accessible disclosure),
+  and a client-side Board Filter bar (text search + assignee selector) directly
+  below the header.
+- **Columns:** Equal-height desktop columns (`height: calc(100dvh - 12rem)`) on
+  `--color-surface-2` (`--radius-lg`, `18.5rem` wide) with internally scrolling
+  `.card-list`. Each column header displays the title, card count
+  (`tabular-nums`), a collapse toggle (collapsing to a slim `44px` vertical rail
+  persisted per board in `localStorage`), and a `•••` menu for rename, collapse,
+  reorder, and delete.
+- **Cards & Quick-Peek Drawer:** `--color-surface` with `1px solid var(--color-border)`
+  and `--radius`, mini step progress bar, quiet icons for description, comments,
+  and attachments, urgency due dates, assignee avatars, and agent work state.
+  Hover/focus reveals the drag handle. Clicking a card opens a slide-over
+  Quick-Peek Drawer (`<turbo-frame id="card_drawer">`) with `"Open full page"`
+  and `Escape`/backdrop close, while `/projects/:project_id/cards/:id` works
+  identically for direct visits.
+- **Progressive creation:** `+ Add card` at the bottom of each column and a
+  subtle dashed ghost `+ Add column` lane at the trailing edge expand inline on
+  click. Open `<details>` menus and active inline inputs preserve their state
+  across Turbo morph refreshes.
 
 ### 4. Two-Column Detail View (Cards & To-dos)
 
@@ -342,9 +363,9 @@ wraps its whole body in an outer `.panel` box.
   primary `Add` button at rest. Focusing or clicking activates the input border
   and reveals the compact submit button; pressing `Enter` adds the item.
 
-### Unified Trix / Action Text Composer
+### Unified Lexxy / Action Text Composer
 
-- Wrap the Trix toolbar, editor content area, attachment bar, and submit footer
+- Wrap the Lexxy toolbar, editor content area, attachment bar, and submit footer
   inside a single `--color-surface` container (`1px solid var(--color-border)`,
   `--radius-lg`).
 - Separate toolbar, body, and footer with `1px solid var(--color-border)`
@@ -426,7 +447,9 @@ This block defines the authoritative token layer for
   --color-bg: #f6f7f9;
   --color-surface: #ffffff;
   --color-surface-2: #eceff3;
+  --color-surface-3: #e2e6ed;
   --color-border: #dfe3ea;
+  --color-border-highlight: transparent;
   --color-border-input: #c5ccd6;
   --color-border-strong: #6f7785;
   --color-text: #111318;
@@ -441,6 +464,7 @@ This block defines the authoritative token layer for
   --color-agent-tint: #e8f0fe;
   --color-waiting: #92400e;
   --color-waiting-tint: #fef3c7;
+  --color-today-tint: #fef7e6;
   --color-done: #166534;
   --color-done-tint: #e8f5ec;
   --color-danger: #b42318;
@@ -452,12 +476,14 @@ This block defines the authoritative token layer for
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #0f1115;
-    --color-surface: #161920;
-    --color-surface-2: #1f242e;
-    --color-border: #2a303c;
-    --color-border-input: #3d4656;
+  :root:not([data-theme="light"]) {
+    --color-bg: #0b0e13;
+    --color-surface: #141922;
+    --color-surface-2: #1b222e;
+    --color-surface-3: #232b3a;
+    --color-border: #262e3d;
+    --color-border-highlight: rgb(255 255 255 / 0.06);
+    --color-border-input: #364154;
     --color-border-strong: #687387;
     --color-text: #eef0f4;
     --color-muted: #9aa3b2;
@@ -471,6 +497,7 @@ This block defines the authoritative token layer for
     --color-agent-tint: #152238;
     --color-waiting: #f59e0b;
     --color-waiting-tint: #2c2111;
+    --color-today-tint: #26221a;
     --color-done: #4ade80;
     --color-done-tint: #13291d;
     --color-danger: #f87171;

@@ -57,4 +57,27 @@ class FormattedTextCleaningTest < ActiveSupport::TestCase
     html = saved_html(%(<p>Hi</p><action-text-attachment sgid="not-a-real-sgid"></action-text-attachment>))
     assert_no_match "action-text-attachment", html
   end
+
+  # What Lexxy writes: code blocks with their language, tables, highlights.
+  test "the editor's code blocks, tables and highlights are kept, and stay plain text for search" do
+    html = saved_html(<<~HTML)
+      <pre data-language="ruby" data-highlight-language="ruby">def hello = puts("hi")</pre>
+      <table><tbody><tr><th>Room</th><th>Paint</th></tr><tr><td>Kitchen</td><td>Eggshell</td></tr></tbody></table>
+      <p><mark style="color: var(--highlight-3)">hot</mark> <s>gone</s> <u>under</u></p>
+    HTML
+    assert_match %(data-language="ruby"), html
+    assert_match "<table>", html
+    assert_match "<th>Room</th>", html
+    assert_match "<mark", html
+    text = @message.comments.last.body.to_plain_text
+    assert_match 'def hello = puts("hi")', text
+    assert_match "Kitchen", text
+    assert_no_match "<", text
+  end
+
+  test "a video from another site is not kept" do
+    html = saved_html(%(<p>Watch</p><action-text-attachment url="https://tracker.example/clip.mp4" content-type="video/mp4"></action-text-attachment>))
+    assert_no_match "tracker.example", html
+    assert_no_match "action-text-attachment", html
+  end
 end

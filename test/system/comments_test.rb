@@ -1,7 +1,7 @@
 require "application_system_test_case"
 
 # Comments, mentions and files in the browser: the picker, drag and drop and
-# paste all go through Trix's upload to Cairn's own upload and file routes.
+# paste all go through Lexxy's upload to Cairn's own upload and file routes.
 class CommentsTest < ApplicationSystemTestCase
   setup do
     @project = projects(:alpha)
@@ -12,16 +12,6 @@ class CommentsTest < ApplicationSystemTestCase
       "to-do" => project_todo_path(@project, todos(:nails)),
       "message" => project_message_path(@project, messages(:kickoff)),
       "note" => project_note_path(@project, notes(:spec)) }
-  end
-
-  # Waits until every file in the editor has finished uploading (Trix gives
-  # an attachment its sgid once the server has it).
-  def assert_uploaded(count = 1)
-    assert_selector "trix-editor figure[data-trix-attachment*='sgid']", count: count, wait: 10
-  end
-
-  def attach_with_picker(name)
-    attach_file(file_fixture(name).to_s) { find("trix-toolbar .trix-button--icon-attach").click }
   end
 
   # Drops or pastes a file on an editor the way a browser does.
@@ -49,7 +39,7 @@ class CommentsTest < ApplicationSystemTestCase
     item_pages.each do |kind, path|
       visit path
       within(".comment-form") do
-        find("trix-editor").send_keys("Photo for the #{kind}")
+        type_in find("lexxy-editor"), "Photo for the #{kind}"
         attach_with_picker("photo.png")
         assert_uploaded
         click_on "Post comment"
@@ -66,14 +56,14 @@ class CommentsTest < ApplicationSystemTestCase
   test "a file dropped on a card's description and one pasted into a comment" do
     sign_in members(:person)
     visit edit_project_card_path(@project, cards(:frame_walls))
-    hand_file_to(find("trix-editor"), "notes.txt", "drop")
+    hand_file_to(find("lexxy-editor .lexxy-editor__content"), "notes.txt", "drop")
     assert_uploaded
     click_on "Save card"
     assert_text "Card saved."
     within(".card-description") { assert_link "notes.txt", href: %r{\A(http://[^/]+)?/files/} }
 
     within(".comment-form") do
-      hand_file_to(find("trix-editor"), "photo.png", "paste")
+      hand_file_to(find("lexxy-editor .lexxy-editor__content"), "photo.png", "paste")
       assert_uploaded
       click_on "Post comment"
     end
@@ -87,7 +77,8 @@ class CommentsTest < ApplicationSystemTestCase
     within(".comment-form") do
       attach_with_picker("photo.png")
       assert_selector ".field-note", text: "photo.png is larger than the 10 Bytes limit"
-      assert_no_selector "trix-editor figure"
+      assert_no_selector "lexxy-editor figure"
+      assert_not_includes editor_value(find("lexxy-editor")), "action-text-attachment"
     end
   ensure
     Rails.configuration.x.max_file_size = 25.megabytes
@@ -97,13 +88,18 @@ class CommentsTest < ApplicationSystemTestCase
     sign_in members(:person)
     visit project_card_path(@project, cards(:frame_walls))
     within(".comment-form") do
-      editor = find("trix-editor")
-      editor.send_keys("Over to @sa")
-      within(".mention-list") { assert_selector "[role=option]", text: "Sam Teammate" }
-      editor.send_keys(:enter)
-      assert_no_selector ".mention-list", visible: true
-      editor.send_keys("for the studs")
-      assert_selector "trix-editor .mention", text: "@Sam Teammate"
+      editor = find("lexxy-editor")
+      type_in editor, "Over to @"
+      assert_selector ".lexxy-prompt-menu--visible [role=option]", text: "Pat Person"
+      type_in editor, "sa"
+      within(".lexxy-prompt-menu--visible") do
+        assert_selector "[role=option]", count: 1
+        assert_selector "[role=option][aria-selected]", text: "Sam Teammate"
+      end
+      type_in editor, :enter
+      assert_no_selector ".lexxy-prompt-menu--visible"
+      type_in editor, "for the studs"
+      assert_selector "lexxy-editor .mention", text: "@Sam Teammate"
       click_on "Post comment"
     end
     assert_selector ".comment__body .mention", text: "@Sam Teammate"
@@ -123,7 +119,7 @@ class CommentsTest < ApplicationSystemTestCase
       fill_in_rich_textarea "Add a comment", with: "Lot is clear"
       click_on "Post comment"
       assert_selector ".comment__body", text: "Lot is clear"
-      assert_no_selector "trix-editor", text: "Lot is clear"
+      assert_no_selector "lexxy-editor", text: "Lot is clear"
     end
     assert_selector ".comment__body", text: "Lot is clear", wait: 10
 

@@ -46,6 +46,51 @@
   font-weight: 500;
 }
 
+.writing-item__body {
+  display: grid;
+  gap: 0.1875rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.writing-item__head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.writing-item__pin {
+  display: inline-flex;
+  color: var(--color-accent);
+  flex: none;
+}
+
+.writing-item__pin .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.writing-item__excerpt {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.writing-item__comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.writing-item__comments .icon {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
 .writing__body {
   max-width: 44rem;
   padding: var(--space-4);
@@ -55,11 +100,12 @@
   line-height: 1.6;
 }
 
+.writing__body .lexxy-content > * + *,
 .writing__body .trix-content > * + * {
   margin-top: 0.75rem;
 }
 
-.writing-form trix-editor {
+.writing-form lexxy-editor {
   min-height: 12rem;
   color: var(--color-text);
 }
@@ -67,4 +113,23 @@
 .writing-item > .actions {
   display: flex;
   flex-wrap: nowrap;
+}
+
+.writing-item--movable {
+  position: relative;
+  padding-left: 1.75rem;
+}
+
+.writing-item__handle {
+  left: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.writing-item--movable:hover .writing-item__handle,
+.writing-item--movable:focus-within .writing-item__handle {
+  color: var(--color-muted);
 }

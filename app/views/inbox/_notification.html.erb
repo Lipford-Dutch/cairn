@@ -1,0 +1,15 @@
+<%# One notification: opening it marks it read and goes to its item. %>
+<li class="inbox-item<%= " inbox-item--unread" unless notification.read? %>" id="<%= dom_id(notification) %>">
+  <%= button_to read_inbox_path(notification), method: :patch, class: "inbox-item__open", form: { class: "inbox-item__form" } do %>
+    <span class="inbox-item__dot" aria-hidden="true"></span>
+    <span class="inbox-item__text">
+      <span class="inbox-item__title"><%= notification.title %></span>
+      <span class="inbox-item__body"><%= notification.body %></span>
+      <span class="inbox-item__meta meta">
+        <%= notification_kind_name(notification) %> ·
+        <time datetime="<%= notification.created_at.iso8601 %>"><%= l(notification.created_at, format: :cairn) %></time>
+        <% unless notification.read? %><span class="visually-hidden">· Unread</span><% end %>
+      </span>
+    </span>
+  <% end %>
+</li>
