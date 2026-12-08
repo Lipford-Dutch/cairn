@@ -1,0 +1,11 @@
+<%# The calm "+ Add a to-do" row at the bottom of a list, or of one of its groups. %>
+<% key = group || todo_list %>
+<%= form_with model: Todo.new, url: project_todo_list_todos_path(project, todo_list),
+      id: dom_id(key, :new_todo), class: "todo-add#{" todo-add--group" if group}",
+      data: { turbo_permanent: true, controller: "todo-add", action: "turbo:submit-end->todo-add#reset" } do |form| %>
+  <% if group %><%= form.hidden_field :todo_group_id, value: group.id, id: dom_id(group, :new_todo_group) %><% end %>
+  <%= form.label :title, group ? "Add a to-do to #{group.name}" : "Add a to-do", for: dom_id(key, :new_todo_title), class: "visually-hidden" %>
+  <%= form.text_field :title, id: dom_id(key, :new_todo_title), required: true, maxlength: 200,
+        autocomplete: "off", placeholder: "+ Add a to-do", class: "input todo-add__input", data: { todo_add_target: "title" } %>
+  <%= form.submit "Add", class: "button button--small todo-add__submit" %>
+<% end %>

@@ -3,7 +3,8 @@ import Sortable from "sortablejs"
 
 // Drag and keyboard reordering for to-dos, to-do lists, card steps, and notes.
 // Each draggable item names the URL that saves its place in data-sortable-url;
-// a to-do's list says which list it is in data-todo-list-id; each group drags
+// a to-do's list says which list it is in data-todo-list-id, and which group
+// of it in data-todo-group-id (empty for none); each group drags
 // by its own handle.
 export default class extends Controller {
   static values = { group: String, handle: String }
@@ -54,6 +55,7 @@ export default class extends Controller {
     const body = new FormData()
     body.append("position", position)
     if (to.dataset.todoListId) body.append("todo_list_id", to.dataset.todoListId)
+    if ("todoGroupId" in to.dataset) body.append("todo_group_id", to.dataset.todoGroupId)
 
     const response = await fetch(item.dataset.sortableUrl, {
       method: "PATCH",

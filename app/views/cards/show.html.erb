@@ -26,6 +26,8 @@
           <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--secondary", form: { data: { turbo_frame: "_top" } } %>
         <% else %>
           <%= render layout: "shared/menu" do %>
+            <%= link_to new_project_card_transfer_path(@project, @card), class: "menu__item", data: { turbo_frame: "_top" } do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
+            <div class="menu__rule" role="separator"></div>
             <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
                   form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored.", turbo_frame: "_top" } } do %><%= icon "archive" %>Archive<% end %>
           <% end %>
@@ -86,6 +88,26 @@
                   <%= member_chips(@card.assignees) %>
                 <% else %>
                   <span class="muted">No one</span>
+                <% end %>
+              </dd>
+            </div>
+            <div class="detail-rail__row">
+              <dt>Repeats</dt>
+              <dd id="card-recurrence">
+                <% if can_change && !@card.archived? %>
+                  <%= render "workflow/recurrence_form", item: @card, url: project_card_path(@project, @card), scope: :card %>
+                <% else %>
+                  <%= recurrence_note(@card) || tag.span("Does not repeat", class: "muted") %>
+                <% end %>
+              </dd>
+            </div>
+            <div class="detail-rail__row">
+              <dt>On hold</dt>
+              <dd id="card-on-hold">
+                <% if can_change && !@card.archived? %>
+                  <%= render "workflow/hold_form", item: @card, url: project_card_path(@project, @card), scope: :card %>
+                <% else %>
+                  <%= on_hold_note(@card, reason: true) || tag.span("No", class: "muted") %>
                 <% end %>
               </dd>
             </div>

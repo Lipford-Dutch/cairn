@@ -1,7 +1,8 @@
 # Moving a card to a column and a place in it: drag and drop, the keyboard and
 # the API all come here. The move reads the current order inside its
 # transaction and rewrites the positions of both columns, so two people moving
-# cards at once never lose one or put two in one place.
+# cards at once never lose one or put two in one place. A repeating card moved
+# into a finishing column starts its next one (Card::Recurrence).
 module Card::Placement
   extend ActiveSupport::Concern
 
@@ -21,6 +22,7 @@ module Card::Placement
       Card.write_order(ids, column_id: column.id)
       Card.write_order(Card.active.where(column_id: from).ordered.ids, column_id: from) unless from == column.id
       touch
+      spawn_next_occurrence(by) if recurring? && from != column.id && column.terminal?
     end
     board.announce_change
     reload

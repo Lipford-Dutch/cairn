@@ -5,11 +5,14 @@
 <% comments_count = indicators ? indicators.comments_count(card) : card.comments.size %>
 <% attachments_count = indicators ? indicators.attachments_count(card) : 0 %>
 <% active_work = indicators ? indicators.active_work(card) : nil %>
-<% has_meta = total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>
-<li class="card-tile" id="<%= dom_id(card) %>" data-card-id="<%= card.id %>"
+<% has_meta = card.on_hold? || card.recurring? || total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>
+<li class="card-tile<%= " card-tile--on-hold" if card.on_hold? %>" id="<%= dom_id(card) %>" data-card-id="<%= card.id %>"
     data-placement-url="<%= project_card_placement_path(project, card, format: :json) %>"
     data-card-search="<%= [ card.title, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" ") ].join(" ") %>"
     data-card-assignees="<%= card.assignees.map(&:id).join(",") %>">
+  <% if can_change && local_assigns[:bulk_form] %>
+    <%= bulk_select_box(local_assigns[:bulk_form], "card_ids", card, card.title) %>
+  <% end %>
   <%= link_to card.title, project_card_path(project, card), class: "card-tile__title",
         data: { turbo_frame: "card_drawer", action: "click->card-drawer#open" } %>
   <% if card.labels.any? %>
@@ -19,6 +22,10 @@
   <% end %>
   <% if has_meta %>
     <div class="card-tile__meta">
+      <%= on_hold_note(card) %>
+      <% if card.recurring? %>
+        <span class="card-tile__indicator repeat-note" title="<%= card.recurrence_label %>"><%= icon "repeat" %><span class="visually-hidden"><%= card.recurrence_label %></span></span>
+      <% end %>
       <% if total > 0 %>
         <span class="card-tile__progress" aria-label="<%= done %> of <%= total %> steps done"><span class="card-tile__progress-bar" aria-hidden="true"><span style="width: <%= (done * 100.0 / total).round %>%"></span></span><%= done %> of <%= total %></span>
       <% end %>

@@ -1,0 +1,30 @@
+<% content_for :title, "Move or duplicate · #{@todo.title}" %>
+
+<div class="page page--reading">
+  <%= page_header "Move or duplicate", crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ], [ @todo.title, project_todo_path(@project, @todo) ]),
+        description: "Send this to-do to a list you can change, in this project or another." %>
+  <%= form_with scope: :transfer, url: project_todo_transfer_path(@project, @todo), class: "form transfer-form", id: "todo-transfer" do |form| %>
+    <fieldset class="field transfer-form__modes">
+      <legend>What to do</legend>
+      <label class="transfer-form__mode"><%= form.radio_button :mode, "move", checked: params[:mode] != "duplicate" %> Move this to-do</label>
+      <label class="transfer-form__mode"><%= form.radio_button :mode, "duplicate", checked: params[:mode] == "duplicate" %> Duplicate it, leaving this one</label>
+    </fieldset>
+    <div class="field">
+      <%= form.label :todo_list_id, "Destination list" %>
+      <select name="transfer[todo_list_id]" id="transfer_todo_list_id" required>
+        <% @destinations.group_by(&:project).each do |project, lists| %>
+          <optgroup label="<%= project.name %>">
+            <% lists.each do |list| %>
+              <%= tag.option list.name, value: list.id, selected: list.id == @todo.todo_list_id %>
+            <% end %>
+          </optgroup>
+        <% end %>
+      </select>
+      <p class="hint">On another project, assignees not on it are left behind.</p>
+    </div>
+    <div class="actions">
+      <%= form.submit "Move or duplicate", class: "button" %>
+      <%= link_to "Cancel", project_todo_path(@project, @todo), class: "button button--quiet" %>
+    </div>
+  <% end %>
+</div>

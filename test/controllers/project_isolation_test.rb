@@ -69,4 +69,59 @@ class ProjectIsolationTest < ActionDispatch::IntegrationTest
       assert_no_match(/Beta Secret/, response.body, path)
     end
   end
+
+  # v0.3: moving or duplicating needs change on both sides. A project you are
+  # not on is not found, and one you only see (archived) is refused.
+  test "a card cannot be moved or duplicated into a project you are not on" do
+    sign_in_as members(:person)
+    card = cards(:frame_walls)
+    %w[ move duplicate ].each do |mode|
+      assert_no_difference -> { Card.count } do
+        post project_card_transfer_path(projects(:alpha), card), params: { transfer: { mode: mode, column_id: columns(:beta_todo).id } }
+      end
+      assert_response :not_found
+    end
+    assert_equal boards(:alpha_board), card.reload.board
+  end
+
+  test "a card cannot be moved into an archived project you can only see" do
+    sign_in_as members(:person)
+    post project_card_transfer_path(projects(:alpha), cards(:frame_walls)), params: { transfer: { mode: "move", column_id: columns(:archived_todo).id } }
+    assert_response :forbidden
+    assert_equal boards(:alpha_board), cards(:frame_walls).reload.board
+  end
+
+  test "a card in a project you are not on cannot be pulled into yours" do
+    sign_in_as members(:person)
+    post project_card_transfer_path(projects(:alpha), cards(:beta_card)), params: { transfer: { mode: "move", column_id: columns(:alpha_todo).id } }
+    assert_response :not_found
+    post project_card_transfer_path(projects(:beta), cards(:beta_card)), params: { transfer: { mode: "move", column_id: columns(:alpha_todo).id } }
+    assert_response :not_found
+    assert_equal boards(:beta_board), cards(:beta_card).reload.board
+  end
+
+  test "a to-do cannot be moved or duplicated into a project you are not on" do
+    sign_in_as members(:person)
+    %w[ move duplicate ].each do |mode|
+      assert_no_difference -> { Todo.count } do
+        post project_todo_transfer_path(projects(:alpha), todos(:nails)), params: { transfer: { mode: mode, todo_list_id: todo_lists(:secret).id } }
+      end
+      assert_response :not_found
+    end
+    post project_todo_transfer_path(projects(:alpha), todos(:nails)), params: { transfer: { mode: "move", todo_list_id: todo_lists(:old).id } }
+    assert_response :forbidden
+    assert_equal todo_lists(:punch), todos(:nails).reload.todo_list
+  end
+
+  test "bulk changes never reach another project's cards or to-dos" do
+    sign_in_as members(:person)
+    post project_board_cards_bulk_path(projects(:alpha), boards(:alpha_board)), params: { card_ids: [ cards(:frame_walls).id, cards(:beta_card).id ], operation: "archive" }
+    assert_response :not_found
+    assert_not cards(:frame_walls).reload.archived?
+    assert_not cards(:beta_card).reload.archived?
+
+    post project_todo_list_todos_bulk_path(projects(:alpha), todo_lists(:punch)), params: { todo_ids: [ todos(:nails).id, todos(:hidden).id ], operation: "complete" }
+    assert_response :not_found
+    assert_not todos(:hidden).reload.completed?
+  end
 end

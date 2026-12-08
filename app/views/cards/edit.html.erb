@@ -16,6 +16,7 @@
       <%= form.label :due_on, "Due date" %>
       <%= form.date_field :due_on %>
     </div>
+    <%= render "workflow/edit_fields", form: form %>
     <fieldset class="field">
       <legend>Assigned to</legend>
       <%= form.collection_check_boxes :assignee_ids, @card.assignable_members, :id, ->(member) { member_label(member) } do |box| %>

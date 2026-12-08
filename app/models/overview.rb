@@ -9,7 +9,7 @@ class Overview
   # How many in-progress cards a board shows before "and N more".
   CARDS_SHOWN = 5
 
-  Row = Data.define(:project, :pinned, :boards, :open_todos, :overdue_todos) do
+  Row = Data.define(:project, :pinned, :boards, :open_todos, :overdue_todos, :held_todos) do
     def empty?
       boards.empty? && open_todos.zero?
     end
@@ -32,7 +32,8 @@ class Overview
     @rows ||= begin
       pinned = Pin.where(member: @member, project_id: project_ids).pluck(:project_id).to_set
       rows = projects.map do |project|
-        Row.new(project, pinned.include?(project.id), board_lines(project), open_todos[project.id] || 0, overdue_todos[project.id] || 0)
+        Row.new(project, pinned.include?(project.id), board_lines(project), open_todos[project.id] || 0, overdue_todos[project.id] || 0,
+          held_todos[project.id] || 0)
       end
       # Pinned first, empty projects last, by name within each.
       rows.each_with_index.sort_by { |row, index| [ row.pinned ? 0 : 1, row.empty? ? 1 : 0, index ] }.map(&:first)
@@ -108,6 +109,10 @@ class Overview
 
     def open_todos
       @open_todos ||= open_todo_scope.count
+    end
+
+    def held_todos
+      @held_todos ||= open_todo_scope.where(on_hold: true).count
     end
 
     def overdue_todos

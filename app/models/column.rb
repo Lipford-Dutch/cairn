@@ -13,6 +13,14 @@ class Column < ApplicationRecord
 
   scope :in_project, ->(project) { joins(:board).where(boards: { project_id: project.id }) }
 
+  TERMINAL_NAMES = %w[ done complete completed finished ].freeze
+
+  # Where finished work goes: the board's last column, or one named Done or
+  # Complete. A repeating card moved here starts its next one.
+  def terminal?
+    TERMINAL_NAMES.include?(name.to_s.downcase) || board.columns.last == self
+  end
+
   def rename(by:, name:)
     Access.new(by).change!(self)
     update(name: name).tap { |saved| board.announce_change if saved }

@@ -16,6 +16,13 @@
       <%= form.label :due_on, "Due date" %>
       <%= form.date_field :due_on %>
     </div>
+    <% if @todo.todo_list.todo_groups.any? %>
+      <div class="field">
+        <%= form.label :todo_group_id, "Group" %>
+        <%= form.collection_select :todo_group_id, @todo.todo_list.todo_groups, :id, :name, include_blank: "No group" %>
+      </div>
+    <% end %>
+    <%= render "workflow/edit_fields", form: form %>
     <fieldset class="field todo-assignees">
       <legend>Assigned to</legend>
       <%= form.collection_check_boxes :assignee_ids, @todo.assignable_members, :id, ->(member) { member_label(member) } do |box| %>

@@ -34,6 +34,6 @@ class TodosController < ApplicationController
     end
 
     def todo_params
-      params.expect(todo: [ :title, :notes, :due_on, assignee_ids: [] ]).to_h.symbolize_keys
+      params.expect(todo: [ :title, :notes, :due_on, :recurrence_rule, :on_hold, :on_hold_reason, :todo_group_id, assignee_ids: [] ]).to_h.symbolize_keys
     end
 end
