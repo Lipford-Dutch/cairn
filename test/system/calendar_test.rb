@@ -17,7 +17,7 @@ class CalendarTest < ApplicationSystemTestCase
 
     sign_in @pat
     visit project_path(@project)
-    within("nav.tabs") { click_on "Calendar" }
+    within("#project-calendar") { click_on "Calendar" }
     assert_selector "h1", text: "Calendar"
 
     # Create a new event on today

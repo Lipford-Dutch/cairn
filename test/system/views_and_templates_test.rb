@@ -37,7 +37,7 @@ class ViewsAndTemplatesTest < ApplicationSystemTestCase
   test "move a list on the hill chart with the keyboard" do
     sign_in members(:person)
     visit project_path(@project)
-    within("#project-boards") { click_on "Hill chart" }
+    within("#project-hill_chart") { click_on "Hill chart" }
     assert_selector "svg.hill-chart__svg"
 
     range = find_field("hill_position_board-#{@board.id}")

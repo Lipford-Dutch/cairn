@@ -1,6 +1,7 @@
-<%# The top of the project page and of each of its tabs: the breadcrumb, the
-    name and description with Pin, Edit and the ••• menu, then the tabs. %>
-<%= page_header project.name, crumbs: [ [ "Projects", projects_path ] ], description: project.description do %>
+<%# The top of the project hub and each of its tool pages: breadcrumb, project
+    title (with description on the hub), Pin / Edit / ••• actions, and calm
+    project tool navigation. %>
+<%= page_header project.name, crumbs: [ [ "Projects", projects_path ] ], description: (project.description if current == :overview) do %>
   <% if project.pinned_by?(Current.member) %>
     <%= button_to "Unpin", project_pin_path(project), method: :delete, class: "button button--secondary" %>
   <% else %>

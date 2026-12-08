@@ -8,7 +8,7 @@ class NotesTest < ApplicationSystemTestCase
   test "write, edit and reorder notes" do
     sign_in members(:person)
     click_on "Alpha Build"
-    within("#project-messages") { click_on "New note" }
+    within("#project-vault") { click_on "New note" }
 
     fill_in "Title", with: "Punch list rules"
     fill_in_rich_textarea "Body", with: "One line per item."

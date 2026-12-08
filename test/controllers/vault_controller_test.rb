@@ -17,7 +17,7 @@ class VaultControllerTest < ActionDispatch::IntegrationTest
 
     get project_vault_path(@project)
     assert_response :success
-    assert_select "nav.tabs a[aria-current=page]", /Docs & Files/
+    assert_select "nav.project-nav a[aria-current=page]", /Docs & Files/
     assert_select "h2#vault-heading", "Docs & Files"
     assert_select "details.vault-new summary", /New/
     assert_select ".vault-new__items a", text: "New doc"

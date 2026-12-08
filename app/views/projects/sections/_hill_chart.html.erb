@@ -1,0 +1,52 @@
+<%# Hill Chart visual tool card on the project hub: crisp mini SVG hill curve
+    with live trackable dots for boards and active to-do lists. %>
+<% entries = hill_chart.entries %>
+<% uphill_count = entries.count { |entry| entry.position <= HillChartPoint::UPHILL_END } %>
+<% downhill_count = entries.size - uphill_count %>
+
+<article class="hub-card hub-card--hill" id="project-hill_chart" aria-labelledby="project-hill_chart-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "zap" %></span>
+    <h2 class="hub-card__title" id="project-hill_chart-heading">
+      <%= link_to "Hill chart", project_hill_chart_path(project), class: "hub-card__title-link" %>
+    </h2>
+    <% if entries.any? %>
+      <span class="hub-card__count tabular-nums"><%= entries.size %></span>
+    <% end %>
+  </div>
+
+  <div class="hub-card__body">
+    <div class="hub-hill" aria-hidden="true">
+      <svg class="hub-hill__svg" viewBox="0 0 <%= HillChart::WIDTH %> <%= HillChart::HEIGHT %>" preserveAspectRatio="xMidYMid meet">
+        <line class="hub-hill__baseline" x1="<%= HillChart::MARGIN %>" y1="<%= HillChart::BASE %>" x2="<%= HillChart::WIDTH - HillChart::MARGIN %>" y2="<%= HillChart::BASE %>" />
+        <line class="hub-hill__divide" x1="<%= HillChart::WIDTH / 2 %>" y1="<%= HillChart::PEAK - 12 %>" x2="<%= HillChart::WIDTH / 2 %>" y2="<%= HillChart::BASE %>" />
+        <path class="hub-hill__curve" d="<%= HillChart.curve_path %>" />
+        <% entries.each do |entry| %>
+          <circle class="hub-hill__dot hill-chart__dot--<%= entry.color %>" r="22"
+                  cx="<%= HillChart.x_for(entry.position).round(1) %>"
+                  cy="<%= HillChart.y_for(entry.position).round(1) %>">
+            <title><%= entry.label %></title>
+          </circle>
+        <% end %>
+      </svg>
+    </div>
+
+    <% if entries.any? %>
+      <p class="hub-card__summary tabular-nums"><%= uphill_count %> figuring out · <%= downhill_count %> making it happen</p>
+      <ul class="hub-hill__legend">
+        <% entries.first(3).each do |entry| %>
+          <li class="hub-hill__legend-item">
+            <span class="hill-chart__swatch hill-chart__dot--<%= entry.color %>" aria-hidden="true"></span>
+            <span class="hub-hill__legend-label"><%= entry.label %></span>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="hub-card__empty">No lists or boards on the hill yet.</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <%= link_to "Open hill chart", project_hill_chart_path(project), class: "hub-card__action" %>
+  </div>
+</article>

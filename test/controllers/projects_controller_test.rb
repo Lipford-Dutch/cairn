@@ -80,37 +80,61 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".form-errors"
   end
 
-  test "the project home has tabs, a place for each tool, activity and people" do
+  test "the project home has calm tool navigation, the visual tool gallery, activity and people" do
     sign_in_as members(:person)
-    get project_path(projects(:alpha))
+    project = projects(:alpha)
+    get project_path(project)
     assert_response :success
     assert_select "h1", "Alpha Build"
-    assert_select "nav.tabs a[aria-current=page]", "Overview"
+    assert_select "nav.project-nav a[aria-current=page]", "Overview"
     assert_select ".site-nav a[aria-current=true]", "Projects"
-    assert_select "nav.tabs a", 10
-    assert_select "nav.tabs a[href=?]", project_vault_path(projects(:alpha)), text: "Docs & Files"
-    assert_select ".project-overview__main #project-todo_lists h2", "To-dos"
-    assert_select ".project-overview__main #project-boards h2", "Boards"
-    assert_select ".project-overview__main #project-messages h2", "Messages and notes"
-    assert_select ".project-overview__side #project-activity h2", "Activity"
-    assert_select ".project-overview__side #project-people", /Pat Person/
+    tools = css_select(".project-tools-menu__item .project-tools-menu__label").map { |item| item.text.squish }
+    assert_equal [ "Overview", "Boards", "To-dos", "Docs & Files", "Messages", "Calendar", "Check-ins", "Hill chart", "Activity", "People" ], tools
+    assert_select "nav.project-nav a[href=?]", project_vault_path(project), text: /Docs & Files/
+    assert_select ".project-hub__gallery #project-boards h2", "Boards"
+    assert_select ".project-hub__gallery #project-boards a.hub-card__title-link[href=?]", project_board_path(project, boards(:alpha_board))
+    assert_select ".project-hub__gallery #project-boards a[href=?]", project_boards_path(project), text: "All boards"
+    assert_select ".project-hub__gallery #project-todo_lists h2", "To-dos"
+    assert_select ".project-hub__gallery #project-vault h2", "Docs & Files"
+    assert_select ".project-hub__gallery #project-messages h2", "Message Board"
+    assert_select ".project-hub__gallery #project-calendar h2", "Calendar"
+    assert_select ".project-hub__gallery #project-check_ins h2", "Check-ins"
+    assert_select ".project-hub__gallery #project-hill_chart h2", "Hill chart"
+    assert_select ".project-hub__gallery #project-hill_chart svg.hub-hill__svg"
+    assert_select ".project-hub__lower #project-activity h2", "Recent activity"
+    assert_select ".project-hub__lower #project-people", /Pat Person/
     assert_select ".panel", count: 0
   end
 
-  test "each tab is its own page, with its tab current" do
+  test "boards card links to the boards index when a project has multiple boards" do
+    sign_in_as members(:person)
+    project = projects(:alpha)
+    Board.start(project: project, by: members(:person), name: "Second Board")
+    get project_path(project)
+    assert_response :success
+    assert_select "#project-boards a.hub-card__title-link[href=?]", project_boards_path(project)
+    assert_select "#project-boards a", text: "All boards", count: 0
+  end
+
+  test "each tool page is its own page, with its tool current in the Tools menu" do
     sign_in_as members(:person)
     project = projects(:alpha)
     { "Boards" => project_boards_path(project), "To-dos" => project_todo_lists_path(project),
-      "Messages" => project_messages_path(project), "Notes" => project_notes_path(project),
-      "Docs & Files" => project_vault_path(project),
-      "Calendar" => project_calendar_path(project),
-      "Check-ins" => project_check_ins_path(project),
-      "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tab, path|
+      "Messages" => project_messages_path(project), "Docs & Files" => project_vault_path(project),
+      "Calendar" => project_calendar_path(project), "Check-ins" => project_check_ins_path(project),
+      "Hill chart" => project_hill_chart_path(project),
+      "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tool, path|
       get path
       assert_response :success
-      assert_select "h1", tab == "Calendar" ? "Calendar" : "Alpha Build"
-      assert_select "nav.tabs a[aria-current=page]", /\A#{tab}/
+      assert_select "h1", tool == "Calendar" ? "Calendar" : "Alpha Build"
+      assert_select "nav.project-nav a[aria-current=page]", /\A#{Regexp.escape(tool)}/
+      assert_select "nav.project-nav a.project-nav__back[href=?]", project_path(project)
     end
+
+    # Legacy /notes route still works and highlights Docs & Files in the unified Tools menu.
+    get project_notes_path(project)
+    assert_response :success
+    assert_select "nav.project-nav a[aria-current=page]", /Docs & Files/
   end
 
   test "the People tab lists the members and adds one" do
