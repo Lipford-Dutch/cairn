@@ -10,17 +10,26 @@ class Cards::PlacementsController < ApplicationController
     card.move_to(column, position: position_from(placement, column), by: Current.member)
 
     respond_to do |format|
-      format.html { redirect_to project_card_path(@project, card), notice: "Card moved.", status: :see_other }
+      format.html { redirect_to return_path(card), notice: "Card moved.", status: :see_other }
       format.json { head :no_content }
     end
   rescue ArgumentError => error
     respond_to do |format|
-      format.html { redirect_to project_card_path(@project, card), alert: "#{error.message.upcase_first}.", status: :see_other }
+      format.html { redirect_to return_path(card), alert: "#{error.message.upcase_first}.", status: :see_other }
       format.json { render json: { error: error.message }, status: :unprocessable_entity }
     end
   end
 
   private
+    # The board's Table view moves a card and stays on the table.
+    def return_path(card)
+      if params[:return_to] == "table"
+        project_board_path(@project, card.board, view: "table")
+      else
+        project_card_path(@project, card)
+      end
+    end
+
     # JSON sends a 0-based position; the form asks for a 1-based place. With
     # neither, the card goes to the bottom.
     def position_from(placement, column)

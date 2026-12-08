@@ -14,10 +14,13 @@ class ProjectsController < ApplicationController
 
   def new
     @project = Project.new
+    @templates = available_templates
   end
 
   def create
-    @project = Project.start(by: Current.member, **project_params)
+    template = available_templates.find(params[:template_id]) if params[:template_id].present?
+    @project = Project.start(by: Current.member, template: template, **project_params.slice(:name, :description))
+    @templates = available_templates
     if @project.persisted?
       redirect_to @project, notice: "Project started."
     else
@@ -42,7 +45,16 @@ class ProjectsController < ApplicationController
       @project = access.projects.find(params[:id])
     end
 
+    # The tools list comes as checkboxes with a blank sentinel, so turning
+    # every box off still sends the key.
     def project_params
-      params.expect(project: [ :name, :description ]).to_h.symbolize_keys
+      attributes = params.expect(project: [ :name, :description, enabled_tools: [] ]).to_h.symbolize_keys
+      attributes[:enabled_tools] = attributes[:enabled_tools].compact_blank if attributes.key?(:enabled_tools)
+      attributes
+    end
+
+    # Templates the member can see and so may start from.
+    def available_templates
+      access.projects.active.templates.by_name
     end
 end

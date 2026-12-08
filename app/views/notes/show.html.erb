@@ -7,6 +7,9 @@
     <% if access.change?(@note) %>
       <%= link_to "Edit", edit_project_note_path(@project, @note), class: "button button--secondary" %>
     <% end %>
+    <%= render layout: "shared/menu" do %>
+      <%= link_to markdown_export_path(@project, @note), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+    <% end %>
   <% end %>
   <%= render "writings/byline", writing: @note %>
   <% unless @note.draft? %>
@@ -20,6 +23,8 @@
   <div class="writing__body"><%= @note.body %></div>
 
   <%= render "reactions/bar", reactable: @note, project: @project %>
+
+  <%= render "backlinks/list", item: @note, project: @project %>
 
   <%= render "comments/comments", commentable: @note, project: @project %>
 </article>

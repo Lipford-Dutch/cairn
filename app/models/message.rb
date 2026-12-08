@@ -14,6 +14,7 @@ class Message < ApplicationRecord
   include Writing::Activity
   include Searchable
   include Votable, Reactable, Subscribable
+  include Backlinkable
 
   normalizes :category, with: ->(value) { value.to_s.strip.downcase.presence }
 

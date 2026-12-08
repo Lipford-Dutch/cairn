@@ -1,0 +1,81 @@
+<% content_for :title, "Hill chart · #{@project.name}" %>
+<% can_move = access.change?(@project) %>
+<% entries = @hill_chart.entries %>
+
+<%= render "projects/header", project: @project, current: nil %>
+
+<section class="section hill-chart" id="hill-chart" aria-labelledby="hill-chart-heading"
+         data-controller="hill-chart"
+         data-hill-chart-width-value="<%= HillChart::WIDTH %>" data-hill-chart-margin-value="<%= HillChart::MARGIN %>"
+         data-hill-chart-base-value="<%= HillChart::BASE %>" data-hill-chart-peak-value="<%= HillChart::PEAK %>">
+  <%= section_header "Hill chart", id: "hill-chart-heading" %>
+  <p class="hint hill-chart__intro">Uphill is figuring out what to do; downhill is getting it done. A faint dot shows where each one was before its last move.</p>
+
+  <% if entries.empty? %>
+    <p class="surface empty">No to-do lists or boards to place yet.</p>
+  <% else %>
+    <div class="surface hill-chart__canvas">
+      <svg class="hill-chart__svg" viewBox="0 0 <%= HillChart::WIDTH %> <%= HillChart::HEIGHT %>" role="img"
+           aria-labelledby="hill-chart-svg-title" data-hill-chart-target="svg">
+        <title id="hill-chart-svg-title">Hill chart of <%= pluralize(entries.size, "to-do list or board", plural: "to-do lists and boards") %></title>
+        <line class="hill-chart__baseline" x1="<%= HillChart::MARGIN %>" y1="<%= HillChart::BASE %>" x2="<%= HillChart::WIDTH - HillChart::MARGIN %>" y2="<%= HillChart::BASE %>" />
+        <line class="hill-chart__divide" x1="<%= HillChart::WIDTH / 2 %>" y1="<%= HillChart::PEAK - 20 %>" x2="<%= HillChart::WIDTH / 2 %>" y2="<%= HillChart::BASE %>" />
+        <path class="hill-chart__curve" d="<%= HillChart.curve_path %>" />
+        <text class="hill-chart__phase" x="<%= HillChart::WIDTH / 4 %>" y="<%= HillChart::HEIGHT - 6 %>" text-anchor="middle">Figuring it out</text>
+        <text class="hill-chart__phase" x="<%= HillChart::WIDTH * 3 / 4 %>" y="<%= HillChart::HEIGHT - 6 %>" text-anchor="middle">Making it happen</text>
+
+        <% entries.each do |entry| %>
+          <% if (previous = entry.previous_position) %>
+            <line class="hill-chart__delta" x1="<%= HillChart.x_for(previous).round(1) %>" y1="<%= HillChart.y_for(previous).round(1) %>"
+                  x2="<%= HillChart.x_for(entry.position).round(1) %>" y2="<%= HillChart.y_for(entry.position).round(1) %>"
+                  data-hill-chart-key="<%= entry.key %>" data-hill-chart-target="delta" />
+            <circle class="hill-chart__ghost hill-chart__dot--<%= entry.color %>" r="7"
+                    cx="<%= HillChart.x_for(previous).round(1) %>" cy="<%= HillChart.y_for(previous).round(1) %>">
+              <title><%= entry.label %> was at <%= previous %></title>
+            </circle>
+          <% end %>
+        <% end %>
+        <% entries.each do |entry| %>
+          <g class="hill-chart__point<%= " hill-chart__point--movable" if can_move %>" data-hill-chart-target="point"
+             data-hill-chart-key="<%= entry.key %>"
+             <% if can_move %>data-action="pointerdown->hill-chart#grab"<% end %>
+             transform="translate(<%= HillChart.x_for(entry.position).round(1) %> <%= HillChart.y_for(entry.position).round(1) %>)">
+            <circle class="hill-chart__dot hill-chart__dot--<%= entry.color %>" r="11" />
+            <text class="hill-chart__label" y="-18" text-anchor="middle"><%= entry.label.truncate(28) %></text>
+          </g>
+        <% end %>
+      </svg>
+    </div>
+
+    <ul class="surface list hill-chart__list" aria-label="Positions on the hill">
+      <% entries.each do |entry| %>
+        <li class="list__item hill-chart__row" id="hill-<%= entry.key %>">
+          <%= form_with url: project_hill_chart_path(@project), method: :patch, class: "hill-chart__form",
+                data: { hill_chart_target: "form", hill_chart_key: entry.key } do |form| %>
+            <%= hidden_field_tag :trackable, entry.key, id: nil %>
+            <span class="hill-chart__swatch hill-chart__dot--<%= entry.color %>" aria-hidden="true"></span>
+            <label class="hill-chart__name" for="hill_position_<%= entry.key %>">
+              <span class="item-title"><%= entry.label %></span>
+              <span class="meta"><%= entry.kind %></span>
+            </label>
+            <input type="range" min="0" max="100" step="1" value="<%= entry.position %>" name="position"
+                   id="hill_position_<%= entry.key %>" class="hill-chart__range"
+                   aria-valuetext="<%= entry.position %>: <%= entry.position <= HillChartPoint::UPHILL_END ? "Figuring it out" : "Making it happen" %>"
+                   data-hill-chart-target="range" data-hill-chart-key="<%= entry.key %>"
+                   data-action="input->hill-chart#preview change->hill-chart#save"
+                   <%= "disabled" unless can_move %>>
+            <span class="hill-chart__phase-label meta tabular-nums" data-hill-chart-target="phase" data-hill-chart-key="<%= entry.key %>">
+              <%= entry.position <= HillChartPoint::UPHILL_END ? "Figuring it out" : "Making it happen" %>
+            </span>
+            <% if can_move %>
+              <label class="visually-hidden" for="hill_color_<%= entry.key %>">Color for <%= entry.label %></label>
+              <%= select_tag :color, options_for_select(HillChartPoint::COLORS.map { |color| [ color.capitalize, color ] }, entry.color),
+                    id: "hill_color_#{entry.key}", class: "input hill-chart__color", data: { action: "change->hill-chart#save" } %>
+              <noscript><button type="submit" class="button button--secondary button--small">Save</button></noscript>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

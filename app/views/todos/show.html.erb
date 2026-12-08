@@ -15,7 +15,10 @@
           <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
         <% end %>
         <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
-        <%= render layout: "shared/menu" do %>
+      <% end %>
+      <%= render layout: "shared/menu" do %>
+        <%= link_to markdown_export_path(@project, @todo), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+        <% if changeable %>
           <%= link_to new_project_todo_transfer_path(@project, @todo), class: "menu__item" do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
         <% end %>
       <% end %>
@@ -24,6 +27,8 @@
     <% if @todo.notes.present? %>
       <div class="todo-notes"><%= @todo.notes %></div>
     <% end %>
+
+    <%= render "backlinks/list", item: @todo, project: @project %>
 
     <%= render "comments/comments", commentable: @todo, project: @project %>
   </div>

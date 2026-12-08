@@ -2,5 +2,5 @@
 
 <div class="page page--narrow">
   <%= page_header "Edit project", crumbs: [ [ "Projects", projects_path ], [ @project.name_was, project_path(@project) ] ] %>
-  <%= render "form", project: @project, submit: "Save project" %>
+  <%= render "form", project: @project, submit: "Save project", tools: true %>
 </div>

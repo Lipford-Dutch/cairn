@@ -2,6 +2,7 @@
 <% boards = Board.where(project: project).by_name %>
 <section class="section" id="project-boards" aria-labelledby="project-boards-heading">
   <%= section_header "Boards", id: "project-boards-heading" do %>
+    <%= link_to "Hill chart", project_hill_chart_path(project), class: "hill-chart-link" %>
     <% if access.change?(project) %>
       <%= link_to "New board", new_project_board_path(project), class: "button button--secondary button--small" %>
     <% end %>

@@ -1,0 +1,72 @@
+<%# The board's Table view: every active card in a row, sortable by any
+    column and filtered as you type. Moving a card's column is a select. %>
+<% cards = columns.flat_map { |column| column.active_cards.map { |card| [ card, column ] } } %>
+<div class="board-table" data-controller="board-table">
+  <div class="board-filter" role="search" aria-label="Filter cards">
+    <div class="board-filter__search">
+      <%= icon "search" %>
+      <input type="search" class="input board-filter__input" placeholder="Filter cards..." aria-label="Filter cards"
+             data-board-table-target="query" data-action="input->board-table#filter">
+    </div>
+    <span class="meta board-table__count tabular-nums" data-board-table-target="count" aria-live="polite"><%= pluralize(cards.size, "card") %></span>
+  </div>
+
+  <% if cards.empty? %>
+    <p class="surface empty">No cards on this board yet.</p>
+  <% else %>
+    <div class="surface board-table__scroll">
+      <table class="board-table__table" id="board-table">
+        <thead>
+          <tr>
+            <% [ [ "Title", "text" ], [ "Column", "number" ], [ "Assignees", "text" ], [ "Labels", "text" ], [ "Due", "text" ], [ "Steps", "number" ], [ "Updated", "text" ] ].each_with_index do |(heading, type), index| %>
+              <th scope="col" aria-sort="none" data-board-table-target="header">
+                <button type="button" class="board-table__sort" data-action="board-table#sort"
+                        data-index="<%= index %>" data-type="<%= type %>"><%= heading %></button>
+              </th>
+            <% end %>
+          </tr>
+        </thead>
+        <tbody data-board-table-target="body">
+          <% cards.each do |card, column| %>
+            <% done, total = card.progress %>
+            <tr id="<%= dom_id(card, :row) %>" data-board-table-target="row">
+              <td data-sort-value="<%= card.title.downcase %>">
+                <%= link_to card.title, project_card_path(project, card), class: "item-title" %>
+              </td>
+              <td data-sort-value="<%= column.position %>">
+                <% if can_change %>
+                  <%= form_with scope: :placement, url: project_card_placement_path(project, card), method: :patch,
+                        class: "board-table__move", data: { controller: "auto-submit" } do |form| %>
+                    <%= hidden_field_tag :return_to, "table", id: nil %>
+                    <%= form.label :column_id, "Column for #{card.title}", class: "visually-hidden", for: "table_column_#{card.id}" %>
+                    <%= form.select :column_id, columns.map { |option| [ option.name, option.id ] }, { selected: column.id },
+                          id: "table_column_#{card.id}", class: "input board-table__select", data: { action: "change->auto-submit#submit" } %>
+                    <noscript><%= form.submit "Move", class: "button button--secondary button--small" %></noscript>
+                  <% end %>
+                <% else %>
+                  <%= column.name %>
+                <% end %>
+              </td>
+              <td data-sort-value="<%= card.assignees.map { |member| member.name.downcase }.sort.join(", ") %>">
+                <%= card.assignees.any? ? member_chips(card.assignees) : tag.span("—", class: "muted") %>
+              </td>
+              <td data-sort-value="<%= card.labels.map { |label| label.name.downcase }.sort.join(", ") %>">
+                <%= card.labels.any? ? render("labels/card_labels", card: card) : tag.span("—", class: "muted") %>
+              </td>
+              <td data-sort-value="<%= card.due_on&.iso8601 || "9999-12-31" %>">
+                <%= card.due_on ? due_chip(card.due_on) : tag.span("—", class: "muted") %>
+              </td>
+              <td class="tabular-nums" data-sort-value="<%= total.zero? ? -1 : (done.to_f / total).round(3) %>">
+                <%= total.zero? ? tag.span("—", class: "muted") : "#{done} of #{total}" %>
+              </td>
+              <td class="meta tabular-nums" data-sort-value="<%= card.updated_at.iso8601 %>">
+                <%= time_tag card.updated_at, l(card.updated_at.to_date, format: :cairn) %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <p class="empty board-table__none" data-board-table-target="none" hidden>No cards match.</p>
+    </div>
+  <% end %>
+</div>

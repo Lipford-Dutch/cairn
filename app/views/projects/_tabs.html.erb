@@ -11,6 +11,8 @@
      [ :activity, "Activity", project_activity_path(project), nil ],
      [ :people, "People", project_people_path(project), project.memberships.count ]
    ] %>
+<%# A tool the project has turned off (Project::Tools) shows no tab. %>
+<% tabs = tabs.select { |key, *| !Project::TOOLS.include?(key.to_s) || project.tool_enabled?(key) } %>
 <nav class="tabs" aria-label="Project">
   <% tabs.each do |key, label, path, count| %>
     <%= link_to path, class: "tabs__tab", aria: { current: ("page" if key == current) } do %>
