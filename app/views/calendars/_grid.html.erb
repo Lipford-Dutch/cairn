@@ -20,7 +20,7 @@
             <% else %>
               <span class="calendar-cell__date"><%= day.day %></span>
             <% end %>
-            <% if project && access.change?(project) %>
+            <% if project && local_assigns.fetch(:addable, true) && access.change?(project) %>
               <%= link_to "+", new_project_calendar_event_path(project, date: day.iso8601),
                     class: "calendar-cell__add",
                     aria: { label: "New event on #{l(day, format: :cairn)}" },

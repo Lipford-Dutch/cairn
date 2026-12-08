@@ -1,0 +1,8 @@
+<%# Board | Table | Calendar: three ways to look at the same board. %>
+<nav class="segmented board-views" aria-label="Board view">
+  <% [ [ "board", "Board" ], [ "table", "Table" ], [ "calendar", "Calendar" ] ].each do |key, label| %>
+    <%= link_to label, project_board_path(project, board, view: (key unless key == "board")),
+          class: [ "segmented__option", ("segmented__option--active" if view == key) ],
+          aria: { current: ("page" if view == key) } %>
+  <% end %>
+</nav>

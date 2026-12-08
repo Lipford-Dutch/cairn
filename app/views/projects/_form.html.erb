@@ -1,5 +1,14 @@
 <%= form_with model: project, class: "form" do |form| %>
   <%= render "shared/errors", record: project %>
+  <% templates = local_assigns[:templates] %>
+  <% if templates.present? %>
+    <div class="field">
+      <%= label_tag :template_id, "Start from template" %>
+      <%= select_tag :template_id, options_from_collection_for_select(templates, :id, :name, params[:template_id]),
+            include_blank: "A blank project", class: "input", id: "template_id" %>
+      <p class="hint">Copies the template's boards and columns, open to-dos, published notes and messages, labels and tools.</p>
+    </div>
+  <% end %>
   <div class="field">
     <%= form.label :name %>
     <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
@@ -9,5 +18,20 @@
     <%= form.text_area :description, rows: 4, maxlength: 2000 %>
     <p class="hint">Optional. What the project is for.</p>
   </div>
+  <% if local_assigns[:tools] %>
+    <fieldset class="field project-tools" id="project-tools">
+      <legend>Tools</legend>
+      <p class="hint">Turn off what this project does not use. Its tab goes away; nothing is deleted.</p>
+      <%= hidden_field_tag "project[enabled_tools][]", "", id: nil %>
+      <div class="project-tools__options">
+        <% Project::TOOLS.each do |key| %>
+          <label class="project-tools__option">
+            <%= check_box_tag "project[enabled_tools][]", key, project.tool_enabled?(key), id: "project_tool_#{key}" %>
+            <%= Project::TOOL_LABELS[key] %>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+  <% end %>
   <%= form.submit submit, class: "button" %>
 <% end %>

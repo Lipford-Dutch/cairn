@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_160003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -288,6 +288,29 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
     t.index ["project_id"], name: "index_folders_on_project_id"
   end
 
+  create_table "hill_chart_points", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "trackable_type", null: false
+    t.integer "trackable_id", null: false
+    t.integer "position", default: 0, null: false
+    t.string "color", default: "pine", null: false
+    t.integer "updated_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id"], name: "index_hill_chart_points_on_project_id"
+    t.index ["trackable_type", "trackable_id"], name: "index_hill_chart_points_on_trackable", unique: true
+    t.index ["updated_by_id"], name: "index_hill_chart_points_on_updated_by_id"
+  end
+
+  create_table "hill_chart_snapshots", force: :cascade do |t|
+    t.integer "hill_chart_point_id", null: false
+    t.integer "position", null: false
+    t.integer "recorded_by_id"
+    t.datetime "created_at", null: false
+    t.index ["hill_chart_point_id"], name: "index_hill_chart_snapshots_on_hill_chart_point_id"
+    t.index ["recorded_by_id"], name: "index_hill_chart_snapshots_on_recorded_by_id"
+  end
+
   create_table "invitations", force: :cascade do |t|
     t.string "token", null: false
     t.integer "created_by_id", null: false
@@ -300,6 +323,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
     t.index ["created_by_id"], name: "index_invitations_on_created_by_id"
     t.index ["token"], name: "index_invitations_on_token", unique: true
     t.index ["used_by_id"], name: "index_invitations_on_used_by_id"
+  end
+
+  create_table "item_links", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.string "source_type", null: false
+    t.integer "source_id", null: false
+    t.string "target_type", null: false
+    t.integer "target_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["project_id"], name: "index_item_links_on_project_id"
+    t.index ["source_type", "source_id", "target_type", "target_id"], name: "index_item_links_uniqueness", unique: true
+    t.index ["target_type", "target_id"], name: "index_item_links_on_target"
   end
 
   create_table "labels", force: :cascade do |t|
@@ -490,6 +526,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "template", default: false, null: false
+    t.text "enabled_tools"
     t.index ["archived_at"], name: "index_projects_on_archived_at"
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
   end
@@ -694,8 +732,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
   add_foreign_key "folders", "folders", column: "parent_id"
   add_foreign_key "folders", "members", column: "created_by_id"
   add_foreign_key "folders", "projects"
+  add_foreign_key "hill_chart_points", "members", column: "updated_by_id"
+  add_foreign_key "hill_chart_points", "projects"
+  add_foreign_key "hill_chart_snapshots", "hill_chart_points", on_delete: :cascade
+  add_foreign_key "hill_chart_snapshots", "members", column: "recorded_by_id"
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
+  add_foreign_key "item_links", "projects"
   add_foreign_key "labels", "projects"
   add_foreign_key "members", "members", column: "owned_by_id"
   add_foreign_key "memberships", "members"

@@ -8,4 +8,5 @@ class Note < ApplicationRecord
   include Searchable
   include Reactable, Subscribable
   include VaultItem, Note::History
+  include Backlinkable
 end

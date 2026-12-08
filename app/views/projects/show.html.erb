@@ -8,9 +8,9 @@
     its own partial in app/views/projects/sections/. %>
 <div class="project-overview">
   <div class="project-overview__main">
-    <%= render "projects/sections/todo_lists", project: @project %>
-    <%= render "projects/sections/boards", project: @project %>
-    <%= render "projects/sections/messages", project: @project %>
+    <%= render "projects/sections/todo_lists", project: @project if @project.tool_enabled?(:todos) %>
+    <%= render "projects/sections/boards", project: @project if @project.tool_enabled?(:boards) %>
+    <%= render "projects/sections/messages", project: @project if @project.tool_enabled?(:messages) || @project.tool_enabled?(:notes) %>
   </div>
   <div class="project-overview__side">
     <%= render "projects/sections/activity", project: @project %>

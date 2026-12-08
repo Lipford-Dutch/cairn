@@ -1,0 +1,116 @@
+/* v0.4 planning and knowledge tools: the board's Table and Calendar views,
+   the hill chart, "Referenced by" and the project tools toggles. Tokens come
+   from application.css and the label palette from collaboration.css
+   (docs/DESIGN.md). */
+
+/* Board | Table | Calendar */
+.board-views { flex-shrink: 0; }
+
+/* Table view */
+.board-table { display: grid; gap: var(--space-3); }
+.board-table .board-filter { align-items: center; }
+.board-table__count { margin-left: auto; }
+.board-table__scroll {
+  overflow-x: auto;
+  padding: 0;
+}
+.board-table__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.board-table__table th,
+.board-table__table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.board-table__table td:first-child { white-space: normal; min-width: 14rem; }
+.board-table__table tbody tr:last-child td { border-bottom: 0; }
+.board-table__table tbody tr:hover { background-color: var(--color-surface-2); }
+.board-table__table th { color: var(--color-muted); font-weight: 500; }
+.board-table__sort {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.board-table__sort:hover { color: var(--color-text); }
+.board-table__sort:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
+th[aria-sort="ascending"] .board-table__sort::after { content: " ↑"; }
+th[aria-sort="descending"] .board-table__sort::after { content: " ↓"; }
+th[aria-sort="ascending"] .board-table__sort,
+th[aria-sort="descending"] .board-table__sort { color: var(--color-text); }
+.board-table__move { margin: 0; }
+.board-table__select { min-width: 8rem; padding-block: var(--space-1); }
+.board-table__table .card-labels { flex-wrap: nowrap; }
+.board-table__none { padding: var(--space-3); }
+
+/* Calendar view */
+.board-calendar { display: grid; gap: var(--space-3); }
+.board-calendar .calendar-toolbar { justify-content: space-between; align-items: center; }
+
+/* Hill chart */
+.hill-chart { display: grid; gap: var(--space-3); }
+.hill-chart__intro { margin: 0; }
+.hill-chart__canvas { padding: var(--space-3); }
+.hill-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  touch-action: none;
+}
+.hill-chart__curve { fill: none; stroke: var(--color-border-strong); stroke-width: 2.5; }
+.hill-chart__baseline { stroke: var(--color-border); stroke-width: 1.5; }
+.hill-chart__divide { stroke: var(--color-border); stroke-width: 1.5; stroke-dasharray: 4 6; }
+.hill-chart__phase { fill: var(--color-muted); font-size: 15px; }
+.hill-chart__label { fill: var(--color-text); font-size: 15px; font-weight: 500; paint-order: stroke; stroke: var(--color-surface); stroke-width: 4px; }
+.hill-chart__dot { stroke: var(--color-surface); stroke-width: 3; }
+.hill-chart__point--movable { cursor: grab; }
+.hill-chart__point--dragging { cursor: grabbing; }
+.hill-chart__point--dragging .hill-chart__dot { stroke: var(--color-focus); }
+.hill-chart__ghost { opacity: 0.35; }
+.hill-chart__delta { stroke: var(--color-muted); stroke-width: 1.5; stroke-dasharray: 5 5; }
+
+.hill-chart__dot--stone { fill: var(--label-stone-dot); background-color: var(--label-stone-dot); }
+.hill-chart__dot--pine { fill: var(--label-pine-dot); background-color: var(--label-pine-dot); }
+.hill-chart__dot--cobalt { fill: var(--label-cobalt-dot); background-color: var(--label-cobalt-dot); }
+.hill-chart__dot--amber { fill: var(--label-amber-dot); background-color: var(--label-amber-dot); }
+.hill-chart__dot--coral { fill: var(--label-coral-dot); background-color: var(--label-coral-dot); }
+.hill-chart__dot--plum { fill: var(--label-plum-dot); background-color: var(--label-plum-dot); }
+
+.hill-chart__form {
+  display: grid;
+  grid-template-columns: auto minmax(8rem, 1fr) minmax(8rem, 2fr) 8.5rem auto;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  width: 100%;
+}
+.hill-chart__swatch { width: 0.75rem; height: 0.75rem; border-radius: var(--radius-full); }
+.hill-chart__name { display: grid; }
+.hill-chart__range { width: 100%; accent-color: var(--color-accent); }
+.hill-chart__color { padding-block: var(--space-1); }
+
+@media (max-width: 40rem) {
+  .hill-chart__form { grid-template-columns: auto 1fr; }
+  .hill-chart__range,
+  .hill-chart__phase-label,
+  .hill-chart__color { grid-column: 1 / -1; }
+}
+
+/* Referenced by */
+.backlinks { margin-top: var(--space-4); }
+.backlinks__heading { font-size: var(--text-body); font-weight: 600; margin: 0 0 var(--space-2); }
+.backlinks__item { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+
+/* Project tools toggles */
+.project-tools { border: 0; padding: 0; margin: 0; }
+.project-tools legend { font-weight: 500; padding: 0; margin-bottom: var(--space-1); }
+.project-tools__options { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin-top: var(--space-2); }
+.project-tools__option { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 400; }

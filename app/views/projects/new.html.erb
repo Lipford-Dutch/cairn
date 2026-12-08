@@ -3,5 +3,5 @@
 <div class="page page--narrow">
   <%= page_header "Start a project", crumbs: [ [ "Projects", projects_path ] ],
         description: "You are its first member. Add others from the project's People tab." %>
-  <%= render "form", project: @project, submit: "Start the project" %>
+  <%= render "form", project: @project, submit: "Start the project", templates: @templates %>
 </div>

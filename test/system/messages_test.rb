@@ -49,6 +49,7 @@ class MessagesTest < ApplicationSystemTestCase
     sign_in members(:person)
     visit project_messages_path(projects(:alpha))
     within("#message-drafts") { click_on "Half an idea" }
+    assert_selector "h1", text: "Half an idea"
     click_on "Edit"
     click_on "Publish"
     assert_text "Message saved."

@@ -14,6 +14,9 @@
       <% end %>
       <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--secondary" %>
     <% end %>
+    <%= render layout: "shared/menu" do %>
+      <%= link_to markdown_export_path(@project, @message), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+    <% end %>
   <% end %>
   <% if @message.pinned? || @message.category.present? %>
     <p class="writing__pinned meta">
@@ -25,6 +28,8 @@
 
   <%= render "reactions/bar", reactable: @message, project: @project %>
   <%= render "votes/panel", votable: @message, project: @project unless @message.draft? %>
+
+  <%= render "backlinks/list", item: @message, project: @project %>
 
   <%= render "comments/comments", commentable: @message, project: @project %>
 </article>
