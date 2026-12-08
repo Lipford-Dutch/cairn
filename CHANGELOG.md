@@ -4,6 +4,40 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## 0.4.1 (2026-12-08)
+
+Basecamp-style shell & project hub refresh, profile avatars, project folders, inline backlinks, and UI/UX polish.
+
+- **Top/bottom dock shell, 1-click theme switcher & local timestamps.** Removed
+  the duplicate search box so the top bar holds one centered
+  `Go, jump, or search… ⌘K` trigger, moved cross-project navigation (`Projects`,
+  `Next`, `Mine`, `Calendar`, `Mentions`, `Activity`, `My notes`), the upward
+  account menu, and `?` shortcuts into a persistent bottom dock (desktop +
+  mobile), added a visible 1-click theme cycle button in the top bar, fixed
+  `data-theme` parity across all dark-mode CSS blocks (`collaboration.css`,
+  `actiontext.css`, `navigation_tools.css`), and localized timestamps with
+  human-friendly relative dates (`5m ago`, `Today 1:12am`, `Dec 8`).
+- **Basecamp-style Project Hub gallery & clean excerpts.** Replaced the 10-link
+  project tab strip with a visual Tool Card Gallery (`Boards` with 1-click
+  shortcut when a project has a single board, `To-dos`, unified `Docs & Files`
+  combining notes/folders/files/links, `Message Board`, `Calendar`, `Check-ins`,
+  and `Hill chart` with a mini SVG preview), replaced inner-page tabs with a
+  calm breadcrumb + `Tools ▾` menu, and fixed missing whitespace between block
+  HTML elements in plain-text excerpts.
+- **Profile avatars, profile details & Project Folders.** Added safe local
+  avatar uploads (`PNG`, `JPEG`, `WebP`, `GIF` up to 5 MB, SVG rejected) served
+  through `/members/:id/avatar` with 1-click removal back to initials, optional
+  `title`, `location`, and `status` fields plus the theme switcher on Profile,
+  and Project Folders (`+ New folder`, folder cards, move projects in/out) on
+  the Projects home page.
+- **Inline `[[Backlinks]]`, quiet cards & Kanban polish.** Rendered `[[Title]]`
+  references inline as clickable access-checked links everywhere, tucked the
+  empty "Start vote" form into the `...` menu until a vote is active, styled
+  the `+` reaction trigger as a crisp pill, surfaced GitHub PR badges on board
+  card tiles and drawer headers, and added colored top accent stripes, sleek
+  collapsed column rails, and `TODAY` / `YESTERDAY` / `EARLIER` date dividers
+  in terminal (`Done`) columns.
+
 ## 0.4.0 (2026-12-08)
 
 Beyond Basecamp: Agent Command Center, multiple board views, Hill Charts, backlinks, GitHub & webhook integrations, client access, Basecamp importer, 30-day Trash bin, and Owner Ops dashboard.

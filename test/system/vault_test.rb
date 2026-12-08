@@ -13,7 +13,7 @@ class VaultTest < ApplicationSystemTestCase
   test "folders, a multi-file upload, a link, grid and list, and the filter" do
     sign_in members(:person)
     click_on "Alpha Build"
-    within("nav.tabs") { click_on "Docs & Files" }
+    within("#project-vault") { click_on "Docs & Files" }
     assert_selector "h2", text: "Docs & Files"
 
     open_new_menu "New folder"

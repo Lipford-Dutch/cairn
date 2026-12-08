@@ -50,8 +50,8 @@ class AccountsTest < ApplicationSystemTestCase
     open_menu "Account"
     click_on "Profile"
     fill_in "Your name", with: "Pat Changed"
-    click_on "Save name"
-    assert_text "Your name is saved"
+    click_on "Save profile"
+    assert_text "Your profile is saved"
     assert_selector ".account-menu__name", text: "Pat Changed", visible: :all
 
     fill_in "Current password", with: "password123"

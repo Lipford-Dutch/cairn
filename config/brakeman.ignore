@@ -22,6 +22,29 @@
         22
       ],
       "note": "The path is the stored blob key from the database, found by a signed id and checked by Access#see_file? first; no part of the request reaches the path."
+    },
+    {
+      "warning_type": "File Access",
+      "warning_code": 16,
+      "fingerprint": "b8a6be57087f5bb658fd4ac7817fdfeb01b8aea9adff50ecae6ca6c85675443a",
+      "check_name": "SendFile",
+      "message": "Model attribute used in file name",
+      "file": "app/controllers/avatars_controller.rb",
+      "line": 24,
+      "link": "https://brakemanscanner.org/docs/warning_types/file_access/",
+      "code": "send_file(Member.find(params[:member_id]).avatar.blob.service.path_for(Member.find(params[:member_id]).avatar.blob.key), :type => Member.find(params[:member_id]).avatar.blob.content_type, :disposition => \"inline\", :filename => (\"avatar#{File.extname(Member.find(params[:member_id]).avatar.blob.filename.to_s).downcase}\"))",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "AvatarsController",
+        "method": "show"
+      },
+      "user_input": "Member.find(params[:member_id]).avatar.blob.service.path_for(Member.find(params[:member_id]).avatar.blob.key)",
+      "confidence": "Medium",
+      "cwe_id": [
+        22
+      ],
+      "note": "The path is the stored blob key of the member's own attached avatar, looked up from the database; no part of the request reaches the path, and only raster images whose bytes match their type are sent (Upload::Serving)."
     }
   ],
   "brakeman_version": "8.1.1"

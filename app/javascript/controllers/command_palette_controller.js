@@ -3,9 +3,10 @@ import { Turbo } from "@hotwired/turbo-rails"
 
 // The command palette (v0.2). ⌘K or Ctrl+K anywhere, or "/" when the person
 // is not typing in a field or the editor, opens the <dialog>; anything marked
-// data-command-palette-open (the header trigger, the phone's Jump) opens it
-// too. Typing loads matches into the results frame from /jump; the arrow keys
-// move through them, Enter opens one and Escape closes the palette.
+// data-command-palette-open (the top bar's trigger) opens it too. Typing
+// loads matches into the results frame from /jump; the arrow keys move
+// through them, Enter opens one, ⌘Enter searches everything and Escape
+// closes the palette.
 export default class extends Controller {
   static targets = [ "dialog", "input", "frame", "option", "key" ]
   static values = { url: String }
@@ -110,7 +111,11 @@ export default class extends Controller {
         break
       case "Enter":
         event.preventDefault()
-        this.go()
+        if (event.metaKey || event.ctrlKey) {
+          this.searchEverything()
+        } else {
+          this.go()
+        }
         break
       case "Escape":
         event.preventDefault()
@@ -135,6 +140,15 @@ export default class extends Controller {
     Turbo.visit(href)
   }
 
+  // ⌘Enter or Ctrl+Enter skips the matches and searches for what was typed.
+  searchEverything() {
+    const query = this.inputTarget.value.trim()
+    if (!query) return
+
+    this.close()
+    Turbo.visit(`/search?q=${encodeURIComponent(query)}`)
+  }
+
   move(step) {
     const count = this.optionTargets.length
     if (count === 0) return
@@ -157,6 +171,6 @@ export default class extends Controller {
   }
 
   typing(target) {
-    return target instanceof Element && target.closest("input, textarea, select, trix-editor, [contenteditable]")
+    return target instanceof Element && target.closest("input, textarea, select, trix-editor, lexxy-editor, [contenteditable]")
   }
 }

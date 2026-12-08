@@ -1,4 +1,4 @@
-<% excerpt = truncate(note.body.to_plain_text.squish, length: 120) if note.body.present? %>
+<% excerpt = plain_excerpt(note.body, length: 120) if note.body.present? %>
 <% comments_count = note.comments.size %>
 <li class="list__item writing-item<%= " writing-item--movable" if local_assigns[:movable] %>" id="<%= dom_id(note) %>"
     <% if local_assigns[:movable] %>data-sortable-url="<%= project_note_position_path(note.project, note) %>"<% end %>>

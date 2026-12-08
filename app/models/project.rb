@@ -9,6 +9,7 @@ class Project < ApplicationRecord
   include Project::Integrations
 
   belongs_to :created_by, class_name: "Member"
+  belongs_to :project_folder, optional: true
   has_many :labels, dependent: :destroy
   has_many :votes, dependent: :destroy
   has_many :reactions, dependent: :destroy
@@ -30,12 +31,13 @@ class Project < ApplicationRecord
   # project, unsaved with errors when the details are invalid.
   # Starting from a template copies its boards, lists, writing, labels and
   # tools (Project::TemplateCloner); the starter must be able to see it.
-  def self.start(by:, name:, description: nil, template: nil)
+  def self.start(by:, name:, description: nil, template: nil, project_folder_id: nil)
     access = Access.new(by)
     raise NotAllowed, "you cannot start a project" unless access.create_project?
     raise NotAllowed, "you cannot use that template" if template && !(template.template? && access.see?(template))
 
-    project = new(name: name, description: description, created_by: by)
+    project = new(name: name, description: description, created_by: by,
+      project_folder: (access.folders.find(project_folder_id) if project_folder_id.present?))
     transaction do
       project.memberships.build(member: by)
       Project::TemplateCloner.new(template, into: project, by: by).clone! if project.save && template
@@ -43,10 +45,24 @@ class Project < ApplicationRecord
     project
   end
 
-  # Renames or redescribes, or sets which tools it shows; give any of them.
+  # Renames or redescribes, sets which tools it shows, or moves it to a
+  # folder (one shown to by, or none when blank); give any of them.
   # Returns false with errors when invalid.
   def revise(by:, **attributes)
+    access = Access.new(by)
+    access.change!(self)
+    attributes = attributes.slice(:name, :description, :enabled_tools, :project_folder_id)
+    if attributes.key?(:project_folder_id)
+      id = attributes[:project_folder_id]
+      attributes[:project_folder_id] = id.present? ? access.folders.find(id).id : nil
+    end
+    update(attributes)
+  end
+
+  # Puts the project in a folder, or takes it out with nil. Anyone who may
+  # change the project may file it.
+  def file_in(folder, by:)
     Access.new(by).change!(self)
-    update(attributes.slice(:name, :description, :enabled_tools))
+    update!(project_folder: folder)
   end
 end

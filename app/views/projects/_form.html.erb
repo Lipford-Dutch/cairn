@@ -18,6 +18,13 @@
     <%= form.text_area :description, rows: 4, maxlength: 2000 %>
     <p class="hint">Optional. What the project is for.</p>
   </div>
+  <% if @folders.present? %>
+    <div class="field">
+      <%= form.label :project_folder_id, "Folder" %>
+      <%= form.select :project_folder_id, @folders.map { |folder| [ folder.name, folder.id ] }, { include_blank: "No folder" } %>
+      <p class="hint">Optional. Groups it with others on the projects page.</p>
+    </div>
+  <% end %>
   <% if local_assigns[:tools] %>
     <fieldset class="field project-tools" id="project-tools">
       <legend>Tools</legend>

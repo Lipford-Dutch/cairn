@@ -1,5 +1,29 @@
 module FormattedTextHelper
   MENTION_TYPE = "application/vnd.cairn.mention".freeze
+  SKIP_BACKLINK_TAGS = %w[ code pre a script style ].to_set.freeze
+
+  # Renders Action Text rich text with [[Title]] backlink references in plain
+  # text nodes turned into clickable .backlink-chip links when the target exists
+  # in the project and the viewer may access.see? it. Never transforms text
+  # inside <code>, <pre>, or existing <a> tags, and leaves unresolved or hidden
+  # references as plain escaped text.
+  def render_formatted_text(rich_text, project: @project, source: nil)
+    return "".html_safe if rich_text.blank?
+
+    html = rich_text.to_s
+    return html if project.nil? || !html.include?("[[")
+
+    fragment = Nokogiri::HTML5.fragment(html)
+    text_nodes = collect_backlink_text_nodes(fragment)
+    return html if text_nodes.empty?
+
+    titles = text_nodes.flat_map { |node| node.content.scan(Backlinkable::TITLE_REFERENCE).flatten }
+    targets = resolve_backlink_targets(titles, project: project, source: source)
+    return html if targets.empty?
+
+    text_nodes.each { |node| replace_backlinks_in_text_node(node, targets, project) }
+    fragment.to_html.html_safe # rubocop:disable Rails/OutputSafety -- sanitized Action Text HTML with Nokogiri-escaped links
+  end
 
   # The editor for formatted text in a project (Lexxy). Files come in by the
   # attach button, drag and drop or paste and upload through
@@ -35,5 +59,48 @@ module FormattedTextHelper
         end
       end
       tag.lexxy_prompt(safe_join(items), trigger: "@", name: "mention", "empty-results": "No one on this project by that name")
+    end
+
+    def collect_backlink_text_nodes(fragment)
+      nodes = []
+      fragment.traverse do |node|
+        next unless node.text? && node.content.include?("[[")
+        next if node.ancestors.any? { |ancestor| SKIP_BACKLINK_TAGS.include?(ancestor.name) }
+
+        nodes << node
+      end
+      nodes
+    end
+
+    def replace_backlinks_in_text_node(node, targets, project)
+      content = node.content
+      parts = []
+      changed = false
+      cursor = 0
+
+      content.scan(Backlinkable::TITLE_REFERENCE) do
+        match = Regexp.last_match
+        target = targets[match[1].squish.downcase]
+        next unless target
+
+        changed = true
+        parts << Nokogiri::XML::Text.new(content[cursor...match.begin(0)], node.document) if match.begin(0) > cursor
+
+        link = Nokogiri::XML::Node.new("a", node.document)
+        link["class"] = "backlink-chip"
+        link["href"] = backlink_path(project, target)
+        link["data-turbo-frame"] = "_top"
+        link["title"] = "#{backlink_kind(target)}: #{target.title}"
+        link.content = target.title
+        parts << link
+
+        cursor = match.end(0)
+      end
+
+      return unless changed
+
+      parts << Nokogiri::XML::Text.new(content[cursor..], node.document) if cursor < content.length
+      parts.each { |part| node.add_previous_sibling(part) }
+      node.remove
     end
 end

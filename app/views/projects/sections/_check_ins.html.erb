@@ -1,0 +1,36 @@
+<%# Check-ins tool card on the project hub: active recurring questions. %>
+<article class="hub-card" id="project-check_ins" aria-labelledby="project-check_ins-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "repeat" %></span>
+    <h2 class="hub-card__title" id="project-check_ins-heading">
+      <%= link_to "Check-ins", project_check_ins_path(project), class: "hub-card__title-link" %>
+    </h2>
+    <% if check_ins.active_count.positive? %>
+      <span class="hub-card__count tabular-nums"><%= check_ins.active_count %></span>
+    <% end %>
+  </div>
+
+  <div class="hub-card__body">
+    <% if check_ins.recent.any? %>
+      <ul class="hub-card__list">
+        <% check_ins.recent.each do |check_in| %>
+          <li class="hub-card__row">
+            <%= link_to check_in.question, project_check_in_path(project, check_in), class: "hub-card__item-link" %>
+            <p class="hub-card__meta"><%= check_in.schedule_summary %></p>
+          </li>
+        <% end %>
+      </ul>
+      <% if check_ins.active_count > 3 %>
+        <p class="hub-card__more tabular-nums">+<%= check_ins.active_count - 3 %> more</p>
+      <% end %>
+    <% else %>
+      <p class="hub-card__empty">No active check-ins yet.</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <% if access.change?(project) %>
+      <%= link_to "New check-in", new_project_check_in_path(project), class: "hub-card__action" %>
+    <% end %>
+  </div>
+</article>

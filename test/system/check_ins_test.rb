@@ -11,7 +11,7 @@ class CheckInsSystemTest < ApplicationSystemTestCase
   test "creates a check-in, answers via inline composer, displays agent badge, reactions, and comments" do
     sign_in @pat
     visit project_path(@alpha)
-    within("nav.tabs") { click_link "Check-ins" }
+    within("#project-check_ins") { click_link "Check-ins" }
     click_link "+ New check-in"
 
     fill_in "Question", with: "What are you working on this week?"

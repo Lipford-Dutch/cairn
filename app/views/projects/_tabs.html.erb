@@ -1,24 +1,83 @@
-<%# The project's tabs. Each is a link to its own page; the current one says so. %>
-<% tabs = [
-     [ :overview, "Overview", project_path(project), nil ],
-     [ :boards, "Boards", project_boards_path(project), Board.where(project: project).count ],
-     [ :todos, "To-dos", project_todo_lists_path(project), TodoList.where(project: project).active.count ],
-     [ :messages, "Messages", project_messages_path(project), access.readable(project.messages).published.count ],
-     [ :notes, "Notes", project_notes_path(project), access.readable(project.notes).published.count ],
-     [ :vault, "Docs & Files", project_vault_path(project), nil ],
-     [ :calendar, "Calendar", project_calendar_path(project), project.calendar_events.count ],
-     [ :check_ins, "Check-ins", project_check_ins_path(project), project.check_ins.active.count ],
-     [ :activity, "Activity", project_activity_path(project), nil ],
-     [ :people, "People", project_people_path(project), project.memberships.count ]
-   ] %>
-<%# A tool the project has turned off (Project::Tools) shows no tab. %>
-<% tabs = tabs.select { |key, *| !Project::TOOLS.include?(key.to_s) || project.tool_enabled?(key) } %>
-<%# A client (v0.4) reaches the overview and the messages and notes shown to them. %>
-<% tabs = tabs.select { |key, *| %i[ overview messages notes ].include?(key) } if access.client_on?(project) %>
-<nav class="tabs" aria-label="Project">
-  <% tabs.each do |key, label, path, count| %>
-    <%= link_to path, class: "tabs__tab", aria: { current: ("page" if key == current) } do %>
-      <%= label %><% if count&.positive? %> <span class="tabs__count tabular-nums"><%= count %></span><% end %>
-    <% end %>
+<%# Calm project navigation: on inner pages, a Basecamp-style back link to the
+    Project Hub, the active tool name, and a compact Tools ▾ dropdown listing
+    each enabled tool once (unifying Notes into Docs & Files). Clients keep
+    their simple 3-link bar. %>
+<% active_key = current || (:hill_chart if controller_name == "hill_charts") %>
+
+<% if access.client_on?(project) %>
+  <% client_tabs = [
+       [ :overview, "Overview", project_path(project) ],
+       [ :messages, "Messages", project_messages_path(project) ],
+       [ :notes, "Notes", project_notes_path(project) ]
+     ].select { |key, *| !Project::TOOLS.include?(key.to_s) || project.tool_enabled?(key) } %>
+  <nav class="project-nav project-nav--client" aria-label="Project">
+    <div class="project-nav__client-links">
+      <% client_tabs.each do |key, label, path| %>
+        <%= link_to label, path, class: "project-nav__link", aria: { current: ("page" if key == active_key) } %>
+      <% end %>
+    </div>
+  </nav>
+<% else %>
+  <% tools = [ [ :overview, "Overview", project_path(project), "compass", nil ] ] %>
+  <% if project.tool_enabled?(:boards) %>
+    <% tools << [ :boards, "Boards", project_boards_path(project), "list-checks", Board.where(project: project).count ] %>
   <% end %>
-</nav>
+  <% if project.tool_enabled?(:todos) %>
+    <% tools << [ :todos, "To-dos", project_todo_lists_path(project), "check", TodoList.where(project: project).active.count ] %>
+  <% end %>
+  <% if project.tool_enabled?(:vault) %>
+    <% tools << [ :vault, "Docs & Files", project_vault_path(project), "folder", nil ] %>
+  <% elsif project.tool_enabled?(:notes) %>
+    <% tools << [ :notes, "Notes", project_notes_path(project), "file-text", access.readable(project.notes).published.count ] %>
+  <% end %>
+  <% if project.tool_enabled?(:messages) %>
+    <% tools << [ :messages, "Messages", project_messages_path(project), "message-square", access.readable(project.messages).published.count ] %>
+  <% end %>
+  <% if project.tool_enabled?(:calendar) %>
+    <% tools << [ :calendar, "Calendar", project_calendar_path(project), "calendar", project.calendar_events.count ] %>
+  <% end %>
+  <% if project.tool_enabled?(:check_ins) %>
+    <% tools << [ :check_ins, "Check-ins", project_check_ins_path(project), "repeat", project.check_ins.active.count ] %>
+  <% end %>
+  <% if project.tool_enabled?(:boards) || project.tool_enabled?(:todos) %>
+    <% tools << [ :hill_chart, "Hill chart", project_hill_chart_path(project), "zap", nil ] %>
+  <% end %>
+  <% tools << [ :activity, "Activity", project_activity_path(project), "history", nil ] %>
+  <% tools << [ :people, "People", project_people_path(project), "users", project.memberships.count ] %>
+
+  <% resolved_key = (active_key == :notes && project.tool_enabled?(:vault)) ? :vault : active_key %>
+  <% current_tool = tools.find { |key, *| key == resolved_key } %>
+  <% current_label = active_key == :notes ? "Notes" : (current_tool ? current_tool[1] : "Overview") %>
+
+  <nav class="project-nav<%= " project-nav--overview" if resolved_key == :overview %>" aria-label="Project">
+    <div class="project-nav__trail">
+      <% if resolved_key == :overview %>
+        <span class="project-nav__current" aria-current="page">Overview</span>
+      <% else %>
+        <%= link_to project_path(project), class: "project-nav__back" do %>
+          <%= icon "chevrons-left" %><span>Project Hub</span>
+        <% end %>
+        <span class="project-nav__sep" aria-hidden="true">/</span>
+        <span class="project-nav__current"><%= current_label %></span>
+      <% end %>
+    </div>
+
+    <details class="menu project-tools-menu" id="project-tools-menu">
+      <summary class="button button--secondary button--small project-tools-menu__trigger">
+        <span>Tools</span>
+        <span class="project-tools-menu__caret" aria-hidden="true">▾</span>
+      </summary>
+      <div class="menu__items project-tools-menu__items">
+        <% tools.each do |key, label, path, icon_name, count| %>
+          <%= link_to path, class: "menu__item project-tools-menu__item", aria: { current: ("page" if key == resolved_key) } do %>
+            <%= icon icon_name %>
+            <span class="project-tools-menu__label"><%= label %></span>
+            <% if count&.positive? %>
+              <span class="project-tools-menu__count tabular-nums"><%= count %></span>
+            <% end %>
+          <% end %>
+        <% end %>
+      </div>
+    </details>
+  </nav>
+<% end %>

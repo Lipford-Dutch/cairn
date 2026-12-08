@@ -5,6 +5,7 @@ import { Turbo } from "@hotwired/turbo-rails"
 //   ?     opens the keyboard shortcuts cheatsheet <dialog>
 //   g <k> two-key chord navigation (1-second window) via Turbo.visit
 //   Esc   closes the cheatsheet dialog
+// The dock's keyboard button (data-keyboard-shortcuts-open) opens it too.
 // Ignored while typing inside inputs, textareas, selects, contenteditable or lexxy-editor.
 export default class extends Controller {
   static targets = [ "dialog" ]
@@ -14,11 +15,14 @@ export default class extends Controller {
     this.chordPending = false
     this.chordTimer = null
     this.onKeydown = this.onKeydown.bind(this)
+    this.onClick = this.onClick.bind(this)
     document.addEventListener("keydown", this.onKeydown)
+    document.addEventListener("click", this.onClick)
   }
 
   disconnect() {
     document.removeEventListener("keydown", this.onKeydown)
+    document.removeEventListener("click", this.onClick)
     this.clearChord()
   }
 
@@ -50,6 +54,13 @@ export default class extends Controller {
       this.chordPending = true
       this.chordTimer = setTimeout(() => this.clearChord(), 1000)
     }
+  }
+
+  onClick(event) {
+    if (event.defaultPrevented || !event.target.closest?.("[data-keyboard-shortcuts-open]")) return
+
+    event.preventDefault()
+    this.open()
   }
 
   toggle() {

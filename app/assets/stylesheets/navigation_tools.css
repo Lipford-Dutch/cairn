@@ -1,10 +1,33 @@
-/* Navigation and personal tools (v0.2): the header's command palette
-   trigger, bookmarks and inbox popovers, the palette dialog, the inbox,
-   bookmarks and scratchpad pages, and the phone's bottom bar. Tokens from
+/* Navigation and personal tools (v0.2, reshaped in v0.4.1): the top bar's
+   command palette trigger, theme toggle and inbox, the bottom dock with the
+   account menu, the places, the shortcuts and the bookmarks, the palette
+   dialog, and the inbox, bookmarks and scratchpad pages. Tokens from
    docs/DESIGN.md; light and dark come from them. */
 
-/* Header tools: one quiet row between the search box and the account menu. */
+:root {
+  --dock-height: 3.5rem;
+}
+
+/* Top bar tools. The wrapper steps aside so its parts take the top bar's
+   grid cells: the trigger in the middle, the rest at the end. */
 .header-tools {
+  display: contents;
+}
+
+.header-tools > turbo-cable-stream-source {
+  display: none;
+}
+
+.header-tools__center {
+  grid-area: center;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.header-tools__end {
+  grid-area: end;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 0.125rem;
@@ -20,32 +43,82 @@
     color var(--duration-fast) var(--ease-out);
 }
 
+button.header-tools__toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  font: inherit;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
 .header-tools__toggle:hover,
 .header-tools__menu[open] > .header-tools__toggle {
   color: var(--color-text);
+  background: var(--color-surface-2);
 }
 
+/* The one search: a calm pill in the middle of the top bar. */
 .header-tools__jump {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: 2.125rem;
-  margin-right: var(--space-1);
-  padding: 0 0.5rem 0 0.625rem;
+  width: 100%;
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0 0.5rem 0 0.75rem;
   font-size: var(--text-sm);
   color: var(--color-muted);
   white-space: nowrap;
   text-decoration: none;
   background: var(--color-bg);
   border: 1px solid var(--color-border-input);
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   transition: border-color var(--duration-fast) var(--ease-out),
-    color var(--duration-fast) var(--ease-out);
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
 }
 
 .header-tools__jump:hover {
   color: var(--color-text);
+  background: var(--color-surface);
   border-color: var(--color-border-strong);
+}
+
+.header-tools__jump .icon {
+  flex: none;
+}
+
+.header-tools__jump-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-tools__jump .header-tools__key {
+  flex: none;
+  border-radius: var(--radius-full);
+  padding: 0 0.375rem;
+}
+
+/* The one-click theme toggle shows the mode in use: a monitor for the
+   system's, a moon for dark, a sun for light. The <head> script sets
+   data-theme before paint, so the right icon shows from the start. */
+.theme-toggle__icon--dark,
+.theme-toggle__icon--light {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle__icon--system,
+:root[data-theme="light"] .theme-toggle__icon--system {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle__icon--dark,
+:root[data-theme="light"] .theme-toggle__icon--light {
+  display: block;
 }
 
 .header-tools__key,
@@ -61,11 +134,6 @@
   border: 1px solid var(--color-border-input);
   border-radius: var(--radius-sm);
   font-variant-numeric: tabular-nums;
-}
-
-/* The header search's own "/" hint: "/" opens the palette now. */
-.site-search__key {
-  display: none;
 }
 
 /* The page's bookmark ribbon. */
@@ -84,9 +152,13 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  .bookmark-button__icon--on {
+  :root:not([data-theme="light"]) .bookmark-button__icon--on {
     color: var(--color-link);
   }
+}
+
+:root[data-theme="dark"] .bookmark-button__icon--on {
+  color: var(--color-link);
 }
 
 /* The unread count on the bell and in the bottom bar. */
@@ -500,84 +572,184 @@
   width: auto;
 }
 
-/* Between 48 and 80rem the trigger keeps its key but drops its words. */
-@media (max-width: 80rem) {
-  .header-tools__jump-text {
-    display: none;
-  }
+/* The bottom dock, on every width: the account menu, the places and the
+   tools, always within reach. Pages keep clear of it by its height. */
+body.page--docked {
+  padding-bottom: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px));
 }
 
-/* Below 60rem the header is a grid (application.css); the tools take a cell. */
-@media (max-width: 60rem) {
-  .site-header__inner {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "brand search tools account" "nav nav nav nav";
-  }
-
-  .header-tools {
-    grid-area: tools;
-  }
+/* A board fills the window; it stops short of the dock, scrollbar and all. */
+body.page--docked .board {
+  height: calc(100dvh - 12rem - var(--dock-height));
 }
 
-/* The phone's bottom bar, below 48rem. The header's trigger and bell give
-   way to its Jump and Inbox. */
-.mobile-nav {
+body.page--docked .bulk-bar {
+  bottom: calc(var(--dock-height) + env(safe-area-inset-bottom, 0px) + var(--space-3));
+}
+
+.dock {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 0.05);
+}
+
+.dock__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--content-width);
+  height: var(--dock-height);
+  margin: 0 auto;
+  padding: 0 var(--space-4);
+}
+
+body.page--full-bleed .dock__inner {
+  max-width: none;
+}
+
+.dock__account {
+  justify-self: start;
+}
+
+.dock__nav {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.dock__place {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  color: var(--color-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  border-radius: var(--radius);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.dock__place:hover {
+  color: var(--color-text);
+  background: var(--color-surface-2);
+}
+
+.dock__place[aria-current] {
+  color: var(--color-text);
+  background: var(--color-surface-2);
+}
+
+.dock__place[aria-current] .icon {
+  color: var(--color-link);
+}
+
+.dock__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock__end {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+/* The dock's menus open upward from the bar itself, clear of it: they hang
+   from the dock's row, not from their small toggles. */
+.dock__inner {
+  position: relative;
+}
+
+.dock .menu {
+  position: static;
+}
+
+.dock .menu__items {
+  top: auto;
+  right: var(--space-3);
+  bottom: calc(100% + 0.5rem);
+}
+
+.dock__account > .menu__items {
+  right: auto;
+  left: var(--space-3);
+  min-width: 14rem;
+}
+
+.account-menu__phone-only {
   display: none;
 }
 
+/* Between 48 and 64rem the places stack their words under their icons. */
+@media (max-width: 64rem) {
+  :root {
+    --dock-height: 3.75rem;
+  }
+
+  .dock__inner {
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+  }
+
+  .dock__place {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.125rem;
+    height: 3.25rem;
+    padding: 0 0.5rem;
+    font-size: var(--text-sm);
+  }
+}
+
+/* On a phone: five places for the thumb, the account menu beside them, and
+   Mentions and My notes in the account menu. The top bar's trigger keeps
+   its icon and a short word. */
 @media (max-width: 48rem) {
-  .header-tools__jump,
-  .inbox-bell {
+  .site-header__inner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    padding: 0 var(--space-3);
+  }
+
+  .header-tools__jump .header-tools__key {
     display: none;
   }
 
-  body:has(> .mobile-nav) {
-    padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  .dock__inner {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0 var(--space-2);
   }
 
-  .mobile-nav {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 20;
+  .dock__nav {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    padding: 0.25rem 0.25rem env(safe-area-inset-bottom, 0px);
-    background: var(--color-surface);
-    border-top: 1px solid var(--color-border);
   }
 
-  .mobile-nav__item {
+  .dock__place {
+    min-width: 0;
+    padding: 0 0.125rem;
+  }
+
+  .dock__place--wide,
+  .dock__end {
+    display: none;
+  }
+
+  .account-menu__phone-only {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.125rem;
-    min-height: 3.25rem;
-    font-size: var(--text-sm);
-    font-weight: 500;
-    color: var(--color-muted);
-    text-decoration: none;
-    border-radius: var(--radius-sm);
-    transition: color var(--duration-fast) var(--ease-out),
-      background-color var(--duration-fast) var(--ease-out);
-  }
-
-  .mobile-nav__item:hover,
-  .mobile-nav__item[aria-current] {
-    color: var(--color-text);
-    background: var(--color-surface-2);
-  }
-
-  .mobile-nav__icon {
-    position: relative;
-    display: inline-flex;
-  }
-
-  .mobile-nav__icon .inbox-count {
-    top: -0.375rem;
-    right: -0.75rem;
   }
 }
 
@@ -591,4 +763,11 @@
   margin-right: 0.25rem;
   padding-right: 0.25rem;
   border-right: 1px solid var(--color-border);
+}
+
+@media (pointer: coarse) {
+  button.header-tools__toggle {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
 }

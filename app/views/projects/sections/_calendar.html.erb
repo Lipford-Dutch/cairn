@@ -1,0 +1,39 @@
+<%# Calendar tool card on the project hub: upcoming events and due dates. %>
+<% kind_labels = { event: "Event", card: "Card", step: "Step", todo: "To-do" } %>
+
+<article class="hub-card" id="project-calendar" aria-labelledby="project-calendar-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "calendar" %></span>
+    <h2 class="hub-card__title" id="project-calendar-heading">
+      <%= link_to "Calendar", project_calendar_path(project), class: "hub-card__title-link" %>
+    </h2>
+    <% if calendar.upcoming_count.positive? %>
+      <span class="hub-card__count tabular-nums"><%= calendar.upcoming_count %></span>
+    <% end %>
+  </div>
+
+  <div class="hub-card__body">
+    <% if calendar.upcoming_items.any? %>
+      <p class="hub-card__summary tabular-nums"><%= pluralize(calendar.upcoming_count, "upcoming item") %> in the next 30 days</p>
+      <ul class="hub-card__list">
+        <% calendar.upcoming_items.each do |item| %>
+          <li class="hub-card__row">
+            <div class="hub-card__row-head">
+              <%= link_to item.title, item_path_for(item.record), class: "hub-card__item-link" %>
+              <span class="hub-card__meta tabular-nums"><%= l(item.date, format: :cairn) %></span>
+            </div>
+            <p class="hub-card__meta"><%= kind_labels[item.kind] %></p>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="hub-card__empty">Nothing scheduled ahead.</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <% if access.change?(project) %>
+      <%= link_to "New event", new_project_calendar_event_path(project), class: "hub-card__action" %>
+    <% end %>
+  </div>
+</article>

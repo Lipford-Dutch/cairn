@@ -10,6 +10,6 @@ module InstallTestHelper
     [ CalendarEventAttendee, CalendarEvent, CalendarFeed ].each(&:delete_all)
     [ CheckInAnswer, CheckInParticipant, CheckIn ].each(&:delete_all)
     [ NoteRevision, ProjectFile, ProjectLink, Note, Folder ].each(&:delete_all)
-    [ Message, Pin, Membership, Project, Session, Invitation, AgentToken, Member ].each(&:delete_all)
+    [ Message, Pin, Membership, Project, ProjectFolder, Session, Invitation, AgentToken, Member ].each(&:delete_all)
   end
 end

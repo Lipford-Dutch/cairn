@@ -90,7 +90,8 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     get project_path(@alpha)
     assert_select "#project-messages ##{dom_id(messages(:rules))}"
     assert_select "#project-messages ##{dom_id(messages(:kickoff))}"
-    assert_select "#project-messages ##{dom_id(notes(:spec))}"
-    assert_select "#project-messages", /2 drafts only you can see/
+    assert_select "#project-messages", /1 draft only you can see/
+    assert_select "#project-vault ##{dom_id(notes(:spec))}"
+    assert_select "#project-vault", /1 draft only you can see/
   end
 end

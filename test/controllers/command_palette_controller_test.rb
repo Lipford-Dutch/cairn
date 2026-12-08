@@ -26,11 +26,16 @@ class CommandPaletteControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "every page signed in has the palette, its trigger and the phone's bar" do
+  test "every page signed in has the palette, its trigger, the theme toggle and the dock" do
     get projects_path
     assert_select "dialog.command-palette input#command-palette-q[role=combobox]"
     assert_select "a.header-tools__jump[href=?][aria-keyshortcuts]", command_palette_path
-    assert_select "nav.mobile-nav a", 5
+    assert_select "header button.theme-toggle[aria-label^='Theme:']"
+    assert_select ".dock details#account-menu"
+    assert_select "nav.dock__nav a", 7
+    assert_select "nav.dock__nav a", text: "Activity"
+    assert_select "nav.dock__nav a[aria-current=page]", "Projects"
+    assert_select ".dock button[aria-label='Keyboard shortcuts']"
   end
 
   test "signed out, the palette asks for sign-in and the sign-in page has no tools" do
@@ -39,6 +44,6 @@ class CommandPaletteControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
     get new_session_path
     assert_select ".header-tools", 0
-    assert_select ".mobile-nav", 0
+    assert_select ".dock", 0
   end
 end

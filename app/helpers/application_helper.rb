@@ -1,4 +1,30 @@
 module ApplicationHelper
+  # The bottom dock's places, in order. Projects is current on the list
+  # itself and marked for every page inside a project. The wide ones give way
+  # on a phone, where the account menu holds them.
+  def dock_places
+    [
+      { label: "Projects", path: projects_path, icon: "folder",
+        current: current_page?(projects_path) ? "page" : ("true" if request.path.start_with?("/projects/")) },
+      { label: "Next", path: overview_path, icon: "compass" },
+      { label: "Mine", path: assignments_path, icon: "user" },
+      { label: "Calendar", path: calendar_path, icon: "calendar" },
+      { label: "Mentions", path: mentions_path, icon: "at-sign", wide: true },
+      { label: "Activity", path: activity_path, icon: "activity" },
+      { label: "My notes", path: personal_notes_path, icon: "sticky-note", wide: true }
+    ].each { |place| place[:current] = ("page" if current_page?(place[:path])) unless place.key?(:current) }
+  end
+
+  # A <time> the local-time controller rewrites in the reader's own zone
+  # ("5m ago", "Yesterday 4:30pm", "Dec 8"), with the exact moment in its
+  # title. The server's absolute text (docs/DESIGN.md) stays as the fallback.
+  def local_time_tag(time, format: :cairn, **options)
+    return unless time
+
+    tag.time(l(time, format: format), datetime: time.iso8601, class: options.delete(:class),
+      title: l(time, format: :cairn), **options)
+  end
+
   # The top of a page (docs/DESIGN.md section 7): a breadcrumb of [name, path]
   # pairs, then the title row with an optional description on the left and the
   # block's actions on the right.

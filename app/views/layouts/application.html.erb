@@ -34,7 +34,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="<%= "page--full-bleed" if content_for?(:full_bleed) %>" data-controller="preserve-open">
+  <body class="<%= class_names("page--full-bleed": content_for?(:full_bleed), "page--docked": authenticated?) %>" data-controller="preserve-open local-time">
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="site-header" data-controller="header-scroll">
@@ -42,53 +42,7 @@
         <%= link_to root_path, class: "site-name" do %>
           <%= brand_mark %><span>cairn</span>
         <% end %>
-        <% if authenticated? %>
-          <nav class="site-nav" aria-label="Main">
-            <%# Current on the list itself, and marked for every page inside a project. %>
-            <%= link_to "Projects", projects_path, aria: { current: current_page?(projects_path) ? "page" : (request.path.start_with?("/projects/") ? "true" : nil) } %>
-            <%= link_to "Next", overview_path, aria: { current: current_page?(overview_path) ? "page" : nil } %>
-            <%= link_to "Mine", assignments_path, aria: { current: current_page?(assignments_path) ? "page" : nil } %>
-            <%= link_to "Calendar", calendar_path, aria: { current: current_page?(calendar_path) ? "page" : nil } %>
-            <%= link_to "Mentions", mentions_path, aria: { current: current_page?(mentions_path) ? "page" : nil } %>
-            <%= link_to "Activity", activity_path, aria: { current: current_page?(activity_path) ? "page" : nil } %>
-          </nav>
-          <% unless controller_name == "searches" %>
-            <%= form_with url: search_path, method: :get, class: "site-search", role: "search",
-                  data: { controller: "search-shortcut", action: "keydown@document->search-shortcut#focus" } do |form| %>
-              <%= icon "search" %>
-              <%= form.search_field :q, id: "site-search-q", placeholder: "Search",
-                    aria: { label: "Search", keyshortcuts: "/" }, data: { search_shortcut_target: "input" } %>
-              <kbd class="site-search__key" aria-hidden="true">/</kbd>
-            <% end %>
-          <% end %>
-          <%= render "layouts/header_tools" %>
-          <details class="menu account-menu" id="account-menu">
-            <summary class="account-menu__toggle" aria-label="Account" title="<%= Current.member.name %>">
-              <%= member_avatar(Current.member) %>
-            </summary>
-            <div class="menu__items">
-              <p class="menu__label account-menu__name"><%= Current.member.name %></p>
-              <%= link_to profile_path, class: "menu__item", aria: { current: current_page?(profile_path) ? "page" : nil } do %><%= icon "user" %>Profile<% end %>
-              <%= link_to personal_notes_path, class: "menu__item", aria: { current: current_page?(personal_notes_path) ? "page" : nil } do %><%= icon "sticky-note" %>My notes<% end %>
-              <%= link_to bookmarks_path, class: "menu__item", aria: { current: current_page?(bookmarks_path) ? "page" : nil } do %><%= icon "book-marked" %>Bookmarks<% end %>
-              <% if Current.member.owner? %>
-                <%= link_to members_path, class: "menu__item", aria: { current: current_page?(members_path) ? "page" : nil } do %><%= icon "users" %>Members<% end %>
-                <%= link_to admin_path, class: "menu__item", aria: { current: request.path.start_with?("/admin") ? "page" : nil } do %><%= icon "compass" %>Admin<% end %>
-              <% end %>
-              <div class="menu__rule" role="separator"></div>
-              <div class="account-menu__theme" data-controller="theme">
-                <span class="menu__label" id="theme-switcher-label">Theme</span>
-                <div class="segmented" role="group" aria-labelledby="theme-switcher-label">
-                  <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="system" data-action="theme#choose">System</button>
-                  <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="light" data-action="theme#choose">Light</button>
-                  <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="dark" data-action="theme#choose">Dark</button>
-                </div>
-              </div>
-              <div class="menu__rule" role="separator"></div>
-              <%= button_to session_path, method: :delete, class: "menu__item" do %><%= icon "log-out" %>Sign out<% end %>
-            </div>
-          </details>
-        <% end %>
+        <%= render "layouts/header_tools" if authenticated? %>
       </div>
     </header>
 
@@ -102,7 +56,7 @@
       <%= yield %>
     </main>
 
-    <%= render "layouts/mobile_nav" if authenticated? %>
+    <%= render "layouts/bottom_dock" if authenticated? %>
     <%= render "layouts/keyboard_shortcuts" if authenticated? %>
   </body>
 </html>

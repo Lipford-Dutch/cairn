@@ -1,27 +1,77 @@
-<%# Messages and notes on the project overview (M5): pinned and latest
-    messages, then the first notes in their order, and the member's own drafts
-    counted. %>
-<% messages = access.readable(project.messages).includes(:author, :rich_text_body, :comments) %>
-<% notes = access.readable(project.notes).includes(:author, :rich_text_body, :comments) %>
-<% shown_messages = messages.published.pinned.newest_first.to_a + messages.published.unpinned.newest_first.limit(3).to_a %>
-<% shown_notes = notes.published.ordered.limit(5).to_a %>
-<% drafts = messages.drafts.count + notes.drafts.count %>
-<section class="section" id="project-messages" aria-labelledby="project-messages-heading">
-  <%= section_header "Messages and notes", id: "project-messages-heading" do %>
-    <% if access.change?(project) %>
-      <%= link_to "New message", new_project_message_path(project), class: "button button--secondary button--small" %>
-      <%= link_to "New note", new_project_note_path(project), class: "button button--secondary button--small" %>
+<%# Message Board tool card on the project hub: recent published messages with
+    category labels, clean plain-text excerpts, and comment counts. When rendered
+    from _client_overview without a preloaded messages preview, shows the
+    client's readable messages and notes. %>
+<% if local_assigns[:messages].nil? %>
+  <% readable_messages = access.readable(project.messages).includes({ author: :owned_by }, :rich_text_body, :comments) %>
+  <% readable_notes = access.readable(project.notes).includes({ author: :owned_by }, :rich_text_body, :comments) %>
+  <% shown_messages = readable_messages.published.pinned.newest_first.to_a + readable_messages.published.unpinned.newest_first.limit(3).to_a %>
+  <% shown_notes = readable_notes.published.ordered.limit(5).to_a %>
+  <section class="section" id="project-messages" aria-labelledby="project-messages-heading">
+    <%= section_header "Messages and notes", id: "project-messages-heading" %>
+    <% if shown_messages.any? || shown_notes.any? %>
+      <ul class="list">
+        <%= render partial: "messages/message", collection: shown_messages, locals: { kind: true } %>
+        <%= render partial: "notes/note", collection: shown_notes, locals: { kind: true } %>
+      </ul>
+    <% else %>
+      <p class="empty empty--canvas">Nothing posted yet.</p>
     <% end %>
-  <% end %>
-  <% if shown_messages.any? || shown_notes.any? %>
-    <ul class="list">
-      <%= render partial: "messages/message", collection: shown_messages, locals: { kind: true } %>
-      <%= render partial: "notes/note", collection: shown_notes, locals: { kind: true } %>
-    </ul>
-  <% else %>
-    <p class="empty empty--canvas">Nothing posted yet.</p>
-  <% end %>
-  <% if drafts.positive? %>
-    <p class="muted section__note"><%= pluralize(drafts, "draft") %> only you can see.</p>
-  <% end %>
-</section>
+  </section>
+<% else %>
+<article class="hub-card" id="project-messages" aria-labelledby="project-messages-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "message-square" %></span>
+    <h2 class="hub-card__title" id="project-messages-heading">
+      <%= link_to "Message Board", project_messages_path(project), class: "hub-card__title-link" %>
+    </h2>
+    <% if messages.total_count.positive? %>
+      <span class="hub-card__count tabular-nums"><%= messages.total_count %></span>
+    <% end %>
+  </div>
+
+  <div class="hub-card__body">
+    <% if messages.recent.any? %>
+      <ul class="hub-card__list">
+        <% messages.recent.each do |message| %>
+          <% excerpt = plain_excerpt(message.body, length: 90) if message.body.present? %>
+          <% comments_count = message.comments.size %>
+          <li class="hub-card__row" id="<%= dom_id(message) %>">
+            <div class="hub-card__row-head">
+              <span class="hub-card__item-with-icon">
+                <% if message.pinned? %>
+                  <span class="hub-card__pin" title="Pinned"><%= icon "pin" %><span class="visually-hidden">Pinned</span></span>
+                <% end %>
+                <%= link_to message.title, project_message_path(project, message), class: "hub-card__item-link" %>
+              </span>
+              <% if comments_count.positive? %>
+                <span class="hub-card__meta hub-card__comments tabular-nums" title="<%= pluralize(comments_count, "comment") %>">
+                  <%= icon "message-square" %><%= comments_count %>
+                </span>
+              <% end %>
+            </div>
+            <% if excerpt.present? %>
+              <p class="hub-card__excerpt"><%= excerpt %></p>
+            <% end %>
+            <p class="hub-card__meta">
+              <% if message.category.present? %><span class="message-category"><%= message.category_label %></span> · <% end %><%= member_label(message.author) %>
+            </p>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="hub-card__empty">Nothing posted yet.</p>
+    <% end %>
+
+    <% if messages.drafts_count.positive? %>
+      <p class="hub-card__note tabular-nums"><%= pluralize(messages.drafts_count, "draft") %> only you can see.</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <% if access.change?(project) %>
+      <%= link_to "New message", new_project_message_path(project), class: "hub-card__action" %>
+    <% end %>
+  </div>
+</article>
+<% end %>

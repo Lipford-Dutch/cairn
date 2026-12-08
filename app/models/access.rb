@@ -13,6 +13,9 @@
 #   access.comment_on?(record)  # may they comment on it? (a client may, on what they see)
 #   access.client_on?(project)  # are they a client there?
 #   access.team_projects     # the projects they are on as a team member
+#   access.create_folder?    # may they make a project folder?
+#   access.manage_folder?(folder)  # may they rename or delete it?
+#   access.folders           # the project folders shown to them
 #
 # A record is a Project or anything that answers #project (a board, a card, a
 # to-do). The rules: a removed member, or no member, has no access. The
@@ -140,6 +143,32 @@ class Access
   # is added to.
   def create_project?
     active? && @member.person?
+  end
+
+  # Project folders (v0.4.1) group projects on the projects page. Whoever may
+  # start a project may make one, if not acting through a read-only token.
+  def create_folder?
+    create_project? && !@member.read_only?
+  end
+
+  # A folder is renamed or deleted by its maker or the install's owner.
+  def manage_folder?(folder)
+    create_folder? && folder.present? && (@member.owner? || folder.created_by_id == @member.id)
+  end
+
+  def manage_folder!(folder)
+    manage_folder?(folder) or raise NotAllowed, "you cannot change that folder"
+  end
+
+  # The folders shown to them: those holding a project they see, and their
+  # own. The install's owner sees every one. A folder's name is all it shows
+  # of projects they cannot see.
+  def folders
+    return ProjectFolder.none unless active?
+    return ProjectFolder.all if @member.owner?
+
+    ProjectFolder.where(id: projects.where.not(project_folder_id: nil).select(:project_folder_id))
+      .or(ProjectFolder.where(created_by_id: @member.id))
   end
 
   # Starting an agent runs a program on its owner's machine (M9), so only its

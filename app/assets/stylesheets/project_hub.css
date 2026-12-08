@@ -1,0 +1,585 @@
+/* Project Hub Tool Gallery & Calm Tool Navigation (v0.4.1).
+   Follows docs/DESIGN.md: Alpine Pine & Architectural Stone, one surface per
+   thing, strict 3-size body scale, explicit transitions, light + dark themes. */
+
+/* Calm project navigation bar (replaces the 10-link horizontal tab strip). */
+.project-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.project-nav--overview {
+  padding-top: 0;
+}
+
+.project-nav__trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.project-nav__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.project-nav__back:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.project-nav__back .icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex: none;
+}
+
+.project-nav__sep {
+  color: var(--color-border-strong);
+}
+
+.project-nav__current {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.project-nav__client-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.project-nav__link {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) 0;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--color-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.project-nav__link:hover {
+  color: var(--color-text);
+}
+
+.project-nav__link[aria-current="page"] {
+  color: var(--color-text);
+  font-weight: 600;
+  border-bottom-color: var(--color-accent);
+}
+
+/* Compact Tools ▾ dropdown menu. */
+.project-tools-menu {
+  position: relative;
+  flex: none;
+}
+
+.project-tools-menu__trigger {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+}
+
+.project-tools-menu__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.project-tools-menu__caret {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.project-tools-menu[open] .project-tools-menu__caret {
+  transform: rotate(180deg);
+}
+
+.project-tools-menu__items {
+  min-width: 13.5rem;
+  max-width: calc(100vw - 2rem);
+  right: 0;
+  left: auto;
+}
+
+.project-tools-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.project-tools-menu__item[aria-current="page"] {
+  background-color: var(--color-surface-2);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.project-tools-menu__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-tools-menu__count {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  margin-left: auto;
+}
+
+/* Project Hub layout: spacious tool card gallery + clean lower band. */
+.project-hub {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.project-hub__gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+
+@media (max-width: 68rem) {
+  .project-hub__gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 44rem) {
+  .project-hub__gallery {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+/* Individual tool card: one surface, crisp hairline border, zero resting shadow. */
+.hub-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-4);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out);
+}
+
+.hub-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.hub-card:focus-within {
+  border-color: var(--color-accent);
+}
+
+.hub-card__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  min-width: 0;
+}
+
+.hub-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  border-radius: var(--radius);
+  background-color: var(--color-surface-2);
+  color: var(--color-muted);
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.hub-card:hover .hub-card__icon {
+  background-color: var(--color-accent-tint);
+  color: var(--color-link);
+}
+
+.hub-card__icon .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.hub-card__title {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  font-size: var(--text-heading);
+  line-height: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.hub-card__title-link {
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.hub-card__title-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+}
+
+.hub-card__title-link:hover {
+  text-decoration: underline;
+}
+
+.hub-card__count {
+  flex: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.hub-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+  min-width: 0;
+}
+
+.hub-card__summary {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.hub-card__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.hub-card__row {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  min-width: 0;
+}
+
+.hub-card__row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.hub-card__row-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.hub-card__item-with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.hub-card__mini-icon,
+.hub-card__pin {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--color-muted);
+}
+
+.hub-card__mini-icon .icon,
+.hub-card__pin .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.hub-card__item-link {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--text-body);
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.hub-card__item-link:hover {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+.hub-card__meta {
+  margin: 0;
+  flex: none;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.hub-card__comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.hub-card__comments .icon {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+.hub-card__excerpt {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.hub-card__bar {
+  height: 4px;
+  width: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface-2);
+  overflow: hidden;
+}
+
+.hub-card__bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: var(--color-accent);
+  transition: width var(--duration-normal) var(--ease-out);
+}
+
+.hub-card__sublist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.hub-card__subitem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.hub-card__check {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  border-radius: 3px;
+  border: 1.5px solid var(--color-border-strong);
+}
+
+.hub-card__sublink {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.hub-card__sublink:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.hub-card__empty,
+.hub-card__more,
+.hub-card__note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.hub-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.hub-card__footer:empty {
+  display: none;
+}
+
+.hub-card__action {
+  position: relative;
+  z-index: 2;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-link);
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.hub-card__action:hover {
+  text-decoration: underline;
+}
+
+/* Mini Hill Chart preview inside the Hill Chart gallery card. */
+.hub-hill {
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+.hub-hill__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.hub-hill__baseline {
+  stroke: var(--color-border);
+  stroke-width: 3;
+}
+
+.hub-hill__divide {
+  stroke: var(--color-border);
+  stroke-width: 3;
+  stroke-dasharray: 8 10;
+}
+
+.hub-hill__curve {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 5;
+}
+
+.hub-hill__dot {
+  stroke: var(--color-surface);
+  stroke-width: 6;
+}
+
+.hub-hill__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.hub-hill__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--text-sm);
+  color: var(--color-text);
+}
+
+.hub-hill__legend-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lower band below the Tool Gallery: Recent Activity + Project People. */
+.project-hub__lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 56rem) {
+  .project-hub__lower {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+.hub-section {
+  min-width: 0;
+}
+
+.hub-section__surface {
+  padding: var(--space-3) var(--space-4);
+}
+
+.hub-section__surface .feed {
+  margin-bottom: 0;
+}
+
+.people-strip {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.people-strip__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-1) 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-nav__back,
+  .project-nav__link,
+  .project-tools-menu__caret,
+  .hub-card,
+  .hub-card__icon,
+  .hub-card__item-link,
+  .hub-card__bar-fill,
+  .hub-card__sublink,
+  .hub-card__action {
+    transition-duration: 0.01ms;
+  }
+}

@@ -8,8 +8,9 @@ class SearchingTest < ApplicationSystemTestCase
     card.comment(by: members(:person), body: "<p>The hinges came in</p>")
     sign_in members(:person)
 
-    fill_in "Search", with: "hinge"
-    find("header input[name=q]").send_keys(:enter)
+    find("a.header-tools__jump").click
+    find("#command-palette-q").send_keys("hinge")
+    find("#command-palette-q").send_keys([ :control, :enter ])
     assert_selector "#search-count", text: "1 result"
     assert_selector ".search-result mark", text: "hinge"
 
@@ -20,8 +21,9 @@ class SearchingTest < ApplicationSystemTestCase
     click_on "Hang the doors"
     assert_selector "h1", text: "Hang the doors"
 
-    fill_in "Search", with: "hinges"
-    find("header input[name=q]").send_keys(:enter)
+    find("a.header-tools__jump").click
+    find("#command-palette-q").send_keys("hinges")
+    within("dialog.command-palette") { click_on "Search everything for “hinges”" }
     click_on "Comment on Hang the doors"
     assert_selector "h1", text: "Hang the doors"
     assert_selector "#comments", text: "The hinges came in"

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_08_180001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_200002) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -398,6 +398,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180001) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "owned_by_id"
+    t.string "title", limit: 100
+    t.string "location", limit: 100
+    t.string "status", limit: 140
     t.index ["email_address"], name: "index_members_on_email_address", unique: true
     t.index ["kind"], name: "index_members_on_kind"
     t.index ["owned_by_id"], name: "index_members_on_owned_by_id"
@@ -557,6 +560,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180001) do
     t.index ["uploaded_by_id"], name: "index_project_files_on_uploaded_by_id"
   end
 
+  create_table "project_folders", force: :cascade do |t|
+    t.string "name", limit: 80, null: false
+    t.integer "position", default: 0, null: false
+    t.integer "created_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_project_folders_on_created_by_id"
+  end
+
   create_table "project_links", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "folder_id"
@@ -588,8 +600,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180001) do
     t.text "enabled_tools"
     t.string "github_repo"
     t.string "github_webhook_secret"
+    t.integer "project_folder_id"
     t.index ["archived_at"], name: "index_projects_on_archived_at"
     t.index ["created_by_id"], name: "index_projects_on_created_by_id"
+    t.index ["project_folder_id"], name: "index_projects_on_project_folder_id"
   end
 
   create_table "push_subscriptions", force: :cascade do |t|
@@ -879,11 +893,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_08_180001) do
   add_foreign_key "project_files", "members", column: "trashed_by_id"
   add_foreign_key "project_files", "members", column: "uploaded_by_id"
   add_foreign_key "project_files", "projects"
+  add_foreign_key "project_folders", "members", column: "created_by_id"
   add_foreign_key "project_links", "folders"
   add_foreign_key "project_links", "members", column: "created_by_id"
   add_foreign_key "project_links", "members", column: "trashed_by_id"
   add_foreign_key "project_links", "projects"
   add_foreign_key "projects", "members", column: "created_by_id"
+  add_foreign_key "projects", "project_folders", on_delete: :nullify
   add_foreign_key "push_subscriptions", "members"
   add_foreign_key "push_subscriptions", "sessions", on_delete: :cascade
   add_foreign_key "reactions", "members"

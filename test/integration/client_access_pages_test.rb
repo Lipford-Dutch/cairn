@@ -23,7 +23,7 @@ class ClientAccessPagesTest < ActionDispatch::IntegrationTest
     assert_no_match "Site rules", response.body
     assert_no_match "Build Board", response.body
     assert_no_match "Punch list", response.body
-    assert_select "nav.tabs a", count: 3
+    assert_select "nav.project-nav a", count: 3
   end
 
   test "items not shown to clients, and drafts, are not found" do

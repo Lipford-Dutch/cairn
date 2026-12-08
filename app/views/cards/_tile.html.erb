@@ -5,8 +5,8 @@
 <% comments_count = indicators ? indicators.comments_count(card) : card.comments.size %>
 <% attachments_count = indicators ? indicators.attachments_count(card) : 0 %>
 <% active_work = indicators ? indicators.active_work(card) : nil %>
-<% github_link = card.github_links.min_by(&:id) %>
-<% has_meta = github_link.present? || card.on_hold? || card.recurring? || total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>
+<% github_links = card.github_links.sort_by(&:id) %>
+<% has_meta = github_links.any? || card.on_hold? || card.recurring? || total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>
 <li class="card-tile<%= " card-tile--on-hold" if card.on_hold? %>" id="<%= dom_id(card) %>" data-card-id="<%= card.id %>"
     data-placement-url="<%= project_card_placement_path(project, card, format: :json) %>"
     data-card-search="<%= [ card.title, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" ") ].join(" ") %>"
@@ -42,8 +42,12 @@
       <% if card.vote.present? %>
         <%= render "votes/summary", vote: card.vote %>
       <% end %>
-      <% if github_link %>
-        <%= github_status_chip(github_link, compact: true) %>
+      <% github_links.each do |gh_link| %>
+        <% tile_gh_classes = [ "gh-chip", "gh-chip--compact", "gh-chip--#{gh_link.state}", ("gh-chip--ci-#{gh_link.ci_status}" if gh_link.ci_status) ].compact %>
+        <span class="<%= tile_gh_classes.join(" ") %>" title="<%= [ gh_link.repo, gh_link.title.presence, gh_link.label ].compact.join(" · ") %>">
+          <%= icon "git-pull-request" %>
+          <span><%= gh_link.label %></span>
+        </span>
       <% end %>
       <% if card.due_on %>
         <span class="card-tile__due"><%= due_chip(card.due_on) %></span>

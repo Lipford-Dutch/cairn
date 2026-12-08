@@ -1,5 +1,6 @@
 <%# One column on a board, with its cards, collapse toggle, and options menu. %>
-<section class="board-column" id="<%= dom_id(column) %>" data-column-collapse-target="column" data-collapse-key="<%= column.id %>" aria-labelledby="<%= dom_id(column, :name) %>">
+<% tone = column_accent_tone(column) %>
+<section class="board-column board-column--tone-<%= tone %>" id="<%= dom_id(column) %>" data-column-collapse-target="column" data-collapse-key="<%= column.id %>" data-column-tone="<%= tone %>" aria-labelledby="<%= dom_id(column, :name) %>">
   <header class="board-column__header">
     <div class="board-column__heading">
       <h2 id="<%= dom_id(column, :name) %>"><%= column.name %></h2>
@@ -58,7 +59,17 @@
   </header>
 
   <ol class="card-list" data-board-target="list" data-column-id="<%= column.id %>" data-column-name="<%= column.name %>">
-    <% column.active_cards.each do |card| %>
+    <% active_cards = column.active_cards.to_a %>
+    <% show_date_groups = column.terminal? && active_cards.map { |card| done_column_date_group(card) }.uniq.size > 1 %>
+    <% previous_group = nil %>
+    <% active_cards.each do |card| %>
+      <% if show_date_groups %>
+        <% group = done_column_date_group(card) %>
+        <% if group != previous_group %>
+          <li class="card-list__date-divider" role="presentation"><span class="card-list__date-pill"><%= group %></span></li>
+          <% previous_group = group %>
+        <% end %>
+      <% end %>
       <%= render "cards/tile", card: card, project: project, can_change: can_change, bulk_form: local_assigns[:bulk_form] %>
     <% end %>
   </ol>

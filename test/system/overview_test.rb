@@ -29,12 +29,13 @@ class OverviewTest < ApplicationSystemTestCase
     assert_selector ".event", text: "Sam Teammate moved Frame the walls to Doing"
   end
 
-  test "the activity page shows absolute dates, never one that is ago" do
+  test "the activity page shows local times in words, the absolute date in the title and without script" do
     sign_in members(:person)
     click_on "Activity"
-    assert_selector ".event time[datetime]"
-    assert_no_text(/\bago\b/i)
-    assert_match(/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}\z/, first(".event time").text)
+    time = first(".event time[datetime]")
+    assert_match(/\AJust now\z|\A\d+m ago\z|\AToday |\AYesterday /, time.text)
+    assert_predicate time[:title], :present?
+    assert_match(/\A\d{4}-\d{2}-\d{2} \d{2}:\d{2}\z/, time["data-local-time-original"])
   end
 
   test "the pages across projects fit a phone" do

@@ -1,13 +1,13 @@
-<%# The project's people on its overview, as compact avatar + name rows; the People tab has the rest. %>
-<section class="side-section" id="project-people" aria-labelledby="project-people-heading">
+<%# Project people strip below the tool gallery on the project hub. %>
+<section class="hub-section" id="project-people" aria-labelledby="project-people-heading">
   <%= section_header "People", id: "project-people-heading" do %>
     <%= link_to access.change?(project) ? "Manage" : "All people", project_people_path(project) %>
   <% end %>
   <% if memberships.any? %>
-    <ul class="people-rail">
+    <ul class="surface people-strip">
       <% memberships.each do |membership| %>
         <% member = membership.member %>
-        <li class="people-rail__item">
+        <li class="people-strip__item">
           <%= member_avatar(member, small: true) %>
           <% if member.agent? %>
             <span class="people-rail__name">

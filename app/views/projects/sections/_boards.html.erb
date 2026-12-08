@@ -1,15 +1,58 @@
-<%# Boards on the project overview (M3). %>
-<% boards = Board.where(project: project).by_name %>
-<section class="section" id="project-boards" aria-labelledby="project-boards-heading">
-  <%= section_header "Boards", id: "project-boards-heading" do %>
-    <%= link_to "Hill chart", project_hill_chart_path(project), class: "hill-chart-link" %>
-    <% if access.change?(project) %>
-      <%= link_to "New board", new_project_board_path(project), class: "button button--secondary button--small" %>
+<%# Boards tool card on the project hub. Smart 1-board shortcut: when the
+    project has exactly one board, the card navigates straight into that board
+    while keeping All boards and New board accessible in the footer. %>
+<% single_board = boards.size == 1 ? boards.first.board : nil %>
+<% primary_path = single_board ? project_board_path(project, single_board) : project_boards_path(project) %>
+
+<article class="hub-card" id="project-boards" aria-labelledby="project-boards-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "list-checks" %></span>
+    <h2 class="hub-card__title" id="project-boards-heading">
+      <%= link_to "Boards", primary_path, class: "hub-card__title-link" %>
+    </h2>
+    <% if boards.any? %>
+      <span class="hub-card__count tabular-nums"><%= boards.size %></span>
     <% end %>
-  <% end %>
-  <% if boards.any? %>
-    <%= render "boards/list", project: project, boards: boards %>
-  <% else %>
-    <p class="empty empty--canvas">No boards yet.</p>
-  <% end %>
-</section>
+  </div>
+
+  <div class="hub-card__body">
+    <% if boards.any? %>
+      <ul class="hub-card__list">
+        <% boards.first(3).each do |preview| %>
+          <% percent = preview.total_count.positive? ? (preview.done_count * 100.0 / preview.total_count).round : 0 %>
+          <li class="hub-card__row">
+            <div class="hub-card__row-head">
+              <%= link_to preview.board.name, project_board_path(project, preview.board), class: "hub-card__item-link" %>
+              <span class="hub-card__meta tabular-nums">
+                <% if preview.total_count.positive? %>
+                  <%= preview.open_count %> open · <%= preview.done_count %> done
+                <% else %>
+                  Empty
+                <% end %>
+              </span>
+            </div>
+            <% if preview.total_count.positive? %>
+              <div class="hub-card__bar" aria-hidden="true">
+                <span class="hub-card__bar-fill" style="width: <%= percent %>%"></span>
+              </div>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+      <% if boards.size > 3 %>
+        <p class="hub-card__more tabular-nums">+<%= boards.size - 3 %> more</p>
+      <% end %>
+    <% else %>
+      <p class="hub-card__empty">No boards yet.</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <% if single_board %>
+      <%= link_to "All boards", project_boards_path(project), class: "hub-card__action" %>
+    <% end %>
+    <% if access.change?(project) %>
+      <%= link_to "New board", new_project_board_path(project), class: "hub-card__action" %>
+    <% end %>
+  </div>
+</article>
