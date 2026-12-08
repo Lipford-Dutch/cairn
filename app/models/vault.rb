@@ -44,13 +44,13 @@ class Vault
   def files
     return [] unless @type.in?(%w[ all files ])
 
-    @project.project_files.where(folder: @folder).includes({ uploaded_by: :owned_by }, :comments, file_attachment: :blob).to_a
+    @project.project_files.not_trashed.where(folder: @folder).includes({ uploaded_by: :owned_by }, :comments, file_attachment: :blob).to_a
   end
 
   def links
     return [] unless @type.in?(%w[ all links ])
 
-    @project.project_links.where(folder: @folder).includes({ created_by: :owned_by }, :comments).to_a
+    @project.project_links.not_trashed.where(folder: @folder).includes({ created_by: :owned_by }, :comments).to_a
   end
 
   # The folders from the top down to this one.
@@ -68,14 +68,14 @@ class Vault
     model = KEY_MODELS[kind]
     return unless model && id.to_s.match?(/\A\d+\z/)
 
-    scope = model == "Note" ? access.readable(project.notes).published : model.constantize.where(project: project)
+    scope = model == "Note" ? access.readable(project.notes).published : model.constantize.not_trashed.where(project: project)
     scope.find_by(id: id)
   end
 
   # The place after everything already in a folder, across docs, files and links.
   def self.next_position(project, folder)
-    [ project.notes.published.where(folder: folder), project.project_files.where(folder: folder),
-      project.project_links.where(folder: folder) ].map { |scope| scope.maximum(:position) || -1 }.max + 1
+    [ project.notes.published.where(folder: folder), project.project_files.not_trashed.where(folder: folder),
+      project.project_links.not_trashed.where(folder: folder) ].map { |scope| scope.maximum(:position) || -1 }.max + 1
   end
 
   # Puts the docs, files and links of one folder in the order of keys, each

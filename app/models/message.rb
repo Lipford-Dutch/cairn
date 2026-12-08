@@ -14,6 +14,7 @@ class Message < ApplicationRecord
   include Writing::Activity
   include Searchable
   include Votable, Reactable, Subscribable
+  include Trashable
 
   normalizes :category, with: ->(value) { value.to_s.strip.downcase.presence }
 

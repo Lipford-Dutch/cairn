@@ -17,6 +17,6 @@ module TodoListScoped
     end
 
     def find_todo(id)
-      Todo.in_project(@project).find(id)
+      Todo.in_project(@project).not_trashed.find(id)
     end
 end

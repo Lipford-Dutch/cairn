@@ -10,6 +10,7 @@ class Card < ApplicationRecord
   include AgentWork
   include Votable, Reactable, Subscribable
   include Recurring, Holdable, Card::Recurrence
+  include Trashable
 
   belongs_to :board
   belongs_to :column

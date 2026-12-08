@@ -13,6 +13,10 @@
         <% end %>
       <% end %>
       <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--secondary" %>
+      <%= render layout: "shared/menu" do %>
+        <%= button_to project_trash_item_path(@project, "message", @message), class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Move this message to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
+      <% end %>
     <% end %>
   <% end %>
   <% if @message.pinned? || @message.category.present? %>

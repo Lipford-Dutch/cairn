@@ -32,3 +32,8 @@ production:
   deliver_check_ins:
     class: DeliverCheckInsJob
     schedule: every 15 minutes
+
+  # Soft-deleted items older than 30 days (Trashable::RETENTION).
+  purge_trash:
+    class: PurgeTrashJob
+    schedule: every day at 3:45am

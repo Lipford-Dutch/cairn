@@ -9,6 +9,9 @@
   <% if access.change?(project) %>
     <%= link_to "Edit", edit_project_path(project), class: "button button--secondary" %>
     <%= render layout: "shared/menu" do %>
+      <% trash_count = TrashBin.new(project, Current.member).count %>
+      <%= link_to project_trash_path(project), class: "menu__item" do %><%= icon "trash-2" %>Trash<% if trash_count.positive? %> (<span class="tabular-nums"><%= trash_count %></span>)<% end %><% end %>
+      <div class="menu__rule" role="separator"></div>
       <%= button_to project_archive_path(project), class: "menu__item menu__item--danger",
             form: { data: { turbo_confirm: "Archive #{project.name}? It becomes read-only and leaves the main list." } } do %><%= icon "archive" %>Archive<% end %>
     <% end %>

@@ -15,7 +15,9 @@ class Search::Result
 
     hits.filter_map do |hit|
       record = records[[ hit["searchable_type"], hit["searchable_id"] ]]
-      new(record, hit["title"], hit["excerpt"]) if record && access.see?(record)
+      next if record.nil? || record.try(:trashed?)
+
+      new(record, hit["title"], hit["excerpt"]) if access.see?(record)
     end
   end
 

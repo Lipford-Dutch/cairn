@@ -4,8 +4,8 @@ module Card::Archiving
   extend ActiveSupport::Concern
 
   included do
-    scope :active, -> { where(archived_at: nil) }
-    scope :archived, -> { where.not(archived_at: nil) }
+    scope :active, -> { where(archived_at: nil, trashed_at: nil) }
+    scope :archived, -> { where.not(archived_at: nil).where(trashed_at: nil) }
   end
 
   def archived?

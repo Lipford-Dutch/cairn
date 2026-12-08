@@ -10,6 +10,7 @@ class Todo < ApplicationRecord
   include AgentWork
   include Subscribable
   include Recurring, Holdable
+  include Trashable
 
   belongs_to :todo_list
   belongs_to :todo_group, optional: true

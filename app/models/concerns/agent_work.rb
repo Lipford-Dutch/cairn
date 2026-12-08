@@ -59,6 +59,7 @@ module AgentWork
     return "its agent is no longer on the project" unless access.see?(self)
     return "its project was archived" if project.archived?
     return "its card was archived" if respond_to?(:archived?) && archived?
+    return "its item was trashed" if respond_to?(:trashed?) && trashed?
     return "its to-do list was archived" if respond_to?(:todo_list) && todo_list.archived?
 
     "its agent can no longer change it" unless access.change?(self)

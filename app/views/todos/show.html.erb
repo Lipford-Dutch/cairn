@@ -17,6 +17,9 @@
         <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
         <%= render layout: "shared/menu" do %>
           <%= link_to new_project_todo_transfer_path(@project, @todo), class: "menu__item" do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
+          <div class="menu__rule" role="separator"></div>
+          <%= button_to project_trash_item_path(@project, "todo", @todo), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Move this to-do to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
         <% end %>
       <% end %>
     <% end %>
