@@ -1,0 +1,72 @@
+<%= form_with model: [ project, check_in ], class: "form check-in-form" do |form| %>
+  <% if check_in.errors.any? %>
+    <div class="flash flash--alert" role="alert">
+      <%= check_in.errors.full_messages.to_sentence %>
+    </div>
+  <% end %>
+
+  <div class="field">
+    <%= form.label :question, "Question" %>
+    <%= form.text_field :question, required: true, maxlength: 240, placeholder: "What are you working on this week?" %>
+  </div>
+
+  <div class="check-in-form__schedule-grid">
+    <div class="field">
+      <%= form.label :frequency, "How often" %>
+      <%= form.select :frequency, [
+            [ "Every day", "daily" ],
+            [ "Weekdays (Mon to Fri)", "weekdays" ],
+            [ "Every week", "weekly" ],
+            [ "Every 2 weeks", "biweekly" ],
+            [ "Every month", "monthly" ]
+          ] %>
+    </div>
+
+    <div class="field">
+      <%= form.label :ask_time, "Time (24-hour)" %>
+      <%= form.text_field :ask_time, required: true, pattern: "([01]\\d|2[0-3]):[0-5]\\d", placeholder: "09:00", class: "tabular-nums" %>
+    </div>
+
+    <div class="field">
+      <%= form.label :timezone, "Time zone" %>
+      <%= form.select :timezone, ActiveSupport::TimeZone.all.map(&:name) %>
+    </div>
+  </div>
+
+  <fieldset class="field check-in-form__days">
+    <legend class="field__label">Days of the week (for weekly and biweekly)</legend>
+    <input type="hidden" name="check_in[days_of_week][]" value="">
+    <div class="check-in-form__day-grid">
+      <% selected_days = check_in.parsed_days_of_week %>
+      <% CheckIn::DAY_NAMES.each_with_index do |label, index| %>
+        <label class="check-in-form__day">
+          <%= check_box_tag "check_in[days_of_week][]", index.to_s, selected_days.include?(index), id: "check_in_day_#{index}" %>
+          <span><%= label %></span>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <fieldset class="field check-in-form__participants">
+    <legend class="field__label">Who to ask (people and agents)</legend>
+    <input type="hidden" name="check_in[participant_ids][]" value="">
+    <div class="check-in-form__member-list">
+      <% project_members.each do |member| %>
+        <label class="check-in-form__member">
+          <%= check_box_tag "check_in[participant_ids][]", member.id, selected_participant_ids.include?(member.id), id: "check_in_participant_#{member.id}" %>
+          <% if member.agent? %>
+            <%= member_chip(member) %>
+          <% else %>
+            <%= member_avatar(member, size: :xs) %>
+            <span><%= member_label(member) %></span>
+          <% end %>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+
+  <div class="actions">
+    <%= form.submit submit_label, class: "button" %>
+    <%= link_to "Cancel", check_in.persisted? ? project_check_in_path(project, check_in) : project_check_ins_path(project), class: "button button--secondary" %>
+  </div>
+<% end %>

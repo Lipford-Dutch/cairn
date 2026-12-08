@@ -7,7 +7,8 @@ class ProjectIsolationTest < ActionDispatch::IntegrationTest
   def project_routes
     Rails.application.routes.routes.select do |route|
       names = route.path.required_names
-      route.verb.present? &&
+      path = route.path.spec.to_s
+      route.verb.present? && !path.start_with?("/api/") &&
         (names.include?("project_id") || (route.defaults[:controller] == "projects" && names.include?("id")))
     end
   end

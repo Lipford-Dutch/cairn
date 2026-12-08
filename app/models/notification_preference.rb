@@ -6,7 +6,8 @@ class NotificationPreference < ApplicationRecord
     "assigned" => "A card, step or to-do is given to you",
     "mentioned" => "Someone @mentions you",
     "commented" => "A comment on something you are assigned to or wrote",
-    "work" => "Work you asked an agent for finishes or fails"
+    "work" => "Work you asked an agent for finishes or fails",
+    "check_in" => "An automatic check-in asks you a question"
   }.freeze
 
   belongs_to :member

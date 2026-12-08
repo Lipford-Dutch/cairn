@@ -36,6 +36,8 @@ class ReactionsController < ApplicationController
         raise ActiveRecord::RecordNotFound unless comment.project == @project && access.see?(comment)
 
         comment
+      elsif params.key?(:check_in_answer_id)
+        CheckInAnswer.in_project(@project).find(params[:check_in_answer_id])
       else
         raise ActiveRecord::RecordNotFound
       end
@@ -56,7 +58,14 @@ class ReactionsController < ApplicationController
 
     def return_path
       if @reactable.is_a?(Comment)
-        polymorphic_path([ @project, @reactable.commentable ], anchor: helpers.dom_id(@reactable))
+        target = @reactable.commentable
+        if target.is_a?(CheckInAnswer)
+          project_check_in_path(@project, target.check_in, anchor: helpers.dom_id(@reactable))
+        else
+          polymorphic_path([ @project, target ], anchor: helpers.dom_id(@reactable))
+        end
+      elsif @reactable.is_a?(CheckInAnswer)
+        project_check_in_path(@project, @reactable.check_in, anchor: helpers.dom_id(@reactable))
       else
         polymorphic_path([ @project, @reactable ])
       end

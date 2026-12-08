@@ -1,0 +1,51 @@
+<% content_for :title, "Check-ins · #{@project.name}" %>
+
+<%= render "projects/header", project: @project, current: :check_ins %>
+
+<section class="section page--reading" aria-labelledby="check-ins-heading">
+  <%= section_header "Check-ins", id: "check-ins-heading" do %>
+    <% if access.change?(@project) %>
+      <%= link_to "+ New check-in", new_project_check_in_path(@project), class: "button button--small" %>
+    <% end %>
+  <% end %>
+
+  <% if @check_ins.any? %>
+    <ul class="list check-in-list" id="check-ins">
+      <% @check_ins.each do |check_in| %>
+        <% participants = check_in.active_participants %>
+        <% latest_date = check_in.last_asked_on || check_in.answers.map(&:asked_on).max %>
+        <% latest_count = latest_date ? check_in.answers.count { |answer| answer.asked_on == latest_date } : 0 %>
+        <li class="check-in-row<%= " check-in-row--paused" if check_in.paused? %>" id="<%= dom_id(check_in) %>">
+          <div class="check-in-row__main">
+            <%= link_to check_in.question, project_check_in_path(@project, check_in), class: "item-title check-in-row__question" %>
+            <p class="meta check-in-row__meta">
+              <span class="tabular-nums"><%= check_in.schedule_summary %></span>
+              <% if check_in.paused? %>
+                · <span class="check-in-row__paused">Paused</span>
+              <% elsif check_in.next_ask_on %>
+                · <span class="tabular-nums">Next <%= l(check_in.next_ask_on, format: :cairn) %></span>
+              <% end %>
+              <% if latest_date %>
+                · <span class="tabular-nums"><%= pluralize(latest_count, "answer") %> for <%= l(latest_date, format: :cairn) %></span>
+              <% else %>
+                · No answers yet
+              <% end %>
+            </p>
+          </div>
+          <% if participants.any? %>
+            <div class="check-in-row__avatars" aria-label="<%= pluralize(participants.size, "participant") %>">
+              <% participants.first(6).each do |participant| %>
+                <%= member_avatar(participant, small: true) %>
+              <% end %>
+              <% if participants.size > 6 %>
+                <span class="check-in-row__more tabular-nums">+<%= participants.size - 6 %></span>
+              <% end %>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">No automatic check-ins yet.</p>
+  <% end %>
+</section>

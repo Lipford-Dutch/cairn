@@ -17,7 +17,9 @@ module AgentTestHelper
       "list_projects" => {}, "my_assignments" => {},
       "read_project" => { project_id: projects(:alpha).id },
       "read_item" => { type: "card", id: cards(:frame_walls).id },
-      "search" => { query: "frame" }
+      "search" => { query: "frame" },
+      "list_check_ins" => { project_id: projects(:alpha).id },
+      "answer_check_in" => { check_in_id: check_ins(:weekly_alpha).id, body: "Changed" }
     }
   end
 

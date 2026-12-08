@@ -46,7 +46,7 @@ class ProjectsTest < ApplicationSystemTestCase
     sign_in members(:person)
     visit project_path(projects(:alpha))
     within("nav.tabs") do
-      assert_equal [ "Overview", "Boards", "To-dos", "Messages", "Notes", "Calendar", "Activity", "People" ],
+      assert_equal [ "Overview", "Boards", "To-dos", "Messages", "Notes", "Calendar", "Check-ins", "Activity", "People" ],
         all("a").map { |tab| tab.text.sub(/\s*\d+\z/, "") }
       assert_selector "a[aria-current=page]", text: "Overview"
     end

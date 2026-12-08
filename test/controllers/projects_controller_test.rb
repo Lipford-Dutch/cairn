@@ -101,6 +101,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     project = projects(:alpha)
     { "Boards" => project_boards_path(project), "To-dos" => project_todo_lists_path(project),
       "Messages" => project_messages_path(project), "Notes" => project_notes_path(project),
+      "Check-ins" => project_check_ins_path(project),
       "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tab, path|
       get path
       assert_response :success

@@ -27,6 +27,7 @@ Rails.application.routes.draw do
   draw :boards
   draw :todo_lists
   draw :messages
+  draw :check_ins
 
   # Comments on any of them, and the files in formatted text (M6).
   draw :comments

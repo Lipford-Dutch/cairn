@@ -1,0 +1,7 @@
+<% content_for :title, "New check-in · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "New check-in", crumbs: project_crumbs(@project, [ "Check-ins", project_check_ins_path(@project) ]) %>
+  <%= render "check_ins/form", project: @project, check_in: @check_in, project_members: @project_members,
+        selected_participant_ids: @selected_participant_ids, submit_label: "Create check-in" %>
+</div>

@@ -36,7 +36,8 @@ class Search::Result
   def parent
     case record
     when Step then record.card
-    when Comment then record.commentable
+    when CheckInAnswer then record.check_in
+    when Comment then record.commentable.is_a?(CheckInAnswer) ? record.commentable.check_in : record.commentable
     end
   end
 end

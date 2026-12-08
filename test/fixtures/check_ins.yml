@@ -1,0 +1,10 @@
+weekly_alpha:
+  project: alpha
+  created_by: person
+  question: "What are you working on this week?"
+  frequency: weekly
+  days_of_week: "1"
+  ask_time: "09:00"
+  timezone: "UTC"
+  paused: false
+  next_ask_on: 2026-12-14
