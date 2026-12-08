@@ -1,0 +1,9 @@
+<turbo-frame id="inbox_popover" target="_top">
+  <% if @notifications.empty? %>
+    <p class="header-popover__empty meta">Nothing new.</p>
+  <% else %>
+    <ul class="inbox-list inbox-list--compact">
+      <%= render partial: "inbox/notification", collection: @notifications %>
+    </ul>
+  <% end %>
+</turbo-frame>

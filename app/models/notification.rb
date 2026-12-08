@@ -5,6 +5,12 @@
 # each email asks again, just before it goes, whether the member may still
 # see the subject (#deliverable?), so someone taken off the project since
 # the event, or an item turned private, tells them nothing.
+#
+# Every notification also lands in the member's in-app inbox (v0.2), whatever
+# their push and email choices, and stays unread until they open it or mark
+# it read. The inbox and its unread count show only what Access still lets
+# them see (#visible_to?), and the count in the header is broadcast to the
+# member's own stream ([member, :notifications]) whenever it changes.
 class Notification < ApplicationRecord
   KINDS = %w[ assigned mentioned commented work ].freeze
   EMAIL_WAIT = 2.minutes
@@ -16,16 +22,22 @@ class Notification < ApplicationRecord
 
   validates :kind, inclusion: { in: KINDS }
 
-  scope :email_pending, -> { where(email_pending: true) }
+  # The most unread notifications counted for the badge; more shows as "99+".
+  COUNT_LIMIT = 100
 
-  # Sends a Notifier::Notice the ways its member chose for its kind. Returns
-  # the notification, or nil when the member hears about this kind nowhere.
+  scope :email_pending, -> { where(email_pending: true) }
+  scope :unread, -> { where(read_at: nil) }
+  scope :recent, -> { order(id: :desc) }
+
+  after_create_commit { Notification.broadcast_unread_count(member) }
+
+  # Writes a Notifier::Notice to the member's inbox and sends it the ways they
+  # chose for its kind. Returns the notification.
   def self.deliver(notice, actor: nil)
     member = notice.member
     preference = member.notification_preference(notice.kind)
     push = preference.push && member.push_subscriptions.exists?
     email = preference.email && member.email_address.present? && Cairn::Smtp.configured?
-    return unless push || email
 
     notification = create!(member: member, actor: actor, kind: notice.kind, subject: notice.subject, title: notice.title,
       body: notice.body, path: notice.path, email_pending: email)
@@ -55,6 +67,56 @@ class Notification < ApplicationRecord
     email = Cairn::Smtp.configured? && member.email_address.present?
     NotificationMailer.test_message(member).deliver_later if email
     { devices: devices.size, email: email }
+  end
+
+  # Marks every unread notification of the member's read.
+  def self.mark_all_read!(member)
+    member.notifications.unread.update_all(read_at: Time.current)
+    broadcast_unread_count(member)
+  end
+
+  # How many unread notifications the member may still see, up to COUNT_LIMIT.
+  def self.unread_count(member)
+    return 0 unless member
+
+    access = Access.new(member)
+    member.notifications.unread.recent.limit(COUNT_LIMIT).includes(:subject).count { |notification| notification.visible_to?(access) }
+  end
+
+  def self.stream(member)
+    [ member, :notifications ]
+  end
+
+  # Replaces every unread badge on the member's open pages.
+  def self.broadcast_unread_count(member)
+    Turbo::StreamsChannel.broadcast_replace_to(*stream(member), targets: ".inbox-count",
+      partial: "inbox/count", locals: { count: unread_count(member) })
+  end
+
+  def read?
+    read_at.present?
+  end
+
+  def mark_read!
+    return if read?
+
+    update!(read_at: Time.current)
+    Notification.broadcast_unread_count(member)
+  end
+
+  # Is the subject still there and seen by the member? Asked for the inbox.
+  def visible_to?(access)
+    subject.present? && access.see?(subject)
+  end
+
+  # From an agent, or about work an agent did.
+  def from_agent?
+    kind == "work" || actor&.agent?
+  end
+
+  # A path inside Cairn, never one to another site.
+  def safe_path
+    path.to_s.start_with?("/") && !path.to_s.start_with?("//") ? path : "/"
   end
 
   # What a device receives: read by app/views/pwa/service-worker.js.

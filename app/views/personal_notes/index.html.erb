@@ -1,0 +1,24 @@
+<% content_for :title, "My notes" %>
+
+<%= page_header "My notes", description: "A private scratchpad. Only you can see these notes." do %>
+  <%= link_to "New note", new_personal_note_path, class: "button" %>
+<% end %>
+
+<% if @personal_notes.empty? %>
+  <p class="muted">No notes yet.</p>
+<% else %>
+  <ul class="list personal-notes" id="personal-notes">
+    <% @personal_notes.each do |note| %>
+      <li class="list__item" id="<%= dom_id(note) %>">
+        <span>
+          <%= link_to note.title, note, class: "item-title" %>
+          <% if note.body.present? %><span class="personal-notes__excerpt muted"><%= note.body.truncate(140) %></span><% end %>
+        </span>
+        <span class="list__meta">
+          <% if note.pinned? %>Kept at the top · <% end %>
+          <time datetime="<%= note.updated_at.iso8601 %>"><%= l(note.updated_at, format: :cairn) %></time>
+        </span>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

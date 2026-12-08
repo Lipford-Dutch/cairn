@@ -113,7 +113,8 @@ class NotificationDeliveryTest < ActiveSupport::TestCase
     end
     assert_empty @push.requests_to("sam-phone")
     assert_equal [ "Frame the walls: Pat Person assigned this card to you" ], @smtp.messages.map { |m| m.mail.subject }
-    assert_equal [ "assigned" ], @sam.notifications.pluck(:kind), "a kind turned off entirely makes no notification"
+    # A kind turned off for push and email still lands in the in-app inbox (v0.2), sent nowhere else.
+    assert_equal [ [ "assigned", false ], [ "mentioned", false ] ], @sam.notifications.order(:id).pluck(:kind, :email_pending)
   end
 
   test "agents get neither push nor email, and cannot turn push on" do

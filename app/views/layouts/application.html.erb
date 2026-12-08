@@ -50,6 +50,7 @@
               <kbd class="site-search__key" aria-hidden="true">/</kbd>
             <% end %>
           <% end %>
+          <%= render "layouts/header_tools" %>
           <details class="menu account-menu">
             <summary class="account-menu__toggle" aria-label="Account" title="<%= Current.member.name %>">
               <%= member_avatar(Current.member) %>
@@ -77,5 +78,7 @@
 
       <%= yield %>
     </main>
+
+    <%= render "layouts/mobile_nav" if authenticated? %>
   </body>
 </html>

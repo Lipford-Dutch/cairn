@@ -1,0 +1,24 @@
+<%# The palette's matches, grouped. Each option is a link, so the list works
+    without JavaScript; the palette moves through them with the arrow keys. %>
+<turbo-frame id="command_palette_results" target="_top">
+  <div class="command-palette__list" id="command_palette_listbox" role="listbox" aria-label="Matches">
+    <% if palette.items.empty? %>
+      <p class="command-palette__empty meta" role="presentation">Nothing matches.</p>
+    <% end %>
+    <% index = -1 %>
+    <% palette.groups.each do |group, items| %>
+      <div class="command-palette__group" role="group" aria-label="<%= group %>">
+        <p class="command-palette__group-name" aria-hidden="true"><%= group %></p>
+        <% items.each do |item| %>
+          <% index += 1 %>
+          <%= link_to item.path, id: "command-palette-option-#{index}", class: "command-palette__option", role: "option",
+                aria: { selected: index.zero? ? "true" : "false" },
+                data: { command_palette_target: "option", action: "mouseenter->command-palette#hover click->command-palette#close" } do %>
+            <span class="command-palette__title"><%= item.title %></span>
+            <span class="command-palette__detail meta"><%= [ item.kind, item.detail ].compact.join(" · ") %></span>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</turbo-frame>

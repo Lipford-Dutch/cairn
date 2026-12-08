@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_090003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -79,6 +79,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.datetime "updated_at", null: false
     t.index ["created_by_id"], name: "index_boards_on_created_by_id"
     t.index ["project_id"], name: "index_boards_on_project_id"
+  end
+
+  create_table "bookmarks", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.string "bookmarkable_type", null: false
+    t.integer "bookmarkable_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bookmarkable_type", "bookmarkable_id"], name: "index_bookmarks_on_bookmarkable_type_and_bookmarkable_id"
+    t.index ["member_id", "bookmarkable_type", "bookmarkable_id"], name: "index_bookmarks_uniqueness", unique: true
   end
 
   create_table "card_assignments", force: :cascade do |t|
@@ -265,10 +275,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
     t.boolean "email_pending", default: false, null: false
     t.datetime "emailed_at"
     t.datetime "created_at", null: false
+    t.datetime "read_at"
     t.index ["actor_id"], name: "index_notifications_on_actor_id"
     t.index ["member_id", "email_pending"], name: "index_notifications_on_member_id_and_email_pending"
     t.index ["member_id", "id"], name: "index_notifications_on_member_id_and_id"
+    t.index ["member_id", "read_at"], name: "index_notifications_on_member_id_and_read_at"
     t.index ["subject_type", "subject_id"], name: "index_notifications_on_subject"
+  end
+
+  create_table "personal_notes", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.string "title", null: false
+    t.text "body"
+    t.boolean "pinned", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["member_id", "pinned", "updated_at"], name: "index_personal_notes_on_member_id_and_pinned_and_updated_at"
+    t.index ["member_id"], name: "index_personal_notes_on_member_id"
   end
 
   create_table "pins", force: :cascade do |t|
@@ -405,6 +428,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
   add_foreign_key "agent_tokens", "members", column: "agent_id"
   add_foreign_key "boards", "members", column: "created_by_id"
   add_foreign_key "boards", "projects"
+  add_foreign_key "bookmarks", "members"
   add_foreign_key "card_assignments", "cards"
   add_foreign_key "card_assignments", "members"
   add_foreign_key "cards", "boards"
@@ -434,6 +458,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_090002) do
   add_foreign_key "notification_preferences", "members"
   add_foreign_key "notifications", "members"
   add_foreign_key "notifications", "members", column: "actor_id"
+  add_foreign_key "personal_notes", "members"
   add_foreign_key "pins", "members"
   add_foreign_key "pins", "projects"
   add_foreign_key "projects", "members", column: "created_by_id"

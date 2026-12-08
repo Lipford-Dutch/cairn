@@ -1,0 +1,48 @@
+<% content_for :title, @personal_note.title %>
+
+<div class="page--reading">
+  <%= page_header @personal_note.title, crumbs: [ [ "My notes", personal_notes_path ] ] do %>
+    <%= link_to "Edit", edit_personal_note_path(@personal_note), class: "button button--secondary button--small" %>
+    <details class="menu">
+      <summary class="menu__toggle" aria-label="More actions"><%= icon "ellipsis" %></summary>
+      <div class="menu__items">
+        <%= button_to personal_note_path(@personal_note), method: :delete, class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Delete this note? This cannot be undone." } } do %><%= icon "trash-2" %>Delete<% end %>
+      </div>
+    </details>
+  <% end %>
+
+  <p class="meta">Only you can see this note. Saved
+    <time datetime="<%= @personal_note.updated_at.iso8601 %>"><%= l(@personal_note.updated_at, format: :cairn) %></time>.</p>
+
+  <div class="surface personal-note">
+    <% if @personal_note.body.present? %>
+      <%= simple_format(h(@personal_note.body)) %>
+    <% else %>
+      <p class="muted">Nothing written yet.</p>
+    <% end %>
+  </div>
+
+  <section class="section personal-note-promote" aria-labelledby="promote-heading">
+    <%= section_header "Copy into a project", id: "promote-heading" %>
+    <% if @projects.empty? %>
+      <p class="muted">You are on no project you can change.</p>
+    <% else %>
+      <%= form_with url: promote_personal_note_path(@personal_note), class: "personal-note-promote__form" do |form| %>
+        <%= hidden_field_tag :as, "note" %>
+        <%= form.label :project_id, "As a note in", class: "personal-note-promote__label" %>
+        <%= form.select :project_id, options_from_collection_for_select(@projects, :id, :name), {}, class: "input" %>
+        <%= form.submit "Copy as a note", name: nil, class: "button button--secondary" %>
+      <% end %>
+      <% if @boards.any? %>
+        <%= form_with url: promote_personal_note_path(@personal_note), class: "personal-note-promote__form" do |form| %>
+          <%= hidden_field_tag :as, "card", id: "promote_as_card" %>
+          <%= form.label :board_id, "As a card on", class: "personal-note-promote__label" %>
+          <%= form.select :board_id, @boards.map { |board| [ "#{board.project.name} · #{board.name}", board.id ] }, {}, class: "input" %>
+          <%= form.submit "Copy as a card", name: nil, class: "button button--secondary" %>
+        <% end %>
+      <% end %>
+      <p class="hint">The copy is seen by everyone on the project. This note stays here.</p>
+    <% end %>
+  </section>
+</div>

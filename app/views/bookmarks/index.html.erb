@@ -1,0 +1,11 @@
+<% content_for :title, "Bookmarks" %>
+
+<%= page_header "Bookmarks", description: "Only you see your bookmarks." %>
+
+<% if @bookmarks.empty? %>
+  <p class="muted">No bookmarks yet.</p>
+<% else %>
+  <ul class="bookmark-list" id="bookmark-list">
+    <%= render partial: "bookmarks/bookmark", collection: @bookmarks, locals: { removable: true } %>
+  </ul>
+<% end %>

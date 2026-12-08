@@ -1,0 +1,23 @@
+<% content_for :title, "Notifications" %>
+
+<%= page_header "Notifications" do %>
+  <% if @inbox.unread? %>
+    <%= button_to "Mark all read", read_all_inbox_path, class: "button button--secondary button--small" %>
+  <% end %>
+<% end %>
+
+<nav class="segmented inbox-filters" aria-label="Show">
+  <% Notification::Inbox::FILTERS.each do |filter| %>
+    <%= link_to inbox_filter_name(filter), inbox_path(filter: (filter unless filter == "all")),
+          class: [ "segmented__option", ("segmented__option--active" if @inbox.filter == filter) ],
+          aria: { current: @inbox.filter == filter ? "true" : nil } %>
+  <% end %>
+</nav>
+
+<% if @inbox.notifications.empty? %>
+  <p class="muted">Nothing here yet.</p>
+<% else %>
+  <ul class="inbox-list" id="inbox-list">
+    <%= render partial: "inbox/notification", collection: @inbox.notifications %>
+  </ul>
+<% end %>

@@ -1,0 +1,16 @@
+<%# The header's bookmarks (v0.2), loaded when opened. %>
+<details class="menu header-tools__menu bookmarks-popover">
+  <summary class="menu__toggle header-tools__toggle" aria-label="Bookmarks" title="Bookmarks">
+    <%= icon "book-marked" %>
+  </summary>
+  <div class="menu__items header-popover">
+    <div class="header-popover__heading">
+      <h2>Bookmarks</h2>
+      <%= link_to "My notes", personal_notes_path, class: "header-popover__link" %>
+    </div>
+    <turbo-frame id="bookmarks_popover" src="<%= bookmarks_path %>" loading="lazy" target="_top" class="header-popover__body">
+      <p class="header-popover__empty meta">Loading…</p>
+    </turbo-frame>
+    <%= link_to "View all", bookmarks_path, class: "header-popover__footer" %>
+  </div>
+</details>
