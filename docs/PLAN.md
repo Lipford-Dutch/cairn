@@ -135,6 +135,10 @@ comments attach files one way. Cairn serves them itself; nothing new is added.
   before any bytes are sent, and the bytes sent must match the declared size.
 - No previews or variants are made (`previewers = []`); images show at their
   own size, scaled down by CSS.
+- Files uploaded straight to Docs & Files (v0.3, `ProjectFile`) are stored
+  and served the same way: a plain multipart form (no Active Storage route),
+  the same size limit, `/files/...` after `Access#see_file?` (the file record
+  is the item it is on), and the same inline-or-download rules.
 - Formatted text never makes a reader's browser fetch from elsewhere. On save
   (`FormattedText::Cleaning`) every `<img>` and every attachment that is not a
   stored file or a member is dropped, including Action Text's "remote image"
@@ -640,6 +644,28 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   end when published, and moves one place up or down at a time (the list is
   renumbered from 0 on each move). Bodies go through Action Text's sanitiser
   when rendered, so script, event handlers and `javascript:` links are dropped.
+  Decided in v0.3: a published note keeps its earlier versions
+  (`note_revisions`: title, `body_html`, `body_plain`, who wrote that version
+  and when). `Note::History` wraps `#revise`, so an edit from the web, the API
+  or MCP that changes the title or body saves the version it replaces in the
+  same transaction; a draft keeps none. Restoring a version is an edit like
+  any other, so it keeps the version it replaces too. The history page compares
+  versions line by line (`NoteRevision::Diff`, a longest common subsequence).
+- **Folder**, **Project file** and **Project link** (Docs & Files, v0.3): a
+  project's notes are its docs; `folders` (self-nesting through `parent_id`,
+  at most `Folder::MAX_DEPTH` deep, never inside itself or a folder inside it,
+  always in the same project) hold docs (`notes.folder_id`), files and links.
+  A folder is deleted only when empty. `project_files` are files uploaded
+  straight to the project (`has_one_attached :file`, many in one form, all or
+  nothing, each within `CAIRN_MAX_FILE_MB`); `project_links` hold an http:// or
+  https:// address only (`ProjectLink.web_address?`), never `javascript:` or
+  `data:`. Both take comments, reactions and bookmarks and are searched (title,
+  file name or address, description; kinds `file` and `link`). The page
+  (`Vault`) lists folders first, then docs, files and links mixed, by a manual
+  order (`position` in each table, written whole for one folder by
+  `Vault.reorder!`), newest or title; a note's `position` is shared with the
+  Notes list, so reordering either affects the other. The Notes routes, API and
+  MCP are unchanged.
 - **Comment**: on a card, to-do, message or note.
   Decided in M6: one `comments` table with a polymorphic `commentable`, an
   author, an Action Text body and `edited_at`. The `Commentable` concern gives the

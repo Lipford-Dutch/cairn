@@ -1,4 +1,5 @@
-# The search index: one row per searchable item in the FTS5 table
+# The search index: one row per searchable item (a file or link in Docs &
+# Files is indexed by its title, and its file name or address and description) in the FTS5 table
 # search_entries (see the migration). It is a cache of the records, so it can
 # be dropped and rebuilt at any time (`bin/cairn search rebuild`). Each row keeps
 # the item's project and, for a draft or a comment on one, the one member who
@@ -16,7 +17,7 @@ class SearchEntry < ApplicationRecord
   ].freeze
 
   # The models that include Searchable, in the order a rebuild visits them.
-  MODELS = %w[ Card Step Todo Message Note Comment ].freeze
+  MODELS = %w[ Card Step Todo Message Note Comment ProjectFile ProjectLink ].freeze
 
   class << self
     # Rewrites the item's row from its current title and text.
@@ -56,7 +57,8 @@ class SearchEntry < ApplicationRecord
       end
 
       def row_for(record)
-        [ plain(record.try(:title)), plain(record.try(:formatted_text)&.to_plain_text),
+        text = record.respond_to?(:search_text) ? record.search_text : record.try(:formatted_text)&.to_plain_text
+        [ plain(record.try(:title)), plain(text),
           record.class.name, record.id, record.project.id, private_to_id(record) ]
       end
 

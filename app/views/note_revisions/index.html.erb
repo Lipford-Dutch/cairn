@@ -1,0 +1,40 @@
+<% content_for :title, "History of #{@note.title} · #{@project.name}" %>
+<% can_restore = access.change?(@note) %>
+
+<div class="page page--reading note-history">
+  <%= page_header "History", description: @note.title,
+        crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ], [ @note.title, project_note_path(@project, @note) ]) %>
+
+  <ol class="list note-history__versions" id="note-versions">
+    <li class="list__item note-history__version note-history__version--current">
+      <span class="note-history__when">
+        <%= link_to "Current version", project_note_path(@project, @note), class: "item-title" %>
+        <span class="list__meta">
+          <%= member_label(@note.last_edited_by || @note.author) %> ·
+          <time class="tabular-nums" datetime="<%= (@note.edited_at || @note.published_at).iso8601 %>"><%= l(@note.edited_at || @note.published_at, format: :cairn) %></time>
+        </span>
+      </span>
+    </li>
+    <% @revisions.each do |revision| %>
+      <li class="list__item note-history__version" id="<%= dom_id(revision) %>">
+        <span class="note-history__when">
+          <%= link_to project_note_revision_path(@project, @note, revision), class: "item-title" do %>
+            Version from <time class="tabular-nums" datetime="<%= revision.created_at.iso8601 %>"><%= l(revision.created_at, format: :cairn) %></time>
+          <% end %>
+          <span class="list__meta">
+            <%= revision.editor ? member_label(revision.editor) : "Someone" %>
+            <% if revision.title != @note.title %> · titled “<%= revision.title %>”<% end %>
+          </span>
+        </span>
+        <% if can_restore %>
+          <%= button_to "Restore this version", restore_project_note_revision_path(@project, @note, revision),
+                class: "button button--secondary button--small",
+                form: { data: { turbo_confirm: "Restore the version from #{l(revision.created_at, format: :cairn)}? The current version is kept in the history." } } %>
+        <% end %>
+      </li>
+    <% end %>
+  </ol>
+  <% if @revisions.empty? %>
+    <p class="muted">No earlier versions yet. Each time the note’s title or text changes, the version before is kept here.</p>
+  <% end %>
+</div>

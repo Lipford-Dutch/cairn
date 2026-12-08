@@ -3,6 +3,7 @@
 # is decided by Access, never here or in a controller.
 class Project < ApplicationRecord
   include Project::Archiving, Project::Roster, Project::Pinning, Project::Writings
+  include Project::Vault
   include Project::AgentWork
 
   belongs_to :created_by, class_name: "Member"

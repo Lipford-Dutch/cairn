@@ -19,7 +19,9 @@
 # and changed by its author alone, the install's owner included. A comment is
 # seen by whoever sees what it is on, so a comment on a draft is as private as
 # the draft, and changed by its author alone. A stored file is seen by whoever
-# sees an item it is on; before it is on one, by its uploader alone for a day.
+# sees an item it is on (a file uploaded straight to Docs & Files, a
+# ProjectFile, is such an item); before it is on one, by its uploader alone
+# for a day.
 # An agent is a member like any other, seeing only the projects it is on, and
 # only while its owner is on them too (or is the install's owner): a person
 # taken off a project keeps no way in through their agent. One acting through
@@ -56,7 +58,8 @@ class Access
     see?(record) && !project.archived? && writer?(project) && !someone_elses_comment?(record) && !@member.read_only?
   end
 
-  # A file attached to items is seen through them; a fresh unattached one
+  # A file attached to items is seen through them (an item's formatted text,
+  # or a ProjectFile in Docs & Files); a fresh unattached one
   # (uploaded under a day ago, not yet saved into an item) by its uploader
   # alone; an older unattached one by no one, until it is purged.
   def see_file?(blob)

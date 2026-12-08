@@ -1,0 +1,21 @@
+<% content_for :title, "Edit #{@project_file.title_was} · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "Edit file", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        [ @project_file.title_was, project_project_file_path(@project, @project_file) ]) %>
+  <%= form_with model: [ @project, @project_file ], class: "form" do |form| %>
+    <%= render "shared/errors", record: @project_file %>
+    <div class="field">
+      <%= form.label :title %>
+      <%= form.text_field :title, required: true, maxlength: 200 %>
+    </div>
+    <div class="field">
+      <%= form.label :description %>
+      <%= form.text_area :description, rows: 4, maxlength: ProjectFile::MAX_DESCRIPTION %>
+    </div>
+    <div class="actions">
+      <%= form.submit "Save file", class: "button" %>
+      <%= link_to "Cancel", project_project_file_path(@project, @project_file), class: "button button--secondary" %>
+    </div>
+  <% end %>
+</div>

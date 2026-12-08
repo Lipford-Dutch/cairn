@@ -1,0 +1,109 @@
+<%# Docs & Files (v0.3): one folder, or the top. Folders first, then docs,
+    files and links, as a grid of cards or a list of rows. %>
+<% folder = @vault.folder %>
+<% title = folder ? folder.name : "Docs & Files" %>
+<% content_for :title, "#{title} · #{@project.name}" %>
+<% can_change = access.change?(folder || @project) %>
+<% movable = can_change && @vault.sort == "manual" && @vault.type == "all" %>
+
+<%= render "projects/header", project: @project, current: :vault %>
+
+<section class="section vault" aria-labelledby="vault-heading" id="vault"
+         data-controller="vault" data-vault-order-url-value="<%= project_vault_order_path(@project) %>"
+         data-vault-folder-id-value="<%= folder&.id %>" data-vault-movable-value="<%= movable %>">
+  <div class="vault__heading">
+    <div class="vault__title">
+      <% if folder %>
+        <nav class="vault__trail" aria-label="Folders">
+          <ol>
+            <li><%= link_to "Docs & Files", project_vault_path(@project) %></li>
+            <% folder.ancestors.each do |above| %>
+              <li><%= link_to above.name, project_folder_path(@project, above) %></li>
+            <% end %>
+          </ol>
+        </nav>
+      <% end %>
+      <h2 id="vault-heading"><%= title %></h2>
+    </div>
+
+    <div class="actions vault__actions">
+      <% if folder && can_change %>
+        <%= render layout: "shared/menu", locals: { label: "Folder actions" } do %>
+          <%= link_to edit_project_folder_path(@project, folder), class: "menu__item" do %><%= icon "pencil" %>Rename<% end %>
+          <%= render "vault/move_form", project: @project, item: folder %>
+          <%= button_to project_folder_path(@project, folder), method: :delete, class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Delete the folder #{folder.name}? Only an empty folder can be deleted." } } do %><%= icon "trash-2" %>Delete folder<% end %>
+        <% end %>
+      <% end %>
+      <% if can_change %>
+        <details class="vault-new">
+          <summary class="button vault-new__toggle">+ New <span aria-hidden="true">▾</span></summary>
+          <div class="menu__items vault-new__items">
+            <%= link_to new_project_note_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "file-text" %>New doc<% end %>
+            <%= link_to new_project_project_file_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "upload" %>Upload files<% end %>
+            <%= link_to new_project_folder_path(@project, parent_id: folder&.id), class: "menu__item" do %><%= icon "folder" %>New folder<% end %>
+            <%= link_to new_project_project_link_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "link" %>Add link<% end %>
+          </div>
+        </details>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="vault-toolbar">
+    <nav class="segmented" aria-label="Show">
+      <% Vault::TYPES.each do |type| %>
+        <%= link_to VaultHelper::TYPE_LABELS.fetch(type), vault_location(@project, folder, **vault_query(@vault, type: type)),
+              class: [ "segmented__option", ("segmented__option--active" if @vault.type == type) ],
+              aria: { current: (@vault.type == type ? "true" : nil) } %>
+      <% end %>
+    </nav>
+
+    <%= form_with url: vault_location(@project, folder), method: :get, class: "vault-toolbar__sort",
+          data: { controller: "auto-submit", turbo_action: "replace" } do %>
+      <% if @vault.type != "all" %><%= hidden_field_tag :type, @vault.type, id: nil %><% end %>
+      <label for="vault-sort" class="vault-toolbar__label">Sort</label>
+      <%= select_tag :sort, options_for_select(VaultHelper::SORT_LABELS.invert, @vault.sort), id: "vault-sort",
+            class: "input vault-toolbar__select", data: { action: "change->auto-submit#submit" } %>
+      <noscript><%= submit_tag "Sort", name: nil, class: "button button--secondary button--small" %></noscript>
+    <% end %>
+
+    <div class="vault-toolbar__filter">
+      <%= icon "search" %>
+      <input type="search" class="input vault-toolbar__input" placeholder="Filter..." aria-label="Filter docs and files"
+             data-vault-target="input" data-action="input->vault#filter">
+    </div>
+
+    <div class="segmented vault-toolbar__view" role="group" aria-label="Layout">
+      <button type="button" class="segmented__option segmented__option--active" data-vault-target="viewOption"
+              data-view-mode="grid" data-action="vault#switchView" aria-pressed="true">Grid</button>
+      <button type="button" class="segmented__option" data-vault-target="viewOption"
+              data-view-mode="list" data-action="vault#switchView" aria-pressed="false">List</button>
+    </div>
+  </div>
+
+  <% if @vault.folders.any? %>
+    <ul class="vault__grid vault__folders" id="vault-folders" data-vault-target="folders" aria-label="Folders">
+      <%= render partial: "vault/folder", collection: @vault.folders, as: :folder_item,
+            locals: { project: @project, can_change: can_change, movable: movable && @vault.folders.size > 1 } %>
+    </ul>
+  <% end %>
+
+  <% if @vault.items.any? %>
+    <ul class="vault__grid vault__items" id="vault-items" data-vault-target="items" aria-label="Docs, files and links">
+      <%= render partial: "vault/item", collection: @vault.items,
+            locals: { project: @project, can_change: can_change, movable: movable && @vault.items.size > 1 } %>
+    </ul>
+  <% end %>
+
+  <% if @vault.empty? %>
+    <p class="muted vault__empty">
+      <% if @vault.type == "all" %>
+        <%= folder ? "This folder is empty." : "Nothing here yet." %>
+        <%= "Add a doc, upload files, make a folder or add a link with + New." if can_change %>
+      <% else %>
+        No <%= VaultHelper::TYPE_LABELS.fetch(@vault.type).downcase %> here.
+      <% end %>
+    </p>
+  <% end %>
+  <p class="muted vault__empty" data-vault-target="empty" hidden>Nothing matches the filter.</p>
+</section>

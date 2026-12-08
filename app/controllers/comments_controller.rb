@@ -5,7 +5,8 @@
 class CommentsController < ApplicationController
   include ProjectScoped
 
-  COMMENTABLES = { card_id: :cards, todo_id: :todos, message_id: :messages, note_id: :notes }.freeze
+  COMMENTABLES = { card_id: :cards, todo_id: :todos, message_id: :messages, note_id: :notes,
+                   project_file_id: :project_files, project_link_id: :project_links }.freeze
 
   before_action :set_comment, only: %i[ edit update destroy ]
 
@@ -45,6 +46,8 @@ class CommentsController < ApplicationController
       when :todos then Todo.in_project(@project)
       when :messages then access.readable(@project.messages)
       when :notes then access.readable(@project.notes)
+      when :project_files then @project.project_files
+      when :project_links then @project.project_links
       end
     end
 

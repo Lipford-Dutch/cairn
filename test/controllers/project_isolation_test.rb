@@ -61,6 +61,47 @@ class ProjectIsolationTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "Docs & Files routes are walked like every other project route" do
+    paths = project_routes.map { |route| route.path.spec.to_s }
+    [ "/projects/:project_id/docs", "/projects/:project_id/docs/folders/:id", "/projects/:project_id/docs/files/:id",
+      "/projects/:project_id/docs/links/:id", "/projects/:project_id/notes/:note_id/revisions/:id/restore" ].each do |path|
+      assert paths.any? { |spec| spec.start_with?(path) }, path
+    end
+  end
+
+  test "another project's folders, files, links and history are not found through a project you are on" do
+    beta = projects(:beta)
+    quinn = members(:other)
+    folder = Folder.make(project: beta, by: quinn, name: "Secret plans")
+    file = ProjectFile.upload(project: beta, by: quinn, files: [ Rack::Test::UploadedFile.new(file_fixture("photo.png"), "image/png") ]).first
+    link = ProjectLink.add(project: beta, by: quinn, url: "https://example.com/secret")
+    note = Note.write(project: beta, by: quinn, title: "Secret note", body: "<p>v1</p>")
+    note.revise(by: quinn, body: "<p>v2</p>")
+    alpha = projects(:alpha)
+    sign_in_as members(:person)
+
+    [ project_folder_path(alpha, folder), project_project_file_path(alpha, file), project_project_link_path(alpha, link),
+      project_note_revisions_path(alpha, note), project_note_revision_path(alpha, note, note.revisions.first),
+      rails_service_blob_path(file.file.blob.signed_id, file.filename) ].each do |path|
+      get path
+      assert_response :not_found, path
+    end
+    patch project_vault_move_path(alpha), params: { item: "file-#{file.id}", to: "" }
+    assert_response :not_found
+    patch project_vault_move_path(alpha), params: { folder: folder.id, to: "" }
+    assert_response :not_found
+    patch project_vault_order_path(alpha), params: { keys: [ "link-#{link.id}" ] }, as: :json
+    assert_response :forbidden
+    post project_project_file_comments_path(alpha, file), params: { comment: { body: "<p>Hi</p>" } }
+    assert_response :not_found
+    post project_project_link_reaction_path(alpha, link), params: { emoji: "👍" }
+    assert_response :not_found
+    post bookmarks_path, params: { bookmarkable_type: "ProjectFile", bookmarkable_id: file.id }
+    assert_response :not_found
+    assert_equal [ beta.id ], [ folder.reload.project_id, file.reload.project_id, link.reload.project_id ].uniq
+    assert_equal 0, file.comments.count + link.reactions.count
+  end
+
   test "the projects list and archived list never show a project you are not on" do
     sign_in_as members(:person)
     [ projects_path, archived_projects_path ].each do |path|

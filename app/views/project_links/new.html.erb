@@ -1,0 +1,7 @@
+<% content_for :title, "Add a link · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "Add a link", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        *(@project_link.folder ? @project_link.folder.ancestors + [ @project_link.folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] }) %>
+  <%= render "project_links/form", project: @project, link: @project_link %>
+</div>

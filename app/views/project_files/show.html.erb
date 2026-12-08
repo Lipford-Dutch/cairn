@@ -1,0 +1,43 @@
+<% content_for :title, "#{@project_file.title} · #{@project.name}" %>
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<% folder = @project_file.folder %>
+
+<article class="page page--reading vault-detail" id="<%= dom_id(@project_file) %>">
+  <%= page_header @project_file.title, crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        *(folder ? folder.ancestors + [ folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] }) do %>
+    <%= link_to vault_file_url(@project_file), class: "button button--secondary" do %><%= icon "download" %>Download<% end %>
+    <% if access.change?(@project_file) %>
+      <%= link_to "Edit", edit_project_project_file_path(@project, @project_file), class: "button button--secondary" %>
+      <%= render layout: "shared/menu" do %>
+        <%= render "vault/move_form", project: @project, item: @project_file %>
+        <%= button_to project_project_file_path(@project, @project_file), method: :delete, class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Delete #{@project_file.filename}? This cannot be undone." } } do %><%= icon "trash-2" %>Delete file<% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <p class="byline muted">
+    <%= member_avatar(@project_file.uploaded_by, small: true) %>
+    <span>Uploaded by <strong class="byline__author"><%= member_label(@project_file.uploaded_by) %></strong> ·
+      <time datetime="<%= @project_file.created_at.iso8601 %>"><%= l(@project_file.created_at, format: :cairn) %></time></span>
+  </p>
+
+  <figure class="vault-detail__file">
+    <% if @project_file.image? %>
+      <a href="<%= vault_file_url(@project_file) %>"><img src="<%= vault_file_url(@project_file) %>" alt="<%= @project_file.title %>" class="vault-detail__image"></a>
+    <% else %>
+      <span class="vault-item__badge"><%= @project_file.extension_label %></span>
+    <% end %>
+    <figcaption class="vault-detail__caption">
+      <%= link_to @project_file.filename, vault_file_url(@project_file), class: "vault-detail__filename" %>
+      <span class="muted tabular-nums"><%= number_to_human_size(@project_file.byte_size) %></span>
+    </figcaption>
+  </figure>
+
+  <% if @project_file.description.present? %>
+    <div class="vault-detail__description"><%= simple_format(@project_file.description) %></div>
+  <% end %>
+
+  <%= render "reactions/bar", reactable: @project_file, project: @project %>
+  <%= render "comments/comments", commentable: @project_file, project: @project %>
+</article>

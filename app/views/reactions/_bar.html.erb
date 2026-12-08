@@ -6,6 +6,8 @@
    when Message then project_message_reaction_path(project, reactable)
    when Note then project_note_reaction_path(project, reactable)
    when Comment then project_comment_reaction_path(project, reactable)
+   when ProjectFile then project_project_file_reaction_path(project, reactable)
+   when ProjectLink then project_project_link_reaction_path(project, reactable)
    end %>
 
 <% if groups.any? || can_react %>

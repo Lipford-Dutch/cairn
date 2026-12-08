@@ -1,0 +1,7 @@
+<% content_for :title, "New folder · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "New folder", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        *(@folder.parent ? @folder.parent.ancestors + [ @folder.parent ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] }) %>
+  <%= render "folders/form", project: @project, folder: @folder %>
+</div>

@@ -27,6 +27,8 @@ Rails.application.routes.draw do
   draw :boards
   draw :todo_lists
   draw :messages
+  # Docs & Files (v0.3): folders, files, links and a note's history.
+  draw :vault
 
   # Comments on any of them, and the files in formatted text (M6).
   draw :comments

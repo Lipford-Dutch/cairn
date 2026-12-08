@@ -7,7 +7,9 @@ module ItemProjects
     "Step" => { card: { board: :project } },
     "Todo" => { todo_list: :project },
     "Message" => :project,
-    "Note" => :project
+    "Note" => :project,
+    "ProjectFile" => :project,
+    "ProjectLink" => :project
   }.freeze
 
   def self.preload(records)

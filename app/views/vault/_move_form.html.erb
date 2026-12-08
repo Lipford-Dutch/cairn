@@ -1,0 +1,15 @@
+<%# Moves a doc, file, link or folder into another folder of the project. %>
+<% current = item.is_a?(Folder) ? item.parent_id : item.folder_id %>
+<%= form_with url: project_vault_move_path(project), method: :patch, class: "vault-move" do %>
+  <% if item.is_a?(Folder) %>
+    <%= hidden_field_tag :folder, item.id, id: nil %>
+  <% else %>
+    <%= hidden_field_tag :item, Vault.key_for(item), id: nil %>
+  <% end %>
+  <% select_id = "move_#{dom_id(item)}" %>
+  <label for="<%= select_id %>" class="vault-move__label">Move to</label>
+  <span class="vault-move__row">
+    <%= select_tag :to, options_for_select(vault_folder_choices(project, moving: item), current.to_s), id: select_id, class: "input vault-move__select" %>
+    <%= submit_tag "Move", name: nil, class: "button button--secondary button--small" %>
+  </span>
+<% end %>

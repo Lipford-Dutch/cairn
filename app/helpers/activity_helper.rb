@@ -1,7 +1,8 @@
 # Links to items and the sentences of the activity feed, the assignments and
 # the mentions pages (M7).
 module ActivityHelper
-  KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note", "Step" => "step" }.freeze
+  KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note", "Step" => "step",
+                 "ProjectFile" => "file", "ProjectLink" => "link" }.freeze
 
   # The page an item lives on: a step's is its card's, a comment's is its
   # item's, scrolled to the comment.
