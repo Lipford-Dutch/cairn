@@ -5,6 +5,7 @@
    when Card then project_card_reaction_path(project, reactable)
    when Message then project_message_reaction_path(project, reactable)
    when Note then project_note_reaction_path(project, reactable)
+   when CalendarEvent then project_calendar_event_reaction_path(project, reactable)
    when Comment then project_comment_reaction_path(project, reactable)
    end %>
 

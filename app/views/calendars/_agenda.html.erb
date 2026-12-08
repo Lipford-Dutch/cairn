@@ -1,0 +1,38 @@
+<% today = Date.current %>
+<% agenda_days = grid.agenda_days %>
+<div class="calendar-agenda" id="calendar-agenda">
+  <% if agenda_days.any? %>
+    <% agenda_days.each do |day| %>
+      <div class="calendar-agenda__day<%= " calendar-agenda__day--today" if day == today %>" data-date="<%= day.iso8601 %>">
+        <h2 class="calendar-agenda__heading">
+          <span><%= day.strftime("%a") %> · <%= l(day, format: :cairn) %></span>
+          <% if day == today %>
+            <span class="calendar-agenda__today-tag">Today</span>
+          <% end %>
+        </h2>
+        <ul class="calendar-agenda__list">
+          <% grid.items_on(day).each do |item| %>
+            <li>
+              <%= link_to calendar_item_path(item),
+                    class: "calendar-agenda__row calendar-entry--#{item.kind}#{ " calendar-entry--overdue" if item.overdue }" do %>
+                <span class="calendar-agenda__main">
+                  <%= render "calendars/item_marker", item: item %>
+                  <% if (time_label = calendar_event_time_label(item)) %>
+                    <span class="calendar-entry__time"><%= time_label %></span>
+                  <% end %>
+                  <span class="calendar-agenda__title"><%= item.title %></span>
+                </span>
+                <% meta_parts = [ (item.project.name unless project), item.context ].compact_blank %>
+                <% if meta_parts.any? %>
+                  <span class="calendar-agenda__meta"><%= meta_parts.join(" · ") %></span>
+                <% end %>
+              <% end %>
+            </li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+  <% else %>
+    <p class="empty-state">Nothing scheduled in these 6 weeks.</p>
+  <% end %>
+</div>

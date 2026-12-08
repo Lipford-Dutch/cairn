@@ -10,7 +10,7 @@
 # something they may not see. Each word matches as a prefix ("depl" finds
 # "deploy"), and every word must match.
 class Search
-  KINDS = %w[ card step todo message note comment ].freeze
+  KINDS = %w[ card step todo message note comment calendar_event ].freeze
   LIMIT = 50
   MAX_WORDS = 12
   # The longest query taken, in characters; a longer one is refused (#error).

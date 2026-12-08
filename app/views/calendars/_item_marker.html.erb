@@ -1,0 +1,10 @@
+<span class="calendar-entry__marker" aria-hidden="true">
+  <% case item.kind %>
+  <% when :event %>
+    <span class="calendar-entry__dot"></span>
+  <% when :card, :step %>
+    <%= icon "file-text", class: "calendar-entry__icon" %>
+  <% when :todo %>
+    <%= icon "check", class: "calendar-entry__icon" %>
+  <% end %>
+</span>

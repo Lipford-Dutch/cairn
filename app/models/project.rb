@@ -9,6 +9,8 @@ class Project < ApplicationRecord
   has_many :labels, dependent: :destroy
   has_many :votes, dependent: :destroy
   has_many :reactions, dependent: :destroy
+  has_many :calendar_events, dependent: :destroy
+  has_many :calendar_feeds, dependent: :destroy
 
   normalizes :name, with: ->(name) { name.squish }
   normalizes :description, with: ->(text) { text.strip.presence }

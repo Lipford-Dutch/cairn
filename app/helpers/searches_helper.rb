@@ -1,6 +1,6 @@
 module SearchesHelper
   KIND_NAMES = { "card" => "Card", "step" => "Step", "todo" => "To-do", "message" => "Message",
-                 "note" => "Note", "comment" => "Comment" }.freeze
+                 "note" => "Note", "comment" => "Comment", "calendar_event" => "Event" }.freeze
 
   # Escapes a search hit's text and shows its matched words highlighted.
   def search_marks(text)

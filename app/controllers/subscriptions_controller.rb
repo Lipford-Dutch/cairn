@@ -25,6 +25,7 @@ class SubscriptionsController < ApplicationController
       when "Todo" then Todo.in_project(@project).find(params[:subscribable_id])
       when "Message" then access.readable(@project.messages).find(params[:subscribable_id])
       when "Note" then access.readable(@project.notes).find(params[:subscribable_id])
+      when "CalendarEvent" then @project.calendar_events.find(params[:subscribable_id])
       else raise ActiveRecord::RecordNotFound
       end
     end

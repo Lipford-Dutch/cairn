@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_100003) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -101,6 +101,48 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
     t.datetime "updated_at", null: false
     t.index ["bookmarkable_type", "bookmarkable_id"], name: "index_bookmarks_on_bookmarkable_type_and_bookmarkable_id"
     t.index ["member_id", "bookmarkable_type", "bookmarkable_id"], name: "index_bookmarks_uniqueness", unique: true
+  end
+
+  create_table "calendar_event_attendees", force: :cascade do |t|
+    t.integer "calendar_event_id", null: false
+    t.integer "member_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["calendar_event_id", "member_id"], name: "idx_on_calendar_event_id_member_id_40433d516c", unique: true
+    t.index ["calendar_event_id"], name: "index_calendar_event_attendees_on_calendar_event_id"
+    t.index ["member_id"], name: "index_calendar_event_attendees_on_member_id"
+  end
+
+  create_table "calendar_events", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "title", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.boolean "all_day", default: false, null: false
+    t.string "location"
+    t.string "url"
+    t.string "recurrence_rule", default: "none", null: false
+    t.date "recurrence_until"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_calendar_events_on_created_by_id"
+    t.index ["project_id", "starts_at"], name: "index_calendar_events_on_project_id_and_starts_at"
+    t.index ["project_id"], name: "index_calendar_events_on_project_id"
+    t.index ["starts_at", "ends_at"], name: "index_calendar_events_on_starts_at_and_ends_at"
+  end
+
+  create_table "calendar_feeds", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.integer "project_id"
+    t.string "digest", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["digest"], name: "index_calendar_feeds_on_digest", unique: true
+    t.index ["member_id", "project_id", "revoked_at"], name: "idx_on_member_id_project_id_revoked_at_ae8b9d52e4"
+    t.index ["member_id"], name: "index_calendar_feeds_on_member_id"
+    t.index ["project_id"], name: "index_calendar_feeds_on_project_id"
   end
 
   create_table "card_assignments", force: :cascade do |t|
@@ -506,6 +548,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
   add_foreign_key "boards", "members", column: "created_by_id"
   add_foreign_key "boards", "projects"
   add_foreign_key "bookmarks", "members"
+  add_foreign_key "calendar_event_attendees", "calendar_events"
+  add_foreign_key "calendar_event_attendees", "members"
+  add_foreign_key "calendar_events", "members", column: "created_by_id"
+  add_foreign_key "calendar_events", "projects"
+  add_foreign_key "calendar_feeds", "members"
+  add_foreign_key "calendar_feeds", "projects"
   add_foreign_key "card_assignments", "cards"
   add_foreign_key "card_assignments", "members"
   add_foreign_key "card_labels", "cards"

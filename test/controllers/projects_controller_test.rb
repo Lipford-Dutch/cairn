@@ -87,7 +87,7 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Alpha Build"
     assert_select "nav.tabs a[aria-current=page]", "Overview"
     assert_select ".site-nav a[aria-current=true]", "Projects"
-    assert_select "nav.tabs a", 7
+    assert_select "nav.tabs a", 8
     assert_select ".project-overview__main #project-todo_lists h2", "To-dos"
     assert_select ".project-overview__main #project-boards h2", "Boards"
     assert_select ".project-overview__main #project-messages h2", "Messages and notes"
