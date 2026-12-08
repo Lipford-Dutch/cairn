@@ -1,5 +1,5 @@
 <%# Quiet bell/mute toggle for per-item comment notifications. %>
-<% if Current.member&.person? && access.see?(subscribable) %>
+<% if Current.member&.person? && access.see?(subscribable) && !access.client_on?(project) %>
   <% subscribed = subscribable.subscribed_by?(Current.member) %>
   <div class="subscription-toggle" id="<%= dom_id(subscribable, :subscription) %>">
     <%= button_to project_subscriptions_path(project), method: :put,

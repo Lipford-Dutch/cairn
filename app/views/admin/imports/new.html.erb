@@ -1,0 +1,41 @@
+<% content_for :title, "Import from Basecamp · Admin" %>
+
+<div class="page page--narrow">
+  <%= page_header "Import from Basecamp", crumbs: [ [ "Admin", admin_path ] ],
+        description: "Upload a Basecamp project JSON export (up to 10 MB) to create a new Cairn project." %>
+
+  <% if @error.present? %>
+    <p class="flash flash--alert" role="alert"><%= @error %></p>
+  <% end %>
+
+  <%= form_with url: admin_import_path, method: :post, multipart: true, class: "form ops-import-form" do |form| %>
+    <div class="field">
+      <%= form.label :file, "Project export (.json)" %>
+      <%= form.file_field :file, accept: "application/json,.json", required: true %>
+      <p class="hint">Creates a new project with its boards, columns, cards, steps, to-do lists, messages, notes, comments and calendar events inside one transaction.</p>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Import project", class: "button" %>
+      <%= link_to "Cancel", admin_path, class: "button button--quiet" %>
+    </div>
+  <% end %>
+
+  <section class="ops-schema">
+    <h2>Expected JSON shape</h2>
+    <p class="muted">Supports both Cairn's clean export schema and standard Basecamp API JSON keys (<code>card_tables</code>, <code>todolists</code>, <code>messages</code>, <code>documents</code>, <code>schedule_entries</code>).</p>
+    <pre class="ops-schema__code"><code>{
+  "name": "Website Redesign",
+  "description": "Q1 launch plan",
+  "card_tables": [
+    { "title": "Delivery", "lists": [{ "title": "To do", "cards": [{ "title": "Hero copy", "steps": [{ "title": "Draft", "completed": true }] }] }] }
+  ],
+  "todolists": [
+    { "title": "Launch checklist", "todos": [{ "title": "Update DNS", "due_on": "2026-12-20" }] }
+  ],
+  "messages": [{ "subject": "Kickoff", "content": "&lt;p&gt;Welcome!&lt;/p&gt;" }],
+  "documents": [{ "title": "Spec", "content": "&lt;p&gt;Architecture notes&lt;/p&gt;" }],
+  "events": [{ "summary": "Launch day", "starts_at": "2026-12-22T09:00:00Z", "ends_at": "2026-12-22T10:00:00Z" }]
+}</code></pre>
+  </section>
+</div>

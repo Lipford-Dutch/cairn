@@ -24,13 +24,17 @@
         <%= link_to "Edit", edit_project_card_path(@project, @card), class: "button button--secondary", data: { turbo_frame: "_top" } %>
         <% if @card.archived? %>
           <%= button_to "Restore", project_card_archive_path(@project, @card), method: :delete, class: "button button--secondary", form: { data: { turbo_frame: "_top" } } %>
-        <% else %>
-          <%= render layout: "shared/menu" do %>
-            <%= link_to new_project_card_transfer_path(@project, @card), class: "menu__item", data: { turbo_frame: "_top" } do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
-            <div class="menu__rule" role="separator"></div>
-            <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
-                  form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored.", turbo_frame: "_top" } } do %><%= icon "archive" %>Archive<% end %>
-          <% end %>
+        <% end %>
+      <% end %>
+      <%= render layout: "shared/menu" do %>
+        <%= link_to markdown_export_path(@project, @card), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+        <% if can_change && !@card.archived? %>
+          <%= link_to new_project_card_transfer_path(@project, @card), class: "menu__item", data: { turbo_frame: "_top" } do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
+          <div class="menu__rule" role="separator"></div>
+          <%= button_to project_card_archive_path(@project, @card), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Archive this card? It leaves the board until restored.", turbo_frame: "_top" } } do %><%= icon "archive" %>Archive<% end %>
+          <%= button_to project_trash_item_path(@project, "card", @card), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Move this card to trash? It can be restored for 30 days.", turbo_frame: "_top" } } do %><%= icon "trash-2" %>Move to trash<% end %>
         <% end %>
       <% end %>
     <% end %>
@@ -49,6 +53,8 @@
         <%= render "votes/panel", votable: @card, project: @project %>
 
         <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
+
+        <%= render "backlinks/list", item: @card, project: @project %>
 
         <%= render "comments/comments", commentable: @card, project: @project %>
       </div>
@@ -123,7 +129,11 @@
           </dl>
         </div>
 
-        <%= render "work_requests/work", item: @card %>
+        <% if access.team_on?(@project) %>
+          <%= render "github_links/card_section", card: @card, project: @project %>
+          <%= render "integrations/item_panel", item: @card, project: @project %>
+          <%= render "work_requests/work", item: @card %>
+        <% end %>
       </aside>
     </div>
   </div>

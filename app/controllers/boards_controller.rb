@@ -9,7 +9,13 @@ class BoardsController < ApplicationController
     @boards = Board.where(project: @project).by_name
   end
 
+  VIEWS = %w[ board table calendar ].freeze
+
+  # The board as columns (the default), as a table of its cards, or as a
+  # calendar of their due dates: ?view=board|table|calendar.
   def show
+    @view = VIEWS.include?(params[:view]) ? params[:view] : "board"
+    @grid = Calendar::Grid.new(Current.member, start_date: params[:start], board: @board) if @view == "calendar"
     @columns = @board.columns_for_display
     @card_indicators = Board::CardIndicators.for(@columns)
     @archived_cards = @board.cards.archived.order(archived_at: :desc).limit(50)

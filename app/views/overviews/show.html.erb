@@ -8,8 +8,48 @@
   </span>
 <% end %>
 
+<% if @active_work_requests.any? %>
+  <section class="active-runs" id="active-agent-runs" aria-labelledby="active-agent-runs-heading">
+    <div class="active-runs__head">
+      <h2 id="active-agent-runs-heading" class="active-runs__title">Active agent runs</h2>
+      <span class="meta"><%= pluralize(@active_work_requests.size, "run") %></span>
+    </div>
+    <ul class="list active-runs__list">
+      <% @active_work_requests.each do |request| %>
+        <li class="list__item active-runs__item" id="active_<%= dom_id(request) %>">
+          <div class="active-runs__main">
+            <%= link_to request.title, request.path, class: "item-title active-runs__link" %>
+            <span class="muted active-runs__project"><%= request.project.name %> · <%= member_label(request.agent) %></span>
+          </div>
+          <div class="active-runs__status">
+            <span class="work-status work-status--<%= request.status %>"><%= request.started? ? "Started" : "Queued" %></span>
+            <span class="meta active-runs__elapsed"><%= work_elapsed_time(request) %></span>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
+<nav class="next-filters" aria-label="Filter projects">
+  <div class="segmented">
+    <% [
+      [ "all", "All" ],
+      [ "pinned", "Pinned" ],
+      [ "overdue", "Overdue" ],
+      [ "active_agents", "Active agents" ],
+      [ "on_hold", "On hold" ]
+    ].each do |key, label| %>
+      <%= link_to label,
+            key == "all" ? overview_path : overview_path(filter: key),
+            class: "segmented__option#{ " segmented__option--active" if @filter == key }",
+            aria: { current: (@filter == key ? "true" : nil) } %>
+    <% end %>
+  </div>
+</nav>
+
 <% if @rows.none? %>
-  <p class="muted">No projects yet.</p>
+  <p class="muted"><%= @filter == "all" ? "No projects yet." : "No matching projects." %></p>
 <% end %>
 
 <ol class="next-rows">

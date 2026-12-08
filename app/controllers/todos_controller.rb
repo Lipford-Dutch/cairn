@@ -1,6 +1,7 @@
 # Adding a to-do to a list, reading one, and editing it.
 class TodosController < ApplicationController
   include TodoListScoped
+  open_to_clients :show
 
   before_action :set_todo, only: %i[ show edit update ]
 
@@ -31,6 +32,7 @@ class TodosController < ApplicationController
   private
     def set_todo
       @todo = find_todo(params[:id])
+      require_sight!(@todo)
     end
 
     def todo_params

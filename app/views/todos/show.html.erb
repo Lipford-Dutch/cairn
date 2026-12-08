@@ -15,8 +15,14 @@
           <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
         <% end %>
         <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
-        <%= render layout: "shared/menu" do %>
+      <% end %>
+      <%= render layout: "shared/menu" do %>
+        <%= link_to markdown_export_path(@project, @todo), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+        <% if changeable %>
           <%= link_to new_project_todo_transfer_path(@project, @todo), class: "menu__item" do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
+          <div class="menu__rule" role="separator"></div>
+          <%= button_to project_trash_item_path(@project, "todo", @todo), class: "menu__item menu__item--danger",
+                form: { data: { turbo_confirm: "Move this to-do to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
         <% end %>
       <% end %>
     <% end %>
@@ -24,6 +30,8 @@
     <% if @todo.notes.present? %>
       <div class="todo-notes"><%= @todo.notes %></div>
     <% end %>
+
+    <%= render "backlinks/list", item: @todo, project: @project %>
 
     <%= render "comments/comments", commentable: @todo, project: @project %>
   </div>
@@ -94,6 +102,6 @@
       <% end %>
     </div>
 
-    <%= render "work_requests/work", item: @todo %>
+    <%= render "work_requests/work", item: @todo unless access.client_on?(@project) %>
   </aside>
 </div>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <title><%= safe_join([ content_for(:title), "Cairn" ].compact, " · ") %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <%= csp_meta_tag %>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <%= stylesheet_link_tag "lexxy" %>
+    <%= stylesheet_link_tag :app %>
+  </head>
+  <body class="share-page">
+    <main class="share-sheet">
+      <%= yield %>
+    </main>
+    <p class="share-footer">Shared read-only from Cairn</p>
+  </body>
+</html>

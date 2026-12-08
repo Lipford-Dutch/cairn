@@ -72,6 +72,20 @@ Rails.application.routes.draw do
   draw :transfers
   draw :bulk
 
+  # Agent Command Center & live execution telemetry (v0.4).
+  draw :agent_center
+
+  # Planning and knowledge (v0.4): the hill chart, Markdown export and
+  # project templates.
+  draw :views_and_templates
+
+  # Integrations and sharing (v0.4): GitHub links and webhook sync, outbound
+  # webhooks, client access and public share links.
+  draw :integrations
+
+  # Operations and trash bin (v0.4): 30-day trash, owner ops dashboard and Basecamp import.
+  draw :ops_and_trash
+
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check

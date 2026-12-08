@@ -97,7 +97,7 @@ class CalendarEvent < ApplicationRecord
   end
 
   def assignable_members
-    Member.active.where(id: project.memberships.select(:member_id)).by_name
+    Member.active.where(id: project.memberships.team.select(:member_id)).by_name
   end
 
   # Expands this event into concrete Occurrence objects overlapping [range_start, range_end].

@@ -1,0 +1,15 @@
+<%# The board's Calendar view: its due-dated cards and steps over six weeks. %>
+<div class="board-calendar calendar-page">
+  <div class="calendar-toolbar" role="toolbar" aria-label="Calendar controls">
+    <div class="calendar-nav" role="group" aria-label="Date navigation">
+      <%= link_to "←", project_board_path(project, board, view: "calendar", start: grid.prev_start_date),
+            class: "button button--secondary button--small", aria: { label: "Previous 6 weeks" }, title: "Previous 6 weeks" %>
+      <span class="calendar-nav__range"><%= calendar_range_label(grid) %></span>
+      <%= link_to "→", project_board_path(project, board, view: "calendar", start: grid.next_start_date),
+            class: "button button--secondary button--small", aria: { label: "Next 6 weeks" }, title: "Next 6 weeks" %>
+      <%= link_to "Today", project_board_path(project, board, view: "calendar"), class: "button button--secondary button--small" %>
+    </div>
+    <span class="meta tabular-nums"><%= pluralize(grid.total_items_count, "due date") %></span>
+  </div>
+  <%= render "calendars/grid", grid: grid, project: project, addable: false %>
+</div>

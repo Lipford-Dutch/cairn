@@ -22,6 +22,7 @@ class WorkRequest < ApplicationRecord
   # Nil once the item is deleted; its requests are kept, cancelled.
   belongs_to :item, polymorphic: true, optional: true
   belongs_to :cancelled_by, class_name: "Member", optional: true
+  has_many :logs, -> { order(:id) }, class_name: "WorkRequestLog", dependent: :destroy
 
   enum :status, STATUSES.index_by(&:itself), default: "queued", validate: true
 
@@ -34,12 +35,13 @@ class WorkRequest < ApplicationRecord
   # the assignment then stands and nothing starts. Raises Conflict when the
   # agent already has unfinished work on the item (one at a time, kept by a
   # unique index, so two asking at once cannot both queue it).
-  def self.ask(agent:, item:, by:)
+  def self.ask(agent:, item:, by:, note: nil)
     return unless Access.new(by).start?(agent) && item.agent_work_blocker(agent).nil?
 
+    description = [ note.to_s.strip.presence, item.work_description.presence ].compact.join("\n\n")
     transaction(requires_new: true) do
       create!(agent: agent, requested_by: by, project: item.project, item: item,
-        title: item.title, description: item.work_description, path: item.work_path)
+        title: item.title, description: description, path: item.work_path)
     end
   rescue ActiveRecord::RecordNotUnique
     raise Conflict, "#{agent.name} is already working on this"

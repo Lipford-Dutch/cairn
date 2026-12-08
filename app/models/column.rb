@@ -5,6 +5,7 @@ class Column < ApplicationRecord
   belongs_to :board
   has_many :cards
   has_many :active_cards, -> { active.ordered }, class_name: "Card"
+  has_one :automation, class_name: "ColumnAutomation", dependent: :destroy
 
   delegate :project, to: :board
 

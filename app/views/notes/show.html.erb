@@ -7,9 +7,17 @@
     <% if access.change?(@note) %>
       <%= link_to "Edit", edit_project_note_path(@project, @note), class: "button button--secondary" %>
     <% end %>
+    <%= render layout: "shared/menu" do %>
+      <%= link_to markdown_export_path(@project, @note), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+      <% if access.change?(@note) %>
+        <div class="menu__rule" role="separator"></div>
+        <%= button_to project_trash_item_path(@project, "note", @note), class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Move this note to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
+      <% end %>
+    <% end %>
   <% end %>
   <%= render "writings/byline", writing: @note %>
-  <% unless @note.draft? %>
+  <% if !@note.draft? && access.team_on?(@project) %>
     <p class="writing__history meta">
       <% if @note.folder %>
         <%= link_to project_folder_path(@project, @note.folder), class: "writing__folder" do %><%= icon "folder" %><%= @note.folder.name %><% end %> ·
@@ -20,6 +28,9 @@
   <div class="writing__body"><%= @note.body %></div>
 
   <%= render "reactions/bar", reactable: @note, project: @project %>
+
+  <%= render "backlinks/list", item: @note, project: @project %>
+  <%= render "integrations/item_panel", item: @note, project: @project %>
 
   <%= render "comments/comments", commentable: @note, project: @project %>
 </article>

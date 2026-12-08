@@ -1,0 +1,54 @@
+<%# Sharing for one item (v0.4), for a team member who may change it: whether
+    the project's clients see it, and — for a card, note or message — its
+    public read-only share links. A new link's address is shown once. %>
+<% share = local_assigns.fetch(:share, true) %>
+<% if access.change?(item) && access.team_on?(project) && !(item.respond_to?(:draft?) && item.draft?) %>
+  <% new_url = session.delete(:new_share_url) if share %>
+  <% links = share ? item.share_links.active.newest_first.includes(:created_by).to_a : [] %>
+  <section class="integration-panel" id="share-links" aria-labelledby="<%= dom_id(item, :sharing_heading) %>">
+    <h2 class="integration-panel__heading" id="<%= dom_id(item, :sharing_heading) %>"><%= icon "share-2" %>Sharing</h2>
+
+    <%= form_with url: project_client_visibility_path(project), method: :patch, class: "client-toggle", id: dom_id(item, :client_visibility) do |form| %>
+      <%= hidden_field_tag :item_type, item.class.name, id: nil %>
+      <%= hidden_field_tag :item_id, item.id, id: nil %>
+      <%= hidden_field_tag :visible, (!item.visible_to_clients?).to_s, id: nil %>
+      <span class="client-toggle__label">
+        <span class="client-toggle__title">Visible to clients</span>
+        <span class="client-toggle__note"><%= item.visible_to_clients? ? "Clients on this project can see this and comment." : "Only the team sees this." %></span>
+      </span>
+      <button type="submit" class="switch<%= " switch--on" if item.visible_to_clients? %>" role="switch" aria-checked="<%= item.visible_to_clients? %>"
+              aria-label="Visible to clients"><span class="switch__thumb" aria-hidden="true"></span></button>
+    <% end %>
+
+    <% if share %>
+      <% if new_url %>
+        <div class="share-new" id="new-share-link">
+          <label class="share-new__label" for="new-share-url">New link — copy it now, it is not shown again</label>
+          <input class="input share-new__url" id="new-share-url" type="text" value="<%= new_url %>" readonly>
+        </div>
+      <% end %>
+      <% if links.any? %>
+        <ul class="list list--plain share-links">
+          <% links.each do |link| %>
+            <li class="share-links__item" id="<%= dom_id(link) %>">
+              <span class="share-links__meta">
+                Link by <%= member_label(link.created_by) %> ·
+                <%= link.expires_at ? "expires #{l(link.expires_at, format: :cairn)}" : "never expires" %>
+              </span>
+              <%= button_to "Revoke", project_share_link_path(project, link), method: :delete, class: "button button--quiet button--small",
+                    form: { data: { turbo_confirm: "Revoke this link? Anyone holding it loses the page." } } %>
+            </li>
+          <% end %>
+        </ul>
+      <% end %>
+      <%= form_with url: project_share_links_path(project), class: "share-form" do |form| %>
+        <%= hidden_field_tag :shareable_type, item.class.name, id: nil %>
+        <%= hidden_field_tag :shareable_id, item.id, id: nil %>
+        <%= label_tag dom_id(item, :share_expiry), "Link expires", class: "visually-hidden" %>
+        <%= select_tag :expires_in, options_for_select(ShareLink::EXPIRIES.keys.map { |key| [ key == "Never" ? "Never expires" : "Expires in #{key}", key ] }, "7 days"),
+              class: "input share-form__expiry", id: dom_id(item, :share_expiry) %>
+        <%= form.submit "Make a public link", class: "button button--secondary button--small" %>
+      <% end %>
+    <% end %>
+  </section>
+<% end %>

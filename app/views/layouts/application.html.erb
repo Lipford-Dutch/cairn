@@ -73,6 +73,7 @@
               <%= link_to bookmarks_path, class: "menu__item", aria: { current: current_page?(bookmarks_path) ? "page" : nil } do %><%= icon "book-marked" %>Bookmarks<% end %>
               <% if Current.member.owner? %>
                 <%= link_to members_path, class: "menu__item", aria: { current: current_page?(members_path) ? "page" : nil } do %><%= icon "users" %>Members<% end %>
+                <%= link_to admin_path, class: "menu__item", aria: { current: request.path.start_with?("/admin") ? "page" : nil } do %><%= icon "compass" %>Admin<% end %>
               <% end %>
               <div class="menu__rule" role="separator"></div>
               <div class="account-menu__theme" data-controller="theme">
@@ -102,5 +103,6 @@
     </main>
 
     <%= render "layouts/mobile_nav" if authenticated? %>
+    <%= render "layouts/keyboard_shortcuts" if authenticated? %>
   </body>
 </html>

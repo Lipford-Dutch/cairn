@@ -1,6 +1,7 @@
 # Pinning a project to the top of your own list, and unpinning it.
 class Projects::PinsController < ApplicationController
   include ProjectScoped
+  open_to_clients :create, :destroy
 
   def create
     @project.pin!(by: Current.member)

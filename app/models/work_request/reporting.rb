@@ -45,6 +45,17 @@ module WorkRequest::Reporting
     end
   end
 
+  def log_progress!(message:, claim:, kind: "info")
+    with_lock do
+      raise WorkRequest::Conflict, "it is #{status}, not started" unless started?
+      check_claim!(claim)
+
+      excess = logs.count - WorkRequestLog::MAX_LOGS_PER_REQUEST + 1
+      logs.order(:id).limit(excess).delete_all if excess.positive?
+      logs.create!(kind: kind, message: message)
+    end
+  end
+
   # Whoever asked, or the agent's owner, cancels it.
   def cancel!(by:)
     with_lock do

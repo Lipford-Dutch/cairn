@@ -14,6 +14,14 @@
       <% end %>
       <%= link_to "Edit", edit_project_message_path(@project, @message), class: "button button--secondary" %>
     <% end %>
+    <%= render layout: "shared/menu" do %>
+      <%= link_to markdown_export_path(@project, @message), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
+      <% if access.change?(@message) %>
+        <div class="menu__rule" role="separator"></div>
+        <%= button_to project_trash_item_path(@project, "message", @message), class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Move this message to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
+      <% end %>
+    <% end %>
   <% end %>
   <% if @message.pinned? || @message.category.present? %>
     <p class="writing__pinned meta">
@@ -25,6 +33,9 @@
 
   <%= render "reactions/bar", reactable: @message, project: @project %>
   <%= render "votes/panel", votable: @message, project: @project unless @message.draft? %>
+
+  <%= render "backlinks/list", item: @message, project: @project %>
+  <%= render "integrations/item_panel", item: @message, project: @project %>
 
   <%= render "comments/comments", commentable: @message, project: @project %>
 </article>

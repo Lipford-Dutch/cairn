@@ -2,6 +2,7 @@
 <% todo_lists = TodoList.where(project: project).active.ordered %>
 <section class="section" id="project-todo_lists" aria-labelledby="project-todo_lists-heading">
   <%= section_header "To-dos", id: "project-todo_lists-heading" do %>
+    <%= link_to "Hill chart", project_hill_chart_path(project), class: "hill-chart-link" %>
     <% if access.change?(project) %>
       <%= link_to "New list", new_project_todo_list_path(project), class: "button button--secondary button--small" %>
     <% end %>

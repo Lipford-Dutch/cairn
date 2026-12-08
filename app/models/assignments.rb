@@ -47,7 +47,7 @@ class Assignments
 
   private
     def projects
-      @access.projects.active.select(:id)
+      @access.team_projects.active.select(:id)
     end
 
     def cards
@@ -61,7 +61,7 @@ class Assignments
 
     def steps
       Step.joins(card: :board).where(assignee_id: @member.id, completed_at: nil)
-        .where(cards: { archived_at: nil }, boards: { project_id: projects })
+        .where(cards: { archived_at: nil, trashed_at: nil }, boards: { project_id: projects })
         .includes(card: { board: :project })
         .map { |step| Item.new(:step, step, step.project, step.title, step.due_on, "Step on #{step.card.title}") }
     end

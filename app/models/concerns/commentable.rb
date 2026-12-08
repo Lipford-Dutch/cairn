@@ -25,13 +25,14 @@ module Commentable
     end
   end
 
-  # May this member comment here? The same as changing the item.
+  # May this member comment here? Whoever may change the item, and a client
+  # on an item shown to clients (Access#comment_on?).
   def commenting_allowed?(access)
-    access.change?(self)
+    access.comment_on?(self)
   end
 
   def check_commenting!(by)
-    Access.new(by).change!(self)
+    Access.new(by).comment_on?(self) or raise NotAllowed, "you cannot comment on that"
   end
 
   # The stream a page showing this item's comments listens on.

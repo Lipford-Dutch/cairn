@@ -10,6 +10,9 @@ class Card < ApplicationRecord
   include AgentWork
   include Votable, Reactable, Subscribable
   include Recurring, Holdable, Card::Recurrence
+  include Backlinkable
+  include Trashable
+  include Shareable, Card::Integrations
 
   belongs_to :board
   belongs_to :column
@@ -59,7 +62,7 @@ class Card < ApplicationRecord
 
   # Who may be assigned: active members of the project.
   def assignable_members
-    Member.active.where(id: project.memberships.select(:member_id)).by_name
+    Member.active.where(id: project.memberships.team.select(:member_id)).by_name
   end
 
   # Ticked steps out of all steps, for the board ("3 of 7"). Uses loaded steps

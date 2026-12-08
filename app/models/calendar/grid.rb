@@ -24,16 +24,19 @@ class Calendar::Grid
     end
   end
 
-  attr_reader :member, :start_date, :weeks, :project, :filter
+  attr_reader :member, :start_date, :weeks, :project, :filter, :board
 
-  def initialize(member, start_date: nil, weeks: DEFAULT_WEEKS, project: nil, filter: :all)
+  # board: narrows the grid to that board's due-dated cards and their steps
+  # (the board's Calendar view), within its project.
+  def initialize(member, start_date: nil, weeks: DEFAULT_WEEKS, project: nil, filter: :all, board: nil)
     @member = member
     @access = Access.new(member)
-    @project = project
+    @board = board
+    @project = board ? board.project : project
     @weeks = [ weeks.to_i, 1 ].max
     @weeks = DEFAULT_WEEKS if @weeks > 12
     @start_date = parse_start_date(start_date).beginning_of_week(:sunday)
-    @filter = normalize_filter(filter)
+    @filter = board ? :cards : normalize_filter(filter)
   end
 
   def end_date
@@ -93,9 +96,9 @@ class Calendar::Grid
 
     def visible_project_ids
       @visible_project_ids ||= if project
-        @access.see?(project) ? [ project.id ] : []
+        @access.team_on?(project) ? [ project.id ] : []
       else
-        @access.projects.ids
+        @access.team_projects.ids
       end
     end
 
@@ -150,8 +153,9 @@ class Calendar::Grid
     def project_cards_and_steps(grouped)
       today = Date.current
 
-      Card.joins(:board)
-        .where(boards: { project_id: visible_project_ids })
+      cards = Card.joins(:board).where(boards: { project_id: visible_project_ids })
+      cards = cards.where(board_id: board.id) if board
+      cards
         .where(archived_at: nil, due_on: start_date..end_date)
         .includes(:column, board: :project)
         .each do |card|
@@ -169,8 +173,9 @@ class Calendar::Grid
           )
         end
 
-      Step.joins(card: :board)
-        .where(boards: { project_id: visible_project_ids })
+      steps = Step.joins(card: :board).where(boards: { project_id: visible_project_ids })
+      steps = steps.where(cards: { board_id: board.id }) if board
+      steps
         .where(cards: { archived_at: nil })
         .where(completed_at: nil, due_on: start_date..end_date)
         .includes(card: [ :column, { board: :project } ])

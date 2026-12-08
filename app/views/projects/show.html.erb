@@ -3,17 +3,22 @@
 
 <%= render "projects/header", project: @project, current: :overview %>
 
+<% if access.client_on?(@project) %>
+  <%= render "projects/client_overview", project: @project %>
+<% else %>
+
 <%# The overview: To-dos, Boards and Messages and notes in the main column;
     the latest activity and the people in the side column. Each section renders
     its own partial in app/views/projects/sections/. %>
 <div class="project-overview">
   <div class="project-overview__main">
-    <%= render "projects/sections/todo_lists", project: @project %>
-    <%= render "projects/sections/boards", project: @project %>
-    <%= render "projects/sections/messages", project: @project %>
+    <%= render "projects/sections/todo_lists", project: @project if @project.tool_enabled?(:todos) %>
+    <%= render "projects/sections/boards", project: @project if @project.tool_enabled?(:boards) %>
+    <%= render "projects/sections/messages", project: @project if @project.tool_enabled?(:messages) || @project.tool_enabled?(:notes) %>
   </div>
   <div class="project-overview__side">
     <%= render "projects/sections/activity", project: @project %>
     <%= render "projects/sections/people", project: @project, memberships: @memberships %>
   </div>
 </div>
+<% end %>

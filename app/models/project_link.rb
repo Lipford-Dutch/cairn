@@ -4,6 +4,7 @@
 class ProjectLink < ApplicationRecord
   include VaultItem
   include Commentable, Reactable, Searchable
+  include Trashable
 
   SCHEMES = %w[ http https ].freeze
   MAX_URL = 2_000

@@ -1,0 +1,124 @@
+<% content_for :title, "Integrations · #{@project.name}" %>
+<% can_change = access.change?(@project) %>
+<% revealed = @revealed || {} %>
+
+<%= page_header "Integrations", crumbs: project_crumbs(@project), description: "Connect this project to GitHub and tell other apps what happens in it." %>
+
+<div class="page--reading integrations">
+  <section class="section" id="github-settings" aria-labelledby="github-settings-heading">
+    <%= section_header "GitHub", id: "github-settings-heading" %>
+    <div class="surface integration-card">
+      <p class="integration-card__lede">Link cards to pull requests and issues; GitHub keeps their state and checks up to date, and a merged pull request moves its card to Done.</p>
+      <% if can_change %>
+        <%= form_with model: @project, url: project_github_settings_path(@project), method: :patch, class: "form form--inline" do |form| %>
+          <div class="field">
+            <%= form.label :github_repo, "Repository" %>
+            <%= form.text_field :github_repo, class: "input", placeholder: "owner/name", autocomplete: "off" %>
+          </div>
+          <%= form.submit "Save", class: "button button--secondary" %>
+        <% end %>
+      <% elsif @project.github_repo %>
+        <p>Repository: <strong><%= @project.github_repo %></strong></p>
+      <% end %>
+
+      <dl class="integration-card__facts">
+        <div>
+          <dt>Payload URL</dt>
+          <dd><input class="input integration-card__copy" type="text" readonly value="<%= github_webhook_url(@project) %>" aria-label="Payload URL"></dd>
+        </div>
+        <div>
+          <dt>Content type</dt>
+          <dd><code>application/json</code></dd>
+        </div>
+        <div>
+          <dt>Events</dt>
+          <dd>Pull requests, Issues, Check suites and Statuses</dd>
+        </div>
+        <div>
+          <dt>Secret</dt>
+          <dd id="github-secret">
+            <% if revealed["kind"] == "github" && revealed["id"] == @project.id %>
+              <input class="input integration-card__copy secret-reveal" type="text" readonly value="<%= revealed["secret"] %>" aria-label="GitHub webhook secret">
+              <span class="integration-card__note">Paste it into GitHub now; it is not shown again.</span>
+            <% elsif @project.github_connected? %>
+              <span class="muted">Set. Shown once when made.</span>
+            <% else %>
+              <span class="muted">None yet.</span>
+            <% end %>
+            <% if can_change %>
+              <%= button_to (@project.github_connected? ? "Rotate secret" : "Make a secret"), rotate_project_github_settings_path(@project),
+                    class: "button button--secondary button--small",
+                    form: (@project.github_connected? ? { data: { turbo_confirm: "Make a new secret? GitHub's deliveries fail until you paste it there." } } : {}) %>
+            <% end %>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section" id="outbound-webhooks" aria-labelledby="outbound-webhooks-heading">
+    <%= section_header "Webhooks", id: "outbound-webhooks-heading" %>
+    <p class="muted section__note">Cairn POSTs signed JSON to each address when the events it asks for happen. Check <code>X-Cairn-Signature-256</code> (HMAC-SHA256 of the body with the secret) before trusting a delivery.</p>
+    <% if @webhooks.any? %>
+      <ul class="list webhook-list">
+        <% @webhooks.each do |webhook| %>
+          <li class="list__item webhook" id="<%= dom_id(webhook) %>">
+            <div class="webhook__body">
+              <span class="webhook__url"><%= webhook.url %></span>
+              <span class="list__meta">
+                <%= webhook.events.join(", ") %> ·
+                <% if !webhook.active? %>
+                  <span class="webhook-status webhook-status--paused">Paused</span>
+                <% elsif webhook.last_delivered_at.nil? %>
+                  <span class="webhook-status">Not sent yet</span>
+                <% elsif webhook.healthy? %>
+                  <span class="webhook-status webhook-status--ok"><%= webhook.last_status_code %> · <%= l(webhook.last_delivered_at, format: :cairn) %></span>
+                <% else %>
+                  <span class="webhook-status webhook-status--failed"><%= webhook.last_error.presence || webhook.last_status_code %> · <%= l(webhook.last_delivered_at, format: :cairn) %></span>
+                <% end %>
+              </span>
+              <% if revealed["kind"] == "webhook" && revealed["id"] == webhook.id %>
+                <label class="integration-card__note" for="<%= dom_id(webhook, :secret) %>">Secret — copy it now, it is not shown again</label>
+                <input class="input integration-card__copy secret-reveal" id="<%= dom_id(webhook, :secret) %>" type="text" readonly value="<%= revealed["secret"] %>">
+              <% end %>
+            </div>
+            <% if can_change %>
+              <%= render layout: "shared/menu", locals: { label: "More actions for this webhook", small: true } do %>
+                <%= button_to project_webhook_path(@project, webhook), method: :patch, params: { webhook: { active: !webhook.active? } }, class: "menu__item" do %><%= webhook.active? ? "Pause" : "Resume" %><% end %>
+                <%= button_to rotate_project_webhook_path(@project, webhook), class: "menu__item",
+                      form: { data: { turbo_confirm: "Make a new secret? The old one stops signing at once." } } do %>Rotate secret<% end %>
+                <div class="menu__rule" role="separator"></div>
+                <%= button_to project_webhook_path(@project, webhook), method: :delete, class: "menu__item menu__item--danger",
+                      form: { data: { turbo_confirm: "Remove this webhook?" } } do %><%= icon "x" %>Remove<% end %>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="empty empty--canvas">No webhooks yet.</p>
+    <% end %>
+
+    <% if can_change %>
+      <%= form_with model: @webhook, url: project_webhooks_path(@project), class: "form surface integration-card webhook-form" do |form| %>
+        <% if @webhook.errors.any? %>
+          <p class="flash flash--alert" role="alert"><%= @webhook.errors.full_messages.to_sentence %></p>
+        <% end %>
+        <div class="field">
+          <%= form.label :url, "Address" %>
+          <%= form.url_field :url, class: "input", placeholder: "https://techat.example.org/hooks/cairn", required: true %>
+        </div>
+        <fieldset class="field webhook-form__events">
+          <legend>Events</legend>
+          <% Webhook::EVENTS.each do |name| %>
+            <label class="checkbox">
+              <%= check_box_tag "webhook[events][]", name, Array(@webhook.events).include?(name), id: "webhook_event_#{name.tr(".", "_")}" %>
+              <code><%= name %></code>
+            </label>
+          <% end %>
+        </fieldset>
+        <%= form.submit "Add webhook", class: "button" %>
+      <% end %>
+    <% end %>
+  </section>
+</div>

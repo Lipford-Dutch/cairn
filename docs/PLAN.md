@@ -62,7 +62,7 @@ a person.
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
 | 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.kodade.com` |
 | 16 | Import from Basecamp through its API | Later | | v1 starts empty |
-| 17 | Client access: a client sees one project and only the items shown to them | Later | | Needed before real client projects; design the membership model in M2 so it can be added |
+| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages and notes; enforced in `Access` |
 | 18 | Project templates; a schedule; recurring check-ins | Later | | |
 | 19 | Posting Cairn events into techat rooms | Later | | |
 | 20 | A hosted or managed service | Later | | Not ruled out. The licence lets anyone offer one |
@@ -594,11 +594,16 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   enum, `member` for now. Archiving leaves the row in place and makes the project
   read-only until restored. **Pin**: a member's own shortlist of projects, shown
   first on the projects list.
-  How a client role slots in (row 17): add `client` to the role enum (no
-  migration, the column is a string); in `Access`, `writer?` already admits only
-  `member`, so a client sees but cannot change; for "only the items shown to
-  them", add a `shown_to_clients` flag on items and have `Access#see?` require it
-  when the role is `client`. Nothing else reads the role.
+  How a client role slots in (row 17), done in v0.4: `client` is in the role
+  enum (the column is a string); in `Access`, `writer?` admits only `member`, so
+  a client changes nothing but their own comments (`Access#comment_on?` lets
+  them comment on what they see); `Access#see?` requires `visible_to_clients`
+  on the card, to-do list, message or note (or the card or list a step or to-do
+  is on) when the role is `client`, and sees nothing else in the project.
+  Project-scoped controllers are closed to clients except actions opened with
+  `open_to_clients`; cross-project pages that gather by project start from
+  `Access#team_projects`. Only a person can be a client, never the install's
+  owner, and a client's agents have no way in.
 - **Board**, **Column**, **Card**, **Step**: a card belongs to one column and has an
   order within it; a step is a checklist line on a card.
   Decided in M3: a board starts with To do, Doing and Done columns. A card has a

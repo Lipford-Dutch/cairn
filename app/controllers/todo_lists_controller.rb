@@ -2,6 +2,7 @@
 # starting a list and renaming it.
 class TodoListsController < ApplicationController
   include TodoListScoped
+  open_to_clients :show
 
   before_action :set_todo_list, only: %i[ show edit update ]
 
@@ -41,6 +42,7 @@ class TodoListsController < ApplicationController
   private
     def set_todo_list
       @todo_list = find_todo_list(params[:id])
+      require_sight!(@todo_list)
     end
 
     def todo_list_params

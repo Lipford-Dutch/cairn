@@ -8,6 +8,7 @@
 class ProjectFile < ApplicationRecord
   include VaultItem
   include Commentable, Reactable, Searchable
+  include Trashable
 
   MAX_DESCRIPTION = 2_000
   # The most files taken in one upload.

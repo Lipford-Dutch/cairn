@@ -9,6 +9,8 @@
       <%= link_to "Edit", edit_project_project_link_path(@project, @project_link), class: "button button--secondary" %>
       <%= render layout: "shared/menu" do %>
         <%= render "vault/move_form", project: @project, item: @project_link %>
+        <%= button_to project_trash_item_path(@project, "project_link", @project_link), class: "menu__item",
+              form: { data: { turbo_confirm: "Move #{@project_link.title} to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
         <%= button_to project_project_link_path(@project, @project_link), method: :delete, class: "menu__item menu__item--danger",
               form: { data: { turbo_confirm: "Delete the link #{@project_link.title}?" } } do %><%= icon "trash-2" %>Delete link<% end %>
       <% end %>

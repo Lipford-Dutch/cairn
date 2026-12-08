@@ -1,0 +1,16 @@
+<%# Referenced by: the cards, notes, messages and to-dos whose text links
+    here with [[Title]] or a link to this page. Only what the member may see. %>
+<% sources = visible_backlinks(item) %>
+<% if sources.any? %>
+  <section class="section backlinks" id="backlinks" aria-labelledby="backlinks-heading">
+    <h2 class="backlinks__heading" id="backlinks-heading">Referenced by</h2>
+    <ul class="surface list backlinks__list">
+      <% sources.each do |source| %>
+        <li class="list__item backlinks__item">
+          <%= link_to source.title, backlink_path(project, source), class: "item-title", data: { turbo_frame: "_top" } %>
+          <span class="meta"><%= backlink_kind(source) %><%= " · Draft" if source.respond_to?(:draft?) && source.draft? %></span>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

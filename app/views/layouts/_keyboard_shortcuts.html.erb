@@ -1,0 +1,78 @@
+<%# Global power keyboard shortcuts (? cheatsheet + g <key> chords). %>
+<% shortcut_routes = {
+     p: projects_path,
+     n: overview_path,
+     m: assignments_path,
+     c: calendar_path,
+     i: inbox_path,
+     a: activity_path,
+     b: bookmarks_path,
+     s: personal_notes_path
+   } %>
+<div data-controller="keyboard-shortcuts" data-keyboard-shortcuts-routes-value="<%= shortcut_routes.to_json %>">
+  <dialog class="shortcuts-dialog" id="keyboard-shortcuts-dialog" aria-labelledby="keyboard-shortcuts-title"
+          data-keyboard-shortcuts-target="dialog" data-action="click->keyboard-shortcuts#backdrop">
+    <div class="shortcuts-dialog__header">
+      <h2 id="keyboard-shortcuts-title">Keyboard shortcuts</h2>
+      <button type="button" class="button button--quiet button--small button--icon" data-action="keyboard-shortcuts#close" aria-label="Close keyboard shortcuts">
+        <%= icon "x" %>
+      </button>
+    </div>
+    <div class="shortcuts-dialog__body">
+      <div class="shortcuts-group">
+        <h3>General</h3>
+        <dl class="shortcuts-list">
+          <div class="shortcuts-list__row">
+            <dt>Command palette</dt>
+            <dd><kbd>⌘K</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Show keyboard shortcuts</dt>
+            <dd><kbd>?</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Close dialog</dt>
+            <dd><kbd>Esc</kbd></dd>
+          </div>
+        </dl>
+      </div>
+      <div class="shortcuts-group">
+        <h3>Go to</h3>
+        <dl class="shortcuts-list">
+          <div class="shortcuts-list__row">
+            <dt>Projects</dt>
+            <dd><kbd>g</kbd> <kbd>p</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Next</dt>
+            <dd><kbd>g</kbd> <kbd>n</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Mine</dt>
+            <dd><kbd>g</kbd> <kbd>m</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Calendar</dt>
+            <dd><kbd>g</kbd> <kbd>c</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Inbox</dt>
+            <dd><kbd>g</kbd> <kbd>i</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Activity</dt>
+            <dd><kbd>g</kbd> <kbd>a</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>Bookmarks</dt>
+            <dd><kbd>g</kbd> <kbd>b</kbd></dd>
+          </div>
+          <div class="shortcuts-list__row">
+            <dt>My notes</dt>
+            <dd><kbd>g</kbd> <kbd>s</kbd></dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </dialog>
+</div>

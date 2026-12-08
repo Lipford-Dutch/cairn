@@ -42,11 +42,18 @@ class Board < ApplicationRecord
   # The columns with their cards, assignees and steps, in a fixed number of
   # queries however many cards there are.
   def columns_for_display
-    columns.includes(active_cards: [ { assignees: :owned_by }, :steps, :labels, { vote: :ballots } ])
+    columns.includes(automation: :auto_assign_agent, active_cards: [ { assignees: :owned_by }, :steps, :labels, { vote: :ballots }, :github_links ])
   end
 
   # Tells everyone viewing the board to refresh, after the current
   # transaction commits, so what they fetch is already saved.
+  # Where finished work goes (v0.4, a merged pull request): the first column
+  # named Done, Complete or the like, otherwise the last one.
+  def finishing_column
+    list = columns.to_a
+    list.find { |column| Column::TERMINAL_NAMES.include?(column.name.to_s.downcase) } || list.last
+  end
+
   def announce_change
     ActiveRecord.after_all_transactions_commit do
       Turbo::StreamsChannel.broadcast_refresh_to(self)

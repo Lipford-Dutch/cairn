@@ -10,6 +10,8 @@
       <%= link_to "Edit", edit_project_project_file_path(@project, @project_file), class: "button button--secondary" %>
       <%= render layout: "shared/menu" do %>
         <%= render "vault/move_form", project: @project, item: @project_file %>
+        <%= button_to project_trash_item_path(@project, "project_file", @project_file), class: "menu__item",
+              form: { data: { turbo_confirm: "Move #{@project_file.filename} to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
         <%= button_to project_project_file_path(@project, @project_file), method: :delete, class: "menu__item menu__item--danger",
               form: { data: { turbo_confirm: "Delete #{@project_file.filename}? This cannot be undone." } } do %><%= icon "trash-2" %>Delete file<% end %>
       <% end %>

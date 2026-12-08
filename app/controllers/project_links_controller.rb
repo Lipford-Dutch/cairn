@@ -42,7 +42,7 @@ class ProjectLinksController < ApplicationController
 
   private
     def set_project_link
-      @project_link = @project.project_links.find(params[:id])
+      @project_link = @project.project_links.not_trashed.find(params[:id])
     end
 
     def link_params

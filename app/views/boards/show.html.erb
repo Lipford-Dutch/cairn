@@ -6,7 +6,8 @@
 
 <div class="board-page bulk-scope" data-controller="board-filter card-drawer column-collapse bulk-select" data-column-collapse-board-id-value="<%= @board.id %>">
   <%= page_header @board.name, crumbs: project_crumbs(@project, [ "Boards", project_boards_path(@project) ]) do %>
-    <% if can_change %>
+    <%= render "boards/view_toggle", project: @project, board: @board, view: @view %>
+    <% if can_change && @view == "board" %>
       <details class="menu board-help">
         <summary class="menu__toggle" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
           <%= icon "help-circle" %>
@@ -18,6 +19,8 @@
       </details>
       <button type="button" class="button button--secondary bulk-select__toggle" id="bulk-select-toggle"
               data-action="bulk-select#toggle" data-bulk-select-target="toggle" aria-pressed="false">Select</button>
+    <% end %>
+    <% if can_change %>
       <%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--secondary" %>
     <% end %>
   <% end %>
@@ -26,78 +29,85 @@
     <p class="flash flash--alert">This project is archived. The board is read-only.</p>
   <% end %>
 
-  <div class="board-filter" role="search" aria-label="Filter board">
-    <div class="board-filter__search">
-      <%= icon "search" %>
-      <input type="search" class="input board-filter__input" placeholder="Filter cards..."
-             aria-label="Filter cards" data-board-filter-target="query" data-action="input->board-filter#filter">
+  <% if @view == "table" %>
+    <%= render "boards/table", project: @project, board: @board, columns: @columns, can_change: can_change %>
+  <% elsif @view == "calendar" %>
+    <%= render "boards/calendar", project: @project, board: @board, grid: @grid %>
+  <% else %>
+    <div class="board-filter" role="search" aria-label="Filter board">
+      <div class="board-filter__search">
+        <%= icon "search" %>
+        <input type="search" class="input board-filter__input" placeholder="Filter cards..."
+               aria-label="Filter cards" data-board-filter-target="query" data-action="input->board-filter#filter">
+      </div>
+      <select class="input board-filter__select" aria-label="Filter by assignee"
+              data-board-filter-target="assignee" data-action="change->board-filter#filter">
+        <option value="">All assignees</option>
+        <option value="unassigned">Unassigned</option>
+        <% @members.each do |member| %>
+          <option value="<%= member.id %>"><%= member_label(member) %></option>
+        <% end %>
+      </select>
+      <button type="button" class="button button--quiet button--small" data-board-filter-target="clear"
+              data-action="board-filter#clear" hidden>Clear</button>
     </div>
-    <select class="input board-filter__select" aria-label="Filter by assignee"
-            data-board-filter-target="assignee" data-action="change->board-filter#filter">
-      <option value="">All assignees</option>
-      <option value="unassigned">Unassigned</option>
-      <% @members.each do |member| %>
-        <option value="<%= member.id %>"><%= member_label(member) %></option>
-      <% end %>
-    </select>
-    <button type="button" class="button button--quiet button--small" data-board-filter-target="clear"
-            data-action="board-filter#clear" hidden>Clear</button>
-  </div>
 
-  <div class="board" id="<%= dom_id(@board) %>"
-       <% if can_change %>data-controller="board" data-board-group-value="<%= dom_id(@board) %>"<% end %>>
-    <% @columns.each_with_index do |column, index| %>
-      <%= render "columns/column", column: column, project: @project, index: index, columns: @columns, can_change: can_change,
-            bulk_form: ("cards-bulk-form" if can_change) %>
+    <div class="board" id="<%= dom_id(@board) %>"
+         <% if can_change %>data-controller="board" data-board-group-value="<%= dom_id(@board) %>"<% end %>>
+      <% @columns.each_with_index do |column, index| %>
+        <%= render "columns/column", column: column, project: @project, index: index, columns: @columns, can_change: can_change,
+              bulk_form: ("cards-bulk-form" if can_change) %>
+      <% end %>
+
+      <% if can_change %>
+        <details class="board-column board-column--add">
+          <summary class="board-column__add-trigger">+ Add column</summary>
+          <%= form_with model: Column.new, url: project_board_columns_path(@project, @board), class: "form form--compact board-column__add-form" do |form| %>
+            <%= form.label :name, "New column", class: "board-column__label" %>
+            <%= form.text_field :name, required: true, maxlength: 60, placeholder: "Column name" %>
+            <%= form.submit "Add column", class: "button button--secondary button--small" %>
+          <% end %>
+        </details>
+      <% end %>
+      <p class="visually-hidden" aria-live="polite" data-board-target="status"></p>
+    </div>
+
+    <% if @archived_cards.any? %>
+      <details class="archived-cards" id="archived-cards">
+        <summary>Archived cards (<%= @archived_cards.size %>)</summary>
+        <ul class="list">
+          <% @archived_cards.each do |card| %>
+            <li class="list__item"><%= link_to card.title, project_card_path(@project, card), class: "item-title" %></li>
+          <% end %>
+        </ul>
+      </details>
     <% end %>
 
     <% if can_change %>
-      <details class="board-column board-column--add">
-        <summary class="board-column__add-trigger">+ Add column</summary>
-        <%= form_with model: Column.new, url: project_board_columns_path(@project, @board), class: "form form--compact board-column__add-form" do |form| %>
-          <%= form.label :name, "New column", class: "board-column__label" %>
-          <%= form.text_field :name, required: true, maxlength: 60, placeholder: "Column name" %>
-          <%= form.submit "Add column", class: "button button--secondary button--small" %>
-        <% end %>
-      </details>
+      <%= form_with url: project_board_cards_bulk_path(@project, @board), id: "cards-bulk-form", class: "bulk-bar",
+            aria: { label: "Change the selected cards" }, data: { bulk_select_target: "bar" }, html: { hidden: true } do |form| %>
+        <span class="bulk-bar__count" data-bulk-select-target="count" aria-live="polite">0 selected</span>
+        <span class="bulk-bar__group">
+          <%= form.label :column_id, "Move to column", class: "visually-hidden" %>
+          <%= form.select :column_id, @columns.map { |column| [ column.name, column.id ] }, {}, class: "input bulk-bar__input" %>
+          <%= form.button "Move", name: "operation", value: "move", class: "button button--secondary button--small" %>
+        </span>
+        <span class="bulk-bar__group">
+          <%= form.label :assignee_id, "Assign to", class: "visually-hidden" %>
+          <%= form.select :assignee_id, @members.map { |member| [ member_label(member), member.id ] }, {}, class: "input bulk-bar__input" %>
+          <%= form.button "Assign", name: "operation", value: "assign", class: "button button--secondary button--small" %>
+        </span>
+        <span class="bulk-bar__group">
+          <%= form.label :due_on, "Due date", class: "visually-hidden" %>
+          <%= form.date_field :due_on, class: "input bulk-bar__input" %>
+          <%= form.button "Set due date", name: "operation", value: "due", class: "button button--secondary button--small" %>
+        </span>
+        <%= form.button "Archive", name: "operation", value: "archive", class: "button button--secondary button--small button--danger",
+              data: { turbo_confirm: "Archive the selected cards? They leave the board until restored." } %>
+        <button type="button" class="button button--quiet button--small" data-action="bulk-select#clear">Clear</button>
+      <% end %>
     <% end %>
-    <p class="visually-hidden" aria-live="polite" data-board-target="status"></p>
-  </div>
 
-  <% if @archived_cards.any? %>
-    <details class="archived-cards" id="archived-cards">
-      <summary>Archived cards (<%= @archived_cards.size %>)</summary>
-      <ul class="list">
-        <% @archived_cards.each do |card| %>
-          <li class="list__item"><%= link_to card.title, project_card_path(@project, card), class: "item-title" %></li>
-        <% end %>
-      </ul>
-    </details>
-  <% end %>
-
-  <% if can_change %>
-    <%= form_with url: project_board_cards_bulk_path(@project, @board), id: "cards-bulk-form", class: "bulk-bar",
-          aria: { label: "Change the selected cards" }, data: { bulk_select_target: "bar" }, html: { hidden: true } do |form| %>
-      <span class="bulk-bar__count" data-bulk-select-target="count" aria-live="polite">0 selected</span>
-      <span class="bulk-bar__group">
-        <%= form.label :column_id, "Move to column", class: "visually-hidden" %>
-        <%= form.select :column_id, @columns.map { |column| [ column.name, column.id ] }, {}, class: "input bulk-bar__input" %>
-        <%= form.button "Move", name: "operation", value: "move", class: "button button--secondary button--small" %>
-      </span>
-      <span class="bulk-bar__group">
-        <%= form.label :assignee_id, "Assign to", class: "visually-hidden" %>
-        <%= form.select :assignee_id, @members.map { |member| [ member_label(member), member.id ] }, {}, class: "input bulk-bar__input" %>
-        <%= form.button "Assign", name: "operation", value: "assign", class: "button button--secondary button--small" %>
-      </span>
-      <span class="bulk-bar__group">
-        <%= form.label :due_on, "Due date", class: "visually-hidden" %>
-        <%= form.date_field :due_on, class: "input bulk-bar__input" %>
-        <%= form.button "Set due date", name: "operation", value: "due", class: "button button--secondary button--small" %>
-      </span>
-      <%= form.button "Archive", name: "operation", value: "archive", class: "button button--secondary button--small button--danger",
-            data: { turbo_confirm: "Archive the selected cards? They leave the board until restored." } %>
-      <button type="button" class="button button--quiet button--small" data-action="bulk-select#clear">Clear</button>
-    <% end %>
   <% end %>
 
   <div class="card-drawer-backdrop" data-card-drawer-target="backdrop" data-action="click->card-drawer#close" hidden></div>

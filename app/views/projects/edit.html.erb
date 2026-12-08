@@ -2,5 +2,12 @@
 
 <div class="page page--narrow">
   <%= page_header "Edit project", crumbs: [ [ "Projects", projects_path ], [ @project.name_was, project_path(@project) ] ] %>
-  <%= render "form", project: @project, submit: "Save project" %>
+  <%= render "form", project: @project, submit: "Save project", tools: true %>
+
+  <% trash_count = TrashBin.new(@project, Current.member).count %>
+  <p class="project-settings__trash meta">
+    <%= link_to project_trash_path(@project), class: "project-settings__trash-link" do %>
+      <%= icon "trash-2" %>Trash (<span class="tabular-nums"><%= trash_count %></span>)
+    <% end %>
+  </p>
 </div>

@@ -15,6 +15,9 @@ class Vote < ApplicationRecord
   validates :quorum, numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 100 }
   validate :project_matches_votable
 
+  # Outbound webhooks (v0.4) hear when a vote is closed.
+  after_update_commit :send_completed_to_webhooks, if: -> { saved_change_to_closed_at? && closed? }
+
   def self.open_for(votable, by:, quorum: nil)
     Access.new(by).change!(votable)
     raise NotAllowed, "only people can start a vote" unless by&.person?
@@ -133,6 +136,14 @@ class Vote < ApplicationRecord
   end
 
   private
+    def send_completed_to_webhooks
+      return unless project.webhooks.active.exists?
+
+      Webhook.dispatch(project, "vote.completed",
+        item: { type: votable_type.underscore, id: votable_id, title: votable.try(:title) },
+        vote: { approved: approved?, approvals: approvals_count, blocks: blocks_count, quorum: quorum })
+    end
+
     def project_matches_votable
       return unless votable && project_id
 

@@ -4,6 +4,38 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## 0.4.0 (2026-12-08)
+
+Beyond Basecamp: Agent Command Center, multiple board views, Hill Charts, backlinks, GitHub & webhook integrations, client access, Basecamp importer, 30-day Trash bin, and Owner Ops dashboard.
+
+- **Agent Command Center.** Live streaming agent progress logs via
+  `POST /api/connector/work/:id/progress` broadcast over Turbo Streams,
+  connector online/offline presence (`Online · <machine>`), column-driven
+  automations (auto-assign agent & auto-open vote on column entry),
+  multi-agent step handoffs, 1-click "Re-run with note", copy-ready MCP setup
+  snippets on agent profiles, and an enhanced `Next` mission control with a
+  live active-agent-runs banner and filter bar.
+- **Board views, Hill Charts, backlinks & templates.** `Board | Table | Calendar`
+  view switcher on every board, interactive SVG Hill Charts with drag/keyboard
+  controls and snapshot ghost trails, automatic bi-directional `[[Backlinks]]`
+  with access-checked "Referenced by" lists, clean Markdown export (`.md`) on
+  cards/notes/messages/to-dos, per-project tool toggles, and Save/Start from
+  Project Templates.
+- **GitHub sync, outbound webhooks, client access & share links.** Link GitHub
+  PRs/issues to cards with HMAC-verified `POST /webhooks/github/:project_id`
+  sync (live PR/CI badges + automatic move to Done on merge), per-project
+  HMAC-signed outbound webhooks with SSRF protection for composable apps,
+  first-class `client` membership role with strict `visible_to_clients`
+  isolation in `Access`, and revocable/expiring SHA-256 public share links
+  (`/s/:token`).
+- **Basecamp importer, 30-day Trash bin, Owner Ops & keyboard chords.** Soft-delete
+  30-day Trash bin (`/projects/:id/trash`) with restore, permanent delete, and
+  nightly `PurgeTrashJob`, Basecamp JSON importer via CLI
+  (`bin/cairn import basecamp`) and `/admin/import`, owner-only Ops & Backup
+  dashboard (`/admin`) with live DB/storage/queue/connector health, FTS5
+  rebuild, and 1-click `.tar.gz` backup download, plus `?` shortcuts modal and
+  `g <key>` global navigation chords.
+
 ## 0.3.0 (2026-12-08)
 
 Full Basecamp tool parity: Docs & Files Vault, Schedule/Calendar, Automatic Check-ins, and task/board workflow upgrades.

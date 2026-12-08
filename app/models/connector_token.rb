@@ -18,6 +18,7 @@ class ConnectorToken < ApplicationRecord
 
   scope :active, -> { where(revoked_at: nil) }
   scope :checked_in, -> { active.where(last_used_at: CHECKED_IN_WITHIN.ago..) }
+  scope :online, -> { active.where(last_seen_at: CHECKED_IN_WITHIN.ago..) }
 
   # Makes a token for person (by must be that person) and returns the record
   # and the token in plain form, this once.
@@ -59,5 +60,16 @@ class ConnectorToken < ApplicationRecord
 
   def check_in
     update_column(:last_used_at, Time.current) if last_used_at.nil? || last_used_at < TOUCH_EVERY.ago
+  end
+
+  def record_presence!(machine_name: nil)
+    attrs = { last_seen_at: Time.current }
+    cleaned = machine_name.to_s.squish.first(100).presence
+    attrs[:machine_name] = cleaned if cleaned
+    update_columns(attrs)
+  end
+
+  def online?
+    !revoked? && last_seen_at.present? && last_seen_at > CHECKED_IN_WITHIN.ago
   end
 end

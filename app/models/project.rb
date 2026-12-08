@@ -5,6 +5,8 @@ class Project < ApplicationRecord
   include Project::Archiving, Project::Roster, Project::Pinning, Project::Writings
   include Project::Vault
   include Project::AgentWork
+  include Project::Tools, Project::Templating
+  include Project::Integrations
 
   belongs_to :created_by, class_name: "Member"
   has_many :labels, dependent: :destroy
@@ -13,6 +15,8 @@ class Project < ApplicationRecord
   has_many :calendar_events, dependent: :destroy
   has_many :calendar_feeds, dependent: :destroy
   has_many :check_ins, dependent: :destroy
+  has_many :hill_chart_points, dependent: :destroy
+  has_many :item_links, dependent: :delete_all
 
   normalizes :name, with: ->(name) { name.squish }
   normalizes :description, with: ->(text) { text.strip.presence }
@@ -24,21 +28,25 @@ class Project < ApplicationRecord
 
   # Starts a project with its creator as its first member. Returns the
   # project, unsaved with errors when the details are invalid.
-  def self.start(by:, name:, description: nil)
-    raise NotAllowed, "you cannot start a project" unless Access.new(by).create_project?
+  # Starting from a template copies its boards, lists, writing, labels and
+  # tools (Project::TemplateCloner); the starter must be able to see it.
+  def self.start(by:, name:, description: nil, template: nil)
+    access = Access.new(by)
+    raise NotAllowed, "you cannot start a project" unless access.create_project?
+    raise NotAllowed, "you cannot use that template" if template && !(template.template? && access.see?(template))
 
     project = new(name: name, description: description, created_by: by)
     transaction do
       project.memberships.build(member: by)
-      project.save
+      Project::TemplateCloner.new(template, into: project, by: by).clone! if project.save && template
     end
     project
   end
 
-  # Renames or redescribes; give either or both. Returns false with errors
-  # when invalid.
+  # Renames or redescribes, or sets which tools it shows; give any of them.
+  # Returns false with errors when invalid.
   def revise(by:, **attributes)
     Access.new(by).change!(self)
-    update(attributes.slice(:name, :description))
+    update(attributes.slice(:name, :description, :enabled_tools))
   end
 end

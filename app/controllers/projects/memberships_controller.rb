@@ -7,9 +7,23 @@ class Projects::MembershipsController < ApplicationController
   end
 
   def create
-    member = Member.active.find(params.expect(membership: [ :member_id ])[:member_id])
-    @project.add_member!(member, by: Current.member)
-    redirect_to project_people_path(@project), notice: "#{member.name} is on the project.", status: :see_other
+    attributes = params.expect(membership: [ :member_id, :role ])
+    member = Member.active.find(attributes[:member_id])
+    role = Membership::ROLES.include?(attributes[:role]) ? attributes[:role] : "member"
+    @project.add_member!(member, by: Current.member, role: role)
+    notice = role == "client" ? "#{member.name} is on the project as a client." : "#{member.name} is on the project."
+    redirect_to project_people_path(@project), notice: notice, status: :see_other
+  end
+
+  # Makes someone a client, or a team member again (v0.4).
+  def update
+    membership = @project.memberships.find(params[:id])
+    role = params.expect(membership: [ :role ])[:role]
+    raise ActionController::BadRequest, "unknown role" unless Membership::ROLES.include?(role)
+
+    @project.change_role!(membership, role: role, by: Current.member)
+    notice = membership.client? ? "#{membership.member.name} is now a client." : "#{membership.member.name} is now on the team."
+    redirect_to project_people_path(@project), notice: notice, status: :see_other
   end
 
   def destroy

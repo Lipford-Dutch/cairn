@@ -11,6 +11,7 @@ USAGE = <<~TEXT
     agent     Add, list or revoke agents (bin/cairn agent for help)
     backup    Write a backup: bin/cairn backup FILE (- for stdout)
     restore   Restore a backup: bin/cairn restore FILE [--replace] (- for stdin)
+    import    Import data: bin/cairn import basecamp FILE --owner EMAIL
     version   Print the Cairn version
     help      Show this help
 TEXT
@@ -32,6 +33,9 @@ when "agent"
 when "backup", "restore"
   require_relative "../config/environment"
   exit Cairn::BackupCommand.new(ARGV.first, ARGV.drop(1)).run
+when "import"
+  require_relative "../config/environment"
+  exit Cairn::ImportCommand.new(ARGV.drop(1)).run
 else
   warn "cairn: unknown command '#{ARGV.first}'\n\n#{USAGE}"
   exit 2
