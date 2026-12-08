@@ -1,13 +1,13 @@
 # The Content-Security-Policy for Cairn's pages (M6). Everything comes from Cairn
 # itself: no page loads an image, script, style, font or frame from another
 # site, so formatted text cannot make a reader's browser call out.
-# - img-src allows data: and blob:, which Trix uses to preview a file before
-#   it is uploaded.
+# - img-src allows data: and blob:, which the editor (Lexxy) uses to preview a
+#   file before it is uploaded.
 # - script-src admits the import map and its module scripts by nonce; Turbo
 #   and Stimulus add no inline script. The nonce is per session, so it stays
 #   the same across Turbo visits (Turbo keeps the head it first loaded).
-# - style-src allows inline styles: Trix and Turbo's progress bar add <style>
-#   elements, and styles cannot fetch from elsewhere under the rest of this.
+# - style-src allows inline styles: the editor and Turbo's progress bar set
+#   them, and styles cannot fetch from elsewhere under the rest of this.
 # - connect-src 'self' covers uploads and the Action Cable socket.
 # Stored files are sent with their own, stricter policy (Upload::Serving).
 Rails.application.configure do

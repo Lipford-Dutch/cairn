@@ -4,6 +4,13 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **A new editor.** Formatted text uses Lexxy in place of Trix: code blocks
+  with syntax highlighting, tables, highlights, and Markdown shortcuts and
+  paste. Mentions, files and the size limit work as before, and rendered
+  text is cleaned as strictly as before.
+
 ## 0.1.0 (2026-12-05)
 
 The first version: every feature marked v1 in `docs/PLAN.md` section 3.

@@ -8,7 +8,7 @@ export default class extends Controller {
   focus(event) {
     if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return
     const target = event.target
-    if (target.closest("input, textarea, select, trix-editor, [contenteditable]")) return
+    if (target.closest("input, textarea, select, lexxy-editor, [contenteditable]")) return
 
     event.preventDefault()
     this.inputTarget.focus()

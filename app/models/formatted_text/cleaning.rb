@@ -1,9 +1,9 @@
 # What formatted text may hold when it is saved: text, links, the project's
 # stored files and @mentions of the project's members. Everything that would
 # make a reader's browser fetch something, or name someone, is taken out:
-# - any <img> (Trix never writes one; a file is an attachment),
-# - an attachment that is not a stored file or a member: a remote image from
-#   a url attribute, raw content, or one whose record is gone,
+# - any <img> (the editor never writes one; a file is an attachment),
+# - an attachment that is not a stored file or a member: a remote image or
+#   video from a url attribute, raw content, or one whose record is gone,
 # - a mention of anyone not on the project, which becomes the plain text
 #   NOT_ON_PROJECT so their name never appears there.
 # Whether a stored file may be on the item is FormattedText's validation.

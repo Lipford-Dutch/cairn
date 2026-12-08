@@ -1,17 +1,16 @@
 module FormattedTextHelper
-  # The editor for formatted text in a project. Files come in by the attach
-  # button, drag and drop or paste (Trix uploads them through
-  # UploadsController); typing @ offers the project's members to mention.
+  MENTION_TYPE = "application/vnd.cairn.mention".freeze
+
+  # The editor for formatted text in a project (Lexxy). Files come in by the
+  # attach button, drag and drop or paste and upload through
+  # UploadsController; typing @ offers the project's members to mention
+  # (a <lexxy-prompt> with one item per member), and the pick goes in as a
+  # Member attachment the server records as a Mention.
   def formatted_text_field(form, attribute, project:, **options)
-    members = project.mentionable_members.map do |member|
-      { name: member.name, sgid: member.attachable_sgid, content: render("members/mention", member: member) }
-    end
-    tag.div class: "formatted-text", data: { controller: "formatted-text",
-      formatted_text_members_value: members.to_json, formatted_text_limit_value: Upload.limit } do
+    tag.div class: "formatted-text", data: { controller: "formatted-text", formatted_text_limit_value: Upload.limit,
+      action: "lexxy:file-accept->formatted-text#accept lexxy:upload-end->formatted-text#uploaded" } do
       safe_join([
-        form.rich_textarea(attribute, **options),
-        tag.ul(class: "mention-list", role: "listbox", hidden: true, aria: { label: "People to mention" },
-          data: { formatted_text_target: "list" }),
+        form.rich_textarea(attribute, **options) { mention_prompt(project) },
         tag.p(class: "field-note", role: "alert", hidden: true, data: { formatted_text_target: "note" })
       ])
     end
@@ -26,4 +25,15 @@ module FormattedTextHelper
     ids = Current.mentionable_ids[@project.id] ||= @project.mentionable_members.ids.to_set
     ids.include?(member.id)
   end
+
+  private
+    def mention_prompt(project)
+      items = project.mentionable_members.map do |member|
+        tag.lexxy_prompt_item(search: member.name, sgid: member.attachable_sgid) do
+          tag.template(member.name, type: "menu") +
+            tag.template(render("members/mention", member: member), type: "editor", "content-type": MENTION_TYPE)
+        end
+      end
+      tag.lexxy_prompt(safe_join(items), trigger: "@", name: "mention", "empty-results": "No one on this project by that name")
+    end
 end

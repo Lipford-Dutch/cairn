@@ -7,6 +7,6 @@ export default class extends Controller {
     if (!event.detail.success) return
 
     this.element.reset()
-    this.element.querySelectorAll("trix-editor").forEach(editor => editor.editor.loadHTML(""))
+    this.element.querySelectorAll("lexxy-editor").forEach(editor => { editor.value = "" })
   }
 }
