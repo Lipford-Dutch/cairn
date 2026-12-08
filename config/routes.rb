@@ -83,6 +83,9 @@ Rails.application.routes.draw do
   # webhooks, client access and public share links.
   draw :integrations
 
+  # Profile pictures and project folders (v0.4.1).
+  draw :profile_and_folders
+
   # Operations and trash bin (v0.4): 30-day trash, owner ops dashboard and Basecamp import.
   draw :ops_and_trash
 

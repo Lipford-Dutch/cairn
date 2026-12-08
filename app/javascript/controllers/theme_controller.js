@@ -6,8 +6,8 @@ const CHANGE = "cairn:theme-change"
 
 // Switches Cairn between system, light and dark themes, persisting the choice
 // in localStorage("cairn-theme") so the inline <head> script restores it
-// before paint. Two places use it: the System | Light | Dark buttons in the
-// account menu (option targets, #choose) and the top bar's one-click toggle
+// before paint. Used by the System | Light | Dark buttons in the account menu
+// and profile page (option targets, #choose) and the top bar's one-click toggle
 // (the toggle target, #cycle: System, then Dark, then Light). Each instance
 // tells the others through a window event, and other tabs through storage.
 export default class extends Controller {

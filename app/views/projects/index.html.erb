@@ -1,9 +1,25 @@
-<% content_for :title, "Projects" %>
+<% content_for :title, @folder ? @folder.name : "Projects" %>
 
 <div class="projects-page" data-controller="projects-view" data-projects-view="list">
-  <%= page_header "Projects" do %>
+  <% crumbs = @folder ? [ [ "Projects", projects_path ] ] : [] %>
+  <%= page_header (@folder ? @folder.name : "Projects"), crumbs: crumbs do %>
     <% if access.create_project? %>
-      <%= link_to "Start a project", new_project_path, class: "button" %>
+      <%= link_to "Start a project", new_project_path(folder: @folder&.id), class: "button" %>
+    <% end %>
+    <% if @folder.nil? && access.create_folder? %>
+      <details class="menu folder-new" id="new-folder">
+        <summary class="button button--secondary">New folder</summary>
+        <div class="menu__items folder-form-popover">
+          <%= form_with model: ProjectFolder.new, url: home_folders_path, class: "folder-form" do |form| %>
+            <%= form.label :name, "Folder name", class: "folder-form__label", for: "new_project_folder_name" %>
+            <%= form.text_field :name, required: true, maxlength: 80, class: "input", id: "new_project_folder_name" %>
+            <%= form.submit "Make folder", class: "button button--small" %>
+          <% end %>
+        </div>
+      </details>
+    <% end %>
+    <% if @folder && access.manage_folder?(@folder) %>
+      <%= render "project_folders/menu", folder: @folder %>
     <% end %>
   <% end %>
 
@@ -27,26 +43,54 @@
     </div>
   </div>
 
-  <% pinned, others = @projects.partition { |project| @pinned_ids.include?(project.id) } %>
+  <%# At the top, folders and the projects in none; inside a folder, its projects. Pinned ones lead either way. %>
+  <% shown = @folder ? @projects.select { |project| project.project_folder_id == @folder.id } : @projects %>
+  <% pinned, others = shown.partition { |project| @pinned_ids.include?(project.id) } %>
+  <% others = others.reject(&:project_folder_id) unless @folder %>
+  <% folder_projects = @projects.group_by(&:project_folder_id) %>
 
-  <% if @projects.none? %>
-    <p class="muted">No projects yet. Start one, or ask someone to add you to theirs.</p>
+  <% if @folder.nil? && @folders.any? %>
+    <section class="projects-group" data-projects-view-target="group" aria-labelledby="folders-heading">
+      <h2 id="folders-heading">Folders</h2>
+      <ul class="folder-grid" id="project-folders">
+        <% @folders.each do |folder| %>
+          <% count = @folder_counts.fetch(folder.id, 0) %>
+          <li class="folder-card" id="<%= dom_id(folder) %>" data-projects-view-target="item"
+              data-project-filter-text="<%= [ folder.name, *Array(folder_projects[folder.id]).map(&:name) ].join(" ") %>">
+            <%= link_to projects_path(folder: folder.id), class: "folder-card__link" do %>
+              <span class="folder-card__icon"><%= icon "folder" %></span>
+              <span class="folder-card__text">
+                <span class="folder-card__name"><%= folder.name %></span>
+                <span class="list__meta"><%= pluralize(count, "project") %></span>
+              </span>
+            <% end %>
+            <% if access.manage_folder?(folder) %>
+              <%= render "project_folders/menu", folder: folder, small: true %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% if shown.none? %>
+    <p class="muted"><%= @folder ? "No projects in this folder yet." : "No projects yet. Start one, or ask someone to add you to theirs." %></p>
   <% end %>
 
   <% if pinned.any? %>
     <section class="projects-group" data-projects-view-target="group">
       <h2>Pinned</h2>
       <ul class="list projects-list" id="pinned-projects">
-        <%= render partial: "projects/project", collection: pinned, locals: { pinned: true, summary: @project_summary } %>
+        <%= render partial: "projects/project", collection: pinned, locals: { pinned: true, summary: @project_summary, folders: @folders } %>
       </ul>
     </section>
   <% end %>
 
   <% if others.any? %>
     <section class="projects-group" data-projects-view-target="group">
-      <% if pinned.any? %><h2>Everything else</h2><% end %>
+      <% if pinned.any? || (@folder.nil? && @folders.any?) %><h2><%= @folder ? "Everything else" : "Not in a folder" %></h2><% end %>
       <ul class="list projects-list" id="projects">
-        <%= render partial: "projects/project", collection: others, locals: { pinned: false, summary: @project_summary } %>
+        <%= render partial: "projects/project", collection: others, locals: { pinned: false, summary: @project_summary, folders: @folders } %>
       </ul>
     </section>
   <% end %>
