@@ -1,0 +1,7 @@
+<% content_for :title, "Rename #{@folder.name_was} · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "Rename folder", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        *(@folder.ancestors + [ @folder ]).map { |f| [ f.id == @folder.id ? f.name_was : f.name, project_folder_path(@project, f) ] }) %>
+  <%= render "folders/form", project: @project, folder: @folder %>
+</div>

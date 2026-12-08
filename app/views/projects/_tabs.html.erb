@@ -5,6 +5,7 @@
      [ :todos, "To-dos", project_todo_lists_path(project), TodoList.where(project: project).active.count ],
      [ :messages, "Messages", project_messages_path(project), access.readable(project.messages).published.count ],
      [ :notes, "Notes", project_notes_path(project), access.readable(project.notes).published.count ],
+     [ :vault, "Docs & Files", project_vault_path(project), nil ],
      [ :calendar, "Calendar", project_calendar_path(project), project.calendar_events.count ],
      [ :check_ins, "Check-ins", project_check_ins_path(project), project.check_ins.active.count ],
      [ :activity, "Activity", project_activity_path(project), nil ],

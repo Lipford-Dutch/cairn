@@ -1,0 +1,758 @@
+/* Docs & Files (v0.3): a project's folders, docs, files and links as a grid
+   of cards or a list of rows, a file's and a link's page, uploading, and a
+   note's history. Only the theme tokens of application.css are used, so the
+   light and dark themes both follow. One surface per item: no card inside a
+   card, and no pills for plain metadata. */
+
+/* The heading: the folder trail and name on the left, + New on the right. */
+.vault__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.vault__title h2 {
+  margin: 0;
+}
+
+.vault__trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0 0 0.25rem;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.vault__trail li + li::before {
+  content: "›";
+  margin-right: 0.25rem;
+}
+
+.vault__trail a {
+  color: var(--color-muted);
+}
+
+.vault__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* + New ▾: a <details> holding the four ways to add something. */
+.vault-new {
+  position: relative;
+}
+
+.vault-new > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.vault-new > summary::-webkit-details-marker {
+  display: none;
+}
+
+.vault-new__items {
+  min-width: 12rem;
+}
+
+/* The toolbar: type, sort, filter and view, wrapping on narrow screens. */
+.vault-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.vault-toolbar__sort {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.vault-toolbar__label {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.vault-toolbar__select {
+  width: auto;
+  min-height: 2.25rem;
+  font-size: var(--text-sm);
+}
+
+.vault-toolbar__filter {
+  position: relative;
+  flex: 1 1 12rem;
+  max-width: 20rem;
+}
+
+.vault-toolbar__filter .icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.vault-toolbar__input {
+  padding-left: 2.25rem;
+  min-height: 2.25rem;
+  font-size: var(--text-sm);
+}
+
+.vault-toolbar__view {
+  margin-left: auto;
+}
+
+.vault__empty {
+  margin-top: var(--space-3);
+}
+
+/* ---- Grid (the default) ------------------------------------------------- */
+
+.vault__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.vault-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 var(--color-border-highlight);
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.vault-item:hover,
+.vault-item:focus-within {
+  border-color: var(--color-border-strong);
+}
+
+.vault-item[hidden] {
+  display: none;
+}
+
+/* The whole card opens the item: the title's link is stretched over it, and
+   the handle and the ••• menu sit above that. */
+.vault-item__title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.vault-item__title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.vault-item__handle,
+.vault-item__menu {
+  z-index: 2;
+}
+
+.vault-item__thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--color-surface-2);
+  border-bottom: 1px solid var(--color-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.vault-item__icon {
+  display: none;
+}
+
+.vault-item__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 0.875rem 0.875rem;
+  min-width: 0;
+}
+
+.vault-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.vault-item__comments {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.vault-item__excerpt {
+  display: none;
+}
+
+/* A doc's card: its byline above its title, and its text below, scaled
+   down and fading out into the card. */
+.vault-item--doc .vault-item__body {
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.vault-item__thumb--doc {
+  order: 2;
+  place-items: start stretch;
+  aspect-ratio: auto;
+  height: 9rem;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 0;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.vault-item--doc .vault-item__body {
+  order: 1;
+}
+
+.vault-item__preview {
+  padding: 0.75rem 0.875rem;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+
+.vault-item__preview h1,
+.vault-item__preview h2,
+.vault-item__preview h3 {
+  font-size: var(--text-body);
+  margin: 0 0 0.25rem;
+}
+
+.vault-item__preview p,
+.vault-item__preview ul,
+.vault-item__preview ol,
+.vault-item__preview pre {
+  margin: 0 0 0.375rem;
+}
+
+.vault-item__preview ul,
+.vault-item__preview ol {
+  padding-left: 1.25rem;
+}
+
+.vault-item__preview-empty {
+  font-style: italic;
+}
+
+/* The grid shows a file's size on its preview; the list beside its date. */
+.vault-item__meta-size {
+  display: none;
+}
+
+.vault[data-vault-view="list"] .vault-item__meta-size {
+  display: inline;
+}
+
+.vault-item__preview img {
+  max-width: 100%;
+  max-height: 4rem;
+}
+
+.vault-item__thumb--doc::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 4rem;
+  background: linear-gradient(to bottom, transparent, var(--color-surface));
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* An image file: a 16:10 crop of the picture itself. */
+.vault-item__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Any other file: its extension, set like a label on a drawing, and its size. */
+.vault-item__badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 3.5rem;
+  padding: 0.5rem 0.625rem;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.vault-item__size {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.5rem;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.vault-item__thumb--link {
+  gap: 0.375rem;
+  align-content: center;
+  color: var(--color-muted);
+}
+
+.vault-item__link-mark .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.vault-item__host {
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  padding: 0 var(--space-2);
+  text-align: center;
+}
+
+/* A folder: a smaller card with a tabbed silhouette, drawn with borders in
+   the theme's colors. */
+.vault-item__thumb--folder {
+  aspect-ratio: auto;
+  height: 6.5rem;
+  background: var(--color-surface-2);
+}
+
+.vault-folder-shape {
+  position: relative;
+  width: 5rem;
+  aspect-ratio: 4 / 3;
+  margin-top: 0.75rem;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 0 var(--radius) var(--radius) var(--radius);
+}
+
+.vault-folder-shape::before {
+  content: "";
+  position: absolute;
+  left: -1.5px;
+  bottom: 100%;
+  width: 42%;
+  height: 0.75rem;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border-strong);
+  border-bottom: 0;
+  border-radius: var(--radius-sm) var(--radius) 0 0;
+}
+
+.vault-folder-shape::after {
+  content: "";
+  position: absolute;
+  inset: 18% 0 auto;
+  border-top: 1.5px solid var(--color-border);
+}
+
+/* The handle and ••• menu show on hover or focus, at the card's corner. */
+.vault-item__handle {
+  top: 0.5rem;
+  left: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.vault-item:hover .vault-item__handle,
+.vault-item:focus-within .vault-item__handle {
+  color: var(--color-muted);
+  background: var(--color-surface);
+}
+
+.vault-item__menu {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+.vault-item__menu > .menu__toggle {
+  background: var(--color-surface);
+  opacity: 0;
+}
+
+.vault-item:hover .vault-item__menu > .menu__toggle,
+.vault-item:focus-within .vault-item__menu > .menu__toggle,
+.vault-item__menu[open] > .menu__toggle {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .vault-item__handle {
+    color: var(--color-muted);
+  }
+
+  .vault-item__menu > .menu__toggle {
+    opacity: 1;
+  }
+}
+
+.vault-item.sortable-chosen {
+  border-color: var(--color-accent);
+}
+
+.vault-item.sortable-ghost {
+  opacity: 0.4;
+}
+
+/* "Move to" inside a ••• menu. */
+.vault-move {
+  display: grid !important;
+  gap: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  min-width: 15rem;
+}
+
+.vault-move__label {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.vault-move__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.vault-move__select {
+  min-width: 0;
+  flex: 1;
+  min-height: 2rem;
+  font-size: var(--text-sm);
+}
+
+/* ---- List ----------------------------------------------------------------- */
+
+.vault[data-vault-view="list"] .vault__grid {
+  display: block;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.vault[data-vault-view="list"] .vault-item {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: 0.75rem 3rem 0.75rem 2.25rem;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.vault[data-vault-view="list"] .vault-item + .vault-item {
+  border-top: 1px solid var(--color-border);
+}
+
+.vault[data-vault-view="list"] .vault-item:hover {
+  background: var(--color-surface-2);
+}
+
+.vault[data-vault-view="list"] .vault-item__thumb {
+  display: none;
+}
+
+.vault[data-vault-view="list"] .vault-item__icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  color: var(--color-muted);
+  background: var(--color-surface-2);
+  border-radius: var(--radius);
+}
+
+.vault[data-vault-view="list"] .vault-item__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.vault-item__badge--small {
+  min-width: 0;
+  padding: 0.125rem 0.25rem;
+  font-size: 0.6875rem;
+  border-width: 1px;
+}
+
+.vault[data-vault-view="list"] .vault-item__body,
+.vault[data-vault-view="list"] .vault-item--doc .vault-item__body {
+  flex-direction: column;
+  flex: 1;
+  padding: 0;
+}
+
+.vault[data-vault-view="list"] .vault-item__excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.vault[data-vault-view="list"] .vault-item__handle {
+  top: 50%;
+  left: 0.375rem;
+  transform: translateY(-50%);
+}
+
+.vault[data-vault-view="list"] .vault-item__menu {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Three columns on a wide screen, two on a tablet, one on a phone. */
+@media (max-width: 60rem) {
+  .vault__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 30rem) {
+  .vault__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vault-toolbar__view {
+    margin-left: 0;
+  }
+
+  .vault-toolbar__filter {
+    max-width: none;
+  }
+
+  .vault-move {
+    min-width: 0;
+  }
+}
+
+/* ---- Uploading ------------------------------------------------------------ */
+
+.vault-dropzone {
+  position: relative;
+  display: grid;
+  place-items: center;
+  gap: 0.375rem;
+  padding: var(--space-5) var(--space-3);
+  text-align: center;
+  background: var(--color-surface);
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-out), background var(--duration-fast) var(--ease-out);
+}
+
+.vault-dropzone:hover,
+.vault-dropzone:focus-within,
+.vault-dropzone--over {
+  border-color: var(--color-accent);
+  background: var(--color-accent-tint);
+}
+
+.vault-dropzone__icon {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--color-muted);
+}
+
+.vault-dropzone__title {
+  font-weight: 600;
+}
+
+.vault-dropzone__hint {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* The input covers the zone, so files dropped anywhere on it are chosen. */
+.vault-dropzone__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.vault-upload__chosen {
+  margin: var(--space-2) 0 0;
+  padding-left: 1.25rem;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+/* ---- A file's and a link's page ------------------------------------------- */
+
+.vault-detail__file {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.vault-detail__image {
+  max-width: 100%;
+  max-height: 32rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.vault-detail__caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.vault-detail__filename,
+.vault-detail__address {
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.vault-detail__url {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  color: var(--color-muted);
+}
+
+.vault-detail__description {
+  margin-bottom: var(--space-4);
+}
+
+/* ---- A note's history ----------------------------------------------------- */
+
+.writing__history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+}
+
+.writing__history a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--color-muted);
+}
+
+.writing__history a:hover {
+  color: var(--color-link);
+}
+
+.note-history__version {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.note-history__when {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.note-history__version--current .item-title {
+  color: var(--color-accent);
+}
+
+.note-diff {
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.note-diff h2,
+.note-history__content h2 {
+  font-size: var(--text-body);
+  margin: 0 0 var(--space-2);
+}
+
+.note-diff__title {
+  display: grid;
+  margin: 0 0 var(--space-2);
+}
+
+.note-diff__lines {
+  margin: 0;
+  padding: var(--space-2) 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.note-diff__line {
+  display: block;
+  padding: 0 var(--space-3) 0 0;
+}
+
+.note-diff__sign {
+  display: inline-block;
+  width: 1.75rem;
+  text-align: center;
+  color: var(--color-muted);
+  user-select: none;
+}
+
+.note-diff__line--added {
+  background: var(--color-done-tint);
+}
+
+.note-diff__line--removed {
+  color: var(--color-muted);
+  background: var(--color-danger-tint);
+  text-decoration: line-through;
+  text-decoration-color: var(--color-danger);
+}
+
+.note-diff__title .note-diff__line {
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-sm);
+}

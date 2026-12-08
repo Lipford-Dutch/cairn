@@ -23,9 +23,9 @@ class Search::Result
     @record, @title, @excerpt = record, title.to_s, excerpt.to_s
   end
 
-  # card, step, todo, message, note or comment.
+  # card, step, todo, message, note, comment, file or link.
   def kind
-    record.class.name.underscore
+    Search::KIND_TYPES.key(record.class.name) || record.class.name.underscore
   end
 
   def project

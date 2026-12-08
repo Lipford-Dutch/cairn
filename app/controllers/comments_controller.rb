@@ -7,7 +7,8 @@ class CommentsController < ApplicationController
 
   COMMENTABLES = { card_id: :cards, todo_id: :todos, message_id: :messages, note_id: :notes,
                    calendar_event_id: :calendar_events, event_id: :calendar_events,
-                   check_in_answer_id: :check_in_answers }.freeze
+                   check_in_answer_id: :check_in_answers,
+                   project_file_id: :project_files, project_link_id: :project_links }.freeze
 
   before_action :set_comment, only: %i[ edit update destroy ]
 
@@ -49,6 +50,8 @@ class CommentsController < ApplicationController
       when :notes then access.readable(@project.notes)
       when :calendar_events then @project.calendar_events
       when :check_in_answers then CheckInAnswer.in_project(@project)
+      when :project_files then @project.project_files
+      when :project_links then @project.project_links
       end
     end
 

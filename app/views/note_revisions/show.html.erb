@@ -1,0 +1,37 @@
+<% content_for :title, "#{@revision.title} (#{l(@revision.created_at, format: :cairn)}) · #{@project.name}" %>
+
+<article class="page page--reading writing note-history">
+  <%= page_header @revision.title,
+        crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ], [ @note.title, project_note_path(@project, @note) ],
+          [ "History", project_note_revisions_path(@project, @note) ]) do %>
+    <% if access.change?(@note) %>
+      <%= button_to "Restore this version", restore_project_note_revision_path(@project, @note, @revision), class: "button",
+            form: { data: { turbo_confirm: "Restore this version? The current version is kept in the history." } } %>
+    <% end %>
+  <% end %>
+  <p class="byline muted">
+    <span>Version from <time class="tabular-nums" datetime="<%= @revision.created_at.iso8601 %>"><%= l(@revision.created_at, format: :cairn) %></time>
+      by <strong class="byline__author"><%= @revision.editor ? member_label(@revision.editor) : "someone" %></strong></span>
+  </p>
+
+  <section class="note-diff" aria-labelledby="diff-heading">
+    <h2 id="diff-heading">Changes to <%= @next_label %></h2>
+    <% if @revision.title != @next_title %>
+      <p class="note-diff__title">
+        <span class="note-diff__line note-diff__line--removed"><span class="visually-hidden">Removed: </span>Title: <%= @revision.title %></span>
+        <span class="note-diff__line note-diff__line--added"><span class="visually-hidden">Added: </span>Title: <%= @next_title %></span>
+      </p>
+    <% end %>
+    <% if @diff.any? { |line| !line.kept? } %>
+      <pre class="note-diff__lines" id="note-diff"><% @diff.each do |line| %><span class="note-diff__line note-diff__line--<%= line.change %>"><span class="note-diff__sign" aria-hidden="true"><%= { kept: " ", added: "+", removed: "−" }[line.change] %></span><span class="visually-hidden"><%= { kept: "", added: "Added: ", removed: "Removed: " }[line.change] %></span><%= line.text %>
+</span><% end %></pre>
+    <% else %>
+      <p class="muted">The text reads the same; only its formatting or title changed.</p>
+    <% end %>
+  </section>
+
+  <section class="note-history__content" aria-labelledby="version-heading">
+    <h2 id="version-heading">This version</h2>
+    <div class="writing__body"><%= render_action_text_content(@revision.content) %></div>
+  </section>
+</article>

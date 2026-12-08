@@ -3,7 +3,8 @@
 module ActivityHelper
   KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note",
                  "Step" => "step", "CalendarEvent" => "event",
-                 "CheckIn" => "check-in", "CheckInAnswer" => "check-in answer" }.freeze
+                 "CheckIn" => "check-in", "CheckInAnswer" => "check-in answer",
+                 "ProjectFile" => "file", "ProjectLink" => "link" }.freeze
 
   # The page an item lives on: a step's is its card's, a comment's is its
   # item's, scrolled to the comment.

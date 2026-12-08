@@ -52,7 +52,8 @@ module Upload
       checksum: checksum, content_type: content_type, metadata: { UPLOADER_KEY => by.id })
   end
 
-  # The items a file is on: cards, to-dos, messages, notes or comments.
+  # The items a file is on: cards, to-dos, messages, notes or comments
+  # through their formatted text, or a ProjectFile it is the bytes of.
   def self.items(blob)
     blob.attachments.includes(:record).filter_map do |attachment|
       record = attachment.record

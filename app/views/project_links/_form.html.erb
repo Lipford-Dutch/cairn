@@ -1,0 +1,23 @@
+<%= form_with model: [ project, link ], class: "form" do |form| %>
+  <%= render "shared/errors", record: link %>
+  <% if link.new_record? && link.folder_id %>
+    <%= hidden_field_tag :folder_id, link.folder_id %>
+  <% end %>
+  <div class="field">
+    <%= form.label :url, "Address" %>
+    <%= form.url_field :url, required: true, maxlength: ProjectLink::MAX_URL, placeholder: "https://", autofocus: link.new_record? %>
+  </div>
+  <div class="field">
+    <%= form.label :title %>
+    <%= form.text_field :title, maxlength: 200, placeholder: ("Leave blank to use the site's name" if link.new_record?) %>
+  </div>
+  <div class="field">
+    <%= form.label :description %>
+    <%= form.text_area :description, rows: 3, maxlength: ProjectLink::MAX_DESCRIPTION %>
+  </div>
+  <div class="actions">
+    <%= form.submit link.new_record? ? "Add link" : "Save link", class: "button" %>
+    <%= link_to "Cancel", link.new_record? ? vault_location(project, link.folder) : project_project_link_path(project, link),
+          class: "button button--secondary" %>
+  </div>
+<% end %>

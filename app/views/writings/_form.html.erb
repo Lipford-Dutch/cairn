@@ -2,6 +2,9 @@
     draft can be saved again or published; publishing cannot be undone. %>
 <%= form_with model: [ project, writing ], class: "form writing-form" do |form| %>
   <%= render "shared/errors", record: writing %>
+  <% if writing.new_record? && writing.try(:folder_id) %>
+    <%= hidden_field_tag :folder_id, writing.folder_id %>
+  <% end %>
   <div class="field">
     <%= form.label :title %>
     <%= form.text_field :title, required: true, maxlength: 200, autofocus: writing.new_record? %>

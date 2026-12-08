@@ -1,0 +1,7 @@
+<% content_for :title, "Edit #{@project_link.title_was} · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header "Edit link", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+        [ @project_link.title_was, project_project_link_path(@project, @project_link) ]) %>
+  <%= render "project_links/form", project: @project, link: @project_link %>
+</div>
