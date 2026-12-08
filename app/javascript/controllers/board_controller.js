@@ -17,6 +17,8 @@ export default class extends Controller {
       animation: 150,
       forceFallback: true,        // pointer events: the same on mouse and touch
       fallbackTolerance: 3,
+      filter: ".bulk-select__box",  // Select mode's checkboxes click, never drag
+      preventOnFilter: false,
       delay: 150,
       delayOnTouchOnly: true,     // a short press on touch, so swiping still scrolls
       ghostClass: "card-tile--ghost",

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_120004) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -133,6 +133,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
     t.datetime "archived_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "recurrence_rule", default: "none", null: false
+    t.boolean "on_hold", default: false, null: false
+    t.string "on_hold_reason"
     t.index ["board_id"], name: "index_cards_on_board_id"
     t.index ["column_id", "position"], name: "index_cards_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_cards_on_column_id"
@@ -424,6 +427,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
     t.index ["todo_id"], name: "index_todo_assignments_on_todo_id"
   end
 
+  create_table "todo_groups", force: :cascade do |t|
+    t.integer "todo_list_id", null: false
+    t.string "name", null: false
+    t.integer "position"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["todo_list_id", "position"], name: "index_todo_groups_on_todo_list_id_and_position", unique: true
+    t.index ["todo_list_id"], name: "index_todo_groups_on_todo_list_id"
+  end
+
   create_table "todo_lists", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "created_by_id", null: false
@@ -447,8 +460,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
     t.integer "completed_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "todo_group_id"
+    t.string "recurrence_rule", default: "none", null: false
+    t.boolean "on_hold", default: false, null: false
+    t.string "on_hold_reason"
     t.index ["completed_by_id"], name: "index_todos_on_completed_by_id"
     t.index ["created_by_id"], name: "index_todos_on_created_by_id"
+    t.index ["todo_group_id"], name: "index_todos_on_todo_group_id"
     t.index ["todo_list_id", "position"], name: "index_todos_on_todo_list_id_and_position", unique: true
     t.index ["todo_list_id"], name: "index_todos_on_todo_list_id"
   end
@@ -552,10 +570,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_100005) do
   add_foreign_key "subscriptions", "members"
   add_foreign_key "todo_assignments", "members"
   add_foreign_key "todo_assignments", "todos"
+  add_foreign_key "todo_groups", "todo_lists"
   add_foreign_key "todo_lists", "members", column: "created_by_id"
   add_foreign_key "todo_lists", "projects"
   add_foreign_key "todos", "members", column: "completed_by_id"
   add_foreign_key "todos", "members", column: "created_by_id"
+  add_foreign_key "todos", "todo_groups"
   add_foreign_key "todos", "todo_lists"
   add_foreign_key "votes", "members", column: "created_by_id"
   add_foreign_key "votes", "projects"

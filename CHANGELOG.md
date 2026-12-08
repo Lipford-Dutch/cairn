@@ -4,6 +4,30 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased (0.3.0)
+
+Task and board workflow tools.
+
+- **To-do groups.** Named groups inside a list, each with its own hairline
+  subheader, `+ Add a to-do` row and `•••` rename/delete menu; ungrouped
+  to-dos come first, drag and drop moves to-dos between groups, and deleting
+  a group keeps its to-dos, ungrouped.
+- **Repeating to-dos and cards.** `Repeats daily | weekly | every 2 weeks |
+  monthly | quarterly | yearly` on the detail rail and edit forms. Completing a
+  repeating to-do, or moving a repeating card into the last column (or one
+  named Done or Complete), starts the next one due one interval on, with its
+  notes or description, assignees, labels and steps unticked; the finished
+  copy stops repeating.
+- **On hold.** A toggle and optional one-line reason on cards and to-dos,
+  shown in the waiting color on card tiles, to-do rows and What is next.
+- **Move or duplicate.** From the `•••` menu, send a card to a column on any
+  board, or a to-do to any list, in this project or another you can change.
+  Access is checked on both sides; on another project, assignees not on it and
+  labels are left behind and the item's history follows it.
+- **Select mode.** Boards and to-do lists get a Select button, checkboxes and
+  a floating bar: move, assign, set a due date, archive cards or mark to-dos
+  done, all checked and applied in one transaction.
+
 ## 0.2.0 (2026-12-08)
 
 UI/UX redesign, Lexxy rich-text editor, global navigation tools, and team collaboration upgrades.

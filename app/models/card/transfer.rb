@@ -1,0 +1,78 @@
+# Moving a card to a column on another board, in this project or another, or
+# duplicating it there. The member must be able to change both the card and
+# the column (Access on each project). On another board the card goes to the
+# bottom of the column; on another project it keeps only the assignees on that
+# project, drops labels (labels belong to a project) and step assignees who
+# are not there, and its history follows it (Rehoming). A duplicate copies the
+# title, description, due date, repeat and steps unticked, and the labels and
+# assignees only within the same project.
+class Card::Transfer
+  MODES = %w[ move duplicate ].freeze
+
+  attr_reader :card, :column, :by, :mode
+
+  def initialize(card:, column:, by:, mode: "move")
+    @card, @column, @by, @mode = card, column, by, mode.to_s
+    @same_project = column.board.project_id == card.board.project_id
+  end
+
+  # Returns the card moved or the new copy. Raises NotAllowed when the member
+  # may not change either side, ArgumentError for an unknown mode or an
+  # archived card.
+  def call
+    raise ArgumentError, "choose move or duplicate" unless MODES.include?(mode)
+
+    access = Access.new(by)
+    access.change!(card)
+    access.change!(column)
+    mode == "move" ? move : duplicate
+  end
+
+  private
+    # Decided before anything moves.
+    def same_project?
+      @same_project
+    end
+
+    def move
+      raise ArgumentError, "an archived card cannot be moved" if card.archived?
+      return card.move_to(column, position: column.active_cards.size, by: by) if column.board_id == card.board_id
+
+      from_board, from_column = card.board, card.column_id
+      Card.transaction do
+        card.update_columns(board_id: column.board_id, column_id: column.id, position: Card.next_position(column_id: column.id), updated_at: Time.current)
+        Card.write_order(Card.active.where(column_id: from_column).ordered.ids, column_id: from_column)
+        card.reload
+        unless same_project?
+          members = card.assignable_members.ids
+          card.card_assignments.where.not(member_id: members).destroy_all
+          card.card_labels.destroy_all
+          card.steps.where.not(assignee_id: nil).where.not(assignee_id: members).update_all(assignee_id: nil)
+          Rehoming.call(card, column.project, children: card.steps.to_a)
+        end
+        Event.record(:moved, item: card, by: by, detail: "#{column.board.name} · #{column.name}")
+        card.spawn_next_occurrence(by) if card.recurring? && column.terminal?
+      end
+      from_board.announce_change
+      column.board.announce_change
+      card.reload
+    end
+
+    def duplicate
+      copy = Card.new(board: column.board, column: column, created_by: by, edited_by: by, title: card.title,
+        description: card.formatted_text&.body&.to_html, due_on: card.due_on, recurrence_rule: card.recurrence_rule)
+      Card.transaction do
+        copy.position = Card.next_position(column_id: column.id)
+        copy.assignees = copy.assignable_members.where(id: card.assignees.ids).to_a if same_project?
+        copy.save!
+        card.labels.each { |label| copy.card_labels.create!(label: label) } if same_project?
+        allowed = copy.assignable_members.ids
+        card.steps.each_with_index do |step, index|
+          copy.steps.create!(title: step.title, due_on: step.due_on, position: index,
+            assignee_id: (step.assignee_id if allowed.include?(step.assignee_id)))
+        end
+      end
+      column.board.announce_change
+      copy
+    end
+end

@@ -1,0 +1,270 @@
+/* Task and board workflow tools (v0.3), per docs/DESIGN.md: to-do groups,
+   repeating and on-hold marks, the hold and repeat rail controls, the move or
+   duplicate form, and Select mode with its floating bulk bar. */
+
+/* To-do groups: a hairline subheader inside the list's one surface. */
+.todo-group {
+  border-top: 1px solid var(--color-border);
+}
+
+.todo-group__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+}
+
+.todo-group__name {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.todo-group__count {
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.todo-group__menu {
+  margin-left: auto;
+}
+
+.todo-group__rename {
+  min-width: 14rem;
+  padding: var(--space-2);
+}
+
+.todo-group .todos:empty {
+  min-height: 0.75rem;
+}
+
+.todo-group-add {
+  border-top: 1px solid var(--color-border);
+}
+
+.todo-group-add__trigger {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-muted);
+  cursor: pointer;
+  list-style: none;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.todo-group-add__trigger::-webkit-details-marker {
+  display: none;
+}
+
+.todo-group-add__trigger:hover {
+  color: var(--color-text);
+}
+
+.todo-group-add__form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0 var(--space-3) var(--space-3);
+}
+
+.todo-group-add__form .input {
+  flex: 1;
+  min-width: 10rem;
+}
+
+/* Repeating and on-hold marks: plain text with a small icon, no pill. */
+.repeat-note,
+.hold-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.repeat-note {
+  color: var(--color-muted);
+}
+
+.hold-note {
+  color: var(--color-waiting);
+  font-weight: 600;
+}
+
+.repeat-note .icon,
+.hold-note .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
+.todo--on-hold .todo__title {
+  color: var(--color-muted);
+}
+
+/* An on-hold card keeps its surface, with a waiting-colored left edge. */
+.card-tile--on-hold {
+  box-shadow: inset 3px 0 0 var(--color-waiting);
+}
+
+/* Rail controls for repeat and hold. */
+.rail-repeat-form,
+.hold-form {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  width: 100%;
+}
+
+.rail-repeat-form__select {
+  min-height: 2rem;
+  font-size: var(--text-sm);
+}
+
+.hold-form__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hold-form--on .hold-form__toggle {
+  color: var(--color-waiting);
+}
+
+.hold-form__reason {
+  min-height: 2rem;
+  font-size: var(--text-sm);
+}
+
+.hold-form__save {
+  justify-self: start;
+}
+
+.hold-fields {
+  display: grid;
+  gap: var(--space-2);
+}
+
+/* Move or duplicate. */
+.transfer-form__modes {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.transfer-form__mode {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 400;
+}
+
+/* Select mode: checkboxes appear on rows and tiles only while selecting. */
+.bulk-select__box {
+  display: none;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: pointer;
+}
+
+.is-selecting .bulk-select__box {
+  display: inline-block;
+}
+
+.is-selecting .card-tile .bulk-select__box {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.75rem;
+}
+
+.is-selecting .card-tile {
+  padding-left: 2.25rem;
+}
+
+.is-selecting .card-tile:has(.bulk-select__box:checked),
+.is-selecting .todo:has(.bulk-select__box:checked) {
+  background: var(--color-accent-tint);
+}
+
+.bulk-select__toggle[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-link);
+}
+
+/* The floating bulk bar: sticky to the bottom of the viewport, one surface. */
+.bulk-bar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  transform: translateX(-50%);
+}
+
+.bulk-bar[hidden] {
+  display: none;
+}
+
+.bulk-bar__count {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bulk-bar__group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.bulk-bar__input {
+  min-height: 1.875rem;
+  max-width: 11rem;
+  padding: 0.125rem 0.5rem;
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 40rem) {
+  .bulk-bar {
+    left: 1rem;
+    right: 1rem;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+
+  .bulk-bar__group {
+    flex: 1 1 100%;
+  }
+
+  .bulk-bar__input {
+    flex: 1;
+    max-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .todo-group-add__trigger {
+    transition-duration: 0.01ms;
+  }
+}

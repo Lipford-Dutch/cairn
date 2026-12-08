@@ -9,6 +9,7 @@ class Card < ApplicationRecord
   include Searchable
   include AgentWork
   include Votable, Reactable, Subscribable
+  include Recurring, Holdable, Card::Recurrence
 
   belongs_to :board
   belongs_to :column
@@ -29,12 +30,14 @@ class Card < ApplicationRecord
 
   scope :in_project, ->(project) { joins(:board).where(boards: { project_id: project.id }) }
 
-  # Edits the details; give any of title, description, due_on, assignee_ids.
-  # Assignees must be active members of the project. Returns false with errors
-  # when invalid.
+  REVISABLE = %i[ title description due_on assignee_ids recurrence_rule on_hold on_hold_reason ].freeze
+
+  # Edits the details; give any of title, description, due_on, assignee_ids,
+  # recurrence_rule, on_hold and on_hold_reason. Assignees must be active
+  # members of the project. Returns false with errors when invalid.
   def revise(by:, **attributes)
     Access.new(by).change!(self)
-    attributes = attributes.slice(:title, :description, :due_on, :assignee_ids)
+    attributes = attributes.slice(*REVISABLE)
     if attributes.key?(:assignee_ids)
       ids = Array(attributes.delete(:assignee_ids)).compact_blank
       unless ids.all? { |id| id.is_a?(Integer) || id.to_s.match?(/\A\d+\z/) }

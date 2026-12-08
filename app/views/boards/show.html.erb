@@ -4,7 +4,7 @@
 <%= turbo_stream_from @board %>
 <% can_change = access.change?(@board) %>
 
-<div class="board-page" data-controller="board-filter card-drawer column-collapse" data-column-collapse-board-id-value="<%= @board.id %>">
+<div class="board-page bulk-scope" data-controller="board-filter card-drawer column-collapse bulk-select" data-column-collapse-board-id-value="<%= @board.id %>">
   <%= page_header @board.name, crumbs: project_crumbs(@project, [ "Boards", project_boards_path(@project) ]) do %>
     <% if can_change %>
       <details class="menu board-help">
@@ -16,6 +16,8 @@
           <p class="hint">Drag cards to move them. With the keyboard, focus a card's move handle and use the arrow keys.</p>
         </div>
       </details>
+      <button type="button" class="button button--secondary bulk-select__toggle" id="bulk-select-toggle"
+              data-action="bulk-select#toggle" data-bulk-select-target="toggle" aria-pressed="false">Select</button>
       <%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--secondary" %>
     <% end %>
   <% end %>
@@ -45,7 +47,8 @@
   <div class="board" id="<%= dom_id(@board) %>"
        <% if can_change %>data-controller="board" data-board-group-value="<%= dom_id(@board) %>"<% end %>>
     <% @columns.each_with_index do |column, index| %>
-      <%= render "columns/column", column: column, project: @project, index: index, columns: @columns, can_change: can_change %>
+      <%= render "columns/column", column: column, project: @project, index: index, columns: @columns, can_change: can_change,
+            bulk_form: ("cards-bulk-form" if can_change) %>
     <% end %>
 
     <% if can_change %>
@@ -70,6 +73,31 @@
         <% end %>
       </ul>
     </details>
+  <% end %>
+
+  <% if can_change %>
+    <%= form_with url: project_board_cards_bulk_path(@project, @board), id: "cards-bulk-form", class: "bulk-bar",
+          aria: { label: "Change the selected cards" }, data: { bulk_select_target: "bar" }, html: { hidden: true } do |form| %>
+      <span class="bulk-bar__count" data-bulk-select-target="count" aria-live="polite">0 selected</span>
+      <span class="bulk-bar__group">
+        <%= form.label :column_id, "Move to column", class: "visually-hidden" %>
+        <%= form.select :column_id, @columns.map { |column| [ column.name, column.id ] }, {}, class: "input bulk-bar__input" %>
+        <%= form.button "Move", name: "operation", value: "move", class: "button button--secondary button--small" %>
+      </span>
+      <span class="bulk-bar__group">
+        <%= form.label :assignee_id, "Assign to", class: "visually-hidden" %>
+        <%= form.select :assignee_id, @members.map { |member| [ member_label(member), member.id ] }, {}, class: "input bulk-bar__input" %>
+        <%= form.button "Assign", name: "operation", value: "assign", class: "button button--secondary button--small" %>
+      </span>
+      <span class="bulk-bar__group">
+        <%= form.label :due_on, "Due date", class: "visually-hidden" %>
+        <%= form.date_field :due_on, class: "input bulk-bar__input" %>
+        <%= form.button "Set due date", name: "operation", value: "due", class: "button button--secondary button--small" %>
+      </span>
+      <%= form.button "Archive", name: "operation", value: "archive", class: "button button--secondary button--small button--danger",
+            data: { turbo_confirm: "Archive the selected cards? They leave the board until restored." } %>
+      <button type="button" class="button button--quiet button--small" data-action="bulk-select#clear">Clear</button>
+    <% end %>
   <% end %>
 
   <div class="card-drawer-backdrop" data-card-drawer-target="backdrop" data-action="click->card-drawer#close" hidden></div>

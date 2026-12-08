@@ -15,6 +15,9 @@
           <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
         <% end %>
         <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
+        <%= render layout: "shared/menu" do %>
+          <%= link_to new_project_todo_transfer_path(@project, @todo), class: "menu__item" do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
+        <% end %>
       <% end %>
     <% end %>
 
@@ -45,6 +48,32 @@
                 <%= form.label :due_on, "Due date", class: "visually-hidden", for: "rail_todo_due_on" %>
                 <%= form.date_field :due_on, id: "rail_todo_due_on", class: "input rail-date-form__input", data: { action: "change->auto-submit#submit" } %>
               <% end %>
+            <% end %>
+          </dd>
+        </div>
+        <% if @todo.todo_group %>
+          <div class="todo-rail__fact">
+            <dt>Group</dt>
+            <dd id="todo-group"><%= @todo.todo_group.name %></dd>
+          </div>
+        <% end %>
+        <div class="todo-rail__fact">
+          <dt>Repeats</dt>
+          <dd id="todo-recurrence">
+            <% if changeable && !@todo.completed? %>
+              <%= render "workflow/recurrence_form", item: @todo, url: project_todo_path(@project, @todo), scope: :todo %>
+            <% else %>
+              <%= recurrence_note(@todo) || tag.span("Does not repeat", class: "muted") %>
+            <% end %>
+          </dd>
+        </div>
+        <div class="todo-rail__fact">
+          <dt>On hold</dt>
+          <dd id="todo-on-hold">
+            <% if changeable && !@todo.completed? %>
+              <%= render "workflow/hold_form", item: @todo, url: project_todo_path(@project, @todo), scope: :todo %>
+            <% else %>
+              <%= on_hold_note(@todo, reason: true) || tag.span("No", class: "muted") %>
             <% end %>
           </dd>
         </div>

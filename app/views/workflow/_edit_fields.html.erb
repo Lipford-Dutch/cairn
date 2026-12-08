@@ -1,0 +1,11 @@
+<%# Repeat and hold on a card's or to-do's edit form. %>
+<div class="field">
+  <%= form.label :recurrence_rule, "Repeats" %>
+  <%= form.select :recurrence_rule, Recurring.options %>
+  <p class="hint">Finishing it starts the next one, due one interval later.</p>
+</div>
+<div class="field hold-fields">
+  <span class="checkbox"><%= form.check_box :on_hold %> <%= form.label :on_hold, "On hold" %></span>
+  <%= form.label :on_hold_reason, "Reason (optional)" %>
+  <%= form.text_field :on_hold_reason, maxlength: Holdable::REASON_MAX, placeholder: "Waiting on…", autocomplete: "off" %>
+</div>

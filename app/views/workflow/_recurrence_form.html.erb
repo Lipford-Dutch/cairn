@@ -1,0 +1,6 @@
+<%# The repeat choice on a card's or to-do's detail rail; saves on change. %>
+<%= form_with model: item, scope: scope, url: url, method: :patch, class: "rail-repeat-form", data: { controller: "auto-submit" } do |form| %>
+  <%= form.label :recurrence_rule, "Repeats", class: "visually-hidden", for: "rail_#{scope}_recurrence_rule" %>
+  <%= form.select :recurrence_rule, Recurring.options, {}, id: "rail_#{scope}_recurrence_rule", class: "input rail-repeat-form__select",
+        data: { action: "change->auto-submit#submit" } %>
+<% end %>

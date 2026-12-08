@@ -1,0 +1,30 @@
+<% content_for :title, "Move or duplicate · #{@card.title}" %>
+
+<div class="page page--reading">
+  <%= page_header "Move or duplicate", crumbs: project_crumbs(@project, [ @card.board.name, project_board_path(@project, @card.board) ], [ @card.title, project_card_path(@project, @card) ]),
+        description: "Send this card to a column on any board you can change, in this project or another." %>
+  <%= form_with scope: :transfer, url: project_card_transfer_path(@project, @card), class: "form transfer-form", id: "card-transfer" do |form| %>
+    <fieldset class="field transfer-form__modes">
+      <legend>What to do</legend>
+      <label class="transfer-form__mode"><%= form.radio_button :mode, "move", checked: params[:mode] != "duplicate" %> Move this card</label>
+      <label class="transfer-form__mode"><%= form.radio_button :mode, "duplicate", checked: params[:mode] == "duplicate" %> Duplicate it, leaving this one</label>
+    </fieldset>
+    <div class="field">
+      <%= form.label :column_id, "Destination" %>
+      <select name="transfer[column_id]" id="transfer_column_id" required>
+        <% @destinations.each do |board| %>
+          <optgroup label="<%= "#{board.project.name} · #{board.name}" %>">
+            <% board.columns.each do |column| %>
+              <%= tag.option column.name, value: column.id, selected: column.id == @card.column_id %>
+            <% end %>
+          </optgroup>
+        <% end %>
+      </select>
+      <p class="hint">On another project, assignees not on it and labels are left behind. A duplicate keeps its steps, unticked.</p>
+    </div>
+    <div class="actions">
+      <%= form.submit "Move or duplicate", class: "button" %>
+      <%= link_to "Cancel", project_card_path(@project, @card), class: "button button--quiet" %>
+    </div>
+  <% end %>
+</div>

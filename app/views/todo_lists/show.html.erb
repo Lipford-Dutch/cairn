@@ -1,8 +1,12 @@
 <% content_for :title, "#{@todo_list.name} · #{@project.name}" %>
 <%= render "todo_lists/live", project: @project %>
+<% changeable = @todo_list.changeable?(access) %>
 
+<div class="bulk-scope" data-controller="bulk-select">
 <%= page_header @todo_list.name, crumbs: project_crumbs(@project, [ "To-dos", project_todo_lists_path(@project) ]) do %>
-  <% if @todo_list.changeable?(access) %>
+  <% if changeable %>
+    <button type="button" class="button button--secondary bulk-select__toggle" id="bulk-select-toggle"
+            data-action="bulk-select#toggle" data-bulk-select-target="toggle" aria-pressed="false">Select</button>
     <%= link_to "Rename", edit_project_todo_list_path(@project, @todo_list), class: "button button--secondary" %>
     <%= render layout: "shared/menu" do %>
       <%= button_to project_todo_list_archive_path(@project, @todo_list), class: "menu__item menu__item--danger",
@@ -18,5 +22,34 @@
 <% end %>
 
 <div class="todo-lists page--reading">
-  <%= render "todo_lists/todo_list", todo_list: @todo_list, project: @project, heading: false %>
+  <%= render "todo_lists/todo_list", todo_list: @todo_list, project: @project, heading: false, manage_groups: true,
+        bulk_form: (changeable ? "todos-bulk-form" : nil) %>
+</div>
+
+<% if changeable %>
+  <% other_lists = TodoList.where(project: @project).active.ordered.where.not(id: @todo_list.id) %>
+  <%= form_with url: project_todo_list_todos_bulk_path(@project, @todo_list), id: "todos-bulk-form", class: "bulk-bar",
+        aria: { label: "Change the selected to-dos" }, data: { bulk_select_target: "bar" }, html: { hidden: true } do |form| %>
+    <span class="bulk-bar__count" data-bulk-select-target="count" aria-live="polite">0 selected</span>
+    <% if other_lists.any? %>
+      <span class="bulk-bar__group">
+        <%= form.label :to_todo_list_id, "Move to list", class: "visually-hidden" %>
+        <%= form.select :to_todo_list_id, other_lists.map { |list| [ list.name, list.id ] }, {}, class: "input bulk-bar__input" %>
+        <%= form.button "Move", name: "operation", value: "move", class: "button button--secondary button--small" %>
+      </span>
+    <% end %>
+    <span class="bulk-bar__group">
+      <%= form.label :assignee_id, "Assign to", class: "visually-hidden" %>
+      <%= form.select :assignee_id, @project.members.active.by_name.map { |member| [ member_label(member), member.id ] }, {}, class: "input bulk-bar__input" %>
+      <%= form.button "Assign", name: "operation", value: "assign", class: "button button--secondary button--small" %>
+    </span>
+    <span class="bulk-bar__group">
+      <%= form.label :due_on, "Due date", class: "visually-hidden" %>
+      <%= form.date_field :due_on, class: "input bulk-bar__input" %>
+      <%= form.button "Set due date", name: "operation", value: "due", class: "button button--secondary button--small" %>
+    </span>
+    <%= form.button "Mark done", name: "operation", value: "complete", class: "button button--small" %>
+    <button type="button" class="button button--quiet button--small" data-action="bulk-select#clear">Clear</button>
+  <% end %>
+<% end %>
 </div>
