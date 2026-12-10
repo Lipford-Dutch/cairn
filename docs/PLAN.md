@@ -382,12 +382,13 @@ Cairn's side of the bargain:
 - **The bounded wait.** `GET /api/connector/work?wait=` polls the database
   once a second for at most 25 seconds and releases its database connection
   while it sleeps; it holds a Puma thread throughout. Each process lets
-  `CAIRN_CONNECTOR_WAITS` connectors wait at once (default `RAILS_MAX_THREADS`
-  less one); past that the answer is an immediate 204 with `Retry-After: 5`.
-  With the default Puma settings (one process, 3 threads) an install carries
-  **2 waiting connectors** at once with one thread left for pages; a third
+  `CAIRN_CONNECTOR_WAITS` connectors wait at once (default 2, and at most
+  `RAILS_MAX_THREADS` less one); past that the answer is an immediate 204 with `Retry-After: 5`.
+  With the default Puma settings (one process, 5 threads) an install carries
+  **2 waiting connectors** at once with three threads left for pages; a third
   connector still gets its work, within about 5 seconds instead of at once.
-  Raising `RAILS_MAX_THREADS` (the database pool follows it) carries more.
+  Raising both settings (the database pool follows `RAILS_MAX_THREADS`)
+  carries more.
 
 
 ### Notifications (decided in M10)
@@ -430,7 +431,11 @@ Cairn's side of the bargain:
   `CAIRN_SMTP_HOST`, email is off: nothing is marked pending or queued and the
   settings page says so. **Batching:** the first notification waiting for
   email queues `EmailBatchJob` two minutes out (`Notification::EMAIL_WAIT`);
-  whatever else arrives for that member meanwhile joins the same email. Jobs
+  whatever else arrives for that member meanwhile joins the same email. A
+  mail server that fails is tried five times over about six minutes; after
+  that, or if the job was lost, `SweepPendingEmailsJob` (every 15 minutes)
+  queues the batch again, until the mail is a day old, when it is left to the
+  in-app inbox. One member's batches never run side by side. Jobs
   run on Solid Queue in production.
 - **Push.** A `push_subscriptions` row is one browser: endpoint, `p256dh` and
   `auth` keys, a device name from the user agent, and the session that turned
@@ -811,11 +816,12 @@ stream to open) and 200 (no session to end), so clients that probe them get
 the answer the protocol defines rather than a 404.
 
 `bin/cairn`: `user add|list|passwd`, `agent add|list|revoke`, `search rebuild`,
-`backup <file>`, `restore <file> [--replace]`, `version`. Configuration is by environment
+`calendar rezone --from ZONE`, `backup <file>`, `restore <file> [--replace]`, `version`. Configuration is by environment
 variables only (there are no Rails credentials); `CAIRN_DATA` sets where the database and attachments live, and
 `CAIRN_MAX_FILE_MB` the largest file anyone may upload (default 25),
 `CAIRN_CONNECTOR_WAITS` how many connectors may wait at once per server process
-(default `RAILS_MAX_THREADS` less one). Email
+(default 2, at most `RAILS_MAX_THREADS` less one), and `CAIRN_TIME_ZONE` the zone
+"today", overdue and the calendar run on (else `TZ`, the machine's, or UTC). Email
 (M10) is `CAIRN_SMTP_HOST`, `CAIRN_SMTP_PORT`, `CAIRN_SMTP_USERNAME`,
 `CAIRN_SMTP_PASSWORD`, `CAIRN_SMTP_FROM` and `CAIRN_SMTP_TLS`, off with no host;
 `CAIRN_URL` is the install's own address, for links in email and push.

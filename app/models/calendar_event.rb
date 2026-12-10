@@ -14,6 +14,11 @@ class CalendarEvent < ApplicationRecord
     "yearly" => "Yearly"
   }.freeze
 
+  # A date outside these, or an event longer than MAX_SPAN, is a typo, and
+  # one that would cost the calendar a great deal to draw.
+  YEARS = (1970..2100)
+  MAX_SPAN = 5.years
+
   Occurrence = Data.define(:event, :starts_at, :ends_at) do
     def all_day?
       event.all_day?
@@ -53,7 +58,10 @@ class CalendarEvent < ApplicationRecord
   validates :location, length: { maximum: 200 }
   validates :url, length: { maximum: 2000 }
   validates :recurrence_rule, inclusion: { in: RECURRENCE_RULES }
+  validate :dates_within_years
   validate :ends_at_not_before_starts_at
+  validate :span_not_too_long
+  validate :ends_before_it_repeats
   validate :url_must_be_http_or_https
   validate :recurrence_until_not_before_start
 
@@ -125,7 +133,8 @@ class CalendarEvent < ApplicationRecord
       occ_start = advance_occurrence(step_index)
       break if occ_start.to_date > limit_date
 
-      occ_end = occ_start + duration
+      # A day is not always 24 hours long, so an all-day event ends by date.
+      occ_end = all_day? ? occ_start.advance(days: span_days).end_of_day : occ_start + duration
       if occ_end.to_date >= range_start && occ_start.to_date <= range_end
         results << Occurrence.new(event: self, starts_at: occ_start, ends_at: occ_end)
       end
@@ -174,6 +183,25 @@ class CalendarEvent < ApplicationRecord
       return if starts_at.blank? || ends_at.blank?
 
       errors.add(:ends_at, "cannot be before the start time") if ends_at < starts_at
+    end
+
+    def dates_within_years
+      %i[ starts_at ends_at recurrence_until ].each do |field|
+        value = public_send(field)
+        errors.add(field, "must be between #{YEARS.first} and #{YEARS.last}") if value && !YEARS.cover?(value.year)
+      end
+    end
+
+    def span_not_too_long
+      return if starts_at.blank? || ends_at.blank?
+
+      errors.add(:ends_at, "cannot be more than #{MAX_SPAN.inspect} after the start") if ends_at > starts_at + MAX_SPAN
+    end
+
+    def ends_before_it_repeats
+      return if starts_at.blank? || ends_at.blank? || !RECURRENCE_RULES.include?(recurrence_rule) || !recurring?
+
+      errors.add(:ends_at, "must come before it repeats (#{recurrence_label.downcase})") if ends_at > advance_occurrence(1)
     end
 
     def url_must_be_http_or_https

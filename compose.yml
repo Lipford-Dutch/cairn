@@ -11,6 +11,12 @@ services:
     image: ${CAIRN_IMAGE:-cairn:latest}
     restart: unless-stopped
     env_file: ${CAIRN_ENV_FILE:-.env}
+    # Also set in .env when the defaults do not suit (docs/DEPLOY.md):
+    #   CAIRN_TIME_ZONE        the zone for "today", overdue and the calendar,
+    #                          such as America/New_York; unset, UTC
+    #   RAILS_MAX_THREADS      requests answered at once, 5
+    #   CAIRN_CONNECTOR_WAITS  of those, how many waiting connectors may hold,
+    #                          2; at least one thread is always left for pages
     environment:
       CAIRN_TUNNEL: cloudflare
     ports:

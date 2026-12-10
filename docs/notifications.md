@@ -32,6 +32,8 @@ serves it; it works on `localhost` too, for trying it on one computer.
   | `CAIRN_SMTP_TLS` | `starttls` (default), `tls` (implicit TLS) or `none`. |
 
   Several notifications for one person within two minutes arrive as one email.
+  If the mail server cannot be reached, Cairn keeps trying for a day; after that
+  the notification is in the person's inbox in Cairn and is not emailed.
 
 ## iPhone and iPad (iOS 16.4 or later)
 

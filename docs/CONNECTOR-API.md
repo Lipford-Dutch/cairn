@@ -232,9 +232,8 @@ $ curl -s -X POST -H "Authorization: Bearer $CONNECTOR" -H 'Content-Type: applic
 - `wait` is at most 25 seconds; the server polls once a second and holds no
   database connection while it sleeps.
 - A waiting connector holds one Puma thread. Each server process lets
-  `CAIRN_CONNECTOR_WAITS` connectors wait at once, by default
-  `RAILS_MAX_THREADS` less one: with the default 3 threads, 2 waiting
-  connectors, leaving a thread for pages. Others get an immediate `204` with
+  `CAIRN_CONNECTOR_WAITS` connectors wait at once, 2 by default and never
+  more than `RAILS_MAX_THREADS` (5) less one, leaving threads for pages. Others get an immediate `204` with
   `Retry-After: 5`.
 - Not started within 2 minutes of being taken: back to the queue once, then
   failed. Started and not finished within 12 hours: failed.

@@ -26,8 +26,10 @@ module Cairn
     # These settings can be overridden in specific environments using the files
     # in config/environments, which are processed later.
     #
-    # config.time_zone = "Central Time (US & Canada)"
     # config.eager_load_paths << Rails.root.join("extras")
+
+    # The zone for "today", overdue and the calendar (CAIRN_TIME_ZONE).
+    config.time_zone = Cairn::Deployment.time_zone
 
     # Attachments (M6). Cairn serves stored files itself, through FilesController,
     # after asking Access; Active Storage's own routes, which serve any signed

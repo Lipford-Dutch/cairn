@@ -69,7 +69,8 @@ machine: `gh auth login` first if `gh` is installed, or clone over ssh with
 ## 3. Write the settings
 
 This makes `.env` readable by you alone and fills in a new random secret.
-Paste it whole; change only the address (and the port, if 3000 was taken).
+Paste it whole; change only the address and the time zone (and the port, if
+3000 was taken).
 
 ```zsh
 cd ~/cairn
@@ -79,6 +80,7 @@ cat > .env <<EOF
 SECRET_KEY_BASE=$(openssl rand -hex 64)
 CAIRN_URL=https://cairn.example.org
 CAIRN_PORT=3000
+CAIRN_TIME_ZONE=America/New_York
 EOF
 chmod 600 .env
 ls -l .env
@@ -91,12 +93,14 @@ ls -l .env
 | `SECRET_KEY_BASE` | Signs sign-in cookies. Required, at least 64 characters. Changing it signs everyone out. There is no `master.key` and no credentials file. |
 | `CAIRN_URL` | The address people use, `https://` and the name. Required. (An `http://` address turns secure cookies and https redirects off; it is only for trying Cairn on `localhost`.) Cairn answers only to this name (and any in `CAIRN_HOSTS`), and uses it in email links and as the push contact. |
 | `CAIRN_PORT` | The port on `127.0.0.1` of this machine. Default 3000. |
+| `CAIRN_TIME_ZONE` | Where you are, as an IANA name such as `America/New_York` or `Europe/London`: when "today" ends, when a due date is overdue, and what the times in the calendar and its `.ics` feeds mean. One zone for the whole install. Unset, it is `TZ`, else the machine's zone, which in the container is UTC. A name that is not a zone stops Cairn from starting, with a line in the log saying so. Changing it on an install that has events: see "Setting the time zone later" below. |
 | `TUNNEL_TOKEN` | The Cloudflare Tunnel's token, added in step 6. |
 | `CAIRN_HOSTS` | Other names Cairn should answer to, comma-separated. Usually unset. |
 | `CAIRN_TRUSTED_PROXIES` | Addresses of a reverse proxy in front of Cairn (see "Without a tunnel" below). Unset with the tunnel. |
 | `CAIRN_MAX_FILE_MB` | The largest file anyone may attach, default 25. Cloudflare's free plan refuses uploads over 100 MB, so keep it below that. |
 | `CAIRN_SMTP_HOST`, `CAIRN_SMTP_PORT`, `CAIRN_SMTP_USERNAME`, `CAIRN_SMTP_PASSWORD`, `CAIRN_SMTP_FROM`, `CAIRN_SMTP_TLS` | Email notifications, off until `CAIRN_SMTP_HOST` is set; see [notifications.md](notifications.md). Push needs no setting. |
-| `CAIRN_CONNECTOR_WAITS`, `RAILS_MAX_THREADS` | How many connectors may wait for work at once, and Puma's threads; the defaults carry two. See PLAN section 4, "The bounded wait". |
+| `RAILS_MAX_THREADS` | How many requests Cairn answers at once (Puma's threads). Default 5. |
+| `CAIRN_CONNECTOR_WAITS` | How many of those threads waiting connectors may hold, each for up to 25 seconds at a time. Default 2, leaving 3 for people; never more than `RAILS_MAX_THREADS` less one, whatever it says. Connectors past the limit still get their work, about 5 seconds later. With more than two connectors, raise both by the same number. See PLAN section 4, "The bounded wait". |
 | `RAILS_LOG_LEVEL` | Default `info`. |
 
 To add email later, append the lines, then run `docker compose up -d --wait`:
@@ -109,6 +113,25 @@ CAIRN_SMTP_PASSWORD=the-password
 CAIRN_SMTP_FROM=cairn@example.org
 EOF
 ```
+
+### Setting the time zone later
+
+Cairn before `CAIRN_TIME_ZONE` took every calendar time as UTC. Once the zone is
+set, events saved before then show shifted (10:00 as 5:00 in New York) and
+all-day ones across two days. Take a backup (section 8), set the zone in `.env`,
+then move them straight away, before anyone adds an event:
+
+```zsh
+cd ~/cairn
+docker compose up -d --wait
+docker compose exec cairn bin/cairn calendar rezone --from UTC
+docker compose exec cairn bin/cairn calendar rezone --from UTC --apply
+```
+
+The first `rezone` only lists what would move; the second moves it, once. Events
+imported from Basecamp with a UTC offset were already right; look for those in
+the list and put them back by hand. To change zones again later, name the zone
+you are leaving: `--from America/New_York`.
 
 ## 4. Build and start Cairn, without the tunnel
 

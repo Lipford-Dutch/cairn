@@ -29,6 +29,7 @@ class Calendar::Ics
       "METHOD:PUBLISH",
       "X-WR-CALNAME:#{escape_text(calendar_name)}"
     ]
+    append_time_zone(lines)
 
     if visible_project_ids.any?
       append_events(lines)
@@ -54,9 +55,21 @@ class Calendar::Ics
       end
     end
 
-    def append_events(lines)
+    def events
       CalendarEvent.where(project_id: visible_project_ids)
-        .includes(:project, :rich_text_description)
+    end
+
+    # Repeating events are written in local time, so that 9:00 stays 9:00
+    # when the clocks change; RFC 5545 then wants the zone defined here.
+    def append_time_zone(lines)
+      return unless Calendar::IcsTimeZone.needed?
+
+      first = events.where(all_day: false).where.not(recurrence_rule: "none").minimum(:starts_at)
+      lines.concat(Calendar::IcsTimeZone.new(from: first).lines) if first
+    end
+
+    def append_events(lines)
+      events.includes(:project, :rich_text_description)
         .chronological
         .find_each do |event|
           lines << "BEGIN:VEVENT"
@@ -66,8 +79,8 @@ class Calendar::Ics
             lines << "DTSTART;VALUE=DATE:#{format_date(event.starts_at.to_date)}"
             lines << "DTEND;VALUE=DATE:#{format_date(event.ends_at.to_date + 1.day)}"
           else
-            lines << "DTSTART:#{format_utc(event.starts_at)}"
-            lines << "DTEND:#{format_utc(event.ends_at)}"
+            lines << "DTSTART#{format_time(event.starts_at, event)}"
+            lines << "DTEND#{format_time(event.ends_at, event)}"
           end
           if (rrule = build_rrule(event))
             lines << "RRULE:#{rrule}"
@@ -152,11 +165,19 @@ class Calendar::Ics
       return nil unless base
 
       if event.recurrence_until.present?
-        until_part = event.all_day? ? format_date(event.recurrence_until) : "#{format_date(event.recurrence_until)}T235959Z"
+        until_part = event.all_day? ? format_date(event.recurrence_until) : format_utc(event.recurrence_until.in_time_zone.end_of_day)
         "#{base};UNTIL=#{until_part}"
       else
         base
       end
+    end
+
+    # A time with the property's own punctuation: ":...Z" in UTC, or
+    # ";TZID=...:" in Cairn's zone for an event that repeats.
+    def format_time(time, event)
+      return ":#{format_utc(time)}" unless event.recurring? && Calendar::IcsTimeZone.needed?
+
+      ";TZID=#{Calendar::IcsTimeZone.id}:#{time.in_time_zone.strftime("%Y%m%dT%H%M%S")}"
     end
 
     def format_utc(time)
