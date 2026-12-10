@@ -10,7 +10,8 @@ module Member::Agency
   included do
     belongs_to :owned_by, class_name: "Member", optional: true
     has_many :agents, -> { agent }, class_name: "Member", foreign_key: :owned_by_id, inverse_of: :owned_by
-    has_many :agent_tokens, foreign_key: :agent_id, dependent: :destroy, inverse_of: :agent
+    has_many :access_tokens, dependent: :destroy
+    has_many :agent_tokens, foreign_key: :member_id, inverse_of: :agent
 
     validates :owned_by, presence: true, if: :agent?
     validate :agent_shape, if: :agent?
@@ -19,18 +20,19 @@ module Member::Agency
 
     # A person who leaves takes their agents with them.
     after_update :revoke_agents, if: -> { person? && saved_change_to_removed_at? && removed_at.present? }
+    after_update -> { access_tokens.active.update_all(revoked_at: Time.current) }, if: -> { saved_change_to_removed_at? && removed_at.present? }
   end
 
   class_methods do
     # Adds an agent for owner and issues its first token. Optionally adds the
     # agent to any of project_ids that by is on as a team member. Returns the
     # agent and the token, which is shown this once and never stored.
-    def add_agent!(owner:, name:, by:, read_only: false, project_ids: [])
+    def add_agent!(owner:, name:, by:, read_only: false, create_project: false, project_ids: [])
       raise NotAllowed, "only its owner or the owner of Cairn adds an agent" unless by.active? && !by.read_only? && (by == owner || by.owner?)
       raise NotAllowed, "an agent belongs to an active person" unless owner.person? && owner.active?
 
       transaction do
-        agent = create!(kind: "agent", name: name, owned_by: owner)
+        agent = create!(kind: "agent", name: name, owned_by: owner, create_project: create_project)
         token = AgentToken.issue!(agent, read_only: read_only)
         ids = Array(project_ids).compact_blank
         if ids.any?
@@ -49,6 +51,27 @@ module Member::Agency
 
   def read_only?
     @read_only == true
+  end
+
+  # The token this member acts through for the length of one request; nil when
+  # they are signed in on the web. It limits what Access allows them.
+  attr_reader :access_token
+
+  def act_through(token)
+    @access_token = token
+    @read_only = token.reading_only?
+    @starts_agents = token.allows?("start_agents")
+  end
+
+  # May this member start agents at all in this request? Not through a
+  # personal access token without that scope (Access#start? asks).
+  def starts_agents?
+    @starts_agents != false
+  end
+
+  # Acts with no power to start agents, whatever Access would say.
+  def without_starting_agents
+    tap { @starts_agents = false }
   end
 
   # The name with whose agent it is, wherever a member is shown.
@@ -79,6 +102,14 @@ module Member::Agency
       agent_tokens.active.update_all(revoked_at: Time.current)
       AgentToken.issue!(self, read_only: preserve_read_only)
     end
+  end
+
+  # Lets the agent start projects of its own, or stops it (off until then).
+  # Its owner is put on every project it starts (Project.start).
+  def allow_projects!(allowed, by:)
+    raise NotAllowed, "only its owner or the owner of Cairn decides that" unless by.manages_agent?(self)
+
+    update!(create_project: allowed)
   end
 
   private

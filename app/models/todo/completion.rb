@@ -45,6 +45,7 @@ module Todo::Completion
       update!(completed_at: nil, completed_by: nil, position: Todo.next_position(todo_list_id: todo_list_id))
     end
     announce_change if changed
+    changed
   end
 
   private

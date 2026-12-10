@@ -31,6 +31,7 @@ module Trashable
       repack_order_after_trash!
       remove_from_search_index!
       recheck_work_requests_for_trash!
+      record_trash_event(:trashed, by)
       true
     end
     announce_trash_change if changed
@@ -51,6 +52,7 @@ module Trashable
       end
       update!(attrs)
       refresh_in_search_index!
+      record_trash_event(:recovered, by)
       true
     end
     announce_trash_change if changed
@@ -65,6 +67,11 @@ module Trashable
   end
 
   private
+    # A draft's trashing is its author's alone to know.
+    def record_trash_event(action, by)
+      Event.record(action, item: self, by: by) unless try(:draft?)
+    end
+
     def check_trash_access!(by)
       if is_a?(Todo)
         todo_list.check_change!(by)

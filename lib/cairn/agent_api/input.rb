@@ -53,6 +53,18 @@ module Cairn
         refuse(name, "must be a real date as YYYY-MM-DD")
       end
 
+      # A date and time, as ISO 8601: one with no offset is in Cairn's time
+      # zone, and a date alone is its midnight there. nil (or "") clears it.
+      def time(name, value, required: false)
+        return refuse(name, "is required") if required && blank_scalar?(value)
+        return if blank_scalar?(value)
+        return refuse(name, "must be a date and time like 2026-12-25T09:30") unless value.is_a?(String) && value.match?(/\A[0-9]{4}-[0-9]{2}-[0-9]{2}/)
+
+        Time.zone.iso8601(value)
+      rescue ArgumentError
+        refuse(name, "must be a real date and time like 2026-12-25T09:30")
+      end
+
       # A whole number, negative or not: a JSON number, or its digits unless
       # strings: false. With cap:, a larger one of any size is taken as cap;
       # without, it must fit in 32 bits.

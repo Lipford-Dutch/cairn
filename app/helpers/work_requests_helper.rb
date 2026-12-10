@@ -61,11 +61,6 @@ module WorkRequestsHelper
     )
   end
 
-  def cli_setup_snippet(agent, token:)
-    slug = "cairn-#{agent.name.parameterize.presence || "agent"}"
-    %(claude mcp add --transport http #{slug} #{cairn_base_url}/mcp --header "Authorization: Bearer #{token}")
-  end
-
   def curl_setup_snippet(token:)
     %(curl -H "Authorization: Bearer #{token}" #{cairn_base_url}/api/projects)
   end

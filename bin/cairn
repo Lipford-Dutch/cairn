@@ -1,11 +1,17 @@
 #!/usr/bin/env ruby
-# Cairn's command-line entry point. `version` and `help` run without loading Rails.
+# Cairn's command-line entry point. The commands for a Cairn somewhere else
+# (lib/cairn/remote_cli.rb), `version` and `help` run without loading Rails.
+if %w[ login projects board card todo note file events work api mcp ].include?(ARGV.first)
+  require_relative "../lib/cairn/remote_cli"
+  exit Cairn::RemoteCli.new(ARGV).run
+end
+
 require_relative "../lib/cairn/version"
 
 USAGE = <<~TEXT
   Usage: bin/cairn <command>
 
-  Commands:
+  On this server:
     user      Add, list or set the password of people (bin/cairn user for help)
     search    Rebuild the search index (bin/cairn search rebuild)
     agent     Add, list or revoke agents (bin/cairn agent for help)
@@ -15,6 +21,15 @@ USAGE = <<~TEXT
     calendar  Move events after changing the time zone (bin/cairn calendar for help)
     version   Print the Cairn version
     help      Show this help
+
+  On any Cairn, with a token (bin/cairn projects --help for all of it):
+    login     Save a token for a Cairn
+    projects, board, card, todo, note, file
+              Read and change what is in it
+    events    What happened lately
+    work      Take and report on agent work
+    api       Any call to its HTTP API
+    mcp       Serve it over MCP on stdin and stdout
 TEXT
 
 case ARGV.first

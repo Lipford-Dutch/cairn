@@ -40,6 +40,8 @@ class Project < ApplicationRecord
       project_folder: (access.folders.find(project_folder_id) if project_folder_id.present?))
     transaction do
       project.memberships.build(member: by)
+      # An agent sees a project only while its owner is on it.
+      project.memberships.build(member: by.owned_by) if by.agent?
       Project::TemplateCloner.new(template, into: project, by: by).clone! if project.save && template
     end
     project

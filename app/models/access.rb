@@ -140,15 +140,19 @@ class Access
   end
 
   # Any active person who is not a client-only account may start a project.
-  # An agent works in the projects it is added to.
+  # An agent works in the projects it is added to, and starts one only when
+  # its owner switched that on and may start projects too.
   def create_project?
-    active? && @member.person? && !client_only? && !@member.read_only?
+    return false if !active? || @member.read_only?
+    return @member.create_project? && Access.new(@member.owned_by).create_project? if @member.agent?
+
+    !client_only?
   end
 
   # Project folders (v0.4.1) group projects on the projects page. Whoever may
   # start a project may make one, if not acting through a read-only token.
   def create_folder?
-    create_project? && !@member.read_only?
+    active? && @member.person? && create_project?
   end
 
   # A folder is renamed or deleted by its maker or the install's owner.
@@ -173,9 +177,10 @@ class Access
 
   # Starting an agent runs a program on its owner's machine (M9), so only its
   # owner, or a person its owner allows by name, starts it by assigning it.
-  # Never another agent, the install's owner included only if allowed.
+  # Never another agent, the install's owner included only if allowed, and
+  # never through a personal access token made without the start_agents scope.
   def start?(agent)
-    active? && @member.person? && !@member.read_only? && agent&.agent? && agent.active? && agent.startable_by?(@member)
+    active? && @member.person? && !@member.read_only? && @member.starts_agents? && agent&.agent? && agent.active? && agent.startable_by?(@member)
   end
 
   # Archiving and restoring are the only changes to an archived project.

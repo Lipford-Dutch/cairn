@@ -57,9 +57,11 @@ class EventTest < ActiveSupport::TestCase
 
     message = Message.write(project: projects(:alpha), by: @sam, title: "Kick off Monday")
     assert_equal [ "published", message, @sam ], [ last_event.action, last_event.eventable, last_event.actor ]
-    assert_no_difference -> { Event.count } do
+    # An edit is on the pull feed alone.
+    assert_no_difference -> { Event.for_people.count } do
       assert message.revise(by: @sam, title: "Kick off Tuesday")
     end
+    assert_equal [ "updated", message, @sam ], [ last_event.action, last_event.eventable, last_event.actor ]
   end
 
   test "a comment is recorded on its item with the start of its text, except on a draft" do

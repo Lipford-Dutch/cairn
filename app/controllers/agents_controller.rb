@@ -18,6 +18,14 @@ class AgentsController < ApplicationController
     render :created, status: :ok
   end
 
+  # Whether it may start projects of its own.
+  def update
+    agent = Member.agent.find(params[:id])
+    allowed = ActiveModel::Type::Boolean.new.cast(params.expect(agent: [ :create_project ])[:create_project]) || false
+    agent.allow_projects!(allowed, by: Current.member)
+    redirect_back_or_to profile_path, notice: "#{agent.name} may #{"not " unless allowed}start projects.", status: :see_other
+  end
+
   def destroy
     agent = Member.agent.find(params[:id])
     agent.revoke!(by: Current.member)
@@ -26,10 +34,11 @@ class AgentsController < ApplicationController
 
   private
     def agent_params
-      permitted = params.require(:agent).permit(:name, :read_only, project_ids: [])
+      permitted = params.require(:agent).permit(:name, :read_only, :create_project, project_ids: [])
       {
         name: permitted[:name],
         read_only: ActiveModel::Type::Boolean.new.cast(permitted[:read_only]) || false,
+        create_project: ActiveModel::Type::Boolean.new.cast(permitted[:create_project]) || false,
         project_ids: Array(permitted[:project_ids]).compact_blank
       }
     end

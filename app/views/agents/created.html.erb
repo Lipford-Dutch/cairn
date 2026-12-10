@@ -16,46 +16,11 @@
     </p>
   </div>
 
-  <% mcp_snippet = mcp_setup_snippet(@agent, token: @token) %>
-  <% cli_snippet = cli_setup_snippet(@agent, token: @token) %>
-  <% curl_snippet = curl_setup_snippet(token: @token) %>
-
   <section class="mcp-setup" id="agent-snippets" aria-label="Connection snippets">
     <h2>Connect right away</h2>
     <p class="hint">These snippets are pre-filled with this host and token. Copy what you need before leaving this page.</p>
 
-    <div class="field">
-      <div class="field__row">
-        <strong>MCP config (JSON)</strong>
-        <button type="button" class="button button--small button--secondary"
-                data-controller="clipboard"
-                data-clipboard-text-value="<%= mcp_snippet %>"
-                data-action="clipboard#copy">Copy MCP</button>
-      </div>
-      <pre class="mcp-setup__code" id="snippet-mcp"><code><%= mcp_snippet %></code></pre>
-    </div>
-
-    <div class="field">
-      <div class="field__row">
-        <strong>CLI (Claude Code)</strong>
-        <button type="button" class="button button--small button--secondary"
-                data-controller="clipboard"
-                data-clipboard-text-value="<%= cli_snippet %>"
-                data-action="clipboard#copy">Copy CLI</button>
-      </div>
-      <pre class="mcp-setup__code" id="snippet-cli"><code><%= cli_snippet %></code></pre>
-    </div>
-
-    <div class="field">
-      <div class="field__row">
-        <strong>curl</strong>
-        <button type="button" class="button button--small button--secondary"
-                data-controller="clipboard"
-                data-clipboard-text-value="<%= curl_snippet %>"
-                data-action="clipboard#copy">Copy curl</button>
-      </div>
-      <pre class="mcp-setup__code" id="snippet-curl"><code><%= curl_snippet %></code></pre>
-    </div>
+    <%= render "access_tokens/snippets", slug: "cairn-#{@agent.name.parameterize.presence || "agent"}", token: @token %>
   </section>
 
   <p class="hint">Give it to the agent as <code>Authorization: Bearer &lt;token&gt;</code>. docs/CONNECT-AN-AGENT.md has more details.</p>

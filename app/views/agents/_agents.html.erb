@@ -10,11 +10,13 @@
         <li class="list__item" id="<%= dom_id(agent) %>">
           <span>
             <strong><%= agent.name %></strong>
-            <span class="muted"><%= agent.agent_tokens.active.any?(&:read_only?) ? "Read-only" : "Can read and change" %></span>
+            <span class="muted"><%= agent.agent_tokens.active.any?(&:read_only?) ? "Read-only" : "Can read and change" %><%= ", and start projects" if agent.create_project? %></span>
           </span>
           <%= render layout: "shared/menu", locals: { label: "More actions for #{agent.name}", small: true } do %>
             <%= button_to "Rotate token", rotate_agent_path(agent), method: :post, class: "menu__item",
                   form: { data: { turbo: false, turbo_confirm: "Rotate #{agent.name}'s token? Its current token will stop working right away." } } %>
+            <%= button_to agent.create_project? ? "Stop it starting projects" : "Let it start projects", agent_path(agent), method: :patch,
+                  params: { agent: { create_project: !agent.create_project? } }, class: "menu__item" %>
             <%= render "agents/revoke_button", agent: agent %>
           <% end %>
           <%= render "agents/starters", agent: agent %>
@@ -40,6 +42,10 @@
     <div class="field field--check">
       <%= form.check_box :read_only %>
       <%= form.label :read_only, "Read-only: it can read but change nothing" %>
+    </div>
+    <div class="field field--check">
+      <%= form.check_box :create_project %>
+      <%= form.label :create_project, "Let it start and manage projects" %>
     </div>
     <% available_projects = Access.new(Current.member).team_projects.active.by_name %>
     <% if available_projects.any? %>

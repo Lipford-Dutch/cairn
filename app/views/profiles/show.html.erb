@@ -80,6 +80,9 @@
     <%= form.submit "Change password", class: "button button--secondary" %>
   <% end %>
 
+  <h2 class="page-section">Connect</h2>
+  <p><%= link_to "Connect a program", connect_path %>: personal access tokens, and how to use Cairn from an assistant, a script or the command line.</p>
+
   <%= render "agents/agents", agents: Current.member.agents.active.by_name %>
 
   <%= render "connector_tokens/connector_tokens", tokens: Current.member.connector_tokens.active.order(:name, :id) %>

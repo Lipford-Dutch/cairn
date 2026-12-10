@@ -39,6 +39,11 @@ production:
     class: DeliverCheckInsJob
     schedule: every 15 minutes
 
+  # Idempotency keys older than a day (IdempotencyKey::KEEP_FOR).
+  clear_idempotency_keys:
+    command: "IdempotencyKey.expired.delete_all"
+    schedule: every hour at minute 52
+
   # Soft-deleted items older than 30 days (Trashable::RETENTION).
   purge_trash:
     class: PurgeTrashJob
