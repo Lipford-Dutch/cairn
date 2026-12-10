@@ -2,7 +2,7 @@
 # their columns (no cards), its active to-do lists with their groups and open
 # to-dos, its published notes and messages (published again by the starter,
 # with no one notified), its labels and its enabled tools. The starter must
-# see the template and change the new project; everything is made through
+# be on the template's team (a client sees only part of it) and change the new project; everything is made through
 # the models, so the usual rules apply.
 class Project::TemplateCloner
   def initialize(template, into:, by:)
@@ -13,7 +13,7 @@ class Project::TemplateCloner
 
   def clone!
     access = Access.new(@by)
-    access.see!(@template)
+    raise NotAllowed, "you cannot use that template" unless access.team_on?(@template)
     access.change!(@project)
 
     Project.transaction do
@@ -47,7 +47,7 @@ class Project::TemplateCloner
         raise ActiveRecord::RecordInvalid, copy unless copy.persisted?
 
         groups = list.todo_groups.to_h { |group| [ group.id, TodoGroup.start(todo_list: copy, by: @by, name: group.name).id ] }
-        list.todos.reject(&:completed?).each do |todo|
+        list.todos.reject { |todo| todo.completed? || todo.trashed? }.each do |todo|
           copy.add_todo(by: @by, title: todo.title, notes: plain_html(todo.notes), due_on: nil,
             todo_group_id: groups[todo.todo_group_id], recurrence_rule: todo.recurrence_rule)
         end
