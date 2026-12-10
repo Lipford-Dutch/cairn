@@ -67,7 +67,7 @@ class WorkRequest < ApplicationRecord
 
   # Whoever asked, and the agent's owner, may cancel it while it is unfinished.
   def cancellable_by?(member)
-    unfinished? && member.present? && member.active? && member.person? &&
+    unfinished? && member.present? && member.active? && member.person? && !member.read_only? &&
       (member.id == requested_by_id || member.id == agent.owned_by_id)
   end
 

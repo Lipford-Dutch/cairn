@@ -1,15 +1,18 @@
 require "ipaddr"
 require "resolv"
 
-# Where a webhook may deliver (v0.4): an http or https address, with no user
+# Where a webhook may deliver (v0.4+): an http or https address, with no user
 # or password in it, whose host is not on a private, loopback, link-local or
 # otherwise internal network. Checked when the webhook is saved (the host as
 # written) and again before each delivery (every address the name resolves
 # to), and the delivery connects to the address that was checked, so a name
 # cannot be pointed somewhere internal between the two.
 #
-# CAIRN_ALLOW_LOCAL_WEBHOOKS=1 lifts the network rule, for trying webhooks
-# against an app on the same machine or in tests.
+# CAIRN_ALLOW_LOCAL_WEBHOOKS=1 lifts the private-network rule (for local
+# testing). CAIRN_WEBHOOK_ALLOW accepts a comma-separated list of CIDRs or
+# hostnames (e.g. LAN or Tailscale targets). Cloud metadata IPs and hostnames
+# are ALWAYS blocked even when CAIRN_WEBHOOK_ALLOW or CAIRN_ALLOW_LOCAL_WEBHOOKS
+# is set.
 module Webhook::Address
   BLOCKED = %w[
     0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24
@@ -17,6 +20,14 @@ module Webhook::Address
     255.255.255.255/32 ::/128 ::1/128 fc00::/7 fe80::/10 ff00::/8 64:ff9b::/96 2001:db8::/32
   ].map { |range| IPAddr.new(range) }.freeze
   BLOCKED_NAMES = /\A(localhost|.*\.localhost|.*\.local|.*\.internal|metadata\.google\.internal)\z/i
+
+  # Cloud instance metadata endpoints: never reachable even with CAIRN_WEBHOOK_ALLOW.
+  ALWAYS_BLOCKED_IPS = %w[
+    169.254.169.254/32
+    fd00:ec2::254/128
+    100.100.100.200/32
+  ].map { |range| IPAddr.new(range) }.freeze
+  ALWAYS_BLOCKED_NAMES = /\Ametadata\.google\.internal\z/i
 
   class Refused < StandardError; end
 
@@ -26,13 +37,18 @@ module Webhook::Address
     ENV["CAIRN_ALLOW_LOCAL_WEBHOOKS"] == "1"
   end
 
+  def allowlist
+    ENV["CAIRN_WEBHOOK_ALLOW"].to_s.split(",").map(&:strip).reject(&:blank?)
+  end
+
   # A sentence saying why url is not a webhook address, or nil when it is.
   def problem_with(url)
     uri = URI.parse(url.to_s)
     return "must start with http:// or https://" unless uri.is_a?(URI::HTTP) && %w[ http https ].include?(uri.scheme&.downcase)
     return "must name a host" if uri.host.blank?
     return "must not carry a user name or password" if uri.userinfo.present?
-    return if local_allowed?
+    return "must not point at a cloud metadata address" if always_blocked_host?(uri.host)
+    return if local_allowed? || allowed_by_config?(uri.host)
     return "must not point at this machine or a private network" if internal_host?(uri.host)
 
     nil
@@ -41,26 +57,79 @@ module Webhook::Address
   end
 
   # The address to connect to for host: the first it resolves to, after
-  # checking none of them is internal. Raises Refused.
+  # checking none of them is internal (or explicitly allowed) and none is a
+  # cloud metadata address. Raises Refused.
   def resolve!(host)
-    host = host.to_s.delete_prefix("[").delete_suffix("]")
+    host = strip_brackets(host)
+    raise Refused, "#{host} points at a cloud metadata address" if always_blocked_host?(host)
+
     addresses = ip?(host) ? [ host ] : Resolv.getaddresses(host)
     raise Refused, "#{host} does not resolve" if addresses.empty?
-    if !local_allowed? && (BLOCKED_NAMES.match?(host) || addresses.any? { |address| internal_ip?(address) })
-      raise Refused, "#{host} is on this machine or a private network"
+    if addresses.any? { |address| always_blocked_ip?(address) }
+      raise Refused, "#{host} points at a cloud metadata address"
+    end
+
+    unless local_allowed?
+      host_allowed = allowed_by_config?(host)
+      if BLOCKED_NAMES.match?(host) && !host_allowed
+        raise Refused, "#{host} is on this machine or a private network"
+      end
+      if addresses.any? { |address| internal_ip?(address) && !host_allowed && !allowed_by_config?(address) }
+        raise Refused, "#{host} is on this machine or a private network"
+      end
     end
 
     addresses.first
   end
 
+  def always_blocked_host?(host)
+    host = strip_brackets(host)
+    ALWAYS_BLOCKED_NAMES.match?(host) || (ip?(host) && always_blocked_ip?(host))
+  end
+
+  def always_blocked_ip?(address)
+    ip = normalize_ip(address)
+    ALWAYS_BLOCKED_IPS.any? { |range| range.family == ip.family && range.include?(ip) }
+  rescue IPAddr::InvalidAddressError
+    true
+  end
+
+  def allowed_by_config?(host_or_ip)
+    entries = allowlist
+    return false if entries.empty?
+
+    target = strip_brackets(host_or_ip)
+    return false if always_blocked_host?(target)
+
+    if ip?(target)
+      ip = normalize_ip(target)
+      entries.any? do |entry|
+        range = parse_ip_range(entry)
+        range && range.family == ip.family && range.include?(ip)
+      end
+    else
+      lowered = target.downcase
+      entries.any? do |entry|
+        next false if parse_ip_range(entry)
+
+        pattern = entry.downcase
+        if pattern.start_with?("*.")
+          suffix = pattern.delete_prefix("*")
+          lowered.end_with?(suffix) && lowered.length > suffix.length
+        else
+          lowered == pattern
+        end
+      end
+    end
+  end
+
   def internal_host?(host)
-    host = host.to_s.delete_prefix("[").delete_suffix("]")
+    host = strip_brackets(host)
     BLOCKED_NAMES.match?(host) || (ip?(host) && internal_ip?(host)) || numeric_trick?(host)
   end
 
   def internal_ip?(address)
-    ip = IPAddr.new(address)
-    ip = ip.native if ip.ipv6? && ip.ipv4_mapped?
+    ip = normalize_ip(address)
     BLOCKED.any? { |range| range.family == ip.family && range.include?(ip) }
   rescue IPAddr::InvalidAddressError
     true
@@ -77,5 +146,20 @@ module Webhook::Address
   # read as an IPv4 address.
   def numeric_trick?(host)
     host.match?(/\A(0x[0-9a-f]+|\d+)(\.(0x[0-9a-f]+|\d+)){0,3}\z/i) && !ip?(host)
+  end
+
+  def strip_brackets(host)
+    host.to_s.delete_prefix("[").delete_suffix("]")
+  end
+
+  def normalize_ip(address)
+    ip = IPAddr.new(address)
+    ip.ipv6? && ip.ipv4_mapped? ? ip.native : ip
+  end
+
+  def parse_ip_range(entry)
+    IPAddr.new(entry)
+  rescue IPAddr::InvalidAddressError
+    nil
   end
 end

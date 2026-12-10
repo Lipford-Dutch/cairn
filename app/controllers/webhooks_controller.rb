@@ -4,7 +4,7 @@
 class WebhooksController < ApplicationController
   include ProjectScoped
 
-  before_action :set_webhook, only: %i[ update destroy rotate ]
+  before_action :set_webhook, only: %i[ update destroy rotate ping ]
 
   def index
     @webhooks = @project.webhooks.includes(:created_by).order(:id)
@@ -34,6 +34,11 @@ class WebhooksController < ApplicationController
   def rotate
     reveal("webhook", @webhook.id, @webhook.rotate_secret!(by: Current.member))
     redirect_to project_webhooks_path(@project), notice: "New secret made. Copy it now; the old one no longer signs.", status: :see_other
+  end
+
+  def ping
+    @webhook.ping!(by: Current.member)
+    redirect_to project_webhooks_path(@project), notice: "Test ping queued for #{@webhook.url}.", status: :see_other
   end
 
   def destroy

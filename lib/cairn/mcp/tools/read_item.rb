@@ -3,9 +3,9 @@ module Cairn
     module Tools
       class ReadItem < Tool
         tool_name "read_item"
-        description "Reads one card, to-do, message or note in full: its description or body, steps, assignees, " \
-          "comments and attached files. Read a card before working on it or changing it; a card also lists its " \
-          "board's columns, which move_card needs. A todo_list lists all its to-dos, completed ones included."
+        description "Reads one card, to-do, todo_list, message, note, project_file, project_link, calendar_event, " \
+          "or check_in_answer in full: its description or body, steps, assignees, comments and attached files. " \
+          "Read a card before working on it or changing it; a card also lists its board's columns, which move_card needs."
         input_schema(
           properties: {
             type: { type: "string", enum: Cairn::AgentApi::READ_TYPES, description: "What kind of item it is" },

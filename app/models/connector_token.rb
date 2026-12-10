@@ -23,7 +23,7 @@ class ConnectorToken < ApplicationRecord
   # Makes a token for person (by must be that person) and returns the record
   # and the token in plain form, this once.
   def self.issue!(person, name:, by:)
-    raise NotAllowed, "only its person makes a connector token" unless by == person && person.active? && person.person?
+    raise NotAllowed, "only its person makes a connector token" unless by == person && person.active? && person.person? && !by.read_only?
 
     token = PREFIX + SecureRandom.base58(43)
     [ create!(member: person, name: name, digest: AgentToken.digest_of(token)), token ]
@@ -49,7 +49,7 @@ class ConnectorToken < ApplicationRecord
   end
 
   def revoke!(by:)
-    raise NotAllowed, "only its person revokes a connector token" unless by == member
+    raise NotAllowed, "only its person revokes a connector token" unless by == member && !by.read_only?
 
     update!(revoked_at: Time.current) unless revoked?
   end

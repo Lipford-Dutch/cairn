@@ -5,11 +5,13 @@
 module ConnectorAuthentication
   extend ActiveSupport::Concern
 
-  RATE_LIMIT = 120 # requests per token
+  RATE_LIMIT = 600 # requests per token
   RATE_WINDOW = 1.minute
+  MAX_BODY_BYTES = 64.kilobytes
 
   included do
     before_action :authenticate_connector
+    before_action :enforce_body_size_limit
     rate_limit to: RATE_LIMIT, within: RATE_WINDOW, by: -> { @connector_token.id }, scope: "connector-api",
       with: :too_many_requests
   end
@@ -18,7 +20,19 @@ module ConnectorAuthentication
     def authenticate_connector
       token = request.authorization.to_s[AgentAuthentication::BEARER, 1]
       @connector_token = ConnectorToken.authenticate(token)
-      connector_token_stopped unless @connector_token
+      return connector_token_stopped unless @connector_token
+
+      machine_name = request.headers["X-Connector-Machine"].presence ||
+        request.headers["X-Cairn-Machine"].presence ||
+        params[:machine].presence
+      @connector_token.record_presence!(machine_name: machine_name)
+    end
+
+    def enforce_body_size_limit
+      return if request.get? || request.head?
+      return unless request.content_length.to_i > MAX_BODY_BYTES || request.raw_post.bytesize > MAX_BODY_BYTES
+
+      render_error "Request body is too large (at most 64 KB).", :content_too_large
     end
 
     def connector_token_stopped(_error = nil)

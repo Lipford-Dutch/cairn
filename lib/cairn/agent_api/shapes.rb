@@ -13,26 +13,29 @@ module Cairn
       # A project home: its boards with their columns and cards, its to-do
       # lists, and its latest messages and notes the agent can see.
       def project_detail(project, access)
+        client = access.client_on?(project)
         boards = Board.where(project: project).by_name.includes(columns: { active_cards: [ { assignees: :owned_by }, :steps, :labels ] })
         lists = TodoList.active.where(project: project).ordered.includes(:todos)
+        lists = lists.where(visible_to_clients: true) if client
         messages = access.readable(project.messages).published.newest_first.includes(:author).limit(20)
         notes = access.readable(project.notes).published.ordered.limit(50)
         project(project).merge(
           path: url_helpers.project_path(project),
           members: project.members.active.includes(:owned_by).by_name.map { |member| member(member) },
-          boards: boards.map { |board| board(board) },
+          boards: boards.map { |board| board(board, client: client) },
           todo_lists: lists.map { |list| todo_list(list) },
           messages: messages.map { |message| { id: message.id, title: message.title, author: member(message.author), published_at: message.published_at } },
           notes: notes.map { |note| { id: note.id, title: note.title } }
         )
       end
 
-      def board(board)
+      def board(board, client: false)
         {
           id: board.id, name: board.name,
           columns: board.columns.map do |column|
+            cards = client ? column.active_cards.select(&:visible_to_clients?) : column.active_cards
             { id: column.id, name: column.name, position: column.position,
-              cards: column.active_cards.map { |card| card_tile(card) } }
+              cards: cards.map { |card| card_tile(card) } }
           end
         }
       end
@@ -147,8 +150,10 @@ module Cairn
 
       def check_in_answer(answer)
         {
+          type: "check_in_answer",
           id: answer.id,
           check_in_id: answer.check_in_id,
+          project: project(answer.project),
           question: answer.check_in.question,
           asked_on: answer.asked_on,
           member: member(answer.member),
@@ -156,6 +161,58 @@ module Cairn
           created_at: answer.created_at,
           updated_at: answer.updated_at,
           path: url_helpers.project_check_in_path(answer.project, answer.check_in, anchor: ActionView::RecordIdentifier.dom_id(answer))
+        }
+      end
+
+      def project_file(file)
+        {
+          type: "project_file",
+          id: file.id,
+          title: file.title,
+          description: file.description.to_s,
+          filename: file.filename,
+          content_type: file.file.attached? ? file.file.content_type : nil,
+          byte_size: file.byte_size,
+          project: project(file.project),
+          uploaded_by: member(file.uploaded_by),
+          comments: comments(file),
+          created_at: file.created_at,
+          path: url_helpers.project_project_file_path(file.project, file)
+        }
+      end
+
+      def project_link(link)
+        {
+          type: "project_link",
+          id: link.id,
+          title: link.title,
+          url: link.url,
+          description: link.description.to_s,
+          project: project(link.project),
+          created_by: member(link.created_by),
+          comments: comments(link),
+          created_at: link.created_at,
+          path: url_helpers.project_project_link_path(link.project, link)
+        }
+      end
+
+      def calendar_event(event)
+        {
+          type: "calendar_event",
+          id: event.id,
+          title: event.title,
+          description: text(event.description),
+          starts_at: event.starts_at,
+          ends_at: event.ends_at,
+          all_day: event.all_day?,
+          location: event.location,
+          url: event.url,
+          recurrence_rule: event.recurrence_rule,
+          project: project(event.project),
+          created_by: member(event.created_by),
+          attendees: event.attendees.includes(:owned_by).map { |m| member(m) },
+          comments: comments(event),
+          path: url_helpers.project_calendar_event_path(event.project, event)
         }
       end
 

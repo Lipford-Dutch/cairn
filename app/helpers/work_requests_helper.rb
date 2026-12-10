@@ -41,20 +41,33 @@ module WorkRequestsHelper
     end
   end
 
-  def mcp_setup_snippet(agent)
-    base = ENV["CAIRN_URL"].presence || request.base_url
-    url = "#{base.chomp("/")}/mcp"
+  def cairn_base_url
+    (ENV["CAIRN_URL"].presence || request.base_url).chomp("/")
+  end
+
+  def mcp_setup_snippet(agent, token: nil)
+    url = "#{cairn_base_url}/mcp"
+    bearer_token = token.presence || "<YOUR_AGENT_TOKEN>"
     JSON.pretty_generate(
       mcpServers: {
         "cairn-#{agent.name.parameterize.presence || "agent"}" => {
           type: "http",
           url: url,
           headers: {
-            Authorization: "Bearer <YOUR_AGENT_TOKEN>"
+            Authorization: "Bearer #{bearer_token}"
           }
         }
       }
     )
+  end
+
+  def cli_setup_snippet(agent, token:)
+    slug = "cairn-#{agent.name.parameterize.presence || "agent"}"
+    %(claude mcp add --transport http #{slug} #{cairn_base_url}/mcp --header "Authorization: Bearer #{token}")
+  end
+
+  def curl_setup_snippet(token:)
+    %(curl -H "Authorization: Bearer #{token}" #{cairn_base_url}/api/projects)
   end
 
   def work_elapsed_time(request)

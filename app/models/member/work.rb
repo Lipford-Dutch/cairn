@@ -52,7 +52,7 @@ module Member::Work
 
   private
     def check_starters_change!(by)
-      raise NotAllowed, "only its owner chooses who may start an agent" unless agent? && by.active? && by.id == owned_by_id
+      raise NotAllowed, "only its owner chooses who may start an agent" unless agent? && by.active? && !by.read_only? && by.id == owned_by_id
     end
 
     def end_work

@@ -22,7 +22,7 @@ class Invitation < ApplicationRecord
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
   def self.issue!(by:, project: nil, role: "member")
-    raise NotAllowed, "only the owner can invite people" unless by.owner? && by.active?
+    raise NotAllowed, "only the owner can invite people" unless by.owner? && by.active? && !by.read_only?
     create!(created_by: by, project: project, role: role.to_s.presence || "member")
   end
 
@@ -40,7 +40,7 @@ class Invitation < ApplicationRecord
   end
 
   def revoke!(by:)
-    raise NotAllowed, "only the owner can revoke invitations" unless by.owner? && by.active?
+    raise NotAllowed, "only the owner can revoke invitations" unless by.owner? && by.active? && !by.read_only?
     update!(revoked_at: Time.current) if usable?
   end
 

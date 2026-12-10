@@ -22,15 +22,23 @@ module Member::Agency
   end
 
   class_methods do
-    # Adds an agent for owner and issues its first token. Returns the agent and
-    # the token, which is shown this once and never stored.
-    def add_agent!(owner:, name:, by:, read_only: false)
-      raise NotAllowed, "only its owner or the owner of Cairn adds an agent" unless by.active? && (by == owner || by.owner?)
+    # Adds an agent for owner and issues its first token. Optionally adds the
+    # agent to any of project_ids that by is on as a team member. Returns the
+    # agent and the token, which is shown this once and never stored.
+    def add_agent!(owner:, name:, by:, read_only: false, project_ids: [])
+      raise NotAllowed, "only its owner or the owner of Cairn adds an agent" unless by.active? && !by.read_only? && (by == owner || by.owner?)
       raise NotAllowed, "an agent belongs to an active person" unless owner.person? && owner.active?
 
       transaction do
         agent = create!(kind: "agent", name: name, owned_by: owner)
-        [ agent, AgentToken.issue!(agent, read_only: read_only) ]
+        token = AgentToken.issue!(agent, read_only: read_only)
+        ids = Array(project_ids).compact_blank
+        if ids.any?
+          Access.new(by).team_projects.active.where(id: ids).find_each do |project|
+            project.add_member!(agent, by: by)
+          end
+        end
+        [ agent, token ]
       end
     end
   end
@@ -50,7 +58,7 @@ module Member::Agency
 
   # May this member manage the agent: revoke it, add it to projects?
   def manages_agent?(agent)
-    agent.agent? && active? && person? && (owner? || agent.owned_by_id == id)
+    agent.agent? && active? && person? && !read_only? && (owner? || agent.owned_by_id == id)
   end
 
   # Stops the agent for good: it is removed and its tokens no longer work.
@@ -58,6 +66,19 @@ module Member::Agency
     raise NotAllowed, "only its owner or the owner of Cairn revokes an agent" unless by.manages_agent?(self)
 
     stop_agent
+  end
+
+  # Rotates the agent's active bearer token in place without deleting the agent
+  # or losing its project memberships or history. Returns the new token once.
+  def rotate_token!(by:, read_only: nil)
+    raise NotAllowed, "only its owner or the owner of Cairn rotates an agent's token" unless by.manages_agent?(self)
+    raise NotAllowed, "a revoked agent cannot rotate its token" unless active?
+
+    transaction do
+      preserve_read_only = read_only.nil? ? agent_tokens.active.any?(&:read_only?) : read_only
+      agent_tokens.active.update_all(revoked_at: Time.current)
+      AgentToken.issue!(self, read_only: preserve_read_only)
+    end
   end
 
   private

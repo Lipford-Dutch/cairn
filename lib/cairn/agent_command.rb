@@ -1,12 +1,14 @@
-# `bin/cairn agent add|list|revoke`: agents on a headless install. The command
-# runs as whoever runs the server, so it acts for the agent's owner when adding
-# and for the install's owner when revoking. The token is printed once.
+# `bin/cairn agent add|list|rotate|revoke`: agents on a headless install. The
+# command runs as whoever runs the server, so it acts for the agent's owner
+# when adding and for the install's owner when rotating or revoking. The token
+# is printed once.
 module Cairn
   class AgentCommand
     USAGE = <<~TEXT
       Usage:
         bin/cairn agent add --owner EMAIL --name NAME [--read-only]   Add an agent for a person; prints its token once
         bin/cairn agent list                                          List agents and whose they are
+        bin/cairn agent rotate ID                                     Rotate an agent's token in place; prints the new token once
         bin/cairn agent revoke ID                                     Revoke an agent; its token stops working
     TEXT
 
@@ -19,6 +21,7 @@ module Cairn
       case @argv.shift
       when "add" then add
       when "list" then list
+      when "rotate" then rotate
       when "revoke" then revoke
       else usage_error
       end
@@ -47,6 +50,16 @@ module Cairn
           flags = [ ("read-only" if agent.agent_tokens.any? { |t| t.read_only? && !t.revoked? }), ("revoked" unless agent.active?) ]
           @stdout.puts [ agent.id, agent.name, agent.owned_by&.email_address, flags.compact.join(", ").presence ].compact.join("\t")
         end
+        0
+      end
+
+      def rotate
+        agent = Member.agent.find_by(id: @argv.first)
+        return fail("no agent with id #{@argv.first}") unless agent
+
+        token = agent.rotate_token!(by: Member.find_by!(owner: true))
+        @stderr.puts "Rotated token for #{agent.display_name}. Its new token, shown this once:"
+        @stdout.puts token
         0
       end
 
