@@ -62,13 +62,13 @@ class GithubLink < ApplicationRecord
   end
 
   # Moves the linked card to its board's finishing column when this pull
-  # request merged, unless it is already there, archived, or the link does
-  # not complete its card. Cairn acts, not a member: the event names no one.
+  # request merged, unless it is already there, archived, in the trash, or
+  # the link does not complete its card. Cairn acts, not a member: the event names no one.
   def complete_card!
     return false unless auto_complete? && pull_request? && state == "merged"
 
     card.reload
-    return false if card.archived?
+    return false if card.archived? || card.trashed?
 
     column = card.board.finishing_column
     return false if column.nil? || card.column_id == column.id

@@ -156,7 +156,7 @@ class Calendar::Grid
       cards = Card.joins(:board).where(boards: { project_id: visible_project_ids })
       cards = cards.where(board_id: board.id) if board
       cards
-        .where(archived_at: nil, due_on: start_date..end_date)
+        .where(archived_at: nil, trashed_at: nil, due_on: start_date..end_date)
         .includes(:column, board: :project)
         .each do |card|
           grouped[card.due_on] << Item.new(
@@ -176,7 +176,7 @@ class Calendar::Grid
       steps = Step.joins(card: :board).where(boards: { project_id: visible_project_ids })
       steps = steps.where(cards: { board_id: board.id }) if board
       steps
-        .where(cards: { archived_at: nil })
+        .where(cards: { archived_at: nil, trashed_at: nil })
         .where(completed_at: nil, due_on: start_date..end_date)
         .includes(card: [ :column, { board: :project } ])
         .each do |step|
@@ -200,7 +200,7 @@ class Calendar::Grid
 
       Todo.joins(:todo_list)
         .where(todo_lists: { project_id: visible_project_ids, archived_at: nil })
-        .where(completed_at: nil, due_on: start_date..end_date)
+        .where(completed_at: nil, trashed_at: nil, due_on: start_date..end_date)
         .includes(todo_list: :project)
         .each do |todo|
           grouped[todo.due_on] << Item.new(

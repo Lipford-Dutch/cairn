@@ -2,10 +2,10 @@ module Cairn
   # What an agent can do through the HTTP API and the MCP endpoint, in one
   # place so the two behave the same. Each method checks the shape of what it
   # is given (Input), finds its records through the agent's Access (a project
-  # the agent is not on is not found), calls the same model method the web UI
-  # calls with the agent as by:, and returns a plain hash (see Shapes).
-  # Refusals are raised: NotAllowed (403), ActiveRecord::RecordNotFound (404)
-  # and Invalid (422).
+  # the agent is not on, or an item in the trash, is not found), calls the same
+  # model method the web UI calls with the agent as by:, and returns a plain
+  # hash (see Shapes). Refusals are raised: NotAllowed (403),
+  # ActiveRecord::RecordNotFound (404) and Invalid (422).
   class AgentApi
     # A request of the wrong shape, or a change the model refused, with why.
     class Invalid < StandardError; end
@@ -101,7 +101,7 @@ module Cairn
     def update_step(id, completed: nil, title: nil)
       completed = Input.boolean("completed", completed)
       title = Input.text("title", title)
-      step = Step.joins(card: :board).where(boards: { project_id: project_ids }).find(Input.id("step_id", id, required: true))
+      step = Step.joins(card: :board).where(boards: { project_id: project_ids }, cards: { trashed_at: nil }).find(Input.id("step_id", id, required: true))
       step.revise(by: agent, title: title) || invalid!(step) unless title.nil?
       if completed == true then step.complete!(by: agent)
       elsif completed == false then step.reopen!(by: agent)
@@ -194,11 +194,11 @@ module Cairn
       end
 
       def find_card(id)
-        Card.joins(:board).where(boards: { project_id: project_ids }).find(id)
+        Card.not_trashed.joins(:board).where(boards: { project_id: project_ids }).find(id)
       end
 
       def find_todo(id)
-        Todo.joins(:todo_list).where(todo_lists: { project_id: project_ids }).find(id)
+        Todo.not_trashed.joins(:todo_list).where(todo_lists: { project_id: project_ids }).find(id)
       end
 
       def find_todo_list(id)

@@ -4,10 +4,11 @@ module BacklinksHelper
   KIND_LABELS = { "Card" => "Card", "Note" => "Note", "Message" => "Message", "Todo" => "To-do" }.freeze
 
   # The sources of links to an item that the member may see: a draft is its
-  # author's alone, so it never shows to anyone else.
+  # author's alone, so it never shows to anyone else; one in the trash shows
+  # to no one.
   def visible_backlinks(item)
     ItemLink.where(target: item).includes(:source).order(:created_at, :id)
-      .filter_map(&:source).uniq.select { |source| access.see?(source) }
+      .filter_map(&:source).uniq.select { |source| !source.trashed? && access.see?(source) }
   end
 
   def backlink_path(project, item)
@@ -42,7 +43,7 @@ module BacklinksHelper
     if source&.respond_to?(:outgoing_item_links)
       source.outgoing_item_links.includes(:target).each do |link|
         target = link.target
-        next unless target && target != source && access.see?(target)
+        next unless target && target != source && !target.trashed? && access.see?(target)
 
         key = target.title.to_s.squish.downcase
         targets[key] ||= target if wanted.include?(key)
@@ -55,7 +56,7 @@ module BacklinksHelper
         break if remaining.empty?
 
         klass = class_name.constantize
-        klass.linkable_in(project).where(klass.arel_table[:title].lower.in(remaining)).each do |item|
+        klass.linkable_in(project).not_trashed.where(klass.arel_table[:title].lower.in(remaining)).each do |item|
           next if item == source || !access.see?(item)
 
           key = item.title.to_s.squish.downcase

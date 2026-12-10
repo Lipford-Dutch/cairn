@@ -96,4 +96,22 @@ class InlineBacklinksTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "[[Does Not Exist]]"
     assert_includes response.body, "[[#{cards(:beta_card).title}]]"
   end
+
+  test "a trashed item is neither linked to nor listed as referring" do
+    note = Note.write(project: @alpha, by: @pat, title: "Framing notes", body: "<p>About [[Frame the walls]].</p>")
+    @card.update!(description: "<p>See [[Framing notes]].</p>")
+    sign_in_as @pat
+    get project_card_path(@alpha, @card)
+    assert_select "a[href=?]", project_note_path(@alpha, note)
+
+    note.trash!(by: @pat)
+    get project_card_path(@alpha, @card)
+    assert_response :success
+    assert_select "a[href=?]", project_note_path(@alpha, note), count: 0
+
+    # With no ItemLink, the title alone does not find it either.
+    ItemLink.delete_all
+    get project_card_path(@alpha, @card)
+    assert_select "a[href=?]", project_note_path(@alpha, note), count: 0
+  end
 end
