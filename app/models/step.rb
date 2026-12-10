@@ -61,6 +61,13 @@ class Step < ApplicationRecord
     board.announce_change
   end
 
+  # Who gave the step, as it is worded now, to its assignee: the last to do so
+  # in the card's activity (Step::Activity). Nil when no one did, as when it
+  # was reworded since, or its title is longer than activity keeps.
+  def given_by
+    card.events.where(action: "assigned", assignee_id: assignee_id, detail: title).order(:id).last&.actor
+  end
+
   private
     def assignee_on_project
       errors.add(:assignee, "must be someone on this project") if assignee_id && !card.assignable_members.exists?(assignee_id)
@@ -71,7 +78,7 @@ class Step < ApplicationRecord
       next_agent = next_step&.assignee
       return unless next_agent&.agent? && next_agent.active? && card.assignable_members.exists?(next_agent.id)
 
-      requester = handoff_requester_for(next_agent, by: by)
+      requester = handoff_requester_for(next_agent, next_step, by: by)
       return unless requester
 
       card.card_assignments.find_or_create_by!(member: next_agent)
@@ -80,12 +87,20 @@ class Step < ApplicationRecord
       nil
     end
 
-    def handoff_requester_for(agent, by:)
+    # In whose name ticking this step starts the next step's agent, or nil
+    # when it may not: that runs a program on the agent's owner's machine, so
+    # whoever ticked it must be allowed to start the agent (Access#start?). An
+    # agent starts no one, but one at work on this card hands on to another
+    # agent of its owner's, in the name of whoever gave that agent the step.
+    def handoff_requester_for(agent, step, by:)
       return by if Access.new(by).start?(agent)
+      return unless by&.agent? && by.owned_by_id == agent.owned_by_id && working_on_card?(by)
 
-      card.work_requests.order(id: :desc).includes(:requested_by).find do |request|
-        requester = request.requested_by
-        requester&.active? && Access.new(requester).start?(agent) && Access.new(requester).see?(card)
-      end&.requested_by
+      giver = step.given_by
+      giver if giver && Access.new(giver).start?(agent) && Access.new(giver).see?(card)
+    end
+
+    def working_on_card?(agent)
+      card.work_requests.started.where(agent: agent).any? { |request| request.lost_access_reason.nil? }
     end
 end

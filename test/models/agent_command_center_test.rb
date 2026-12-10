@@ -112,7 +112,8 @@ class AgentCommandCenterTest < ActiveSupport::TestCase
     assert_includes request.description, "Review patch"
     assert_equal @pat, request.requested_by
 
-    # Agent A completes a step -> uses card's active requester (Pat) to hand off to agent_c
+    # Agent A, at work on the card, completes a step -> hands off to agent_c for Pat, who gave it the step
+    start_work_request
     agent_c = Member.add_agent!(owner: @pat, name: "Deploy Bot", by: @pat).first
     @project.memberships.create!(member: agent_c)
     step3 = @card.add_step(by: @pat, title: "Deploy release", assignee_id: agent_c.id)
