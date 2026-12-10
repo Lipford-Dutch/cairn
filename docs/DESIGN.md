@@ -205,53 +205,40 @@ wraps its whole body in an outer `.panel` box.
 
 ### 1. App Shell (`layouts/application.html.erb`)
 
-- **Header:** Sticky `56px` bar (`position: sticky; top: 0; z-index: 20`) on
+- **Top bar:** Sticky `56px` bar (`position: sticky; top: 0; z-index: 20`) on
   `--color-surface` with a `1px solid var(--color-border)` bottom hairline and
-  subtle scrolled separation so content never collides behind links.
-- **Alignment:** Inner container aligns to `--content-width` (`72rem`) on
-  standard pages and expands full-bleed on board pages.
-- **Desktop layout (single line):** Left to right: brand mark + `cairn`
-  wordmark; primary nav (`Projects`, `Next`, `Mine`, `Mentions`, `Activity`) in
-  weight `500` `--color-muted` with active item on `--color-surface-2` and
-  `--radius-sm`; flexible spacer; search input (`240px`, `/` shortcut); `30px`
-  avatar button opening a `<details>` menu with the member's name, `Profile`,
-  `Members` (owners only), and `Sign out`.
-- **Mobile layout (`< 60rem`):** Compact top row for brand, search trigger, and
-  avatar menu, with a clean scrollable single-row nav bar underneath. Zero
-  horizontal page overflow.
+  subtle scrolled separation: brand mark + `cairn` wordmark on the left, one
+  centered `Go, jump, or search…` command palette trigger (`⌘K` on Mac, `Ctrl K`
+  elsewhere), and compact utility controls (1-click theme cycle, bookmarks,
+  inbox) on the right.
+- **Persistent bottom dock:** Cross-project navigation (`Projects`, `Next`,
+  `Mine`, `Calendar`, `Mentions`, `Activity`, `My notes`), `?` keyboard
+  shortcuts trigger, and the upward account menu (`Profile`, `Members`, `Ops`,
+  `Sign out`) live in a persistent bottom dock across desktop and mobile, with
+  `44px` minimum touch targets on coarse pointers and zero horizontal overflow.
 
-### 2. Project Overview (`projects/show.html.erb`)
+### 2. Project Hub (`projects/show.html.erb`)
 
 - **Header block:** Breadcrumb (`--text-sm`, muted), title row (`h1` and muted
   description on the left; `Pin` and `Edit` as secondary buttons plus `Archive`
-  in the `•••` menu on the right).
-- **Tabs:** `Overview`, `Boards`, `To-dos`, `Messages`, `Notes`, `Activity`,
-  `People`. Tab counts use `--text-sm` muted with `tabular-nums`. Active tab
-  uses `--color-text` and a `2px` `--color-accent` bottom underline.
-- **Two-column body:** `minmax(0, 1fr)` main column and a sticky `20rem` side
-  rail separated by `--space-6` (`48px`), stacking into one column below
-  `60rem`.
-  - **Main column:** `To-dos` (with completed items folded inside the collapsed
-    drawer and calm focus-reveal add rows), `Boards` (with a compact
-    proportional stacked column-distribution bar and inline column counts), and
-    `Messages and notes` (quiet pin icon, 1-line plain-text excerpt, and comment
-    count). Each section opens with an `h2` heading and a small secondary
-    `New ...` action on the right. Populated sections render inside one
-    `--color-surface` container; empty sections sit cleanly on `--color-bg` as a
-    single plain sentence without an empty bordered box.
-  - **Side rail:** `Activity` (3 to 5 recent items with item titles in
-    `--color-text` weight `500` and `"All activity"` link) and `People` (compact
-    `24px` avatar + name rows; agents render once with a Cobalt avatar, agent
-    name in `--color-agent`, and muted `· Owner`, plus `"Manage"` link).
+  in the `•••` menu on the right). Inner project pages replace tabs with a calm
+  breadcrumb + `Tools ▾` menu.
+- **Tool Card Gallery:** Visual gallery of enabled project tools: `Boards`
+  (1-click shortcut when a project has a single board), `To-dos`, unified
+  `Docs & Files` Vault (notes, folders, uploaded files, and external links),
+  `Message Board`, `Calendar`, `Check-ins`, and `Hill chart` (with mini SVG
+  preview), alongside `Activity` and `People` management. Clients see a dedicated
+  Client Overview listing only items marked `visible_to_clients` (cards, to-do
+  lists, messages, notes, files, and links).
 
 ### 3. Full-Bleed Board (`boards/show.html.erb`)
 
 - **Full-bleed canvas:** Breaks out of `--content-width` to full viewport width
   with horizontal scroll padding (`--space-4`).
-- **Header & filter bar:** Breadcrumb, board `h1`, a single compact `?`
-  keyboard-help popover trigger (`aria-describedby` / accessible disclosure),
-  and a client-side Board Filter bar (text search + assignee selector) directly
-  below the header.
+- **Header, view switcher & filter bar:** Breadcrumb, board `h1`, `Board | Table | Calendar`
+  view switcher, a compact `?` keyboard-help trigger, and a client-side filter bar
+  (text search, assignee, label, `On hold`, and `Overdue` toggles) on both Board
+  and Table views.
 - **Columns:** Equal-height desktop columns (`height: calc(100dvh - 12rem)`) on
   `--color-surface-2` (`--radius-lg`, `18.5rem` wide) with internally scrolling
   `.card-list`. Each column header displays the title, card count
@@ -260,11 +247,13 @@ wraps its whole body in an outer `.panel` box.
   reorder, and delete.
 - **Cards & Quick-Peek Drawer:** `--color-surface` with `1px solid var(--color-border)`
   and `--radius`, mini step progress bar, quiet icons for description, comments,
-  and attachments, urgency due dates, assignee avatars, and agent work state.
-  Hover/focus reveals the drag handle. Clicking a card opens a slide-over
-  Quick-Peek Drawer (`<turbo-frame id="card_drawer">`) with `"Open full page"`
-  and `Escape`/backdrop close, while `/projects/:project_id/cards/:id` works
-  identically for direct visits.
+  and attachments, urgency due dates, assignee avatars, GitHub PR badges, and
+  agent work state. Hover/focus reveals the drag handle. Clicking a card on Board
+  or Table view opens an accessible slide-over Quick-Peek Drawer
+  (`role="dialog"`, `aria-modal="true"`, `<turbo-frame id="card_drawer">`,
+  loading placeholder, focus move/restore, `?card=:id` URL sync, inline assignee
+  and due-date editing) with `"Open full page"` and `Escape`/backdrop close,
+  while `/projects/:project_id/cards/:id` works identically for direct visits.
 - **Progressive creation:** `+ Add card` at the bottom of each column and a
   subtle dashed ghost `+ Add column` lane at the trailing edge expand inline on
   click. Open `<details>` menus and active inline inputs preserve their state
@@ -397,10 +386,11 @@ wraps its whole body in an outer `.panel` box.
   `owner`, `work request`.
 - **Work request states:** `Queued`, `Started`, `Finished`, `Failed`,
   `Cancelled`.
-- **Absolute dates:** Always `%Y-%m-%d %H:%M` (`2026-11-29 17:31`) for
-  timestamps and `%Y-%m-%d` (`2026-12-04`) for due dates, formatted with
-  `l(time, format: :cairn)` and rendered with `tabular-nums`. Never use
-  relative `"1 day ago"` strings.
+- **Local relative timestamps:** Wrap timestamps in `<time datetime="<%= ts.iso8601 %>">`
+  with `%Y-%m-%d %H:%M` (`l(time, format: :cairn)`) as the server-rendered
+  fallback. `local_time_controller.js` localizes them to the reader's time zone
+  (`5m ago`, `Today 1:12am`, `Dec 8`) with the exact local date and time in the
+  `title` tooltip. Due dates remain `%Y-%m-%d` (`2026-12-04`) with `tabular-nums`.
 - **Empty states:** One plain, direct sentence (`Nothing posted yet.`,
   `No open to-dos.`). The action to create one is the section's button, not an
   inline link inside the sentence.

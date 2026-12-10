@@ -33,7 +33,11 @@
             <li class="share-links__item" id="<%= dom_id(link) %>">
               <span class="share-links__meta">
                 Link by <%= member_label(link.created_by) %> ·
-                <%= link.expires_at ? "expires #{l(link.expires_at, format: :cairn)}" : "never expires" %>
+                <% if link.expires_at %>
+                  expires <time datetime="<%= link.expires_at.iso8601 %>"><%= l(link.expires_at, format: :cairn) %></time>
+                <% else %>
+                  never expires
+                <% end %>
               </span>
               <%= button_to "Revoke", project_share_link_path(project, link), method: :delete, class: "button button--quiet button--small",
                     form: { data: { turbo_confirm: "Revoke this link? Anyone holding it loses the page." } } %>

@@ -28,7 +28,7 @@
 <% end %>
 
 <% if project.archived? %>
-  <p class="flash flash--alert" id="archived-notice">Archived <%= l(project.archived_at, format: :cairn) %>. This project is read-only.</p>
+  <p class="flash flash--alert" id="archived-notice">Archived <time datetime="<%= project.archived_at.iso8601 %>"><%= l(project.archived_at, format: :cairn) %></time>. This project is read-only.</p>
 <% end %>
 
 <%= render "projects/tabs", project: project, current: current %>

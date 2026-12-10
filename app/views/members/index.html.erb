@@ -25,9 +25,22 @@
 
 <div class="section-heading page-section">
   <h2>Invitations</h2>
-  <%= button_to "Make an invitation link", invitations_path, class: "button" %>
 </div>
-<p class="muted">An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>.</p>
+<p class="muted">An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>. Optionally add them straight to a project as a team member or client.</p>
+
+<%= form_with url: invitations_path, class: "form form--inline" do |form| %>
+  <div class="field">
+    <%= form.label :project_id, "Project (optional)" %>
+    <%= form.select :project_id,
+          options_from_collection_for_select(@projects, :id, :name),
+          { include_blank: "Workspace only" } %>
+  </div>
+  <div class="field">
+    <%= form.label :role, "Role" %>
+    <%= form.select :role, [ [ "Member", "member" ], [ "Client", "client" ] ] %>
+  </div>
+  <%= form.submit "Make an invitation link", class: "button" %>
+<% end %>
 
 <% if @invitations.any? %>
   <ul class="list">
@@ -37,9 +50,19 @@
           <% case invitation.status %>
           <% when :open %>
             <code class="invite-link"><%= join_url(invitation.token) %></code>
-            <span class="muted">Open, expires <%= l(invitation.expires_at, format: :cairn) %></span>
+            <span class="muted">
+              Open, expires <time datetime="<%= invitation.expires_at.iso8601 %>" data-controller="local-time"><%= l(invitation.expires_at, format: :cairn) %></time>
+              <% if invitation.project %>
+                · <%= invitation.project.name %> (<%= invitation.role %>)
+              <% end %>
+            </span>
           <% when :used %>
-            <span class="muted">Used by <%= invitation.used_by&.name %> on <%= l(invitation.used_at, format: :cairn) %></span>
+            <span class="muted">
+              Used by <%= invitation.used_by&.name %> on <time datetime="<%= invitation.used_at.iso8601 %>" data-controller="local-time"><%= l(invitation.used_at, format: :cairn) %></time>
+              <% if invitation.project %>
+                · <%= invitation.project.name %> (<%= invitation.role %>)
+              <% end %>
+            </span>
           <% when :revoked %>
             <span class="muted">Revoked</span>
           <% when :expired %>
@@ -47,9 +70,15 @@
           <% end %>
         </span>
         <% if invitation.usable? %>
-          <%= render layout: "shared/menu", locals: { label: "More actions for this invitation", small: true } do %>
-            <%= button_to invitation_path(invitation), method: :delete, class: "menu__item menu__item--danger" do %><%= icon "x" %>Revoke<% end %>
-          <% end %>
+          <span class="list__actions">
+            <button type="button" class="button button--secondary button--small"
+              data-controller="clipboard"
+              data-clipboard-text-value="<%= join_url(invitation.token) %>"
+              data-action="clipboard#copy">Copy link</button>
+            <%= render layout: "shared/menu", locals: { label: "More actions for this invitation", small: true } do %>
+              <%= button_to invitation_path(invitation), method: :delete, class: "menu__item menu__item--danger" do %><%= icon "x" %>Revoke<% end %>
+            <% end %>
+          </span>
         <% end %>
       </li>
     <% end %>

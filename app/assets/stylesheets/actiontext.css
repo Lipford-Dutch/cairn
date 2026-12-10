@@ -261,7 +261,7 @@ lexxy-editor select {
   margin-block-end: var(--space-2);
   color: var(--color-muted);
   font-family: var(--font-body);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }

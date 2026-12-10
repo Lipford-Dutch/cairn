@@ -8,7 +8,7 @@ import { Turbo } from "@hotwired/turbo-rails"
 // The dock's keyboard button (data-keyboard-shortcuts-open) opens it too.
 // Ignored while typing inside inputs, textareas, selects, contenteditable or lexxy-editor.
 export default class extends Controller {
-  static targets = [ "dialog" ]
+  static targets = [ "dialog", "modKey" ]
   static values = { routes: Object }
 
   connect() {
@@ -18,6 +18,10 @@ export default class extends Controller {
     this.onClick = this.onClick.bind(this)
     document.addEventListener("keydown", this.onKeydown)
     document.addEventListener("click", this.onClick)
+    if (this.hasModKeyTarget) {
+      const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "")
+      this.modKeyTarget.textContent = isMac ? "⌘K" : "Ctrl K"
+    }
   }
 
   disconnect() {
@@ -92,7 +96,9 @@ export default class extends Controller {
   }
 
   otherModalOpen() {
-    return Array.from(document.querySelectorAll("dialog[open]")).some((dialog) => dialog !== this.dialogTarget)
+    const otherDialog = Array.from(document.querySelectorAll("dialog[open]")).some((dialog) => dialog !== this.dialogTarget)
+    const openDrawer = Boolean(document.querySelector('[role="dialog"][aria-modal="true"]:not([hidden])'))
+    return otherDialog || openDrawer
   }
 
   typing(target) {

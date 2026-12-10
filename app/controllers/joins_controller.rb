@@ -11,7 +11,8 @@ class JoinsController < ApplicationController
     @member = @invitation.accept!(**member_params.to_h.symbolize_keys)
     if @member.persisted?
       start_new_session_for @member
-      redirect_to root_path, notice: "Welcome to Cairn, #{@member.name}."
+      destination = @invitation.project ? project_path(@invitation.project) : root_path
+      redirect_to destination, notice: "Welcome to Cairn, #{@member.name}."
     else
       render :new, status: :unprocessable_entity
     end

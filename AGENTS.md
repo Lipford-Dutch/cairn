@@ -11,7 +11,7 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M12 done: the Rails 8.1 app, CI and `scripts/accept.sh`; sign-in, first-run owner, invites; projects, membership and the access check; boards, cards and steps; to-do lists; messages and notes with drafts; comments, mentions and attachments; assignments, activity and the cross-project view; agents as members with the HTTP API and the MCP endpoint; work requests and the connector API; the installed web app with push and email notifications; search; the Docker image, compose file and tunnel guide, with backup and restore. Issue #29 restyled the UI to the Cairn design and named it Cairn in the UI; issue #30 renamed the command, the module and the settings to Cairn. The Cairn v2 design system spec (`docs/DESIGN.md`, aligned with `docs/PLAN.md`) is finalized and ready for the pre-deployment v2 UI polish pass. Skeptical review round 1 (2026-12-05, main at `ee6af43`) fixed issues #38 to #51 (the connector long poll, duplicate work requests, a removed person's agent keeping access, restore and backup checks, phone-width overflow, concurrent completes and publishes, boot settings, the boards guide, the "0" id, `bin/dev`) and its weaknesses; open: the step drag handle that `docs/DESIGN.md` names in place of the ↑/↓ arrows, and the CI trigger gap for root Markdown, left for the maintainers. Last touched 2026-12-05. Issues #1 to #13 are M0 to M12.
+M0 to M12 (`v0.1.0`) and `v0.2.0` through `v0.4.1` shipped: the Rails 8.1 app on SQLite with Hotwire/import maps and Lexxy rich text; sign-in, first-run owner, project/role-scoped invites, and SMTP password reset; projects, Project Folders, membership (`member` and `client` roles), and the single `Access` check; Project Hub Tool Card Gallery with Boards (`Board | Table | Calendar` views, Quick-Peek Drawer, step drag handles, filters, bulk ops), To-do lists (groups, recurring, on-hold), Docs & Files Vault (folders, files, links, note revisions, client visibility), Message Board & Notes (drafts, votes, reactions, `[[Backlinks]]`), Schedule/Calendar (`.ics` feeds), Automatic Check-ins, and Hill Charts; Agents as members with HTTP API, MCP endpoint, and Agent Command Center (connector live telemetry, automations); GitHub sync, outbound webhooks, and revocable public share links (`/s/:token`); Basecamp JSON importer, 30-day Trash bin, and Owner Ops dashboard (`/admin`); persistent bottom dock shell, `Cmd+K` / `Ctrl K` command palette, profile avatars, and local relative timestamps. Last touched 2026-12-09. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
@@ -28,6 +28,7 @@ bin/cairn search rebuild   # drop and refill the search index from the records
 bin/cairn agent add --owner EMAIL --name NAME [--read-only]  # add an agent; prints its token once
 bin/cairn backup FILE      # databases, files and push keys in one .tar.gz (- for stdout)
 bin/cairn restore FILE [--replace]  # restore one (- for stdin); a safety copy is kept
+bin/cairn import basecamp FILE      # import a Basecamp JSON export into a project
 bash scripts/docker-check.sh  # build and prove the Docker image (slow; not in CI)
 bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ```

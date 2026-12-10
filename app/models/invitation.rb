@@ -8,16 +8,22 @@ class Invitation < ApplicationRecord
 
   belongs_to :created_by, class_name: "Member"
   belongs_to :used_by, class_name: "Member", optional: true
+  belongs_to :project, optional: true
 
   has_secure_token :token, length: 32
 
-  before_validation(on: :create) { self.expires_at ||= LIFETIME.from_now }
+  validates :role, inclusion: { in: Membership::ROLES }
+
+  before_validation(on: :create) do
+    self.expires_at ||= LIFETIME.from_now
+    self.role = role.presence || "member"
+  end
 
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
-  def self.issue!(by:)
+  def self.issue!(by:, project: nil, role: "member")
     raise NotAllowed, "only the owner can invite people" unless by.owner? && by.active?
-    create!(created_by: by)
+    create!(created_by: by, project: project, role: role.to_s.presence || "member")
   end
 
   # :open, :used, :revoked or :expired.
@@ -50,6 +56,7 @@ class Invitation < ApplicationRecord
         password: password, password_confirmation: password_confirmation)
       if member.save
         update!(used_at: Time.current, used_by: member)
+        project.memberships.create!(member: member, role: role) if project.present?
       end
       member
     end

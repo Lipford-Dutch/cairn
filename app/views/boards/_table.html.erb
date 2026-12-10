@@ -1,6 +1,8 @@
 <%# The board's Table view: every active card in a row, sortable by any
     column and filtered as you type. Moving a card's column is a select. %>
 <% cards = columns.flat_map { |column| column.active_cards.map { |card| [ card, column ] } } %>
+<% members = local_assigns[:members] || [] %>
+<% labels = local_assigns[:labels] || project.labels.by_name.to_a %>
 <div class="board-table" data-controller="board-table">
   <div class="board-filter" role="search" aria-label="Filter cards">
     <div class="board-filter__search">
@@ -8,6 +10,28 @@
       <input type="search" class="input board-filter__input" placeholder="Filter cards..." aria-label="Filter cards"
              data-board-table-target="query" data-action="input->board-table#filter">
     </div>
+    <select class="input board-filter__select" aria-label="Filter by assignee"
+            data-board-table-target="assignee" data-action="change->board-table#filter">
+      <option value="">All assignees</option>
+      <option value="unassigned">Unassigned</option>
+      <% members.each do |member| %>
+        <option value="<%= member.id %>"><%= member_label(member) %></option>
+      <% end %>
+    </select>
+    <select class="input board-filter__select" aria-label="Filter by label"
+            data-board-table-target="label" data-action="change->board-table#filter">
+      <option value="">All labels</option>
+      <option value="unlabeled">Unlabeled</option>
+      <% labels.each do |label| %>
+        <option value="<%= label.id %>"><%= label.name %></option>
+      <% end %>
+    </select>
+    <button type="button" class="button button--secondary button--small board-filter__toggle"
+            aria-pressed="false" data-board-table-target="onHold" data-action="board-table#toggleOnHold">On hold</button>
+    <button type="button" class="button button--secondary button--small board-filter__toggle"
+            aria-pressed="false" data-board-table-target="overdue" data-action="board-table#toggleOverdue">Overdue</button>
+    <button type="button" class="button button--quiet button--small" data-board-table-target="clear"
+            data-action="board-table#clear" hidden>Clear</button>
     <span class="meta board-table__count tabular-nums" data-board-table-target="count" aria-live="polite"><%= pluralize(cards.size, "card") %></span>
   </div>
 
@@ -29,9 +53,15 @@
         <tbody data-board-table-target="body">
           <% cards.each do |card, column| %>
             <% done, total = card.progress %>
-            <tr id="<%= dom_id(card, :row) %>" data-board-table-target="row">
+            <tr id="<%= dom_id(card, :row) %>" data-board-table-target="row"
+                data-card-id="<%= card.id %>"
+                data-card-assignees="<%= card.assignees.map(&:id).join(",") %>"
+                data-card-labels="<%= card.labels.map(&:id).join(",") %>"
+                data-card-on-hold="<%= card.on_hold? %>"
+                data-card-overdue="<%= card.due_on.present? && card.due_on < Date.current %>">
               <td data-sort-value="<%= card.title.downcase %>">
-                <%= link_to card.title, project_card_path(project, card), class: "item-title" %>
+                <%= link_to card.title, project_card_path(project, card), class: "item-title",
+                      data: { turbo_frame: "card_drawer", action: "click->card-drawer#open" } %>
               </td>
               <td data-sort-value="<%= column.position %>">
                 <% if can_change %>
@@ -60,7 +90,7 @@
                 <%= total.zero? ? tag.span("—", class: "muted") : "#{done} of #{total}" %>
               </td>
               <td class="meta tabular-nums" data-sort-value="<%= card.updated_at.iso8601 %>">
-                <%= time_tag card.updated_at, l(card.updated_at.to_date, format: :cairn) %>
+                <%= time_tag card.updated_at, l(card.updated_at.to_date, format: :cairn), data: { controller: "local-time" } %>
               </td>
             </tr>
           <% end %>

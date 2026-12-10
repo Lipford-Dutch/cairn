@@ -109,6 +109,25 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal few, many, "the same number of queries with 3 cards as with 503"
   end
 
+  test "board and table views expose label, on-hold and overdue filters and table opens card drawer" do
+    get project_board_path(@project, @board)
+    assert_response :success
+    assert_select "select[data-board-filter-target='label']"
+    assert_select "button[data-board-filter-target='onHold']"
+    assert_select "button[data-board-filter-target='overdue']"
+    assert_select ".card-tile[data-card-labels][data-card-on-hold][data-card-overdue]"
+    assert_select "aside.card-drawer[role='dialog'][aria-modal='true'][tabindex='-1']"
+    assert_select "kbd[data-keyboard-shortcuts-target='modKey']"
+
+    get project_board_path(@project, @board, view: "table")
+    assert_response :success
+    assert_select "select[data-board-table-target='assignee']"
+    assert_select "select[data-board-table-target='label']"
+    assert_select "button[data-board-table-target='onHold']"
+    assert_select "button[data-board-table-target='overdue']"
+    assert_select "#board-table tbody tr a.item-title[data-turbo-frame='card_drawer'][data-action='click->card-drawer#open']"
+  end
+
   private
     def queries_for_board
       count = 0

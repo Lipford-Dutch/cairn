@@ -51,7 +51,7 @@ class ProjectLink < ApplicationRecord
 
   def revise(by:, **attributes)
     Access.new(by).change!(self)
-    update(attributes.slice(:title, :url, :description))
+    update(attributes.slice(:title, :url, :description, :visible_to_clients))
   end
 
   def remove(by:)

@@ -6,6 +6,7 @@ Rails.application.routes.draw do
   post "join/:token" => "joins#create"
   resource :profile, only: %i[ show update ]
   resource :password, only: :update
+  resources :password_resets, only: %i[ new create edit update ], param: :token
   resources :members, only: %i[ index destroy ]
   resources :invitations, only: %i[ create destroy ]
 

@@ -66,10 +66,10 @@ class ProjectFile < ApplicationRecord
     (base.presence || filename.to_s.presence || "Untitled file").first(200)
   end
 
-  # Changes the title or description. Returns false with errors when invalid.
+  # Changes the title, description, or client visibility. Returns false with errors when invalid.
   def revise(by:, **attributes)
     Access.new(by).change!(self)
-    update(attributes.slice(:title, :description))
+    update(attributes.slice(:title, :description, :visible_to_clients))
   end
 
   # Deletes the file record and its bytes.

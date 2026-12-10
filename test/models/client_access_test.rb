@@ -112,4 +112,20 @@ class ClientAccessTest < ActiveSupport::TestCase
     assert_not Access.new(members(:owner)).client_on?(@alpha)
     assert Access.new(members(:owner)).see?(@hidden)
   end
+
+  test "a client-only account cannot create workspace projects or folders" do
+    client_only = Member.create!(name: "Client Only", email_address: "client-only@example.com",
+      password: "password123", password_confirmation: "password123")
+    @alpha.memberships.create!(member: client_only, role: "client")
+
+    client_access = Access.new(client_only)
+    assert_not client_access.create_project?
+    assert_not client_access.create_folder?
+    assert_raises(NotAllowed) { Project.start(by: client_only, name: "Blocked") }
+    assert_raises(NotAllowed) { ProjectFolder.make(by: client_only, name: "Blocked Folder") }
+
+    # Quinn is a client on Alpha AND a team member on Beta, so Quinn can still create projects/folders.
+    assert @access.create_project?
+    assert @access.create_folder?
+  end
 end

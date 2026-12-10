@@ -1,0 +1,16 @@
+<% content_for :title, "Reset password" %>
+
+<div class="auth-card page--entry">
+  <%= brand_logo %>
+  <%= page_header "Reset password", description: "Enter your email address and we will send a link to choose a new password." %>
+
+  <%= form_with url: password_resets_path, class: "form" do |form| %>
+    <div class="field">
+      <%= form.label :email_address, "Email address" %>
+      <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username" %>
+    </div>
+    <%= form.submit "Send reset link", class: "button" %>
+  <% end %>
+
+  <p class="muted"><%= link_to "Back to sign in", new_session_path %></p>
+</div>

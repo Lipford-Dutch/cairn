@@ -874,3 +874,14 @@
 .card-drawer .detail-layout__rail {
   position: static;
 }
+
+.card-drawer__loading {
+  padding: var(--space-5) var(--space-4);
+}
+
+.board-filter__toggle.is-active,
+.board-filter__toggle[aria-pressed="true"] {
+  background: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
