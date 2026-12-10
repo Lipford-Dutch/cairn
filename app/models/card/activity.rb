@@ -26,12 +26,23 @@ module Card::Activity
       end
     end
 
+    def restore!(by:)
+      transaction do
+        super.tap { Event.record(:restored, item: self, by: by) }
+      end
+    end
+
     def revise(by:, **attributes)
       transaction do
         before = card_assignments.pluck(:member_id)
         super.tap do |saved|
-          added = card_assignments.reload.pluck(:member_id) - before
+          after = card_assignments.reload.pluck(:member_id)
+          added = after - before
+          # The assignees are part of what a reader read (the API's lock_version).
+          touch if saved && after.sort != before.sort
           Member.where(id: added).each { |member| Event.record(:assigned, item: self, by: by, assignee: member) } if saved
+          changed = attributes.keys & %i[ title description due_on recurrence_rule on_hold ]
+          Event.record(:updated, item: self, by: by, detail: changed.join(", ")) if saved && changed.any?
         end
       end
     end

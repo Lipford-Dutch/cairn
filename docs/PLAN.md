@@ -275,7 +275,7 @@ Cairn's side of the bargain:
   (`Member#display_name`), in the web UI and in the API's JSON. It acts as
   `by:` like anyone, so everything it does (comments, cards, completions, and
   M7's activity) is attributed to it, not its owner.
-- Tokens (`agent_tokens`): `cairn_` and 43 base58 characters from SecureRandom
+- Tokens (`agent_tokens`, since v0.5 `access_tokens`): `cairn_` and 43 base58 characters from SecureRandom
   (about 250 bits), shown once, stored as a SHA-256 hex digest (a fast hash is
   enough for a random secret this long), found by digest and compared with
   `secure_compare`. A token is read-only or not; an agent may have more than
@@ -306,6 +306,35 @@ Cairn's side of the bargain:
   it. The gem's DNS-rebinding check is off: it guards servers that trust a
   browser on the same machine, and every Cairn request needs a bearer token,
   which a browser never sends by itself; Rails' own host check still applies.
+
+### Operations and tokens (decided for v0.5)
+
+- `Cairn::Operations` is the one list of what a program can do. Each operation
+  says its name, parameters, answer, the scope it needs and which web actions it
+  matches, and runs a method of `Cairn::AgentApi`. The API's routes, the MCP
+  tools, `/api/openapi.json` and `SKILL.md` are made from it.
+  `test/integration/operations_parity_test.rb` fails when a web route that writes
+  is neither matched by an operation nor in `Cairn::Operations::Exemptions` with
+  the reason. Votes, showing things to clients, share links, webhooks, column
+  automations, members and tokens are exempt: people, on the web.
+- Agents' and people's tokens share one table, `access_tokens` (it was
+  `agent_tokens`). A personal access token starts `cairnp_`, acts as its person
+  and has scopes; the token used is kept on each event (`events.token_id`), so the
+  activity feed and API say "via" it. A person's token without `start_agents`
+  never starts an agent, by assigning, by a column's automation or by finishing
+  the step before an agent's. That is asked of the member acting, not of the
+  request, so work its person already asked for goes on.
+- `members.create_project` lets an agent start and manage projects, off unless its
+  owner turns it on. Its owner is on every project it starts.
+- MCP has 30 tools, not one per operation: the common ones alone, the rest
+  grouped with an `action`, so that a client's context is not filled by 80.
+- `lock_version` is the record's `updated_at` in microseconds, not a column:
+  nothing had to be added to eleven tables.
+- The pull feed and `next_work` wait out of a pool of their own
+  (`CAIRN_PULL_WAITS`), so they never take a connector's place or the last thread.
+- `bin/cairn`'s remote commands use Ruby's standard library alone and start before
+  Rails would.
+- Left for later: an OAuth issuer, webhooks coming in, GitLab.
 
 ### Work requests and the connector (decided in M9)
 
@@ -797,6 +826,9 @@ GET   /api/connector/work/:id               lets the connector see a cancel
 POST  /mcp                                  MCP over streamable HTTP
 GET   /up
 ```
+
+Since v0.5 these are some of the API's calls and tools; all of them are in
+`Cairn::Operations` and served at `/api/openapi.json`.
 
 MCP tools: `list_projects`, `read_project`, `read_item`, `my_assignments`,
 `create_card`, `move_card`, `update_step`, `complete_todo`, `add_comment`, `search`.

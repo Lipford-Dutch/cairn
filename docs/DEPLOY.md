@@ -101,6 +101,7 @@ ls -l .env
 | `CAIRN_SMTP_HOST`, `CAIRN_SMTP_PORT`, `CAIRN_SMTP_USERNAME`, `CAIRN_SMTP_PASSWORD`, `CAIRN_SMTP_FROM`, `CAIRN_SMTP_TLS` | Email notifications, off until `CAIRN_SMTP_HOST` is set; see [notifications.md](notifications.md). Push needs no setting. |
 | `RAILS_MAX_THREADS` | How many requests Cairn answers at once (Puma's threads). Default 5. |
 | `CAIRN_CONNECTOR_WAITS` | How many of those threads waiting connectors may hold, each for up to 25 seconds at a time. Default 2, leaving 3 for people; never more than `RAILS_MAX_THREADS` less one, whatever it says. Connectors past the limit still get their work, about 5 seconds later. With more than two connectors, raise both by the same number. See PLAN section 4, "The bounded wait". |
+| `CAIRN_PULL_WAITS` | How many more of those threads programs waiting on `/api/events` or `/api/work/next` may hold. Default 1; with the connectors' it never takes the last thread. One past the limit is answered at once and asks again. |
 | `RAILS_LOG_LEVEL` | Default `info`. |
 
 To add email later, append the lines, then run `docker compose up -d --wait`:

@@ -20,6 +20,16 @@ agent](../CONNECT-AN-AGENT.md) has the commands for Claude Code and Codex.
 
 To stop an agent, revoke it on your profile; its token stops working at once.
 
+An agent does not start projects of its own unless you let it: choose **Let it
+start projects** under the agent's menu on your profile. You are added to each
+project it starts.
+
+## A token of your own
+
+A script or an assistant can also act as **you**. On your profile open
+**Connect**, name a token and choose what it may do. What it does is shown as
+yours, "via" the token's name. It cannot start agents unless you tick that.
+
 ## To give an agent work
 
 Assign a card or to-do to the agent, like any member. If you have a

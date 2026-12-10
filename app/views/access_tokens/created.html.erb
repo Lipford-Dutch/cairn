@@ -1,0 +1,24 @@
+<% content_for :title, (@rotated ? "Token rotated" : "Token made") %>
+
+<div class="page page--narrow">
+  <%= page_header (@rotated ? "New token for “#{@access_token.name}”" : "Token “#{@access_token.name}”"), crumbs: [ [ "Connect", connect_path ] ] %>
+  <p>Copy it now: it is shown this once and Cairn keeps only a fingerprint of it.
+    <%= "The previous token no longer works." if @rotated %>
+    Whoever has it acts as you, and what they do is shown as yours, via <%= @access_token.name %>. <%= scopes_summary(@access_token) %>.</p>
+
+  <p>
+    <code class="agent-token" id="access-token"><%= @token %></code>
+    <button type="button" class="button button--small button--secondary"
+            data-controller="clipboard"
+            data-clipboard-text-value="<%= @token %>"
+            data-action="clipboard#copy">Copy token</button>
+  </p>
+
+  <section class="mcp-setup" id="token-snippets" aria-labelledby="snippets-heading">
+    <h2 id="snippets-heading">Connect right away</h2>
+    <p class="hint">These are filled in with this host and token. Copy what you need before leaving this page.</p>
+    <%= render "access_tokens/snippets", slug: "cairn", token: @token %>
+  </section>
+
+  <%= link_to "Back to Connect", connect_path, class: "button" %>
+</div>

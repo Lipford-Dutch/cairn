@@ -1,6 +1,7 @@
 module Cairn
-  # What an agent can do through the HTTP API and the MCP endpoint, in one
-  # place so the two behave the same. Each method checks the shape of what it
+  # What a member, an agent or a person through their own token, can do through
+  # the HTTP API and the MCP endpoint, in one place so the two behave the same
+  # (the catalog of it is Cairn::Operations). Each method checks the shape of what it
   # is given (Input), finds its records through the agent's Access (a project
   # the agent is not on, or an item in the trash, is not found), calls the same
   # model method the web UI calls with the agent as by:, and returns a plain
@@ -11,13 +12,17 @@ module Cairn
     class Invalid < StandardError; end
 
     # What comments are taken on, and what read_item reads.
-    ITEM_TYPES = %w[ card todo message note ].freeze
-    READ_TYPES = (ITEM_TYPES + %w[ todo_list project_file project_link calendar_event check_in_answer ]).freeze
+    ITEM_TYPES = %w[ card todo message note project_file project_link calendar_event check_in_answer ].freeze
+    READ_TYPES = %w[ card todo message note todo_list project_file project_link calendar_event check_in_answer board check_in ].freeze
+    MARKDOWN_TYPES = %w[ card todo message note ].freeze
 
-    attr_reader :agent, :access
+    include Finding, Listing, Projects, Boards, Cards, Todos, Writings, Docs, Calendar, Conversation, Trash, Feed, Work
 
-    def initialize(agent)
-      @agent = agent
+    # The member acting, whichever kind; agent for short.
+    attr_reader :agent, :access, :base_url
+
+    def initialize(agent, base_url: nil)
+      @agent, @base_url = agent, base_url.to_s
       @access = Access.new(agent)
     end
 
@@ -25,7 +30,34 @@ module Cairn
       agent.read_only?
     end
 
-    def list_projects
+    # May it, through the token acting? Raises NotAllowed when not.
+    def allow!(scope)
+      return if allows?(scope)
+
+      raise NotAllowed, scope.to_s == "write" ? "this token is read-only" : "this token does not have the #{scope} scope"
+    end
+
+    def allows?(scope)
+      return agent.access_token.allows?(scope) if agent.access_token
+
+      scope.to_s == "read" || !read_only?
+    end
+
+    # Was a wait answered at once because every waiting slot was taken?
+    def cut_short?
+      @cut_short == true
+    end
+
+    # Who is acting, and what their token allows.
+    def me
+      { member: Shapes.member(agent), scopes: agent.access_token&.granted_scopes || [], token: agent.access_token&.name.presence,
+        owned_by: agent.owned_by && Shapes.member(agent.owned_by), starts_projects: access.create_project?, version: Cairn::VERSION }
+    end
+
+    # Every project, or with limit or cursor a page of them as data.
+    def list_projects(limit: nil, cursor: nil)
+      return Page.of(access.projects, limit: limit, cursor: cursor) { |project| Shapes.project(project) } if limit || cursor
+
       { projects: access.projects.by_name.map { |project| Shapes.project(project) } }
     end
 
@@ -33,18 +65,18 @@ module Cairn
       Shapes.project_detail(access.projects.find(Input.id("project_id", id, required: true)), access)
     end
 
-    def read_item(type, id)
+    # With format "markdown", a card, to-do, message or note as one Markdown text.
+    def read_item(type, id, format: nil)
       type = Input.choice("type", type, READ_TYPES) || Input.text("type", nil, required: true)
-      id = Input.id("id", id, required: true)
+      return read_markdown(type, id) if Input.choice("format", format, %w[ json markdown ]) == "markdown"
+
+      record = find(type, id)
       case type
-      when "card" then Shapes.card(find_card(id))
-      when "todo" then Shapes.todo(find_todo(id))
-      when "todo_list" then Shapes.todo_list_detail(find_todo_list(id))
-      when "project_file" then Shapes.project_file(find_project_file(id))
-      when "project_link" then Shapes.project_link(find_project_link(id))
-      when "calendar_event" then Shapes.calendar_event(find_calendar_event(id))
-      when "check_in_answer" then Shapes.check_in_answer(find_check_in_answer(id))
-      else Shapes.writing(find_writing(type, id))
+      when "todo_list" then Shapes.todo_list_detail(record)
+      when "board" then Shapes.board_detail(record)
+      when "check_in" then Shapes.check_in(record, for_member: agent)
+      when "message", "note" then Shapes.writing(record)
+      else Shapes.public_send(type, record)
       end
     end
 
@@ -68,8 +100,8 @@ module Cairn
     # Edits a card's details and moves it; give only what changes. A null or
     # empty due_on clears the date.
     def update_card(id, **changes)
-      unknown!(changes, %i[ title description due_on assignee_ids column_id position ])
-      details = {}
+      unknown!(changes, %i[ title description due_on assignee_ids column_id position recurrence_rule on_hold on_hold_reason ])
+      details = repeat_and_hold(changes)
       details[:title] = Input.text("title", changes[:title], required: true) if changes.key?(:title)
       details[:description] = html(Input.text("description", changes[:description]).to_s) if changes.key?(:description)
       details[:due_on] = Input.date("due_on", changes[:due_on]) if changes.key?(:due_on)
@@ -101,35 +133,43 @@ module Cairn
       Shapes.step(step)
     end
 
-    # Ticks or unticks a step, or renames it.
-    def update_step(id, completed: nil, title: nil)
+    # Ticks or unticks a step, renames it, gives it to someone, dates it or
+    # puts it at a place.
+    def update_step(id, completed: nil, title: nil, **changes)
+      unknown!(changes, %i[ due_on assignee_id position ])
+      details = {}
+      details[:due_on] = Input.date("due_on", changes[:due_on]) if changes.key?(:due_on)
+      details[:assignee_id] = Input.id("assignee_id", changes[:assignee_id]) if changes.key?(:assignee_id)
+      position = Input.position("position", changes[:position])
       completed = Input.boolean("completed", completed)
       title = Input.text("title", title)
-      step = Step.joins(card: :board).where(boards: { project_id: project_ids }, cards: { trashed_at: nil }).find(Input.id("step_id", id, required: true))
-      raise ActiveRecord::RecordNotFound unless access.see?(step)
-      step.revise(by: agent, title: title) || invalid!(step) unless title.nil?
+      details[:title] = title unless title.nil?
+      step = find("step", Input.id("step_id", id, required: true))
+      step.revise(by: agent, **details) || invalid!(step) if details.any?
+      step.move_to(position, by: agent) if position
       if completed == true then step.complete!(by: agent)
       elsif completed == false then step.reopen!(by: agent)
       end
       Shapes.step(step.reload)
     end
 
-    def add_todo(todo_list_id, title:, notes: nil, due_on: nil, assignee_ids: nil)
+    def add_todo(todo_list_id, title:, notes: nil, due_on: nil, assignee_ids: nil, todo_group_id: nil, recurrence_rule: nil)
       title = Input.text("title", title, required: true)
       notes = html(Input.text("notes", notes))
       due_on = Input.date("due_on", due_on)
       assignee_ids = Input.ids("assignee_ids", assignee_ids) unless assignee_ids.nil?
       list = find_todo_list(Input.id("todo_list_id", todo_list_id, required: true))
-      todo = list.add_todo(by: agent, title: title, notes: notes, due_on: due_on, assignee_ids: assignee_ids)
+      todo = list.add_todo(by: agent, title: title, notes: notes, due_on: due_on, assignee_ids: assignee_ids,
+        todo_group_id: Input.id("todo_group_id", todo_group_id), recurrence_rule: Input.text("recurrence_rule", recurrence_rule))
       invalid!(todo) unless todo.persisted?
       Shapes.todo(todo)
     end
 
     # Completes or reopens a to-do, or edits it; a null or empty due_on clears the date.
     def update_todo(id, **changes)
-      unknown!(changes, %i[ completed title notes due_on assignee_ids ])
+      unknown!(changes, %i[ completed title notes due_on assignee_ids recurrence_rule on_hold on_hold_reason todo_group_id todo_list_id position ])
       completed = Input.boolean("completed", changes[:completed])
-      details = {}
+      details = repeat_and_hold(changes)
       details[:title] = Input.text("title", changes[:title], required: true) if changes.key?(:title)
       details[:notes] = html(Input.text("notes", changes[:notes]).to_s) if changes.key?(:notes)
       details[:due_on] = Input.date("due_on", changes[:due_on]) if changes.key?(:due_on)
@@ -137,6 +177,7 @@ module Cairn
 
       todo = find_todo(Input.id("todo_id", id, required: true))
       todo.revise(by: agent, **details) || invalid!(todo) if details.any?
+      place_todo(todo, changes) if (changes.keys & %i[ todo_group_id todo_list_id position ]).any?
       if completed == true then todo.complete!(by: agent)
       elsif completed == false then todo.reopen!(by: agent)
       end
@@ -146,13 +187,7 @@ module Cairn
     def add_comment(type, id, body:)
       type = Input.choice("type", type, ITEM_TYPES) || Input.text("type", nil, required: true)
       body = Input.text("body", body, required: true)
-      id = Input.id("id", id, required: true)
-      item = case type
-      when "card" then find_card(id)
-      when "todo" then find_todo(id)
-      else find_writing(type, id)
-      end
-      comment = item.comment(by: agent, body: html(body))
+      comment = find(type, id).comment(by: agent, body: html(body))
       invalid!(comment) unless comment.persisted?
       Shapes.comment(comment)
     end
@@ -188,8 +223,7 @@ module Cairn
     end
 
     def answer_check_in(id, body:, asked_on: nil)
-      check_in = CheckIn.where(project_id: project_ids).find(Input.id("check_in_id", id, required: true))
-      raise ActiveRecord::RecordNotFound unless access.see?(check_in)
+      check_in = find("check_in", id)
       body = Input.text("body", body, required: true)
       asked_on = Input.date("asked_on", asked_on)
       answer = check_in.answer(by: agent, body: html(body), asked_on: asked_on)
@@ -198,63 +232,27 @@ module Cairn
     end
 
     private
-      def project_ids
-        access.projects.select(:id)
-      end
-
       def find_card(id)
-        card = Card.not_trashed.joins(:board).where(boards: { project_id: project_ids }).find(id)
-        raise ActiveRecord::RecordNotFound unless access.see?(card)
-
-        card
+        find("card", id)
       end
 
       def find_todo(id)
-        todo = Todo.not_trashed.joins(:todo_list).where(todo_lists: { project_id: project_ids }).find(id)
-        raise ActiveRecord::RecordNotFound unless access.see?(todo)
-
-        todo
+        find("todo", id)
       end
 
       def find_todo_list(id)
-        list = TodoList.where(project_id: project_ids).find(id)
-        raise ActiveRecord::RecordNotFound unless access.see?(list)
-
-        list
+        find("todo_list", id)
       end
 
-      # Drafts are found by their author alone.
-      def find_writing(type, id)
-        model = type == "message" ? Message : Note
-        access.readable(model.not_trashed.where(project_id: project_ids)).find(id)
-      end
-
-      def find_project_file(id)
-        file = ProjectFile.not_trashed.where(project_id: project_ids).find(id)
-        raise ActiveRecord::RecordNotFound unless access.see?(file)
-
-        file
-      end
-
-      def find_project_link(id)
-        link = ProjectLink.not_trashed.where(project_id: project_ids).find(id)
-        raise ActiveRecord::RecordNotFound unless access.see?(link)
-
-        link
-      end
-
-      def find_calendar_event(id)
-        event = CalendarEvent.where(project_id: project_ids).find(id)
-        raise ActiveRecord::RecordNotFound unless access.see?(event)
-
-        event
-      end
-
-      def find_check_in_answer(id)
-        answer = CheckInAnswer.joins(:check_in).where(check_ins: { project_id: project_ids }).find(id)
-        raise ActiveRecord::RecordNotFound unless access.see?(answer)
-
-        answer
+      # The fields cards and to-dos share for repeating and waiting.
+      def repeat_and_hold(changes)
+        details = {}
+        if changes.key?(:recurrence_rule)
+          details[:recurrence_rule] = Input.choice("recurrence_rule", changes[:recurrence_rule], Recurring::RULES) || "none"
+        end
+        details[:on_hold] = Input.boolean("on_hold", changes[:on_hold]) || false if changes.key?(:on_hold)
+        details[:on_hold_reason] = Input.text("on_hold_reason", changes[:on_hold_reason]) if changes.key?(:on_hold_reason)
+        details
       end
 
       def place_card(card, column_id:, position:)

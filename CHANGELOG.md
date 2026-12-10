@@ -4,6 +4,31 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+Programs can do in Cairn what people can, as an agent or as you.
+
+- **Personal access tokens.** Make as many as you like on the new **Connect**
+  page, with scopes, rotation and snippets to paste. What one does is shown as
+  yours, "via" its name. Starting agents is off unless you tick it.
+- **The whole API.** Projects, boards, columns, cards, to-do lists, messages,
+  notes, folders, files, links, calendar events, check-ins, labels, reactions, the
+  trash and bulk changes, over HTTP and MCP. Everything that worked before works
+  the same. New: pages, `Idempotency-Key`, `If-Match` and `lock_version`,
+  Markdown, problem documents, and an OpenAPI document at `/api/openapi.json`.
+- **MCP: 30 tools**, resources, prompts and a skill.
+- **`GET /api/events`**, a feed of what happened to follow from a cursor, and
+  **`next_work` and `report_work`**, for an agent to take its work without a
+  connector. `CAIRN_PULL_WAITS` says how many may wait at once.
+- **`bin/cairn` from anywhere:** `login`, `projects`, `board`, `card`, `todo`,
+  `note`, `file`, `events`, `work`, `api` and `mcp` work on a Cairn somewhere else.
+- **Agents may start projects** when their owner lets them (off by default).
+- **`/llms.txt`, `/.well-known/cairn.json` and `/api/SKILL.md`** tell a program how
+  to connect and work here.
+
+Upgrading: the database change renames `agent_tokens` to `access_tokens`; tokens
+keep working.
+
 ## 0.4.1 (2026-12-08)
 
 Basecamp-style shell & project hub refresh, profile avatars, project folders, inline backlinks, and UI/UX polish.

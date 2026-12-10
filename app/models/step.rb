@@ -65,7 +65,9 @@ class Step < ApplicationRecord
   # in the card's activity (Step::Activity). Nil when no one did, as when it
   # was reworded since, or its title is longer than activity keeps.
   def given_by
-    card.events.where(action: "assigned", assignee_id: assignee_id, detail: title).order(:id).last&.actor
+    event = card.events.where(action: "assigned", assignee_id: assignee_id, detail: title).order(:id).last
+    # One given through a token that may not start agents starts none later either.
+    event&.token && !event.token.allows?("start_agents") ? event.actor&.without_starting_agents : event&.actor
   end
 
   private

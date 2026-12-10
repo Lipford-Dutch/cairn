@@ -10,7 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_100001) do
+  create_table "access_tokens", force: :cascade do |t|
+    t.integer "member_id", null: false
+    t.string "digest", null: false
+    t.boolean "read_only", default: false, null: false
+    t.datetime "last_used_at"
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "name", default: "", null: false
+    t.string "scopes", default: "", null: false
+    t.index ["digest"], name: "index_access_tokens_on_digest", unique: true
+    t.index ["member_id"], name: "index_access_tokens_on_member_id"
+  end
+
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -57,18 +71,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
     t.index ["agent_id", "member_id"], name: "index_agent_starters_on_agent_id_and_member_id", unique: true
     t.index ["agent_id"], name: "index_agent_starters_on_agent_id"
     t.index ["member_id"], name: "index_agent_starters_on_member_id"
-  end
-
-  create_table "agent_tokens", force: :cascade do |t|
-    t.integer "agent_id", null: false
-    t.string "digest", null: false
-    t.boolean "read_only", default: false, null: false
-    t.datetime "last_used_at"
-    t.datetime "revoked_at"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.index ["agent_id"], name: "index_agent_tokens_on_agent_id"
-    t.index ["digest"], name: "index_agent_tokens_on_digest", unique: true
   end
 
   create_table "ballots", force: :cascade do |t|
@@ -286,10 +288,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
     t.datetime "created_at", null: false
     t.integer "assignee_id"
     t.integer "work_request_id"
+    t.integer "token_id"
     t.index ["actor_id"], name: "index_events_on_actor_id"
     t.index ["assignee_id"], name: "index_events_on_assignee_id"
     t.index ["eventable_type", "eventable_id"], name: "index_events_on_eventable"
     t.index ["project_id", "id"], name: "index_events_on_project_id_and_id"
+    t.index ["token_id"], name: "index_events_on_token_id"
     t.index ["work_request_id"], name: "index_events_on_work_request_id"
   end
 
@@ -351,6 +355,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
     t.index ["recorded_by_id"], name: "index_hill_chart_snapshots_on_recorded_by_id"
   end
 
+  create_table "idempotency_keys", force: :cascade do |t|
+    t.integer "access_token_id", null: false
+    t.string "key", null: false
+    t.string "fingerprint", null: false
+    t.integer "status"
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["access_token_id", "key"], name: "index_idempotency_keys_on_access_token_id_and_key", unique: true
+    t.index ["created_at"], name: "index_idempotency_keys_on_created_at"
+  end
+
   create_table "invitations", force: :cascade do |t|
     t.string "token", null: false
     t.integer "created_by_id", null: false
@@ -404,6 +420,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
     t.string "title", limit: 100
     t.string "location", limit: 100
     t.string "status", limit: 140
+    t.boolean "create_project", default: false, null: false
     t.index ["email_address"], name: "index_members_on_email_address", unique: true
     t.index ["kind"], name: "index_members_on_kind"
     t.index ["owned_by_id"], name: "index_members_on_owned_by_id"
@@ -835,11 +852,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
     t.index ["status", "agent_id", "id"], name: "index_work_requests_on_status_and_agent_id_and_id"
   end
 
+  add_foreign_key "access_tokens", "members"
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "agent_starters", "members"
   add_foreign_key "agent_starters", "members", column: "agent_id"
-  add_foreign_key "agent_tokens", "members", column: "agent_id"
   add_foreign_key "ballots", "members"
   add_foreign_key "ballots", "votes"
   add_foreign_key "boards", "members", column: "created_by_id"
@@ -871,6 +888,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
   add_foreign_key "columns", "boards"
   add_foreign_key "comments", "members", column: "author_id"
   add_foreign_key "connector_tokens", "members"
+  add_foreign_key "events", "access_tokens", column: "token_id", on_delete: :nullify
   add_foreign_key "events", "members", column: "actor_id"
   add_foreign_key "events", "members", column: "assignee_id"
   add_foreign_key "events", "projects"
@@ -884,6 +902,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
   add_foreign_key "hill_chart_points", "projects"
   add_foreign_key "hill_chart_snapshots", "hill_chart_points", on_delete: :cascade
   add_foreign_key "hill_chart_snapshots", "members", column: "recorded_by_id"
+  add_foreign_key "idempotency_keys", "access_tokens", on_delete: :cascade
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
   add_foreign_key "invitations", "projects", on_delete: :nullify

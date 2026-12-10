@@ -1,0 +1,41 @@
+module Cairn
+  module Operations
+    # What an operation returns, as JSON Schema: the fields a caller can
+    # count on. There are always more than these.
+    module Schemas
+      extend self
+
+      TEXT = { type: "string" }.freeze
+      ID = { type: "integer" }.freeze
+      FLAG = { type: "boolean" }.freeze
+      VERSION = { type: "integer", description: "Send it back with a change to be refused if it is out of date" }.freeze
+      OBJECT = { type: "object" }.freeze
+      LIST = { type: "array", items: { type: "object" } }.freeze
+      PROJECT = { type: "object", properties: { id: ID, name: TEXT, archived: FLAG }, required: %w[ id name archived ] }.freeze
+
+      ALL = {
+        object: OBJECT,
+        project: PROJECT,
+        page: { type: "object", properties: { data: LIST, next_cursor: { type: %w[ string null ], description: "Null on the last page" } },
+          required: %w[ data ] },
+        item: { type: "object", properties: { type: TEXT, id: ID }, required: %w[ id ] },
+        board: { type: "object", properties: { type: TEXT, id: ID, name: TEXT, project: PROJECT, lock_version: VERSION, columns: LIST },
+          required: %w[ type id name project columns ] },
+        card: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, description: TEXT, project: PROJECT, column: OBJECT, archived: FLAG,
+          lock_version: VERSION, columns: LIST, assignees: LIST, labels: LIST, steps: LIST, comments: LIST, path: TEXT },
+          required: %w[ type id title description project column lock_version columns assignees steps comments path ] },
+        todo: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, notes: TEXT, project: PROJECT, todo_list: OBJECT, completed: FLAG,
+          lock_version: VERSION, assignees: LIST, comments: LIST, path: TEXT },
+          required: %w[ type id title project todo_list completed lock_version path ] },
+        todo_list: { type: "object", properties: { type: TEXT, id: ID, name: TEXT, project: PROJECT, archived: FLAG, lock_version: VERSION,
+          open_todos: LIST, completed_todos: LIST, path: TEXT }, required: %w[ type id name project open_todos completed_todos path ] },
+        writing: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, body: TEXT, project: PROJECT, draft: FLAG, lock_version: VERSION,
+          comments: LIST, path: TEXT }, required: %w[ type id title body project draft lock_version path ] }
+      }.freeze
+
+      def for(operation)
+        ALL.fetch(operation.returns || :object)
+      end
+    end
+  end
+end

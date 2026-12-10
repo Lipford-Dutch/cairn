@@ -37,6 +37,8 @@ module Todo::Assigning
       return if @staged_assignee_ids.nil?
 
       ids, @staged_assignee_ids = @staged_assignee_ids, nil
+      # The assignees are part of what a reader read (the API's lock_version).
+      touch if assignments.pluck(:member_id).sort != ids.sort && !saved_change_to_id?
       assignments.where.not(member_id: ids).destroy_all
       added = ids - assignments.pluck(:member_id)
       added.each { |member_id| assignments.create!(member_id: member_id) }

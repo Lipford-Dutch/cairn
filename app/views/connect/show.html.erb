@@ -1,0 +1,61 @@
+<% content_for :title, "Connect" %>
+
+<div class="page page--narrow">
+  <%= page_header "Connect", crumbs: [ [ "Your profile", profile_path ] ],
+        description: "Let a program work in Cairn: an assistant, a script or the command line." %>
+
+  <p>Give a coding assistant a token of its own by adding it as an agent <%= link_to "on your profile", profile_path(anchor: "agents") %>:
+    it works as itself, in the projects you choose. A personal access token is different: it acts as you, everywhere you can.</p>
+
+  <section id="access-tokens" aria-labelledby="access-tokens-heading">
+    <h2 id="access-tokens-heading">Your personal access tokens</h2>
+    <% if @access_tokens.any? %>
+      <ul class="list">
+        <% @access_tokens.each do |token| %>
+          <li class="list__item" id="<%= dom_id(token) %>">
+            <span class="connector-token__summary">
+              <strong><%= token.name %></strong>
+              <span class="muted"><%= scopes_summary(token) %></span>
+              <span class="muted"><% if token.last_used_at %>Last used <time datetime="<%= token.last_used_at.iso8601 %>"><%= l(token.last_used_at, format: :cairn) %></time><% else %>Never used<% end %></span>
+            </span>
+            <%= render layout: "shared/menu", locals: { label: "More actions for #{token.name}", small: true } do %>
+              <%= button_to "Rotate token", rotate_access_token_path(token), class: "menu__item",
+                    form: { data: { turbo: false, turbo_confirm: "Rotate #{token.name}? Its current token stops working right away." } } %>
+              <%= button_to access_token_path(token), method: :delete, class: "menu__item menu__item--danger",
+                    aria: { label: "Revoke the token #{token.name}" },
+                    form: { data: { turbo_confirm: "Revoke #{token.name}? Anything using it stops working at once." } } do %><%= icon "x" %>Revoke<% end %>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="muted">No tokens yet.</p>
+    <% end %>
+
+    <%= form_with url: access_tokens_path, scope: :access_token, class: "form", id: "access-token-form", data: { turbo: false } do |form| %>
+      <div class="field">
+        <%= form.label :name, "Token name" %>
+        <%= form.text_field :name, required: true, maxlength: 100, placeholder: "e.g. n8n, or a script's name" %>
+        <p class="hint">People see it beside what is done with the token.</p>
+      </div>
+      <fieldset class="field">
+        <legend>What it may do, besides read</legend>
+        <% AccessToken::SCOPES.each do |scope| %>
+          <div class="field--check">
+            <%= check_box_tag "access_token[scopes][]", scope, scope == "write", id: "access_token_scope_#{scope}" %>
+            <%= label_tag "access_token_scope_#{scope}", AccessTokensHelper::SCOPE_LABELS.fetch(scope) %>
+          </div>
+        <% end %>
+      </fieldset>
+      <%= form.submit "Make a token", class: "button button--secondary" %>
+    <% end %>
+  </section>
+
+  <section class="mcp-setup" id="connect-snippets" aria-labelledby="connect-heading">
+    <h2 id="connect-heading">How to connect</h2>
+    <p class="hint">Put your token, or your agent's, in place of &lt;YOUR_TOKEN&gt;.</p>
+    <%= render "access_tokens/snippets", slug: "cairn", token: "<YOUR_TOKEN>" %>
+    <p class="hint">A program that has a token can read <code><%= cairn_base_url %>/api/SKILL.md</code> to learn how to work here, and
+      <code><%= cairn_base_url %>/api/openapi.json</code> for every call it can make.</p>
+  </section>
+</div>

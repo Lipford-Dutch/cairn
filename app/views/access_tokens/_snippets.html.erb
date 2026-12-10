@@ -1,0 +1,14 @@
+<%# What to paste to connect a program: slug names the server, token fills it in. %>
+<% connection_snippets(slug, token).each do |snippet| %>
+  <div class="field">
+    <div class="field__row">
+      <strong><%= snippet[:label] %></strong>
+      <button type="button" class="button button--small button--secondary"
+              data-controller="clipboard"
+              data-clipboard-text-value="<%= snippet[:text] %>"
+              data-action="clipboard#copy"><%= snippet[:copy] %></button>
+    </div>
+    <% if snippet[:hint] %><p class="hint"><%= snippet[:hint] %></p><% end %>
+    <pre class="mcp-setup__code" id="<%= snippet[:id] %>"><code><%= snippet[:text] %></code></pre>
+  </div>
+<% end %>

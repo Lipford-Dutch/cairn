@@ -45,6 +45,29 @@
         22
       ],
       "note": "The path is the stored blob key of the member's own attached avatar, looked up from the database; no part of the request reaches the path, and only raster images whose bytes match their type are sent (Upload::Serving)."
+    },
+    {
+      "warning_type": "File Access",
+      "warning_code": 16,
+      "fingerprint": "2a5a9cccf51b70d5c3d15afd5b587cc167dd6fe9cbc0e1909b8af8bab2b72650",
+      "check_name": "SendFile",
+      "message": "Parameter value used in file name",
+      "file": "app/controllers/api/downloads_controller.rb",
+      "line": 8,
+      "link": "https://brakemanscanner.org/docs/warning_types/file_access/",
+      "code": "send_file(agent_api.find(\"project_file\", params[:id]).file.blob.service.path_for(agent_api.find(\"project_file\", params[:id]).file.blob.key), :type => Upload::Serving.new(agent_api.find(\"project_file\", params[:id]).file.blob).content_type, :disposition => \"attachment\", :filename => agent_api.find(\"project_file\", params[:id]).file.blob.filename.sanitized)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Api::DownloadsController",
+        "method": "show"
+      },
+      "user_input": "params[:id]",
+      "confidence": "Weak",
+      "cwe_id": [
+        22
+      ],
+      "note": "The path is the stored blob key from the database, for a file found by id through the member's Access (Cairn::AgentApi#find); no part of the request reaches the path."
     }
   ],
   "brakeman_version": "8.1.1"

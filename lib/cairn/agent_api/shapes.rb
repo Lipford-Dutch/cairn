@@ -6,6 +6,12 @@ module Cairn
     module Shapes
       extend self
 
+      # Grows with every change to the record itself, so a caller can say which
+      # version it read (Cairn::Operation) and be refused if it is old.
+      def lock_version(record)
+        (record.updated_at.to_r * 1_000_000).to_i
+      end
+
       def project(project)
         { id: project.id, name: project.name, description: project.description, archived: project.archived? }
       end
@@ -19,7 +25,10 @@ module Cairn
         lists = lists.where(visible_to_clients: true) if client
         messages = access.readable(project.messages).published.newest_first.includes(:author).limit(20)
         notes = access.readable(project.notes).published.ordered.limit(50)
+        # A client is shown the boards with a card shown to them, not every board's name.
+        boards = boards.select { |board| board.columns.any? { |column| column.active_cards.any?(&:visible_to_clients?) } } if client
         project(project).merge(
+          lock_version: lock_version(project),
           path: url_helpers.project_path(project),
           members: project.members.active.includes(:owned_by).by_name.map { |member| member(member) },
           boards: boards.map { |board| board(board, client: client) },
@@ -40,6 +49,93 @@ module Cairn
         }
       end
 
+      def board_line(board)
+        { type: "board", id: board.id, name: board.name, project: project(board.project), lock_version: lock_version(board),
+          path: url_helpers.project_board_path(board.project, board) }
+      end
+
+      def board_detail(board)
+        columns = board.columns.includes(active_cards: [ { assignees: :owned_by }, :steps, :labels ])
+        board_line(board).merge(columns: columns.map do |column|
+          { id: column.id, name: column.name, position: column.position, cards: column.active_cards.map { |card| card_tile(card) } }
+        end)
+      end
+
+      def column(column)
+        { type: "column", id: column.id, board_id: column.board_id, name: column.name, position: column.position }
+      end
+
+      def label(label)
+        { type: "label", id: label.id, name: label.name, color: label.color }
+      end
+
+      def todo_group(group)
+        { type: "todo_group", id: group.id, todo_list_id: group.todo_list_id, name: group.name, position: group.position }
+      end
+
+      def todo_list_line(list)
+        { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
+          lock_version: lock_version(list), path: url_helpers.project_todo_list_path(list.project, list) }
+      end
+
+      def folder(folder)
+        { type: "folder", id: folder.id, project_id: folder.project_id, parent_id: folder.parent_id, name: folder.name }
+      end
+
+      def file_line(file)
+        { type: "project_file", id: file.id, title: file.title, filename: file.filename, byte_size: file.byte_size, folder_id: file.folder_id,
+          created_at: file.created_at, download_path: download_path(file), path: url_helpers.project_project_file_path(file.project, file) }
+      end
+
+      def link_line(link)
+        { type: "project_link", id: link.id, title: link.title, url: link.url, folder_id: link.folder_id, created_at: link.created_at,
+          path: url_helpers.project_project_link_path(link.project, link) }
+      end
+
+      def writing_line(writing)
+        { type: writing.class.name.underscore, id: writing.id, title: writing.title, author: member(writing.author), draft: writing.draft?,
+          published_at: writing.published_at, lock_version: lock_version(writing), path: url_helpers.polymorphic_path([ writing.project, writing ]) }
+      end
+
+      def calendar_event_line(event)
+        { type: "calendar_event", id: event.id, title: event.title, starts_at: event.starts_at, ends_at: event.ends_at, all_day: event.all_day?,
+          recurrence_rule: event.recurrence_rule, path: url_helpers.project_calendar_event_path(event.project, event) }
+      end
+
+      def note_revision(revision)
+        { type: "note_revision", id: revision.id, note_id: revision.note_id, title: revision.title, body: revision.body_plain,
+          editor: revision.editor && member(revision.editor), created_at: revision.created_at }
+      end
+
+      def github_link(link)
+        { type: "github_link", id: link.id, card_id: link.card_id, kind: link.kind, url: link.url, state: link.state, ci_status: link.ci_status }
+      end
+
+      def trash_entry(entry)
+        { type: entry.kind, id: entry.record.id, title: entry.title, trashed_at: entry.trashed_at,
+          trashed_by: entry.trashed_by && member(entry.trashed_by), deleted_for_good_at: entry.expires_at }
+      end
+
+      # One thing that happened, on the pull feed. via names the personal
+      # token a person acted through.
+      def event(event)
+        item = event.eventable
+        { id: event.id, action: event.action, created_at: event.created_at, detail: event.detail, project: project(event.project),
+          actor: event.actor && member(event.actor), via: event.via && "#{event.actor&.display_name} · via #{event.via}",
+          assignee: event.assignee && member(event.assignee), work_request_id: event.work_request_id,
+          item: { type: event.eventable_type.underscore, id: item.id, title: item.title,
+            path: url_helpers.polymorphic_path([ event.project, item ]) } }
+      end
+
+      # A card, to-do, message or note as Markdown, with its comments.
+      def markdown(item)
+        comments = item.comments_for_display.map do |comment|
+          "### #{member(comment.author)[:name]}, #{comment.created_at.iso8601}\n\n#{MarkdownExport.from_html(comment.body&.body&.to_html)}"
+        end
+        text = MarkdownExport.new(item).to_markdown
+        comments.any? ? "#{text}\n## Comments\n\n#{comments.join("\n\n")}\n" : text
+      end
+
       def todo_list(list)
         done, total = list.progress.done, list.progress.total
         { id: list.id, name: list.name, done: done, total: total,
@@ -51,6 +147,7 @@ module Cairn
       def todo_list_detail(list)
         list.todos.includes(:completed_by).load
         { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
+          lock_version: lock_version(list), groups: list.todo_groups.map { |group| { id: group.id, name: group.name } },
           done: list.progress.done, total: list.progress.total,
           open_todos: list.open_todos.map { |todo| todo_line(todo) },
           completed_todos: list.completed_todos.map { |todo| todo_line(todo) },
@@ -58,7 +155,7 @@ module Cairn
       end
 
       def todo_line(todo)
-        { id: todo.id, title: todo.title, due_on: todo.due_on, position: todo.position, completed: todo.completed?,
+        { id: todo.id, title: todo.title, due_on: todo.due_on, position: todo.position, group_id: todo.todo_group_id, completed: todo.completed?,
           completed_at: todo.completed_at, completed_by: todo.completed_by && member(todo.completed_by) }
       end
 
@@ -67,6 +164,7 @@ module Cairn
       def card(card)
         card_summary(card).merge(
           description: text(card.description),
+          recurrence_rule: card.recurrence_rule, on_hold: card.on_hold?, on_hold_reason: card.on_hold_reason,
           board: { id: card.board_id, name: card.board.name },
           columns: card.board.columns.map { |column| { id: column.id, name: column.name } },
           assignees: card.assignees.includes(:owned_by).map { |member| member(member) },
@@ -87,7 +185,7 @@ module Cairn
       def card_summary(card)
         { type: "card", id: card.id, title: card.title, project: project(card.project),
           column: { id: card.column_id, name: card.column.name }, position: card.position,
-          due_on: card.due_on, archived: card.archived?, path: url_helpers.project_card_path(card.project, card) }
+          due_on: card.due_on, archived: card.archived?, lock_version: lock_version(card), path: url_helpers.project_card_path(card.project, card) }
       end
 
       def step(step)
@@ -98,6 +196,7 @@ module Cairn
       def todo(todo)
         todo_summary(todo).merge(
           notes: text(todo.notes),
+          todo_group_id: todo.todo_group_id, recurrence_rule: todo.recurrence_rule, on_hold: todo.on_hold?, on_hold_reason: todo.on_hold_reason,
           assignees: todo.assignees.includes(:owned_by).map { |member| member(member) },
           completed_by: todo.completed_by && member(todo.completed_by),
           comments: comments(todo),
@@ -108,7 +207,7 @@ module Cairn
       def todo_summary(todo)
         { type: "todo", id: todo.id, title: todo.title, project: project(todo.project),
           todo_list: { id: todo.todo_list_id, name: todo.todo_list.name },
-          due_on: todo.due_on, completed: todo.completed?, path: url_helpers.project_todo_path(todo.project, todo) }
+          due_on: todo.due_on, completed: todo.completed?, lock_version: lock_version(todo), path: url_helpers.project_todo_path(todo.project, todo) }
       end
 
       # A message or a note.
@@ -116,12 +215,14 @@ module Cairn
         type = writing.class.name.underscore
         { type: type, id: writing.id, title: writing.title, project: project(writing.project),
           author: member(writing.author), draft: writing.draft?, published_at: writing.published_at,
+          lock_version: lock_version(writing), category: writing.try(:category), pinned: (writing.pinned? if writing.is_a?(Message)),
+          folder_id: writing.try(:folder_id),
           body: text(writing.body), comments: comments(writing), attachments: attachments(writing, writing.comments),
           path: url_helpers.polymorphic_path([ writing.project, writing ]) }
       end
 
       def comment(comment)
-        { id: comment.id, author: member(comment.author), body: text(comment.body), created_at: comment.created_at,
+        { type: "comment", id: comment.id, lock_version: lock_version(comment), author: member(comment.author), body: text(comment.body), created_at: comment.created_at,
           edited: comment.edited? }
       end
 
@@ -129,7 +230,9 @@ module Cairn
         current_date = check_in.current_asked_on
         latest_answers = check_in.answers.select { |answer| answer.asked_on == current_date }
         {
+          type: "check_in",
           id: check_in.id,
+          lock_version: lock_version(check_in),
           project_id: check_in.project_id,
           question: check_in.question,
           frequency: check_in.frequency,
@@ -173,6 +276,9 @@ module Cairn
           filename: file.filename,
           content_type: file.file.attached? ? file.file.content_type : nil,
           byte_size: file.byte_size,
+          folder_id: file.folder_id,
+          lock_version: lock_version(file),
+          download_path: download_path(file),
           project: project(file.project),
           uploaded_by: member(file.uploaded_by),
           comments: comments(file),
@@ -188,6 +294,8 @@ module Cairn
           title: link.title,
           url: link.url,
           description: link.description.to_s,
+          folder_id: link.folder_id,
+          lock_version: lock_version(link),
           project: project(link.project),
           created_by: member(link.created_by),
           comments: comments(link),
@@ -208,6 +316,8 @@ module Cairn
           location: event.location,
           url: event.url,
           recurrence_rule: event.recurrence_rule,
+          recurrence_until: event.recurrence_until,
+          lock_version: lock_version(event),
           project: project(event.project),
           created_by: member(event.created_by),
           attendees: event.attendees.includes(:owned_by).map { |m| member(m) },
@@ -245,6 +355,10 @@ module Cairn
       end
 
       private
+        def download_path(file)
+          "/api/files/#{file.id}/download"
+        end
+
         def labels(card)
           card.labels.sort_by { |label| [ label.name.downcase, label.id ] }.map do |label|
             { id: label.id, name: label.name, color: label.color }

@@ -5,7 +5,18 @@ module Writing::Activity
 
   included do
     has_many :events, as: :eventable, dependent: :delete_all
+    prepend Recording
     after_save :record_publishing, if: -> { saved_change_to_published_at? && published_at.present? }
+  end
+
+  # An edit to what is already published is on the pull feed (Event::FEED_ONLY).
+  module Recording
+    def revise(by:, **attributes)
+      was_published = published_at.present?
+      transaction do
+        super.tap { |saved| Event.record(:updated, item: self, by: by) if saved && was_published && (attributes.keys & %i[ title body ]).any? }
+      end
+    end
   end
 
   private

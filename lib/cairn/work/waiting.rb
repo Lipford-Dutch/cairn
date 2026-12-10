@@ -16,8 +16,18 @@ module Cairn
         Integer(env.fetch("CAIRN_CONNECTOR_WAITS", DEFAULT)).clamp(0, most)
       end
 
+      # How many more may wait on the pull feed and next_work (v0.5): one, out
+      # of a pool of its own so it never takes a connector's place, and still
+      # leaving a thread for pages. CAIRN_PULL_WAITS sets it.
+      def self.pull_slots(env = ENV)
+        most = [ Integer(env.fetch("RAILS_MAX_THREADS", 5)) - 1 - slots(env), 0 ].max
+        Integer(env.fetch("CAIRN_PULL_WAITS", 1)).clamp(0, most)
+      end
+
       SLOTS = slots
       SEMAPHORE = Concurrent::Semaphore.new(SLOTS)
+      PULL_SLOTS = pull_slots
+      PULL_SEMAPHORE = Concurrent::Semaphore.new(PULL_SLOTS)
 
       @stopping = false
 
@@ -39,13 +49,14 @@ module Cairn
       end
 
       # Yields true holding a slot, or false when none is free.
-      def self.hold
-        return yield(false) unless SEMAPHORE.try_acquire
+      def self.hold(pull: false)
+        semaphore = pull ? PULL_SEMAPHORE : SEMAPHORE
+        return yield(false) unless semaphore.try_acquire
 
         begin
           yield(true)
         ensure
-          SEMAPHORE.release
+          semaphore.release
         end
       end
     end
