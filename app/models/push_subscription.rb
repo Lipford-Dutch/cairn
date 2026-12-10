@@ -2,7 +2,9 @@
 # service's endpoint and the browser's keys. It belongs to the signed-in
 # session that turned it on, so signing out, changing the password or being
 # removed stops push to it. A push service that answers 404 or 410 has
-# dropped the subscription, so it is removed.
+# dropped the subscription, so it is removed. Cairn posts to the endpoint from
+# inside its own network, so one on this machine or a private network is
+# refused (Webhook::Address).
 class PushSubscription < ApplicationRecord
   include PushSubscription::Delivery
 
@@ -34,8 +36,12 @@ class PushSubscription < ApplicationRecord
   private
     def endpoint_is_a_push_service
       uri = URI.parse(endpoint.to_s)
-      allowed = Rails.configuration.x.push_insecure_endpoints ? %w[ https http ] : %w[ https ]
-      errors.add(:endpoint, "must be an https address") unless allowed.include?(uri.scheme) && uri.host.present?
+      insecure = Rails.configuration.x.push_insecure_endpoints
+      allowed = insecure ? %w[ https http ] : %w[ https ]
+      return errors.add(:endpoint, "must be an https address") unless allowed.include?(uri.scheme) && uri.host.present?
+
+      problem = Webhook::Address.problem_with(endpoint) unless insecure
+      errors.add(:endpoint, problem) if problem
     rescue URI::InvalidURIError
       errors.add(:endpoint, "is not an address")
     end

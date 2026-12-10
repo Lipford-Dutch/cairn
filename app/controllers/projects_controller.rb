@@ -77,9 +77,9 @@ class ProjectsController < ApplicationController
       attributes
     end
 
-    # Templates the member can see and so may start from.
+    # Templates the member is on the team of, and so may start from.
     def available_templates
-      access.projects.active.templates.by_name
+      access.team_projects.active.templates.by_name
     end
 
     def load_hub_data

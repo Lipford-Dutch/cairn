@@ -157,4 +157,32 @@ class GithubWebhookTest < ActionDispatch::IntegrationTest
     get project_webhooks_path(@alpha)
     assert_select "input[value=?]", secret, count: 0
   end
+
+  test "a trashed card's pull request merging leaves it in the trash" do
+    @card.trash!(by: members(:person))
+    assert_no_difference -> { Event.where(action: "moved").count } do
+      deliver("pull_request", pull_request(action: "closed", merged: true, state: "closed"))
+    end
+    assert_response :success
+    assert_equal "merged", @link.reload.state
+    assert_nil @card.reload.position
+    assert_equal columns(:alpha_todo), @card.column
+  end
+
+  test "a card moved to another project is kept in step by that project's webhook, and not by the old one's" do
+    gamma = Project.start(by: members(:person), name: "Gamma")
+    gamma.update!(github_webhook_secret: SECRET)
+    board = Board.start(project: gamma, by: members(:person), name: "Gamma Board")
+    Card::Transfer.new(card: @card, column: board.columns.first, by: members(:person)).call
+    assert_equal gamma, @link.reload.project
+
+    deliver("pull_request", pull_request(action: "closed", merged: true, state: "closed"))
+    assert_response :success
+    assert_equal "open", @link.reload.state
+
+    deliver("pull_request", pull_request(action: "closed", merged: true, state: "closed"), project: gamma)
+    assert_response :success
+    assert_equal "merged", @link.reload.state
+    assert_equal board.columns.last, @card.reload.column
+  end
 end

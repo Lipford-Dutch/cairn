@@ -23,6 +23,7 @@ module Card::Placement
     transaction do
       reload
       raise ArgumentError, "an archived card cannot be moved" if archived?
+      raise ArgumentError, "a card in the trash cannot be moved" if trashed?
 
       from = column_id
       moved_column = from != column.id

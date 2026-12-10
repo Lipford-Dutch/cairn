@@ -1,6 +1,7 @@
 # Loads, in one query per kind, what #project needs on a mixed list of items
-# (cards, steps, to-dos, messages, notes, comments), so asking Access about
-# each one, or linking to it, takes no query per item.
+# (cards, steps, to-dos, messages, notes, events, answers, comments), so
+# asking Access about each one, or linking to it, takes no query per item. A
+# kind with no path here is left as it is: it costs a query, never an error.
 module ItemProjects
   PATHS = {
     "Card" => { board: :project },
@@ -9,7 +10,9 @@ module ItemProjects
     "Message" => :project,
     "Note" => :project,
     "ProjectFile" => :project,
-    "ProjectLink" => :project
+    "ProjectLink" => :project,
+    "CalendarEvent" => :project,
+    "CheckInAnswer" => { check_in: :project }
   }.freeze
 
   def self.preload(records)
@@ -17,7 +20,9 @@ module ItemProjects
     ActiveRecord::Associations::Preloader.new(records: comments, associations: :commentable).call
     items = records.grep_v(Comment) + comments.map(&:commentable)
     items.compact.group_by { |item| item.class.name }.each do |name, list|
-      ActiveRecord::Associations::Preloader.new(records: list, associations: PATHS.fetch(name)).call
+      next unless (path = PATHS[name])
+
+      ActiveRecord::Associations::Preloader.new(records: list, associations: path).call
     end
     records
   end

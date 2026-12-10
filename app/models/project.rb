@@ -30,11 +30,11 @@ class Project < ApplicationRecord
   # Starts a project with its creator as its first member. Returns the
   # project, unsaved with errors when the details are invalid.
   # Starting from a template copies its boards, lists, writing, labels and
-  # tools (Project::TemplateCloner); the starter must be able to see it.
+  # tools (Project::TemplateCloner); the starter must be on its team.
   def self.start(by:, name:, description: nil, template: nil, project_folder_id: nil)
     access = Access.new(by)
     raise NotAllowed, "you cannot start a project" unless access.create_project?
-    raise NotAllowed, "you cannot use that template" if template && !(template.template? && access.see?(template))
+    raise NotAllowed, "you cannot use that template" if template && !(template.template? && access.team_on?(template))
 
     project = new(name: name, description: description, created_by: by,
       project_folder: (access.folders.find(project_folder_id) if project_folder_id.present?))

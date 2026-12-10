@@ -93,4 +93,52 @@ class AdminDashboardsControllerTest < ActionDispatch::IntegrationTest
       assert_match(/Created project "UI Imported Project"/, flash[:notice])
     end
   end
+
+  test "the backup is streamed from disk, and nothing of it is left behind" do
+    sign_in_as members(:owner)
+    Dir.mktmpdir do |data|
+      with_env("CAIRN_DATA" => data) do
+        original = File.method(:binread)
+        File.define_singleton_method(:binread) do |path, *args|
+          raise "read the whole backup into memory" if path.to_s.end_with?(".tar.gz")
+          original.call(path, *args)
+        end
+        post admin_backup_path
+      ensure
+        File.define_singleton_method(:binread, original)
+      end
+      assert_response :success
+      assert_not response.body.empty?
+      assert_equal response.body.bytesize.to_s, response.headers["Content-Length"]
+      assert_equal "application/gzip", response.media_type
+      assert_match(/\Aattachment; filename="cairn-backup-.*\.tar\.gz"/, response.headers["Content-Disposition"])
+      assert_empty Dir.children(data)
+    end
+  end
+
+  test "a backup's body is read in chunks, never whole" do
+    Tempfile.create("backup") do |file|
+      file.write("x" * (Admin::DashboardsController::CHUNK * 2 + 5))
+      file.flush
+      opened = File.open(file.path, "rb")
+      chunks = Admin::DashboardsController.new.send(:chunks_of, opened)
+      assert_equal [ Admin::DashboardsController::CHUNK ] * 2 + [ 5 ], chunks.map(&:bytesize)
+      assert opened.closed?
+
+      opened = File.open(file.path, "rb")
+      Admin::DashboardsController.new.send(:chunks_of, opened).each { break }
+      assert opened.closed?, "closed when whoever is downloading hangs up"
+    end
+  end
+
+  test "a backup that fails says so" do
+    sign_in_as members(:owner)
+    original = Cairn::Backup.method(:write)
+    Cairn::Backup.define_singleton_method(:write) { |*| raise Cairn::Backup::Failed, "the disk is full" }
+    post admin_backup_path
+    assert_redirected_to admin_path
+    assert_equal "Backup failed: the disk is full", flash[:alert]
+  ensure
+    Cairn::Backup.define_singleton_method(:write, original) if original
+  end
 end

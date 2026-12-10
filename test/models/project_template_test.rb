@@ -61,4 +61,28 @@ class ProjectTemplateTest < ActiveSupport::TestCase
     assert_raises(NotAllowed) { Project.start(by: @pat, name: "Nope", template: projects(:beta)) }
     assert_raises(NotAllowed) { Project.start(by: @pat, name: "Nope", template: projects(:alpha)) }
   end
+
+  test "a client on a template cannot start a project from it" do
+    @template.mark_as_template(by: @pat)
+    client = members(:other)
+    @template.memberships.create!(member: client, role: "client")
+    assert_no_difference -> { Project.count } do
+      assert_raises(NotAllowed) { Project.start(by: client, name: "Mine now", template: @template) }
+    end
+    project = Project.start(by: client, name: "Empty")
+    assert_raises(NotAllowed) { Project::TemplateCloner.new(@template, into: project, by: client).clone! }
+    assert_equal 0, TodoList.where(project: project).count
+  end
+
+  test "the install's owner may still start from any template" do
+    @template.mark_as_template(by: @pat)
+    assert Project.start(by: members(:owner), name: "From the owner", template: @template).persisted?
+  end
+
+  test "trashed to-dos are not copied" do
+    @template.mark_as_template(by: @pat)
+    todos(:nails).trash!(by: @pat)
+    project = Project.start(by: @pat, name: "New build", template: @template)
+    assert_equal [ "Paint the door", "Fit the trim" ], TodoList.find_by!(project: project, name: "Punch list").todos.map(&:title)
+  end
 end

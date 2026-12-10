@@ -39,5 +39,6 @@ class ContentSecurityPolicyTest < ApplicationSystemTestCase
       setTimeout(() => done("not refused"), 3000)
     JS
     assert_equal "img-src", directive
+    browser_console_log # drop this refusal: the next test in this browser reads the same log
   end
 end

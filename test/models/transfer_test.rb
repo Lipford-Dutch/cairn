@@ -108,4 +108,45 @@ class TransferTest < ActiveSupport::TestCase
     assert_raises(NotAllowed) { Todo::Transfer.new(todo: todos(:nails), todo_list: todo_lists(:shelved), by: @pat).call }
     assert_raises(NotAllowed) { Todo::Transfer.new(todo: todos(:hidden), todo_list: todo_lists(:punch), by: @pat).call }
   end
+
+  test "a card moved to another project is hidden from clients, and what pointed at it or from it is cleared" do
+    card = cards(:frame_walls)
+    card.update!(visible_to_clients: true)
+    assert card.revise(by: @pat, description: "<p>See [[Hang the doors]]</p>")
+    note = Note.write(project: @alpha, by: @pat, title: "Plan", body: "<p>[[Frame the walls]] [[Hang the doors]]</p>")
+    link, = ShareLink.issue!(shareable: card, by: @pat)
+    revoked, = ShareLink.issue!(shareable: card, by: @pat)
+    revoked.update!(revoked_at: 2.days.ago)
+    github = GithubLink.add(card: card, url: "https://github.com/a/b/pull/1", by: @pat)
+
+    moved = Card::Transfer.new(card: card, column: @gamma_board.columns.first, by: @pat).call
+
+    assert_not moved.visible_to_clients?
+    assert link.reload.revoked?
+    assert_operator revoked.reload.revoked_at, :<, 1.day.ago, "an earlier revoking keeps its time"
+    assert_empty moved.outgoing_item_links
+    assert_empty moved.incoming_item_links
+    assert_equal [ cards(:hang_doors) ], note.outgoing_item_links.map(&:target)
+    assert_equal @gamma, github.reload.project
+    assert github.valid?
+  end
+
+  test "a card moved within its project keeps its share links, clients and references" do
+    card = cards(:frame_walls)
+    card.update!(visible_to_clients: true)
+    note = Note.write(project: @alpha, by: @pat, title: "Plan", body: "<p>[[Frame the walls]]</p>")
+    link, = ShareLink.issue!(shareable: card, by: @pat)
+    other = Board.start(project: @alpha, by: @pat, name: "Second")
+
+    moved = Card::Transfer.new(card: card, column: other.columns.first, by: @pat).call
+    assert moved.visible_to_clients?
+    assert_not link.reload.revoked?
+    assert_equal [ card ], note.outgoing_item_links.map(&:target)
+  end
+
+  test "a to-do moved to another project leaves its references behind" do
+    note = Note.write(project: @alpha, by: @pat, title: "Plan", body: "<p>[[Paint the door]]</p>")
+    Todo::Transfer.new(todo: todos(:paint), todo_list: @gamma_list, by: @pat).call
+    assert_empty note.outgoing_item_links.reload
+  end
 end

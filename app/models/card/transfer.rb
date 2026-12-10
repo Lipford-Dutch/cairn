@@ -3,8 +3,9 @@
 # the column (Access on each project). On another board the card goes to the
 # bottom of the column; on another project it keeps only the assignees on that
 # project, drops labels (labels belong to a project) and step assignees who
-# are not there, and its history follows it (Rehoming). A duplicate copies the
-# title, description, due date, repeat and steps unticked, and the labels and
+# are not there, its history follows it, and what showed it to clients or
+# anyone with a link is undone (Rehoming). A duplicate copies the title,
+# description, due date, repeat and steps unticked, and the labels and
 # assignees only within the same project.
 class Card::Transfer
   MODES = %w[ move duplicate ].freeze
@@ -17,8 +18,8 @@ class Card::Transfer
   end
 
   # Returns the card moved or the new copy. Raises NotAllowed when the member
-  # may not change either side, ArgumentError for an unknown mode or an
-  # archived card.
+  # may not change either side, ArgumentError for an unknown mode, a card in
+  # the trash or moving an archived card.
   def call
     raise ArgumentError, "choose move or duplicate" unless MODES.include?(mode)
 
@@ -35,11 +36,13 @@ class Card::Transfer
     end
 
     def move
+      refuse_trashed!
       raise ArgumentError, "an archived card cannot be moved" if card.archived?
       return card.move_to(column, position: column.active_cards.size, by: by) if column.board_id == card.board_id
 
       from_board, from_column = card.board, card.column_id
       Card.transaction do
+        refuse_trashed!
         card.update_columns(board_id: column.board_id, column_id: column.id, position: Card.next_position(column_id: column.id), updated_at: Time.current)
         Card.write_order(Card.active.where(column_id: from_column).ordered.ids, column_id: from_column)
         card.reload
@@ -58,7 +61,13 @@ class Card::Transfer
       card.reload
     end
 
+    # Read afresh: it may have been trashed since the card was found.
+    def refuse_trashed!
+      raise ArgumentError, "a card in the trash cannot be moved or duplicated" if card.reload.trashed?
+    end
+
     def duplicate
+      refuse_trashed!
       copy = Card.new(board: column.board, column: column, created_by: by, edited_by: by, title: card.title,
         description: card.formatted_text&.body&.to_html, due_on: card.due_on, recurrence_rule: card.recurrence_rule)
       Card.transaction do

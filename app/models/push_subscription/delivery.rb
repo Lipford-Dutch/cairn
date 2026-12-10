@@ -3,7 +3,8 @@
 # VAPID keys (Cairn::Vapid); the request itself is sent here, so the endpoint's
 # answer decides what happens: 2xx is sent, 404 or 410 removes the
 # subscription, 429 or 5xx raises Unavailable so the job tries again later,
-# and anything else is logged and dropped.
+# and anything else is logged and dropped. The request goes only to the address
+# Webhook::Address checked, so a name cannot lead into a private network.
 module PushSubscription::Delivery
   extend ActiveSupport::Concern
 
@@ -30,12 +31,19 @@ module PushSubscription::Delivery
       Rails.logger.warn("push to #{URI(endpoint).host} refused: #{response.code} #{response.body.to_s.truncate(200)}")
       :refused
     end
+  rescue Webhook::Address::Refused => error
+    Rails.logger.warn("push refused: #{error.message}")
+    :refused
   end
 
   private
+    # No proxy, which would look the name up again, and no second try.
     def post(request)
       uri = URI(endpoint)
-      http = Net::HTTP.new(uri.host, uri.port)
+      address = Webhook::Address.resolve!(uri.host) unless Rails.configuration.x.push_insecure_endpoints
+      http = Net::HTTP.new(uri.host, uri.port, nil)
+      http.ipaddr = address if address
+      http.max_retries = 0
       http.use_ssl = uri.scheme == "https"
       http.open_timeout = http.read_timeout = TIMEOUT
       http.post(uri.request_uri, request.body, request.headers)

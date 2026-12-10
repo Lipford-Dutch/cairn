@@ -224,4 +224,23 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#project-people", /Quinn Other/
   end
+
+  test "a client on a template project is not offered it and cannot start from it" do
+    alpha = projects(:alpha)
+    alpha.mark_as_template(by: members(:person))
+    alpha.memberships.create!(member: members(:other), role: "client")
+
+    sign_in_as members(:other)
+    get new_project_path
+    assert_response :success
+    assert_no_match "Alpha Build", response.body
+    assert_no_difference -> { Project.count } do
+      post projects_path, params: { project: { name: "Mine now" }, template_id: alpha.id }
+    end
+    assert_response :not_found
+
+    sign_in_as members(:person)
+    get new_project_path
+    assert_match "Alpha Build", response.body
+  end
 end

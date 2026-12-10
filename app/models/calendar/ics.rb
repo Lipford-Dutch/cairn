@@ -84,7 +84,7 @@ class Calendar::Ics
     def append_cards(lines)
       Card.joins(:board)
         .where(boards: { project_id: visible_project_ids })
-        .where(archived_at: nil)
+        .where(archived_at: nil, trashed_at: nil)
         .where.not(due_on: nil)
         .includes(:column, board: :project)
         .find_each do |card|
@@ -102,7 +102,7 @@ class Calendar::Ics
     def append_steps(lines)
       Step.joins(card: :board)
         .where(boards: { project_id: visible_project_ids })
-        .where(cards: { archived_at: nil })
+        .where(cards: { archived_at: nil, trashed_at: nil })
         .where(completed_at: nil)
         .where.not(due_on: nil)
         .includes(card: [ :column, { board: :project } ])
@@ -121,7 +121,7 @@ class Calendar::Ics
     def append_todos(lines)
       Todo.joins(:todo_list)
         .where(todo_lists: { project_id: visible_project_ids, archived_at: nil })
-        .where(completed_at: nil)
+        .where(completed_at: nil, trashed_at: nil)
         .where.not(due_on: nil)
         .includes(todo_list: :project)
         .find_each do |todo|
