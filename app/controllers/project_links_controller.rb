@@ -3,6 +3,7 @@
 class ProjectLinksController < ApplicationController
   include ProjectScoped
   include VaultScoped
+  open_to_clients :show
   before_action :set_project_link, only: %i[ show edit update destroy ]
 
   def show
@@ -43,9 +44,10 @@ class ProjectLinksController < ApplicationController
   private
     def set_project_link
       @project_link = @project.project_links.not_trashed.find(params[:id])
+      require_sight!(@project_link)
     end
 
     def link_params
-      params.expect(project_link: [ :title, :url, :description ]).to_h.symbolize_keys
+      params.expect(project_link: [ :title, :url, :description, :visible_to_clients ]).to_h.symbolize_keys
     end
 end

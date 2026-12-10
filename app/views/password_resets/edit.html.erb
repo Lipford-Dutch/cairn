@@ -1,0 +1,19 @@
+<% content_for :title, "Choose a new password" %>
+
+<div class="auth-card page--entry">
+  <%= brand_logo %>
+  <%= page_header "Choose a new password" %>
+
+  <%= form_with model: @member, url: password_reset_path(params[:token]), method: :patch, class: "form" do |form| %>
+    <%= render "shared/errors", record: @member %>
+    <div class="field">
+      <%= form.label :password, "New password" %>
+      <%= form.password_field :password, required: true, autofocus: true, autocomplete: "new-password", maxlength: 72 %>
+    </div>
+    <div class="field">
+      <%= form.label :password_confirmation, "Confirm new password" %>
+      <%= form.password_field :password_confirmation, required: true, autocomplete: "new-password", maxlength: 72 %>
+    </div>
+    <%= form.submit "Save new password", class: "button" %>
+  <% end %>
+</div>

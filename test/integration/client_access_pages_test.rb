@@ -104,4 +104,54 @@ class ClientAccessPagesTest < ActionDispatch::IntegrationTest
     get project_card_path(@alpha, cards(:hang_doors))
     assert_select "#share-links button[role=switch][aria-checked=true]"
   end
+
+  test "a client sees and downloads only Vault files and links marked visible to clients" do
+    file = ProjectFile.upload(project: @alpha, by: members(:person),
+      files: [ fixture_file_upload("photo.png", "image/png") ]).first
+    hidden_file = ProjectFile.upload(project: @alpha, by: members(:person),
+      files: [ fixture_file_upload("notes.txt", "text/plain") ]).first
+    hidden_file.revise(by: members(:person), title: "Secret Blueprint")
+    link = ProjectLink.add(project: @alpha, by: members(:person), url: "https://example.com/deliverable", title: "Deliverable")
+    hidden_link = ProjectLink.add(project: @alpha, by: members(:person), url: "https://example.com/internal", title: "Internal Doc")
+
+    # Initially hidden from client.
+    get project_project_file_path(@alpha, file)
+    assert_response :not_found
+    get file_url(file.file.blob)
+    assert_response :not_found
+    get project_project_link_path(@alpha, link)
+    assert_response :not_found
+
+    # Team member toggles visibility on file and link via ClientVisibilitiesController.
+    sign_in_as members(:person)
+    patch project_client_visibility_path(@alpha), params: { item_type: "ProjectFile", item_id: file.id, visible: "true" }
+    assert file.reload.visible_to_clients?
+    patch project_client_visibility_path(@alpha), params: { item_type: "ProjectLink", item_id: link.id, visible: "true" }
+    assert link.reload.visible_to_clients?
+
+    # Client now sees them on Client Overview, can open detail pages and download the shared file,
+    # while hidden file and link remain 404.
+    sign_in_as @quinn
+    get project_path(@alpha)
+    assert_response :success
+    assert_select "#client-vault"
+    assert_match file.title, response.body
+    assert_match link.title, response.body
+    assert_no_match hidden_file.title, response.body
+    assert_no_match hidden_link.title, response.body
+
+    get project_project_file_path(@alpha, file)
+    assert_response :success
+    get file_url(file.file.blob)
+    assert_response :success
+    get project_project_link_path(@alpha, link)
+    assert_response :success
+
+    get project_project_file_path(@alpha, hidden_file)
+    assert_response :not_found
+    get file_url(hidden_file.file.blob)
+    assert_response :not_found
+    get project_project_link_path(@alpha, hidden_link)
+    assert_response :not_found
+  end
 end

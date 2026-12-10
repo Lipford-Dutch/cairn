@@ -41,7 +41,13 @@
       <dl class="todo-rail__facts">
         <div class="todo-rail__fact">
           <dt>Status</dt>
-          <dd><%= @todo.completed? ? "Done #{l(@todo.completed_at, format: :cairn)}#{" by #{member_label(@todo.completed_by)}" if @todo.completed_by}" : "Open" %></dd>
+          <dd>
+            <% if @todo.completed? %>
+              Done <time datetime="<%= @todo.completed_at.iso8601 %>"><%= l(@todo.completed_at, format: :cairn) %></time><%= " by #{member_label(@todo.completed_by)}" if @todo.completed_by %>
+            <% else %>
+              Open
+            <% end %>
+          </dd>
         </div>
         <div class="todo-rail__fact">
           <dt>Due</dt>
@@ -87,7 +93,35 @@
         </div>
         <div class="todo-rail__fact">
           <dt>Assigned to</dt>
-          <dd id="todo-assignees"><%= @todo.assignees.any? ? member_chips(@todo.assignees) : tag.span("No one", class: "muted") %></dd>
+          <dd id="todo-assignees">
+            <%= @todo.assignees.any? ? member_chips(@todo.assignees) : tag.span("No one", class: "muted") %>
+            <% if changeable %>
+              <% assignable = @todo.assignable_members.to_a %>
+              <% assigned_ids = @todo.assignee_ids.to_set %>
+              <% if assignable.any? %>
+                <details class="label-picker assignee-picker">
+                  <summary class="label-picker__trigger"><%= @todo.assignees.any? ? "Edit assignees" : "+ Assign" %></summary>
+                  <div class="label-picker__menu">
+                    <%= form_with model: @todo, url: project_todo_path(@project, @todo), method: :patch, data: { controller: "auto-submit" } do |form| %>
+                      <%= hidden_field_tag "todo[assignee_ids][]", "", id: nil %>
+                      <ul class="label-picker__list">
+                        <% assignable.each do |member| %>
+                          <% checkbox_id = "rail_todo_assignee_#{member.id}" %>
+                          <li class="label-picker__item">
+                            <label class="label-picker__option" for="<%= checkbox_id %>">
+                              <span class="member-name"><%= member_avatar(member, small: true) %> <%= member_label(member) %></span>
+                              <%= check_box_tag "todo[assignee_ids][]", member.id, assigned_ids.include?(member.id),
+                                    id: checkbox_id, data: { action: "change->auto-submit#submit" } %>
+                            </label>
+                          </li>
+                        <% end %>
+                      </ul>
+                    <% end %>
+                  </div>
+                </details>
+              <% end %>
+            <% end %>
+          </dd>
         </div>
       </dl>
 

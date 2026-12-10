@@ -2,9 +2,15 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <% folder = @project_link.folder %>
 
+<% crumbs = if access.client_on?(@project)
+     project_crumbs(@project)
+   else
+     project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+       *(folder ? folder.ancestors + [ folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] })
+   end %>
+
 <article class="page page--reading vault-detail" id="<%= dom_id(@project_link) %>">
-  <%= page_header @project_link.title, crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
-        *(folder ? folder.ancestors + [ folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] }) do %>
+  <%= page_header @project_link.title, crumbs: crumbs do %>
     <% if access.change?(@project_link) %>
       <%= link_to "Edit", edit_project_project_link_path(@project, @project_link), class: "button button--secondary" %>
       <%= render layout: "shared/menu" do %>
@@ -20,7 +26,7 @@
   <p class="byline muted">
     <%= member_avatar(@project_link.created_by, small: true) %>
     <span>Added by <strong class="byline__author"><%= member_label(@project_link.created_by) %></strong> ·
-      <time datetime="<%= @project_link.created_at.iso8601 %>"><%= l(@project_link.created_at, format: :cairn) %></time></span>
+      <time datetime="<%= @project_link.created_at.iso8601 %>" data-controller="local-time"><%= l(@project_link.created_at, format: :cairn) %></time></span>
   </p>
 
   <p class="vault-detail__url">
@@ -37,6 +43,7 @@
     <div class="vault-detail__description"><%= simple_format(@project_link.description) %></div>
   <% end %>
 
+  <%= render "integrations/item_panel", item: @project_link, project: @project, share: false %>
   <%= render "reactions/bar", reactable: @project_link, project: @project %>
   <%= render "comments/comments", commentable: @project_link, project: @project %>
 </article>

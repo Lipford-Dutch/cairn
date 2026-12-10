@@ -123,4 +123,44 @@ class ShareLinksTest < ActionDispatch::IntegrationTest
     assert link.reload.revoked?
     assert_equal gamma, link.project
   end
+
+  test "public share page strips backlinks to plain text, omits eyebrow kicker, and serves attached images safely" do
+    attached_blob = upload_file("photo.png", by: members(:person))
+    other_blob = upload_file("photo.png", by: members(:person))
+    comment_blob = upload_file("photo.png", by: members(:person))
+
+    @card.revise(by: members(:person), description: "<p>See [[Spec]] for layout.</p>#{embed(attached_blob)}")
+    cards(:hang_doors).revise(by: members(:person), description: "<p>Other card</p>#{embed(other_blob)}")
+    @card.comment(by: members(:person), body: "<p>Private comment photo</p>#{embed(comment_blob)}")
+
+    link, token = make_link(@card)
+    get share_path(token: token)
+    assert_response :success
+    assert_select "p.share-item__kind", count: 0
+    assert_select "h1.share-item__title", text: @card.title
+    assert_includes response.body, "See Spec for layout."
+    assert_not_includes response.body, "[[Spec]]"
+    assert_select "a.backlink-chip", count: 0
+
+    img = css_select(".share-item__body img").first
+    assert img.present?, "expected inline image on share page"
+    assert_includes img["src"], "share_token=#{token}"
+
+    # Unauthenticated viewer can fetch the image attached to the shared card.
+    get img["src"]
+    assert_response :success
+    assert_equal File.binread(file_fixture("photo.png")), response.body
+    assert_equal "image/png", response.media_type
+
+    # Cannot fetch another card's blob or a comment's blob using this share token.
+    get "#{file_url(other_blob)}?share_token=#{token}"
+    assert_response :not_found
+    get "#{file_url(comment_blob)}?share_token=#{token}"
+    assert_response :not_found
+
+    # Revoking the link immediately blocks file access too.
+    link.revoke!(by: members(:person))
+    get img["src"]
+    assert_response :not_found
+  end
 end

@@ -4,7 +4,8 @@ class MembersController < ApplicationController
 
   def index
     @members = Member.active.by_name.includes(:owned_by)
-    @invitations = Invitation.newest_first.includes(:used_by).limit(20)
+    @invitations = Invitation.newest_first.includes(:used_by, :project).limit(20)
+    @projects = Project.active.by_name
   end
 
   def destroy

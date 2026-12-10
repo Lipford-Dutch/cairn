@@ -46,4 +46,17 @@ class JoinsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".form-errors", /Email address has already been taken/
     assert invitations(:open).reload.usable?
   end
+
+  test "joining a project-scoped client invite grants client access and redirects to the project" do
+    invitation = Invitation.issue!(by: members(:owner), project: projects(:alpha), role: "client")
+    get join_path(invitation.token)
+    assert_response :success
+    assert_includes response.body, projects(:alpha).name
+
+    post join_path(invitation.token), params: join_params("newclient@example.com")
+    assert_redirected_to project_path(projects(:alpha))
+    joiner = Member.find_by!(email_address: "newclient@example.com")
+    assert Access.new(joiner).client_on?(projects(:alpha))
+    assert_not Access.new(joiner).create_project?
+  end
 end

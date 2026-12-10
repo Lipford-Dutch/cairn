@@ -4,6 +4,7 @@
 class ProjectFilesController < ApplicationController
   include ProjectScoped
   include VaultScoped
+  open_to_clients :show
   before_action :set_project_file, only: %i[ show edit update destroy ]
 
   def show
@@ -29,7 +30,7 @@ class ProjectFilesController < ApplicationController
   end
 
   def update
-    if @project_file.revise(by: Current.member, **params.expect(project_file: [ :title, :description ]).to_h.symbolize_keys)
+    if @project_file.revise(by: Current.member, **params.expect(project_file: [ :title, :description, :visible_to_clients ]).to_h.symbolize_keys)
       redirect_to project_project_file_path(@project, @project_file), notice: "File saved.", status: :see_other
     else
       render :edit, status: :unprocessable_entity
@@ -45,6 +46,7 @@ class ProjectFilesController < ApplicationController
   private
     def set_project_file
       @project_file = @project.project_files.not_trashed.find(params[:id])
+      require_sight!(@project_file)
     end
 
     # Only real uploads: a field sent as text (or anything else) is ignored.

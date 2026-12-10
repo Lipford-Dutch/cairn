@@ -60,4 +60,22 @@ class InvitationTest < ActiveSupport::TestCase
     invitations(:used).revoke!(by: members(:owner))
     assert_equal :used, invitations(:used).reload.status
   end
+
+  test "a project- and role-scoped invite adds the joiner to the project with that role" do
+    invitation = Invitation.issue!(by: members(:owner), project: projects(:alpha), role: "client")
+    assert_equal projects(:alpha), invitation.project
+    assert_equal "client", invitation.role
+
+    member = invitation.accept!(**details("client-joiner@example.com"))
+    assert member.persisted?
+    membership = projects(:alpha).memberships.find_by(member: member)
+    assert membership.present?
+    assert membership.client?
+  end
+
+  test "an invalid role is rejected when issuing an invite" do
+    assert_raises(ActiveRecord::RecordInvalid) do
+      Invitation.issue!(by: members(:owner), project: projects(:alpha), role: "admin")
+    end
+  end
 end

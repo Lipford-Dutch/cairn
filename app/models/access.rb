@@ -139,10 +139,10 @@ class Access
     change?(record) or raise NotAllowed, "you cannot change that"
   end
 
-  # Any active person may start a project. An agent works in the projects it
-  # is added to.
+  # Any active person who is not a client-only account may start a project.
+  # An agent works in the projects it is added to.
   def create_project?
-    active? && @member.person?
+    active? && @member.person? && !client_only?
   end
 
   # Project folders (v0.4.1) group projects on the projects page. Whoever may
@@ -205,7 +205,7 @@ class Access
     def shown_to_clients?(record)
       case record
       when Project then true
-      when Card, TodoList, Message, Note then record.visible_to_clients?
+      when Card, TodoList, Message, Note, ProjectFile, ProjectLink then record.visible_to_clients?
       when Step then record.card.visible_to_clients?
       when Todo then record.todo_list.visible_to_clients?
       else false
@@ -216,6 +216,13 @@ class Access
       return [] if !active? || @member.owner?
 
       @client_project_ids ||= Membership.where(member: @member, role: "client").pluck(:project_id)
+    end
+
+    def client_only?
+      return false if !active? || @member.owner? || !@member.person?
+      return @client_only if defined?(@client_only)
+
+      @client_only = client_project_ids.any? && !Membership.team.exists?(member: @member)
     end
 
     def someone_elses_draft?(record)

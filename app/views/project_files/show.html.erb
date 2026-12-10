@@ -2,9 +2,15 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <% folder = @project_file.folder %>
 
+<% crumbs = if access.client_on?(@project)
+     project_crumbs(@project)
+   else
+     project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
+       *(folder ? folder.ancestors + [ folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] })
+   end %>
+
 <article class="page page--reading vault-detail" id="<%= dom_id(@project_file) %>">
-  <%= page_header @project_file.title, crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ],
-        *(folder ? folder.ancestors + [ folder ] : []).map { |f| [ f.name, project_folder_path(@project, f) ] }) do %>
+  <%= page_header @project_file.title, crumbs: crumbs do %>
     <%= link_to vault_file_url(@project_file), class: "button button--secondary" do %><%= icon "download" %>Download<% end %>
     <% if access.change?(@project_file) %>
       <%= link_to "Edit", edit_project_project_file_path(@project, @project_file), class: "button button--secondary" %>
@@ -21,7 +27,7 @@
   <p class="byline muted">
     <%= member_avatar(@project_file.uploaded_by, small: true) %>
     <span>Uploaded by <strong class="byline__author"><%= member_label(@project_file.uploaded_by) %></strong> ·
-      <time datetime="<%= @project_file.created_at.iso8601 %>"><%= l(@project_file.created_at, format: :cairn) %></time></span>
+      <time datetime="<%= @project_file.created_at.iso8601 %>" data-controller="local-time"><%= l(@project_file.created_at, format: :cairn) %></time></span>
   </p>
 
   <figure class="vault-detail__file">
@@ -40,6 +46,7 @@
     <div class="vault-detail__description"><%= simple_format(@project_file.description) %></div>
   <% end %>
 
+  <%= render "integrations/item_panel", item: @project_file, project: @project, share: false %>
   <%= render "reactions/bar", reactable: @project_file, project: @project %>
   <%= render "comments/comments", commentable: @project_file, project: @project %>
 </article>

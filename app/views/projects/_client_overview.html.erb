@@ -3,6 +3,8 @@
     linked from here, and nothing else is reachable. %>
 <% cards = Card.in_project(project).active.where(visible_to_clients: true).includes(:column, :steps).order(:updated_at, :id).reverse_order %>
 <% todo_lists = TodoList.where(project: project, visible_to_clients: true).active.ordered %>
+<% project_files = project.project_files.not_trashed.where(visible_to_clients: true).ordered %>
+<% project_links = project.project_links.not_trashed.where(visible_to_clients: true).ordered %>
 <p class="client-banner" id="client-banner"><%= icon "eye" %>You are a client on this project. You see what the team has shared with you, and can comment on it.</p>
 <div class="project-overview project-overview--client">
   <div class="project-overview__main">
@@ -38,5 +40,32 @@
     </section>
 
     <%= render "projects/sections/messages", project: project %>
+
+    <section class="section" id="client-vault" aria-labelledby="client-vault-heading">
+      <%= section_header "Docs & Files", id: "client-vault-heading" %>
+      <% if project_files.any? || project_links.any? %>
+        <ul class="list">
+          <% project_files.each do |file| %>
+            <li class="list__item" id="<%= dom_id(file, :client) %>">
+              <span>
+                <%= link_to file.title, project_project_file_path(project, file), class: "item-title" %>
+                <span class="list__meta"><%= file.filename %> · <%= number_to_human_size(file.byte_size) %></span>
+              </span>
+              <%= link_to vault_file_url(file), class: "button button--quiet button--small" do %><%= icon "download" %>Download<% end %>
+            </li>
+          <% end %>
+          <% project_links.each do |link| %>
+            <li class="list__item" id="<%= dom_id(link, :client) %>">
+              <span>
+                <%= link_to link.title, project_project_link_path(project, link), class: "item-title" %>
+                <span class="list__meta"><%= link.host || link.url %></span>
+              </span>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="empty empty--canvas">No files or links shared yet.</p>
+      <% end %>
+    </section>
   </div>
 </div>

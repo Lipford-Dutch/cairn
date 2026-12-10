@@ -2,7 +2,12 @@
 
 <div class="auth-card page--entry">
   <%= brand_logo %>
-  <%= page_header "Join Cairn", description: "#{@invitation.created_by.name} invited you. Choose your name and a password." %>
+  <% invite_description = if @invitation.project
+       "#{@invitation.created_by.name} invited you to #{@invitation.project.name} as a #{@invitation.role}. Choose your name and a password."
+     else
+       "#{@invitation.created_by.name} invited you. Choose your name and a password."
+     end %>
+  <%= page_header "Join Cairn", description: invite_description %>
 
   <%= form_with model: @member, url: join_path(@invitation.token), class: "form" do |form| %>
     <%= render "shared/errors", record: @member %>

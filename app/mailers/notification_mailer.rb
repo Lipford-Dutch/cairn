@@ -15,6 +15,13 @@ class NotificationMailer < ApplicationMailer
     send_to member, "Test email from Cairn"
   end
 
+  # Self-service password reset link (15-minute signed token).
+  def password_reset(member, token)
+    @member = member
+    @reset_url = URI.join(Cairn::Smtp.app_url, "/password_resets/#{token}/edit").to_s
+    send_to member, "Reset your Cairn password"
+  end
+
   private
     def send_to(member, subject)
       mail to: member.email_address, from: Cairn::Smtp.from, subject: subject,

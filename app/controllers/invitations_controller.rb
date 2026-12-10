@@ -1,8 +1,12 @@
 # The owner makes and revokes invitation links, from the members page.
 class InvitationsController < ApplicationController
   def create
-    Invitation.issue!(by: Current.member)
+    project = Project.find(params[:project_id]) if params[:project_id].present?
+    role = params[:role].presence || "member"
+    Invitation.issue!(by: Current.member, project: project, role: role)
     redirect_to members_path, notice: "Invitation link made. Send it to the person you want to join."
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to members_path, alert: e.record.errors.full_messages.to_sentence
   end
 
   def destroy

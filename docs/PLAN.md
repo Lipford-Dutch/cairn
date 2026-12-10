@@ -1,7 +1,6 @@
 # Cairn — Build Plan
 
-Status: **active**; M0 to M12 built (2026-11-28), Cairn v2 design system spec
-finalized for pre-deployment UI polish (2026-12-03). Written from the original brief,
+Status: **active**; M0 to M12 (`v0.1.0`) and `v0.2.0`–`v0.4.1` built (including Lexxy, Docs & Files Vault, Schedule/Calendar, Automatic Check-ins, Agent Command Center, Hill Charts, `[[Backlinks]]`, client access, Basecamp importer, bottom dock shell, and Project Hub gallery). Written from the original brief,
 the decisions made the same day (section 9) and the research in `docs/RESEARCH.md`,
 which says what was checked and what was not.
 
@@ -61,9 +60,9 @@ a person.
 | 13 | Notifications: phone push through an installed web app, and email through the owner's SMTP, for assignments, mentions and finished work | v1 | M10 | |
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
 | 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.kodade.com` |
-| 16 | Import from Basecamp through its API | Later | | v1 starts empty |
-| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages and notes; enforced in `Access` |
-| 18 | Project templates; a schedule; recurring check-ins | Later | | |
+| 16 | Import from Basecamp through its JSON export | v0.4 | | `bin/cairn import basecamp` and `/admin/import` |
+| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, notes, files and links; client-only accounts cannot create projects or folders; enforced in `Access` |
+| 18 | Project templates; a schedule; recurring check-ins; Docs & Files Vault | v0.3–v0.4 | | Vault (`v0.3`), Schedule/Calendar + `.ics` (`v0.3`), Automatic Check-ins (`v0.3`), Project Templates & Hill Charts (`v0.4`) |
 | 19 | Posting Cairn events into techat rooms | Later | | |
 | 20 | A hosted or managed service | Later | | Not ruled out. The licence lets anyone offer one |
 | 21 | A native mobile or desktop app | Later | | Not ruled out. In v1 the installed web app is the client |
@@ -582,10 +581,10 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   level because an agent has neither. The first person is the owner
   (`owner` flag); only the owner invites and removes. Removing a member sets
   `removed_at` and ends their sessions instead of deleting the row, so their work
-  stays attributed. There is no password reset by email; `bin/cairn user passwd`
-  sets a password on the server.
+  stays attributed. Self-service password reset uses Rails 8 signed tokens (15-minute expiry, invalidated on password change) via `Cairn::Smtp` when SMTP is configured; `bin/cairn user passwd` also sets a password on the server.
 - **Invitation**: a link the owner makes; single use, expires after 7 days, and
-  revocable until used. Joining through one is the only way in after setup.
+  revocable until used, with optional `project_id` and `role` (`member` or `client`)
+  so invitees land directly on the target project with the right role. Joining through one is the only way in after setup.
 - **Project** and **Membership**: who is on which project. The membership carries a
   role so client access can be added later without reshaping the data.
   Decided in M2: a project has a name, a plain-text description, its creator and

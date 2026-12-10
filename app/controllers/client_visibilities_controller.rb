@@ -22,6 +22,8 @@ class ClientVisibilitiesController < ApplicationController
       when "TodoList" then TodoList.where(project: @project).find(id)
       when "Message" then access.readable(@project.messages).find(id)
       when "Note" then access.readable(@project.notes).find(id)
+      when "ProjectFile" then @project.project_files.not_trashed.find(id)
+      when "ProjectLink" then @project.project_links.not_trashed.find(id)
       else raise ActiveRecord::RecordNotFound
       end.tap { |item| require_sight!(item) }
     end

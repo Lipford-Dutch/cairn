@@ -29,8 +29,9 @@
     <p class="flash flash--alert">This project is archived. The board is read-only.</p>
   <% end %>
 
+  <% labels = @project.labels.by_name.to_a %>
   <% if @view == "table" %>
-    <%= render "boards/table", project: @project, board: @board, columns: @columns, can_change: can_change %>
+    <%= render "boards/table", project: @project, board: @board, columns: @columns, members: @members, labels: labels, can_change: can_change %>
   <% elsif @view == "calendar" %>
     <%= render "boards/calendar", project: @project, board: @board, grid: @grid %>
   <% else %>
@@ -48,6 +49,18 @@
           <option value="<%= member.id %>"><%= member_label(member) %></option>
         <% end %>
       </select>
+      <select class="input board-filter__select" aria-label="Filter by label"
+              data-board-filter-target="label" data-action="change->board-filter#filter">
+        <option value="">All labels</option>
+        <option value="unlabeled">Unlabeled</option>
+        <% labels.each do |label| %>
+          <option value="<%= label.id %>"><%= label.name %></option>
+        <% end %>
+      </select>
+      <button type="button" class="button button--secondary button--small board-filter__toggle"
+              aria-pressed="false" data-board-filter-target="onHold" data-action="board-filter#toggleOnHold">On hold</button>
+      <button type="button" class="button button--secondary button--small board-filter__toggle"
+              aria-pressed="false" data-board-filter-target="overdue" data-action="board-filter#toggleOverdue">Overdue</button>
       <button type="button" class="button button--quiet button--small" data-board-filter-target="clear"
               data-action="board-filter#clear" hidden>Clear</button>
     </div>
@@ -111,7 +124,7 @@
   <% end %>
 
   <div class="card-drawer-backdrop" data-card-drawer-target="backdrop" data-action="click->card-drawer#close" hidden></div>
-  <aside class="card-drawer" data-card-drawer-target="drawer" aria-label="Card quick peek" hidden>
+  <aside class="card-drawer" role="dialog" aria-modal="true" tabindex="-1" data-card-drawer-target="drawer" aria-label="Card quick peek" hidden>
     <turbo-frame id="card_drawer" data-card-drawer-target="frame"></turbo-frame>
   </aside>
 </div>

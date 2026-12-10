@@ -116,4 +116,20 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "Secret card", cards(:beta_card).reload.title
     assert_not steps(:beta_step).reload.completed?
   end
+
+  test "card rail renders inline assignee picker and updates assignees inside card drawer" do
+    sign_in_as members(:person)
+    card = cards(:frame_walls)
+
+    get project_card_path(@project, card), headers: { "Turbo-Frame" => "card_drawer" }
+    assert_response :success
+    assert_select "turbo-frame#card_drawer #card-assignees details.assignee-picker"
+    assert_select "#card-assignees input[type='checkbox'][name='card[assignee_ids][]'][value='#{members(:teammate).id}']"
+
+    patch project_card_path(@project, card),
+      params: { card: { assignee_ids: [ "", members(:teammate).id ] } },
+      headers: { "Turbo-Frame" => "card_drawer" }
+    assert_redirected_to project_card_path(@project, card)
+    assert_equal [ members(:teammate).id ], card.reload.assignee_ids
+  end
 end

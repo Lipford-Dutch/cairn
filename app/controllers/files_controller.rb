@@ -3,15 +3,31 @@
 # real, gets not found. Only images are shown in the browser; everything else
 # is a download (see Upload::Serving).
 class FilesController < ApplicationController
+  allow_unauthenticated_access only: :show
+  before_action :require_authentication, only: :show, unless: -> { params[:share_token].present? }
+
   def show
     blob = ActiveStorage::Blob.find_signed(params[:signed_id])
-    raise ActiveRecord::RecordNotFound unless blob && access.see_file?(blob)
+    raise ActiveRecord::RecordNotFound unless blob && allowed_file?(blob)
 
     serving = Upload::Serving.new(blob)
     response.headers.merge!(Upload::Serving::HEADERS)
+    if params[:share_token].present?
+      response.headers["Cache-Control"] = "private, no-store"
+      response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    end
     send_file blob.service.path_for(blob.key), type: serving.content_type,
       disposition: serving.disposition, filename: blob.filename.sanitized
   rescue Errno::ENOENT, ActiveStorage::FileNotFoundError
     head :not_found
   end
+
+  private
+    def allowed_file?(blob)
+      return true if resume_session && access.see_file?(blob)
+      return false if params[:share_token].blank?
+
+      link = ShareLink.find_by_token(params[:share_token])
+      link.present? && Upload.items(blob).include?(link.shareable)
+    end
 end

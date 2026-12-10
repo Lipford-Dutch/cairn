@@ -72,9 +72,9 @@
                 <% elsif webhook.last_delivered_at.nil? %>
                   <span class="webhook-status">Not sent yet</span>
                 <% elsif webhook.healthy? %>
-                  <span class="webhook-status webhook-status--ok"><%= webhook.last_status_code %> · <%= l(webhook.last_delivered_at, format: :cairn) %></span>
+                  <span class="webhook-status webhook-status--ok"><%= webhook.last_status_code %> · <time datetime="<%= webhook.last_delivered_at.iso8601 %>"><%= l(webhook.last_delivered_at, format: :cairn) %></time></span>
                 <% else %>
-                  <span class="webhook-status webhook-status--failed"><%= webhook.last_error.presence || webhook.last_status_code %> · <%= l(webhook.last_delivered_at, format: :cairn) %></span>
+                  <span class="webhook-status webhook-status--failed"><%= webhook.last_error.presence || webhook.last_status_code %> · <time datetime="<%= webhook.last_delivered_at.iso8601 %>"><%= l(webhook.last_delivered_at, format: :cairn) %></time></span>
                 <% end %>
               </span>
               <% if revealed["kind"] == "webhook" && revealed["id"] == webhook.id %>

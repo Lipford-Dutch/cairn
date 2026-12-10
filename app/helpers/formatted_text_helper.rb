@@ -7,21 +7,44 @@ module FormattedTextHelper
   # in the project and the viewer may access.see? it. Never transforms text
   # inside <code>, <pre>, or existing <a> tags, and leaves unresolved or hidden
   # references as plain escaped text.
-  def render_formatted_text(rich_text, project: @project, source: nil)
+  #
+  # When strip_backlinks: true (public share pages), [[Title]] is flattened to
+  # plain text with no brackets or internal links. When share_token is present,
+  # relative /files/... URLs carry ?share_token=... so inline images and
+  # attachments load on public share pages.
+  def render_formatted_text(rich_text, project: @project, source: nil, strip_backlinks: false, share_token: nil)
     return "".html_safe if rich_text.blank?
 
     html = rich_text.to_s
-    return html if project.nil? || !html.include?("[[")
+    needs_backlinks = html.include?("[[") && (strip_backlinks || project.present?)
+    needs_share_urls = share_token.present? && html.include?("/files/")
+    return html unless needs_backlinks || needs_share_urls
 
     fragment = Nokogiri::HTML5.fragment(html)
-    text_nodes = collect_backlink_text_nodes(fragment)
-    return html if text_nodes.empty?
+    modified = false
 
-    titles = text_nodes.flat_map { |node| node.content.scan(Backlinkable::TITLE_REFERENCE).flatten }
-    targets = resolve_backlink_targets(titles, project: project, source: source)
-    return html if targets.empty?
+    if needs_backlinks
+      text_nodes = collect_backlink_text_nodes(fragment)
+      if text_nodes.any?
+        if strip_backlinks
+          text_nodes.each { |node| modified = true if strip_backlinks_in_text_node(node) }
+        else
+          titles = text_nodes.flat_map { |node| node.content.scan(Backlinkable::TITLE_REFERENCE).flatten }
+          targets = resolve_backlink_targets(titles, project: project, source: source)
+          if targets.any?
+            text_nodes.each { |node| replace_backlinks_in_text_node(node, targets, project) }
+            modified = true
+          end
+        end
+      end
+    end
 
-    text_nodes.each { |node| replace_backlinks_in_text_node(node, targets, project) }
+    if needs_share_urls
+      modified = true if append_share_token_to_file_urls(fragment, share_token)
+    end
+
+    return html unless modified
+
     fragment.to_html.html_safe # rubocop:disable Rails/OutputSafety -- sanitized Action Text HTML with Nokogiri-escaped links
   end
 
@@ -102,5 +125,28 @@ module FormattedTextHelper
       parts << Nokogiri::XML::Text.new(content[cursor..], node.document) if cursor < content.length
       parts.each { |part| node.add_previous_sibling(part) }
       node.remove
+    end
+
+    def strip_backlinks_in_text_node(node)
+      cleaned = node.content.gsub(Backlinkable::TITLE_REFERENCE) { Regexp.last_match[1].squish }
+      return false if cleaned == node.content
+
+      node.content = cleaned
+      true
+    end
+
+    def append_share_token_to_file_urls(fragment, share_token)
+      changed = false
+      query = URI.encode_www_form(share_token: share_token)
+      fragment.css("img[src^='/files/'], a[href^='/files/']").each do |el|
+        attr = el.name == "img" ? "src" : "href"
+        url = el[attr]
+        next if url.blank?
+
+        separator = url.include?("?") ? "&" : "?"
+        el[attr] = "#{url}#{separator}#{query}"
+        changed = true
+      end
+      changed
     end
 end

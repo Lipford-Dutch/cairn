@@ -10,6 +10,7 @@ class MembersControllerTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(members(:person))}", /Pat Person/
     assert_select "##{dom_id(members(:removed))}", count: 0
     assert_select "code.invite-link", text: join_url(invitations(:open).token)
+    assert_select "button[data-controller='clipboard'][data-clipboard-text-value='#{join_url(invitations(:open).token)}']", text: "Copy link"
     assert_select "code.invite-link", text: join_url(invitations(:used).token), count: 0
   end
 
@@ -45,6 +46,17 @@ class MembersControllerTest < ActionDispatch::IntegrationTest
     delete invitation_path(invitations(:open))
     assert_redirected_to members_path
     assert_equal :revoked, invitations(:open).reload.status
+  end
+
+  test "the owner makes a project- and role-scoped invitation link" do
+    sign_in_as members(:owner)
+    assert_difference("Invitation.count") do
+      post invitations_path, params: { project_id: projects(:alpha).id, role: "client" }
+    end
+    assert_redirected_to members_path
+    invitation = Invitation.newest_first.first
+    assert_equal projects(:alpha), invitation.project
+    assert_equal "client", invitation.role
   end
 
   test "a member may not make or revoke invitations" do

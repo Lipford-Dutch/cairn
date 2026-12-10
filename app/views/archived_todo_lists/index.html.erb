@@ -9,7 +9,7 @@
       <li class="list__item">
         <span>
           <%= link_to todo_list.name, project_todo_list_path(@project, todo_list), class: "item-title" %>
-          <span class="list__meta"><%= todo_list.progress %> · archived <%= l(todo_list.archived_at, format: :cairn) %></span>
+          <span class="list__meta"><%= todo_list.progress %> · archived <time datetime="<%= todo_list.archived_at.iso8601 %>"><%= l(todo_list.archived_at, format: :cairn) %></time></span>
         </span>
       </li>
     <% end %>

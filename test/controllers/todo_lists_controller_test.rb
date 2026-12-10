@@ -87,4 +87,26 @@ class TodoListsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_not todos(:stale).reload.completed?
   end
+
+  test "to-do rail renders inline assignee picker and updates assignees" do
+    project = projects(:alpha)
+    todo = todos(:nails)
+
+    get project_todo_path(project, todo)
+    assert_response :success
+    assert_select "#todo-assignees details.assignee-picker"
+    assert_select "#todo-assignees input[type='checkbox'][name='todo[assignee_ids][]'][value='#{members(:teammate).id}']"
+
+    patch project_todo_path(project, todo), params: { todo: { assignee_ids: [ "", members(:teammate).id ] } }
+    assert_redirected_to project_todo_path(project, todo)
+    assert_equal [ members(:teammate).id ], todo.reload.assignee_ids
+  end
+
+  test "to-do and to-do list drag handles are focusable keyboard buttons" do
+    project = projects(:alpha)
+    get project_todo_lists_path(project)
+    assert_response :success
+    assert_select "button.drag-handle[data-todo-handle][data-action='keydown->todo-sortable#moveWithKeys']"
+    assert_select "button.drag-handle[data-list-handle][data-action='keydown->todo-sortable#moveWithKeys']"
+  end
 end

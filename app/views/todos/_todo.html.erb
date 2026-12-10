@@ -4,7 +4,8 @@
 <li class="todo<%= " todo--done" if todo.completed? %><%= " todo--on-hold" if todo.on_hold? %>" id="<%= dom_id(todo) %>"
     <% if changeable && !todo.completed? %>data-sortable-url="<%= project_todo_position_path(project, todo) %>"<% end %>>
   <% if changeable && !todo.completed? %>
-    <span class="drag-handle" data-todo-handle title="Drag to reorder" aria-hidden="true"><%= icon "grip-vertical" %></span>
+    <button type="button" class="drag-handle" data-todo-handle data-action="keydown->todo-sortable#moveWithKeys"
+            aria-label="Reorder <%= todo.title %> with arrow keys or drag" title="Drag or use arrow keys to reorder"><%= icon "grip-vertical" %></button>
   <% end %>
   <% if bulk_form && changeable && !todo.completed? %>
     <%= bulk_select_box(bulk_form, "todo_ids", todo, todo.title) %>
@@ -23,7 +24,7 @@
   <%= link_to todo.title, project_todo_path(project, todo), class: "todo__title" %>
   <span class="todo__meta">
     <% if todo.completed? %>
-      <span class="todo__done-by"><%= safe_join([ (member_label(todo.completed_by) if todo.completed_by), l(todo.completed_at.to_date, format: :cairn) ].compact, " · ") %></span>
+      <span class="todo__done-by"><%= safe_join([ (member_label(todo.completed_by) if todo.completed_by), tag.time(l(todo.completed_at.to_date, format: :cairn), datetime: todo.completed_at.iso8601) ].compact, " · ") %></span>
     <% else %>
       <%= on_hold_note(todo) %>
       <%= recurrence_note(todo) %>

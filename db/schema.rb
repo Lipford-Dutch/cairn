@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_090001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_09_204002) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -360,7 +360,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_090001) do
     t.datetime "revoked_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "project_id"
+    t.string "role", default: "member", null: false
     t.index ["created_by_id"], name: "index_invitations_on_created_by_id"
+    t.index ["project_id"], name: "index_invitations_on_project_id"
     t.index ["token"], name: "index_invitations_on_token", unique: true
     t.index ["used_by_id"], name: "index_invitations_on_used_by_id"
   end
@@ -552,6 +555,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_090001) do
     t.datetime "updated_at", null: false
     t.datetime "trashed_at"
     t.integer "trashed_by_id"
+    t.boolean "visible_to_clients", default: false, null: false
     t.index ["folder_id"], name: "index_project_files_on_folder_id"
     t.index ["project_id", "folder_id", "position"], name: "index_project_files_on_project_id_and_folder_id_and_position"
     t.index ["project_id"], name: "index_project_files_on_project_id"
@@ -581,6 +585,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_090001) do
     t.datetime "updated_at", null: false
     t.datetime "trashed_at"
     t.integer "trashed_by_id"
+    t.boolean "visible_to_clients", default: false, null: false
     t.index ["created_by_id"], name: "index_project_links_on_created_by_id"
     t.index ["folder_id"], name: "index_project_links_on_folder_id"
     t.index ["project_id", "folder_id", "position"], name: "index_project_links_on_project_id_and_folder_id_and_position"
@@ -864,6 +869,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_090001) do
   add_foreign_key "hill_chart_snapshots", "members", column: "recorded_by_id"
   add_foreign_key "invitations", "members", column: "created_by_id"
   add_foreign_key "invitations", "members", column: "used_by_id"
+  add_foreign_key "invitations", "projects", on_delete: :nullify
   add_foreign_key "item_links", "projects"
   add_foreign_key "labels", "projects"
   add_foreign_key "members", "members", column: "owned_by_id"

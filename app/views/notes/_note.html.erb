@@ -13,7 +13,8 @@
       <span class="writing-item__excerpt"><%= excerpt %></span>
     <% end %>
     <span class="list__meta writing-item__meta">
-      <%= "Note · " if local_assigns[:kind] %><%= member_label(note.author) %> · <%= l(note.edited_at || note.published_at || note.created_at, format: :cairn) %>
+      <% note_time = note.edited_at || note.published_at || note.created_at %>
+      <%= "Note · " if local_assigns[:kind] %><%= member_label(note.author) %> · <time datetime="<%= note_time.iso8601 %>"><%= l(note_time, format: :cairn) %></time>
       <% if comments_count.positive? %>
         · <span class="writing-item__comments"><%= icon "message-square" %><%= comments_count %></span>
       <% end %>

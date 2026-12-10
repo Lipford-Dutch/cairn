@@ -54,7 +54,7 @@
     <% end %>
 
     <% if @card.archived? %>
-      <p class="flash flash--alert" id="card-archived-notice">Archived <%= l(@card.archived_at, format: :cairn) %>. It is off the board until restored.</p>
+      <p class="flash flash--alert" id="card-archived-notice">Archived <time datetime="<%= @card.archived_at.iso8601 %>"><%= l(@card.archived_at, format: :cairn) %></time>. It is off the board until restored.</p>
     <% end %>
 
     <div class="detail-layout">
@@ -108,6 +108,32 @@
                   <%= member_chips(@card.assignees) %>
                 <% else %>
                   <span class="muted">No one</span>
+                <% end %>
+                <% if can_change && !@card.archived? %>
+                  <% assignable = @card.assignable_members.to_a %>
+                  <% assigned_ids = @card.assignee_ids.to_set %>
+                  <% if assignable.any? %>
+                    <details class="label-picker assignee-picker">
+                      <summary class="label-picker__trigger"><%= @card.assignees.any? ? "Edit assignees" : "+ Assign" %></summary>
+                      <div class="label-picker__menu">
+                        <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, data: { controller: "auto-submit" } do |form| %>
+                          <%= hidden_field_tag "card[assignee_ids][]", "", id: nil %>
+                          <ul class="label-picker__list">
+                            <% assignable.each do |member| %>
+                              <% checkbox_id = "rail_card_assignee_#{member.id}" %>
+                              <li class="label-picker__item">
+                                <label class="label-picker__option" for="<%= checkbox_id %>">
+                                  <span class="member-name"><%= member_avatar(member, small: true) %> <%= member_label(member) %></span>
+                                  <%= check_box_tag "card[assignee_ids][]", member.id, assigned_ids.include?(member.id),
+                                        id: checkbox_id, data: { action: "change->auto-submit#submit" } %>
+                                </label>
+                              </li>
+                            <% end %>
+                          </ul>
+                        <% end %>
+                      </div>
+                    </details>
+                  <% end %>
                 <% end %>
               </dd>
             </div>
