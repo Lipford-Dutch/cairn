@@ -96,4 +96,31 @@ class ShareLinksTest < ActionDispatch::IntegrationTest
     post project_share_links_path(@alpha), params: { shareable_type: "Member", shareable_id: members(:person).id }
     assert_response :not_found
   end
+
+  test "a link to a trashed card, note or message stops working, until it is restored" do
+    [ @card, notes(:spec), messages(:kickoff) ].each do |item|
+      _link, token = make_link(item)
+      get share_path(token: token)
+      assert_response :success
+
+      item.trash!(by: members(:person))
+      get share_path(token: token)
+      assert_response :not_found, item.class.name
+
+      item.restore_from_trash!(by: members(:person))
+      get share_path(token: token)
+      assert_response :success
+    end
+  end
+
+  test "a card moved to another project takes no link with it" do
+    link, token = make_link
+    gamma = Project.start(by: members(:person), name: "Gamma")
+    board = Board.start(project: gamma, by: members(:person), name: "Gamma Board")
+    Card::Transfer.new(card: @card, column: board.columns.first, by: members(:person)).call
+    get share_path(token: token)
+    assert_response :not_found
+    assert link.reload.revoked?
+    assert_equal gamma, link.project
+  end
 end
