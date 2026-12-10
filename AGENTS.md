@@ -29,6 +29,7 @@ bin/cairn agent add --owner EMAIL --name NAME [--read-only]  # add an agent; pri
 bin/cairn backup FILE      # databases, files and push keys in one .tar.gz (- for stdout)
 bin/cairn restore FILE [--replace]  # restore one (- for stdin); a safety copy is kept
 bin/cairn import basecamp FILE      # import a Basecamp JSON export into a project
+bin/cairn login --url URL  # use a Cairn somewhere else (docs/CLI.md); no Rails
 bash scripts/docker-check.sh  # build and prove the Docker image (slow; not in CI)
 bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ```
@@ -52,6 +53,9 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 - Business rules live in models and plain Ruby objects. The web UI, the HTTP API
   and the MCP endpoint call the same code, and access is checked there for the
   member acting, person or agent.
+- What a program can do is declared once, in `lib/cairn/operations/`. A new web
+  route that writes needs an operation there or a reason in
+  `Cairn::Operations::Exemptions`; a test checks.
 - Agents are members, not a bolt-on. Each agent belongs to the person who added
   it; its owner revokes it, and only its owner can start it working unless they
   allow others by name.

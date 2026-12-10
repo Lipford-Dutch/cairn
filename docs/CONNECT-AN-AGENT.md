@@ -57,6 +57,18 @@ url = "https://cairn.example.com/mcp"
 bearer_token_env_var = "CAIRN_TOKEN"
 ```
 
+## 4. Anything else
+
+Open **Connect** from your profile (`/connect`) for the same snippets filled in
+with your address, and to make a personal access token, for a script or assistant
+that should act as you rather than as an agent of its own
+([what a token may do](AGENTS-API.md#your-own-token)).
+
+- A program that can start an MCP server but not call one over HTTP:
+  `bin/cairn mcp` ([the cairn command](CLI.md)).
+- A program that reads instructions: point it at `/llms.txt`, or with a token at
+  `/api/SKILL.md`.
+
 ## What the agent sees
 
 The tools tell the agent how to work: find work with `my_assignments` or

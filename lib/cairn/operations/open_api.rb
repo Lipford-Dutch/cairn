@@ -44,7 +44,7 @@ module Cairn
             parameters << idempotency_key
           end
           parameters << if_match if operation.versioned
-          { operationId: [ operation.name, *route.defaults[:type] ].join("_"), summary: operation.title, description: operation.description,
+          { operationId: [ (route.defaults[:remove] ? "un#{operation.name}" : operation.name), *route.defaults[:type] ].join("_"), summary: operation.title, description: operation.description,
             "x-cairn-scope": operation.scope, tags: [ in_path.any? || route.path.include?("/") ? route.path.split("/").first : route.path ],
             parameters: parameters, requestBody: (body(operation, rest) unless in_query || rest.empty?),
             responses: responses(operation, route) }.compact

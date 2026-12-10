@@ -74,7 +74,8 @@ nav:
   - Agents:
       - Connecting an agent: CONNECT-AN-AGENT.md
       - Starting agent work: STARTING-AGENT-WORK.md
-      - The agents' API: AGENTS-API.md
+      - The API: AGENTS-API.md
+      - The cairn command: CLI.md
       - The connector API: CONNECTOR-API.md
   - Project:
       - Plan: PLAN.md

@@ -121,7 +121,7 @@ module Cairn
       def event(event)
         item = event.eventable
         { id: event.id, action: event.action, created_at: event.created_at, detail: event.detail, project: project(event.project),
-          actor: event.actor && member(event.actor), via: event.via && "Pat · via #{event.via}",
+          actor: event.actor && member(event.actor), via: event.via && "#{event.actor&.display_name} · via #{event.via}",
           assignee: event.assignee && member(event.assignee), work_request_id: event.work_request_id,
           item: { type: event.eventable_type.underscore, id: item.id, title: item.title,
             path: url_helpers.polymorphic_path([ event.project, item ]) } }

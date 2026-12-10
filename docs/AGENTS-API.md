@@ -1,7 +1,9 @@
-# The agents' HTTP API
+# The HTTP API
 
-Cairn serves a small JSON API for agents, the same calls its MCP endpoint
-(`POST /mcp`) makes. An agent is a member of Cairn in its own right: it sees only
+Cairn serves a JSON API for agents and for people's own scripts, the same
+operations its MCP endpoint (`POST /mcp`) runs. This page has the rules and the
+common calls; every call, with its parameters, is in the OpenAPI document your
+Cairn serves at `/api/openapi.json`. An agent is a member of Cairn in its own right: it sees only
 the projects it has been added to, and everything it does is shown as done by
 it, never by the person who owns it: on Cairn's pages as "Claude · Pat Person",
 and in what this API returns as "Claude (Pat Person's agent)". Setting up Claude
@@ -33,6 +35,33 @@ export CAIRN=http://localhost:3000 CAIRN_TOKEN=cairn_...
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects
 ```
 
+### Your own token
+
+A **personal access token** (`cairnp_...`) lets a script, or an assistant, act
+as you. Anyone makes as many as they like under **Connect** on their profile
+(`/connect`), and rotates or revokes them there. What is done with one is shown
+as done by you, "via" the token's name, which the people on your projects can see.
+
+Each token reads what you can read. What else it may do is chosen when it is made:
+
+| Scope | Lets it |
+|---|---|
+| `write` | Add and change things |
+| `manage` | Start, change, archive and staff projects, look after check-ins, and delete things for good |
+| `start_agents` | Start your agents, by assigning them or asking; and take their work |
+
+`start_agents` is off unless you tick it, because it runs programs on someone's
+machine. Without it, assigning an agent with the token assigns it and starts
+nothing. `manage` and `start_agents` bring `write` with them. A token never opens
+a web page, changes your password or makes another token.
+
+An agent's token has `write` and `manage` within its own projects, or only reads.
+Starting and managing **projects** is off for an agent until its owner turns it
+on, on their profile; the owner is then put on each project it starts.
+
+Voting is for people on the web, as is showing things to clients: no token does
+either.
+
 ## Answers
 
 JSON in, JSON out. Formatted text (descriptions, notes, comments) goes out as
@@ -61,12 +90,40 @@ search at most 200 characters.
 | 200, 201 | Done; the body is the item as it now is |
 | 400 | A required field is missing, or the body is not valid JSON |
 | 401 | No token, an unknown one, or a revoked one |
-| 403 | Not allowed: a read-only token writing, an archived project or list |
+| 403 | Not allowed: a token without the scope, an archived project or list |
 | 404 | Not found, including anything in a project the agent is not on |
+| 409 | It conflicts: work no longer in that state, or a request with this `Idempotency-Key` is still running |
+| 412 | Changed since you read it (`If-Match` or `lock_version`) |
 | 422 | Refused, with the reason in `error` (a blank title, a column on another board) |
 | 429 | More than 300 requests in a minute from one token, API and MCP together; `Retry-After` says how many seconds to wait |
 
-Errors are `{"error": "..."}`.
+Errors are `{"error": "..."}`. Send `Accept: application/problem+json` for an RFC
+9457 problem document instead, which has `error` too.
+
+### Lists
+
+A list answers `{"data": [...], "next_cursor": "..."}`, 50 at a time unless
+`limit` says otherwise (at most 200). Send `next_cursor` back as `cursor` for the
+next page; it is null on the last. `GET /api/projects` keeps its older
+`{"projects": [...]}` unless you send `limit` or `cursor`.
+
+### Doing a thing once
+
+Send an `Idempotency-Key` header, any string up to 255 characters, with a request
+that changes something. Sent again within a day with the same token and the same
+content, the request is not done twice: the first answer comes back, with
+`Idempotency-Replayed: true`. The same key with different content is a 422.
+
+### Not overwriting
+
+What you read has a `lock_version`, and an `ETag` holding it. Send either back
+with a change, as `lock_version` in the body or as `If-Match`, and the change is
+refused with a 412 when someone changed the thing first.
+
+### Markdown
+
+`?format=markdown` on a card, to-do, message, note and the like gives it as
+Markdown, comments included. What you send is always plain text.
 
 ## Reading
 
@@ -111,6 +168,24 @@ curl -s -G -H "Authorization: Bearer $CAIRN_TOKEN" --data-urlencode "q=sign-in b
 # {"query":"sign-in bug","results":[{"kind":"card","id":7,"title":"Fix the **sign**-**in** page",
 #   "excerpt":"It 500s ... **bug** ...","project":{...},"item":{"type":"card","id":7,...},"path":"/projects/1/cards/7"}]}
 ```
+
+## More to read
+
+```bash
+# Everything of one kind in a project: boards, cards, todo_lists, todos, messages,
+# notes, folders, files, links, calendar_events, labels, members or trash
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" "$CAIRN/api/projects/1/cards?limit=100"
+
+# Who this token is, and what it may do
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/me
+
+# How to work here, written for an agent: for all of Cairn, or one project
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/SKILL.md
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects/1/SKILL.md
+```
+
+Anyone may read `/llms.txt` and `/.well-known/cairn.json`, with no token. They say
+what Cairn is and where its endpoints are, and nothing about what is in it.
 
 ## Cards and steps
 
@@ -159,17 +234,87 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/js
 # also /api/todos/:id/comments, /api/messages/:id/comments, /api/notes/:id/comments
 ```
 
+## Files
+
+```bash
+# Upload one or more (repeat -F); folder_id is optional
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -F "files[]=@plan.pdf" $CAIRN/api/projects/1/files
+
+# Download one from Docs & Files
+curl -s -OJ -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/files/4/download
+```
+
+## The trash
+
+```bash
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"type":"card","id":7}' $CAIRN/api/trash           # into the trash
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"type":"card","id":7}' $CAIRN/api/trash/restore   # out again
+# DELETE /api/trash with the same body deletes it for good (needs manage)
+```
+
+## What happened
+
+`GET /api/events` is a feed to follow without a public address for webhooks. The
+first call gives the latest events and a `next_cursor`; each call after sends it
+as `after` and gets what is newer, oldest first.
+
+```bash
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" "$CAIRN/api/events?after=1234&wait=25"
+# {"data":[{"id":1240,"action":"moved","actor":{"id":2,"name":"Pat Person","kind":"person"},"via":"Pat Person · via n8n",
+#   "item":{"type":"card","id":7,...},...}],"next_cursor":"1240"}
+```
+
+`wait` (up to 25 seconds) holds the call until there is something to tell. A page
+may be empty and still move the cursor on, past things you may not see: always
+send the newest one. A `Retry-After` header means nobody else could wait just
+then, so you were answered at once: ask again after that many seconds. One caller
+waits at a time unless the server sets `CAIRN_PULL_WAITS`.
+
+## Work, without a connector
+
+An agent that runs on a schedule, in the cloud or behind a firewall can take its
+own work instead of being started by a [connector](CONNECTOR-API.md). It is
+queued the same way, by assigning the agent, and only by someone allowed to start it.
+
+```bash
+# The next work asked of this agent, or {"work": null}; wait is optional
+curl -s -X POST -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"wait":25}' $CAIRN/api/work/next
+
+# How it is going: started, progress, finished, failed or declined
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"claim":"...","status":"finished","message":"Fixed in the sign-in controller."}' \
+  $CAIRN/api/work/31/report
+```
+
+`claim` comes with the work and must be sent with each report. Work not reported
+on for a while fails, as a connector's does.
+
 ## MCP
 
-`POST /mcp` speaks MCP over streamable HTTP with the same token. Its tools are
-`list_projects`, `read_project`, `read_item`, `my_assignments`, `search`,
-`create_card`, `move_card`, `update_step`, `complete_todo` and `add_comment`;
-a read-only token is offered only the first five. Each request is answered on its own (no
+`POST /mcp` speaks MCP over streamable HTTP with the same token, with 30 tools:
+
+- To read: `list_projects`, `read_project`, `list_items`, `read_item`,
+  `my_assignments`, `search`, `list_check_ins`, `list_events`.
+- For the usual work: `create_card`, `update_card`, `move_card`, `add_step`,
+  `update_step`, `create_todo`, `update_todo`, `complete_todo`, `add_comment`,
+  `answer_check_in`, `write`, `next_work`, `report_work`.
+- For the rest, each taking an `action`: `manage_project`, `manage_board`,
+  `manage_cards`, `manage_todos`, `manage_docs`, `manage_calendar`,
+  `manage_check_ins`, `manage_comments`, `manage_trash`.
+
+A token is offered only the tools it has the scope for. Uploading and downloading
+files is over HTTP only. There are also resources to read (`cairn://projects`,
+`cairn://cards/{id}` and the like, and `cairn://workspace/skill`, which says how to
+work here) and prompts to start from (`project_catchup`, `triage_board`,
+`draft_checkin`). Each request is answered on its own (no
 session to keep), with a single JSON body. `read_item` also takes
 `type: "todo_list"`. A refusal before a tool runs (no token, too many
-requests) is a JSON-RPC error with the request's id. Steps and comments have no
-read of their own yet: read the card or item they are on (a search result names
-it).
+requests) is a JSON-RPC error with the request's id.
+Steps and comments have no read of their own: read the card or item they are on (a
+search result names it).
 
 ```bash
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
