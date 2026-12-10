@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_09_204002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_10_045947) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -764,6 +764,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204002) do
     t.index ["votable_type", "votable_id"], name: "index_votes_on_votable_type_and_votable_id", unique: true
   end
 
+  create_table "webhook_deliveries", force: :cascade do |t|
+    t.integer "webhook_id", null: false
+    t.string "event", null: false
+    t.string "delivery_id", null: false
+    t.integer "status_code"
+    t.string "error"
+    t.text "response_snippet"
+    t.integer "attempt", default: 1, null: false
+    t.text "payload_json"
+    t.datetime "delivered_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["delivery_id"], name: "index_webhook_deliveries_on_delivery_id"
+    t.index ["webhook_id", "delivered_at"], name: "index_webhook_deliveries_on_webhook_id_and_delivered_at"
+    t.index ["webhook_id"], name: "index_webhook_deliveries_on_webhook_id"
+  end
+
   create_table "webhooks", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "created_by_id", null: false
@@ -928,6 +945,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_09_204002) do
   add_foreign_key "todos", "todo_lists"
   add_foreign_key "votes", "members", column: "created_by_id"
   add_foreign_key "votes", "projects"
+  add_foreign_key "webhook_deliveries", "webhooks"
   add_foreign_key "webhooks", "members", column: "created_by_id"
   add_foreign_key "webhooks", "projects"
   add_foreign_key "work_request_logs", "work_requests"

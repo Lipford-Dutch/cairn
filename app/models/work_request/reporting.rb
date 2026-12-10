@@ -7,6 +7,18 @@
 module WorkRequest::Reporting
   extend ActiveSupport::Concern
 
+  EXIT_STATUS_REASONS = {
+    125 => "failed to start the agent command (exit status 125)",
+    126 => "the agent command is not executable (exit status 126)",
+    127 => "the agent command was not found on the connector machine (exit status 127)"
+  }.freeze
+
+  DECLINE_REASONS = {
+    "no_mapping" => "connector has no folder mapping for this project",
+    "agent_not_configured" => "connector has no command configured for this agent",
+    "busy" => "connector is busy"
+  }.freeze
+
   class_methods do
     # Gives the oldest queued request for these agents, not yet handed out,
     # to the caller with a new claim, or returns nil. Each candidate is
@@ -40,8 +52,22 @@ module WorkRequest::Reporting
       raise WorkRequest::Conflict, "it is #{status}, not started" unless started?
       check_claim!(claim)
 
+      reason = unless exit_status.zero?
+        EXIT_STATUS_REASONS.fetch(exit_status) { "ended with exit status #{exit_status}" }
+      end
       update!(status: exit_status.zero? ? "finished" : "failed", exit_status: exit_status, ended_at: Time.current,
-        reason: ("ended with exit status #{exit_status}" unless exit_status.zero?))
+        reason: reason)
+    end
+  end
+
+  def decline!(claim:, reason: nil)
+    with_lock do
+      raise WorkRequest::Conflict, "it is #{status}, not waiting to start" unless queued? && handed_out?
+      check_claim!(claim)
+
+      cleaned = reason.to_s.squish.first(200).presence
+      mapped = DECLINE_REASONS.fetch(cleaned, cleaned || "declined by connector")
+      update!(status: "failed", reason: mapped, ended_at: Time.current)
     end
   end
 

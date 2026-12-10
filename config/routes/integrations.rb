@@ -7,6 +7,10 @@
 resources :projects, only: [] do
   resources :webhooks, only: %i[ index create update destroy ] do
     post :rotate, on: :member
+    post :ping, on: :member
+    resources :deliveries, only: :index, controller: "webhook_deliveries" do
+      post :replay, on: :member
+    end
   end
   resource :github, only: :update, controller: "github_settings", as: :github_settings do
     post :rotate

@@ -10,6 +10,14 @@ class AgentsController < ApplicationController
     redirect_to profile_path, alert: error.record.errors.full_messages.to_sentence, status: :see_other
   end
 
+  def rotate
+    @agent = Member.agent.find(params[:id])
+    @token = @agent.rotate_token!(by: Current.member)
+    @rotated = true
+    response.headers["Cache-Control"] = "no-store"
+    render :created, status: :ok
+  end
+
   def destroy
     agent = Member.agent.find(params[:id])
     agent.revoke!(by: Current.member)
@@ -18,7 +26,11 @@ class AgentsController < ApplicationController
 
   private
     def agent_params
-      permitted = params.expect(agent: [ :name, :read_only ])
-      { name: permitted[:name], read_only: ActiveModel::Type::Boolean.new.cast(permitted[:read_only]) || false }
+      permitted = params.require(:agent).permit(:name, :read_only, project_ids: [])
+      {
+        name: permitted[:name],
+        read_only: ActiveModel::Type::Boolean.new.cast(permitted[:read_only]) || false,
+        project_ids: Array(permitted[:project_ids]).compact_blank
+      }
     end
 end

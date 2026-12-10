@@ -1,0 +1,50 @@
+<% content_for :title, "Webhook deliveries · #{@project.name}" %>
+<% can_change = access.change?(@project) %>
+
+<%= page_header "Webhook deliveries",
+      crumbs: project_crumbs(@project) + [ [ "Integrations", project_webhooks_path(@project) ] ],
+      description: @webhook.url %>
+
+<div class="page--reading integrations">
+  <% if can_change %>
+    <p>
+      <%= button_to "Test ping", ping_project_webhook_path(@project, @webhook), class: "button button--secondary button--small" %>
+    </p>
+  <% end %>
+
+  <% if @deliveries.any? %>
+    <ul class="list webhook-deliveries" id="webhook-deliveries">
+      <% @deliveries.each do |delivery| %>
+        <li class="list__item webhook-delivery" id="<%= dom_id(delivery) %>">
+          <div class="webhook__body">
+            <span>
+              <code><%= delivery.event %></code>
+              <% if delivery.succeeded? %>
+                <span class="webhook-status webhook-status--ok"><%= delivery.status_code %></span>
+              <% else %>
+                <span class="webhook-status webhook-status--failed"><%= delivery.error.presence || delivery.status_code %></span>
+              <% end %>
+            </span>
+            <span class="list__meta">
+              Attempt <%= delivery.attempt %> ·
+              <code><%= delivery.delivery_id %></code> ·
+              <time datetime="<%= delivery.delivered_at.iso8601 %>"><%= l(delivery.delivered_at, format: :cairn) %></time>
+            </span>
+            <% if delivery.response_snippet.present? %>
+              <details class="mcp-setup">
+                <summary class="mcp-setup__toggle">Response snippet</summary>
+                <pre class="mcp-setup__code"><code><%= delivery.response_snippet %></code></pre>
+              </details>
+            <% end %>
+          </div>
+          <% if can_change && delivery.failed? %>
+            <%= button_to "Replay", replay_project_webhook_delivery_path(@project, @webhook, delivery),
+                  class: "button button--secondary button--small" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="empty empty--canvas">No deliveries recorded yet.</p>
+  <% end %>
+</div>

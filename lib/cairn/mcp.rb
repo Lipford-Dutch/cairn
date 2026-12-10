@@ -6,7 +6,8 @@ module Cairn
     TOOLS = [
       Tools::ListProjects, Tools::ReadProject, Tools::ReadItem, Tools::MyAssignments,
       Tools::Search, Tools::ListCheckIns,
-      Tools::CreateCard, Tools::MoveCard, Tools::UpdateStep, Tools::CompleteTodo, Tools::AddComment,
+      Tools::CreateCard, Tools::UpdateCard, Tools::MoveCard, Tools::AddStep, Tools::UpdateStep,
+      Tools::CreateTodo, Tools::UpdateTodo, Tools::CompleteTodo, Tools::AddComment,
       Tools::AnswerCheckIn
     ].freeze
 

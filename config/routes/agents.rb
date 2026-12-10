@@ -2,7 +2,9 @@
 # agents on their profile; agents call /api and /mcp with a bearer token
 # (docs/AGENTS-API.md). The API's shallow routes find every record through
 # the agent's Access, and test/integration/api_isolation_test.rb covers them.
-resources :agents, only: %i[ create destroy ]
+resources :agents, only: %i[ create destroy ] do
+  post :rotate, on: :member
+end
 
 namespace :api, defaults: { format: :json } do
   resources :projects, only: %i[ index show ]

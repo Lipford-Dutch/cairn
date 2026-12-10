@@ -142,7 +142,7 @@ class Access
   # Any active person who is not a client-only account may start a project.
   # An agent works in the projects it is added to.
   def create_project?
-    active? && @member.person? && !client_only?
+    active? && @member.person? && !client_only? && !@member.read_only?
   end
 
   # Project folders (v0.4.1) group projects on the projects page. Whoever may
@@ -175,7 +175,7 @@ class Access
   # owner, or a person its owner allows by name, starts it by assigning it.
   # Never another agent, the install's owner included only if allowed.
   def start?(agent)
-    active? && @member.person? && agent&.agent? && agent.active? && agent.startable_by?(@member)
+    active? && @member.person? && !@member.read_only? && agent&.agent? && agent.active? && agent.startable_by?(@member)
   end
 
   # Archiving and restoring are the only changes to an archived project.

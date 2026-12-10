@@ -76,6 +76,7 @@
                 <% else %>
                   <span class="webhook-status webhook-status--failed"><%= webhook.last_error.presence || webhook.last_status_code %> · <time datetime="<%= webhook.last_delivered_at.iso8601 %>"><%= l(webhook.last_delivered_at, format: :cairn) %></time></span>
                 <% end %>
+                · <%= link_to "Deliveries", project_webhook_deliveries_path(@project, webhook) %>
               </span>
               <% if revealed["kind"] == "webhook" && revealed["id"] == webhook.id %>
                 <label class="integration-card__note" for="<%= dom_id(webhook, :secret) %>">Secret — copy it now, it is not shown again</label>
@@ -83,6 +84,7 @@
               <% end %>
             </div>
             <% if can_change %>
+              <%= button_to "Test ping", ping_project_webhook_path(@project, webhook), class: "button button--secondary button--small" %>
               <%= render layout: "shared/menu", locals: { label: "More actions for this webhook", small: true } do %>
                 <%= button_to project_webhook_path(@project, webhook), method: :patch, params: { webhook: { active: !webhook.active? } }, class: "menu__item" do %><%= webhook.active? ? "Pause" : "Resume" %><% end %>
                 <%= button_to rotate_project_webhook_path(@project, webhook), class: "menu__item",

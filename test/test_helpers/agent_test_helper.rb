@@ -10,8 +10,12 @@ module AgentTestHelper
   def tool_arguments
     {
       "create_card" => { board_id: boards(:alpha_board).id, title: "Changed" },
+      "update_card" => { card_id: cards(:frame_walls).id, title: "Changed" },
       "move_card" => { card_id: cards(:frame_walls).id, column_id: columns(:alpha_done).id },
+      "add_step" => { card_id: cards(:frame_walls).id, title: "Added step" },
       "update_step" => { step_id: steps(:layout).id, completed: false },
+      "create_todo" => { todo_list_id: todo_lists(:punch).id, title: "Added todo" },
+      "update_todo" => { todo_id: todos(:nails).id, title: "Changed" },
       "complete_todo" => { todo_id: todos(:nails).id },
       "add_comment" => { type: "card", id: cards(:frame_walls).id, body: "Changed" },
       "list_projects" => {}, "my_assignments" => {},

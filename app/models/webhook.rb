@@ -19,6 +19,7 @@ class Webhook < ApplicationRecord
 
   belongs_to :project
   belongs_to :created_by, class_name: "Member"
+  has_many :deliveries, class_name: "WebhookDelivery", dependent: :destroy
 
   serialize :events, coder: JSON, type: Array
 
@@ -51,7 +52,7 @@ class Webhook < ApplicationRecord
     project.webhooks.active.each do |webhook|
       next unless webhook.events.include?(name)
 
-      DeliverWebhookJob.perform_later(webhook, name, webhook.payload(name, data))
+      DeliverWebhookJob.perform_later(webhook, name, webhook.payload(name, data), delivery_id: SecureRandom.uuid)
     end
   end
 
@@ -79,6 +80,13 @@ class Webhook < ApplicationRecord
     destroy!
   end
 
+  # Sends a test ping delivery to verify the endpoint and signature.
+  def ping!(by:)
+    Access.new(by).change!(project)
+    data = payload("webhook.ping", ping: true, triggered_by: { id: by.id, name: by.display_name })
+    DeliverWebhookJob.perform_later(self, "webhook.ping", data, delivery_id: SecureRandom.uuid)
+  end
+
   def payload(name, data)
     { event: name, sent_at: Time.current.iso8601, project: { id: project.id, name: project.name } }.merge(data)
   end
@@ -87,8 +95,23 @@ class Webhook < ApplicationRecord
     "sha256=" + OpenSSL::HMAC.hexdigest("SHA256", secret, body)
   end
 
-  def record_delivery(status: nil, error: nil)
-    update_columns(last_status_code: status, last_error: error&.truncate(250), last_delivered_at: Time.current, updated_at: Time.current)
+  def record_delivery(status: nil, error: nil, event: nil, delivery_id: nil, attempt: 1, response_snippet: nil, payload_json: nil)
+    now = Time.current
+    update_columns(last_status_code: status, last_error: error&.truncate(250), last_delivered_at: now, updated_at: now)
+    return if event.blank? || delivery_id.blank?
+
+    deliveries.create!(
+      event: event,
+      delivery_id: delivery_id,
+      status_code: status,
+      error: error&.truncate(250),
+      response_snippet: response_snippet&.byteslice(0, WebhookDelivery::MAX_SNIPPET_BYTES)&.scrub,
+      attempt: attempt,
+      payload_json: payload_json,
+      delivered_at: now
+    )
+    excess = deliveries.count - WebhookDelivery::MAX_PER_WEBHOOK
+    deliveries.order(:id).limit(excess).delete_all if excess.positive?
   end
 
   def healthy?

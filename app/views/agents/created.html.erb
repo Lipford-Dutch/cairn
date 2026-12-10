@@ -1,11 +1,63 @@
-<% content_for :title, "Agent added" %>
+<% content_for :title, (@rotated ? "Token rotated" : "Agent added") %>
 
 <div class="page page--narrow">
-  <%= page_header "#{@agent.name} is ready", crumbs: [ [ "Your profile", profile_path ] ] %>
-  <p>This is its token. Copy it now: it is shown this once and Cairn keeps only a fingerprint of it.
-    <%= "It is read-only." if @agent.agent_tokens.first&.read_only? %></p>
-  <p><code class="agent-token" id="agent-token"><%= @token %></code></p>
-  <p class="hint">Give it to the agent as <code>Authorization: Bearer &lt;token&gt;</code>. docs/CONNECT-AN-AGENT.md has the
-    exact setup for Claude Code and Codex. Add the agent to a project from the project's page.</p>
+  <%= page_header (@rotated ? "New token for #{@agent.name}" : "#{@agent.name} is ready"), crumbs: [ [ "Your profile", profile_path ] ] %>
+  <p>This is its <%= "new " if @rotated %>token. Copy it now: it is shown this once and Cairn keeps only a fingerprint of it.
+    <%= "The previous token no longer works." if @rotated %>
+    <%= "It is read-only." if @agent.agent_tokens.active.any?(&:read_only?) %></p>
+
+  <div class="field">
+    <p>
+      <code class="agent-token" id="agent-token"><%= @token %></code>
+      <button type="button" class="button button--small button--secondary"
+              data-controller="clipboard"
+              data-clipboard-text-value="<%= @token %>"
+              data-action="clipboard#copy">Copy token</button>
+    </p>
+  </div>
+
+  <% mcp_snippet = mcp_setup_snippet(@agent, token: @token) %>
+  <% cli_snippet = cli_setup_snippet(@agent, token: @token) %>
+  <% curl_snippet = curl_setup_snippet(token: @token) %>
+
+  <section class="mcp-setup" id="agent-snippets" aria-label="Connection snippets">
+    <h2>Connect right away</h2>
+    <p class="hint">These snippets are pre-filled with this host and token. Copy what you need before leaving this page.</p>
+
+    <div class="field">
+      <div class="field__row">
+        <strong>MCP config (JSON)</strong>
+        <button type="button" class="button button--small button--secondary"
+                data-controller="clipboard"
+                data-clipboard-text-value="<%= mcp_snippet %>"
+                data-action="clipboard#copy">Copy MCP</button>
+      </div>
+      <pre class="mcp-setup__code" id="snippet-mcp"><code><%= mcp_snippet %></code></pre>
+    </div>
+
+    <div class="field">
+      <div class="field__row">
+        <strong>CLI (Claude Code)</strong>
+        <button type="button" class="button button--small button--secondary"
+                data-controller="clipboard"
+                data-clipboard-text-value="<%= cli_snippet %>"
+                data-action="clipboard#copy">Copy CLI</button>
+      </div>
+      <pre class="mcp-setup__code" id="snippet-cli"><code><%= cli_snippet %></code></pre>
+    </div>
+
+    <div class="field">
+      <div class="field__row">
+        <strong>curl</strong>
+        <button type="button" class="button button--small button--secondary"
+                data-controller="clipboard"
+                data-clipboard-text-value="<%= curl_snippet %>"
+                data-action="clipboard#copy">Copy curl</button>
+      </div>
+      <pre class="mcp-setup__code" id="snippet-curl"><code><%= curl_snippet %></code></pre>
+    </div>
+  </section>
+
+  <p class="hint">Give it to the agent as <code>Authorization: Bearer &lt;token&gt;</code>. docs/CONNECT-AN-AGENT.md has more details.</p>
   <%= link_to "Back to your profile", profile_path, class: "button" %>
 </div>

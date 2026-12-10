@@ -23,11 +23,15 @@ Every request carries `Authorization: Bearer <connector token>`. The scheme is
   agents is `404`.
 - It is not an agent token: it is refused (`401`) by every other API route and
   by `/mcp`, and an agent token is refused (`401`) here.
-- Each use marks the connector as checked in. While none of a person's
-  connectors has checked in within the last 2 minutes, an item assigned to
-  their agent says the request is waiting for a connector.
-- At most 120 requests a minute per token, across all four routes; more is
+- Every authenticated connector API call updates the connector's check-in and
+  live presence (`last_seen_at`), so long-running sessions stay marked online.
+  Send `X-Connector-Machine: <name>` (preferred; falls back to `X-Cairn-Machine`
+  and `?machine=`) to report the machine name shown in the Agent Command Center.
+  While none of a person's connectors has checked in within the last 2 minutes,
+  an item assigned to their agent says the request is waiting for a connector.
+- At most 600 requests a minute per token, across all connector routes; more is
   `429` with `Retry-After: 60`.
+- Request bodies are capped at 64 KB; larger bodies receive `413`.
 
 ## States
 
@@ -107,7 +111,7 @@ Every route answers with this one shape (or `204`, or an error):
 | `handed_out` | Whether a connector holds it now |
 | `started_at`, `ended_at` | When it was reported started, and when it reached a final state; `null` until then |
 | `exit_status` | The whole number reported with `finished`; `null` until then, and for a request that failed or was cancelled without one |
-| `reason` | Why it failed or was cancelled, in words: `"ended with exit status 2"`, `"no connector reported it started"`, `"did not finish within 12 hours"`, or one of the access reasons above; otherwise `null` |
+| `reason` | Why it failed or was cancelled, in words: `"ended with exit status 2"` (or plain-English reasons for exit codes `125`, `126`, `127`), `"no connector reported it started"`, `"did not finish within 12 hours"`, a declined reason, or one of the access reasons above; otherwise `null` |
 | `claim` | **Only in the answer to the take that handed it out.** A fresh random value for this hand-out, sent back with `started` and `finished` |
 
 `title` and `text` are what the item said when the agent was asked; editing
@@ -158,12 +162,37 @@ working.
 The session ended. Body: `{"claim": "<the claim>", "exit_status": <whole number>}`.
 
 - `200` with the request: `finished` when `exit_status` is 0, `failed` for
-  anything else.
+  anything else. Exit codes `125`, `126`, and `127` map to plain-English
+  reasons (failed to start, not executable, command not found).
 - `409` when the request is not `started` (for one cancelled while it ran,
   `work.status` is `cancelled` and the cancel stands), or the claim is not the
   current one.
 - `422` when `claim` is missing or not text, or `exit_status` is missing or not
   a JSON whole number that fits in 32 bits. A string such as `"0"` is refused.
+
+### `POST /api/connector/work/:id/declined`
+
+The connector cannot run a handed-out request (for example, no folder mapping
+or unconfigured agent). Body: `{"claim": "<the claim>", "reason": "no_mapping"}`.
+
+- `reason` is optional. Known codes `no_mapping`, `agent_not_configured`, and
+  `busy` map to plain-English reasons; any other text is stored as given (up to
+  200 characters).
+- `200` with the request, now `failed`, recording a `work_failed` event and
+  notifying the requester.
+- `409` when the request is not queued and handed out, or the claim does not
+  match.
+- `422` when `claim` is missing or not text.
+
+### `POST /api/connector/work/:id/progress`
+
+Streams a live progress line for a running request into the Agent Command
+Center. Body: `{"claim": "<the claim>", "message": "Running tests", "kind": "info"}`.
+
+- `kind` is optional (`info`, `tool`, `error`; default `info`).
+- `201` with the created log entry.
+- `409` when the request is not `started`, or the claim does not match.
+- `422` when `claim` or `message` is missing or blank, or `kind` is unknown.
 
 ### `GET /api/connector/work/:id`
 
@@ -181,16 +210,17 @@ for example `"exit_status must be a whole number."` or `"claim is required."`.
 | 401 | No connector token, or one that is unknown or revoked, or whose person was removed; an agent token |
 | 404 | No such request, one for an agent this person does not own, or an id that is not digits |
 | 409 | A report the request's state or claim does not allow, with `work` |
+| 413 | The request body exceeds 64 KB |
 | 422 | A field of the wrong shape, named in the message |
-| 429 | Over 120 requests a minute for this token; see `Retry-After` |
+| 429 | Over 600 requests a minute for this token; see `Retry-After` |
 
 ## A connector's loop
 
 1. `GET /api/connector/work?wait=25`. On `204`, wait for `Retry-After` if it is
    there, and ask again.
 2. On `200`, keep the `claim`, and look up `scope` and `agent` in the local
-   config. With no mapping, start nothing (Cairn fails the request after 2
-   minutes twice over).
+   config. With no mapping, report `POST .../declined` with `reason: "no_mapping"`
+   (or `agent_not_configured` / `busy`).
 3. `POST .../started` with the claim. On `409`, drop it.
 4. Run the session with `text` as its prompt, in the mapped folder, with the
    configured command. While it runs, `GET .../:id` now and then; on

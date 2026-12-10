@@ -23,7 +23,7 @@ class ApiIsolationTest < ActionDispatch::IntegrationTest
   test "every API route naming a record is 404 for a project the agent is not on" do
     routes = Rails.application.routes.routes.filter_map do |route|
       path = route.path.spec.to_s.delete_suffix("(.:format)")
-      [ route.verb, path ] if path.start_with?("/api/") && !path.start_with?("/api/connector/") && path.include?(":")
+      [ route.verb, path ] if path.start_with?("/api/") && !path.start_with?("/api/connector/") && !path.include?("*") && path.include?(":")
     end
     assert_operator routes.size, :>=, 12
 

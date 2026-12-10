@@ -1,0 +1,125 @@
+require "test_helper"
+require "socket"
+
+class DeliverWebhookJobTest < ActiveJob::TestCase
+  setup do
+    @alpha = projects(:alpha)
+    @pat = members(:person)
+  end
+
+  def with_env(vars)
+    before = vars.keys.index_with { |k| ENV[k] }
+    vars.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
+    yield
+  ensure
+    before.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
+  end
+
+  test "CAIRN_WEBHOOK_ALLOW permits LAN/Tailscale targets while ALWAYS blocking cloud metadata IPs" do
+    with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => "100.64.0.0/10,192.168.1.0/24,169.254.0.0/16,fd00::/8,100.100.100.0/24,techat.local") do
+      assert_nil Webhook::Address.problem_with("http://100.64.12.34:8080/hook")
+      assert_nil Webhook::Address.problem_with("http://192.168.1.50/hook")
+      assert_nil Webhook::Address.problem_with("http://techat.local/hooks/cairn")
+
+      # Unlisted private IP is still blocked
+      assert_not_nil Webhook::Address.problem_with("http://10.0.0.5/hook")
+
+      # Cloud metadata IPs and hostname are ALWAYS blocked even when their CIDR is in CAIRN_WEBHOOK_ALLOW
+      [
+        "http://169.254.169.254/latest/meta-data",
+        "http://[fd00:ec2::254]/latest/meta-data",
+        "http://100.100.100.200/latest/meta-data",
+        "http://[::ffff:169.254.169.254]/latest/meta-data",
+        "http://metadata.google.internal/computeMetadata/v1/"
+      ].each do |url|
+        assert_not_nil Webhook::Address.problem_with(url), "expected #{url} to be blocked"
+        uri = URI.parse(url)
+        assert_raises(Webhook::Address::Refused, "expected resolve! to refuse #{url}") do
+          Webhook::Address.resolve!(uri.host)
+        end
+      end
+    end
+  end
+
+  test "streams response body with a 4 KB cap and ignores http_proxy env var" do
+    server = TCPServer.new("127.0.0.1", 0)
+    port = server.addr[1]
+    big_body = "E" * 64_000
+    thread = Thread.new do
+      client = server.accept
+      while (line = client.gets) && line != "\r\n"; end
+      client.write("HTTP/1.1 400 Bad Request\r\nContent-Length: #{big_body.bytesize}\r\nConnection: close\r\n\r\n")
+      begin
+        client.write(big_body)
+      rescue Errno::EPIPE, Errno::ECONNRESET
+        # Client intentionally closed early after reading 4 KB
+      end
+      client.close
+    end
+
+    with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => "1", "http_proxy" => "http://127.0.0.1:1", "HTTP_PROXY" => "http://127.0.0.1:1") do
+      webhook, = Webhook.add(project: @alpha, by: @pat, url: "http://127.0.0.1:#{port}/hook", events: [ "card.moved" ])
+      delivery_id = "deliv-bounded-123"
+      DeliverWebhookJob.perform_now(webhook, "card.moved", { event: "card.moved" }, delivery_id: delivery_id)
+      thread.join(5)
+
+      delivery = webhook.deliveries.last
+      assert_not_nil delivery
+      assert_equal "card.moved", delivery.event
+      assert_equal delivery_id, delivery.delivery_id
+      assert_equal 400, delivery.status_code
+      assert_equal "400 Bad Request", delivery.error
+      assert_equal 4.kilobytes, delivery.response_snippet.bytesize
+    end
+  ensure
+    server&.close
+    thread&.kill
+  end
+
+  test "retries 500 responses with stable X-Cairn-Delivery header and records attempts" do
+    server = TCPServer.new("127.0.0.1", 0)
+    port = server.addr[1]
+    seen_delivery_ids = []
+    thread = Thread.new do
+      2.times do |i|
+        client = server.accept
+        headers = {}
+        while (line = client.gets) && line != "\r\n"
+          name, value = line.split(":", 2)
+          headers[name.downcase] = value.to_s.strip if value
+        end
+        client.read(headers["content-length"].to_i)
+        seen_delivery_ids << headers["x-cairn-delivery"]
+        if i == 0
+          client.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 4\r\nConnection: close\r\n\r\nbusy")
+        else
+          client.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+        end
+        client.close
+      end
+    end
+
+    with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => "1") do
+      webhook, = Webhook.add(project: @alpha, by: @pat, url: "http://127.0.0.1:#{port}/hook", events: [ "card.moved" ])
+      delivery_id = SecureRandom.uuid
+
+      perform_enqueued_jobs do
+        DeliverWebhookJob.perform_later(webhook, "card.moved", { event: "card.moved" }, delivery_id: delivery_id)
+      end
+      thread.join(5)
+
+      assert_equal [ delivery_id, delivery_id ], seen_delivery_ids
+      deliveries = webhook.deliveries.order(:id).to_a
+      assert_equal 2, deliveries.size
+      assert_equal [ 503, 200 ], deliveries.map(&:status_code)
+      assert_equal [ 1, 2 ], deliveries.map(&:attempt)
+      assert_equal [ delivery_id, delivery_id ], deliveries.map(&:delivery_id)
+      assert deliveries.first.failed?
+      assert deliveries.second.succeeded?
+      assert webhook.reload.healthy?
+    end
+  ensure
+    server&.close
+    thread&.kill
+  end
+end

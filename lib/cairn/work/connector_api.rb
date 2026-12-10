@@ -62,6 +62,14 @@ module Cairn
         shape(request)
       end
 
+      def declined(id, claim, reason = nil)
+        claim = Input.text("claim", claim, required: true)
+        reason = Input.text("reason", reason)
+        request = find(id)
+        request.decline!(claim: claim, reason: reason)
+        shape(request)
+      end
+
       def progress(id, claim, message, kind: nil)
         claim = Input.text("claim", claim, required: true)
         message = Input.text("message", message, required: true)
