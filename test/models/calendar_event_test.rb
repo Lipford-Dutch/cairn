@@ -171,4 +171,35 @@ class CalendarEventTest < ActiveSupport::TestCase
     assert_equal [ event ], hits.map(&:record)
     assert_empty Search.new(@quinn, "granite").results
   end
+
+  test "refuses dates outside 1970 to 2100" do
+    base = { project: @project, by: @pat, title: "Typo", starts_at: Time.zone.local(2026, 12, 10, 10, 0), ends_at: Time.zone.local(2026, 12, 10, 11, 0) }
+    assert CalendarEvent.schedule(**base).persisted?
+
+    { ends_at: Time.zone.local(20266, 12, 10, 11, 0), starts_at: Time.zone.local(202, 12, 10, 10, 0), recurrence_until: Date.new(20266, 12, 10) }.each do |field, value|
+      event = CalendarEvent.schedule(**base, recurrence_rule: "weekly", field => value)
+      assert_not event.persisted?, field
+      assert_includes event.errors[field].join, "between 1970 and 2100"
+    end
+    assert CalendarEvent.schedule(**base, starts_at: Time.zone.local(2100, 12, 31, 10, 0), ends_at: Time.zone.local(2100, 12, 31, 23, 0)).persisted?
+  end
+
+  test "refuses an event longer than five years" do
+    base = { project: @project, by: @pat, title: "Long", starts_at: Time.zone.local(2026, 12, 10, 10, 0) }
+    assert CalendarEvent.schedule(**base, ends_at: Time.zone.local(2031, 12, 10, 10, 0)).persisted?
+
+    event = CalendarEvent.schedule(**base, ends_at: Time.zone.local(2031, 12, 10, 10, 1))
+    assert_not event.persisted?
+    assert_includes event.errors[:ends_at].join, "5 years"
+  end
+
+  test "refuses a repeating event that outlasts its own repeat" do
+    base = { project: @project, by: @pat, title: "Overlap", starts_at: Time.zone.local(2026, 12, 10, 10, 0) }
+    event = CalendarEvent.schedule(**base, ends_at: Time.zone.local(2028, 12, 10, 10, 0), recurrence_rule: "daily")
+    assert_not event.persisted?
+    assert_includes event.errors[:ends_at].join, "before it repeats"
+
+    assert CalendarEvent.schedule(**base, ends_at: Time.zone.local(2026, 12, 11, 10, 0), recurrence_rule: "daily").persisted?
+    assert CalendarEvent.schedule(**base, ends_at: Time.zone.local(2026, 12, 10, 12, 0), all_day: true, recurrence_rule: "daily").persisted?
+  end
 end

@@ -12,6 +12,7 @@ USAGE = <<~TEXT
     backup    Write a backup: bin/cairn backup FILE (- for stdout)
     restore   Restore a backup: bin/cairn restore FILE [--replace] (- for stdin)
     import    Import data: bin/cairn import basecamp FILE --owner EMAIL
+    calendar  Move events after changing the time zone (bin/cairn calendar for help)
     version   Print the Cairn version
     help      Show this help
 TEXT
@@ -36,6 +37,9 @@ when "backup", "restore"
 when "import"
   require_relative "../config/environment"
   exit Cairn::ImportCommand.new(ARGV.drop(1)).run
+when "calendar"
+  require_relative "../config/environment"
+  exit Cairn::CalendarCommand.new(ARGV.drop(1)).run
 else
   warn "cairn: unknown command '#{ARGV.first}'\n\n#{USAGE}"
   exit 2

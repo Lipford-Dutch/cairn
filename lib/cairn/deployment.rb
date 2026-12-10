@@ -32,6 +32,35 @@ module Cairn
       mb
     end
 
+    # The time zone Cairn's days run on: when "today" ends and something is
+    # overdue, and what a time typed into the calendar means. CAIRN_TIME_ZONE
+    # (an IANA name such as America/New_York, or a Rails one), else TZ, else
+    # the machine's own zone, else UTC. A CAIRN_TIME_ZONE that is not a zone
+    # stops the boot; a TZ, which Cairn may not be who it was set for, is
+    # passed over with a warning.
+    def self.time_zone(env = ENV, localtime: "/etc/localtime", stderr: $stderr)
+      chosen = env["CAIRN_TIME_ZONE"].to_s.strip
+      if chosen.present?
+        return chosen if ActiveSupport::TimeZone[chosen]
+        raise Missing, "Set CAIRN_TIME_ZONE to a time zone, such as America/New_York (it is #{chosen.inspect})"
+      end
+
+      tz = env["TZ"].to_s.strip.delete_prefix(":")
+      return tz if tz.present? && ActiveSupport::TimeZone[tz]
+      stderr.puts "TZ is not a time zone Cairn knows (#{tz.inspect}); set CAIRN_TIME_ZONE, such as America/New_York" if tz.present?
+
+      system = system_time_zone(localtime)
+      system && ActiveSupport::TimeZone[system] ? system : "UTC"
+    end
+
+    # The zone /etc/localtime links to, or nil when it is not such a link.
+    def self.system_time_zone(localtime)
+      File.realpath(localtime)[%r{/zoneinfo(?:\.default)?/(?:posix/|right/)?(.+)\z}, 1]
+    rescue SystemCallError
+      nil
+    end
+    private_class_method :system_time_zone
+
     # Is Cairn reached over https? Yes unless CAIRN_URL says http://, which is for
     # trying the image on your own computer (http://localhost:3000). Then
     # cookies are not marked secure and links and redirects say http.

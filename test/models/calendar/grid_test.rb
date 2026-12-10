@@ -101,4 +101,14 @@ class Calendar::GridTest < ActiveSupport::TestCase
     # Non-member asking for a specific project gets empty grid
     assert Calendar::Grid.new(@quinn, start_date: @window_start, project: @alpha).empty?
   end
+
+  test "an event saved before its dates were checked costs only the days in view" do
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Old typo",
+      starts_at: Time.zone.local(2026, 12, 1, 9, 0), ends_at: Time.zone.local(2026, 12, 1, 10, 0))
+    event.update_columns(ends_at: Time.zone.local(9999, 12, 1, 10, 0))
+
+    allocated = GC.stat(:total_allocated_objects)
+    Calendar::Grid.new(@pat, start_date: @window_start, filter: :events).items_by_date
+    assert_operator GC.stat(:total_allocated_objects) - allocated, :<, 1_000_000
+  end
 end

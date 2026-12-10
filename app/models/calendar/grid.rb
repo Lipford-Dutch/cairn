@@ -130,9 +130,8 @@ class Calendar::Grid
 
       events.each do |event|
         event.occurrences_between(start_date, end_date).each do |occurrence|
-          occurrence.dates.each do |date|
-            next unless date.between?(start_date, end_date)
-
+          # Only the days in view, however long the event is.
+          [ occurrence.start_date, start_date ].max.upto([ occurrence.end_date, end_date ].min) do |date|
             grouped[date] << Item.new(
               kind: :event,
               date: date,

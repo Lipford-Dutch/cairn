@@ -48,6 +48,9 @@ Rails.application.configure do
   # CAIRN_TEST_JOBS=async to run them in the server's own threads.
   config.active_job.queue_adapter = ENV["CAIRN_TEST_JOBS"] == "async" ? :async : :test
 
+  # Tests run in UTC wherever they run, not in the machine's own zone.
+  config.time_zone = "UTC" if ENV["CAIRN_TIME_ZONE"].blank?
+
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr
 

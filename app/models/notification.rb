@@ -14,6 +14,11 @@
 class Notification < ApplicationRecord
   KINDS = %w[ assigned mentioned commented work check_in ].freeze
   EMAIL_WAIT = 2.minutes
+  # Waiting longer than this, the batch and its retries are over or lost.
+  EMAIL_STALE = 15.minutes
+  # Not sent in this long, it is not emailed at all: it is old news, and is
+  # in the inbox. It also ends the tries at an address that never works.
+  EMAIL_GIVE_UP = 1.day
 
   belongs_to :member
   belongs_to :actor, class_name: "Member", optional: true
@@ -56,6 +61,19 @@ class Notification < ApplicationRecord
 
     NotificationMailer.batch(member, pending).deliver_now
     where(id: pending.map(&:id)).update_all(email_pending: false, emailed_at: Time.current)
+  end
+
+  # Starts a batch again for each member whose email was left waiting. Run by
+  # SweepPendingEmailsJob.
+  def self.sweep_pending_email
+    return unless Cairn::Smtp.configured?
+
+    given_up = email_pending.where(created_at: ...EMAIL_GIVE_UP.ago).update_all(email_pending: false)
+    Rails.logger.warn("Gave up emailing #{given_up} notifications older than a day; they are in the inbox") if given_up.positive?
+
+    Member.where(id: email_pending.where(created_at: ...EMAIL_STALE.ago).select(:member_id)).find_each do |member|
+      EmailBatchJob.perform_later(member)
+    end
   end
 
   # "Send a test" on the settings page: a push to each device and an email,

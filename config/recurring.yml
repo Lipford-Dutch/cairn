@@ -23,6 +23,12 @@ production:
     class: ExpireWorkRequestsJob
     schedule: every minute
 
+  # Notification email left waiting by a lost or failed batch
+  # (Notification.sweep_pending_email).
+  sweep_pending_emails:
+    class: SweepPendingEmailsJob
+    schedule: every 15 minutes
+
   # Sessions unused for 30 days (M12, Session::LIFETIME).
   expire_sessions:
     class: ExpireSessionsJob
