@@ -63,6 +63,8 @@ class CardPriorityIntegrationTest < ActionDispatch::IntegrationTest
     assert_select "##{ActionView::RecordIdentifier.dom_id(@card)}[data-card-priority='urgent'] .priority-meta--urgent", text: /Urgent/
     assert_select "##{ActionView::RecordIdentifier.dom_id(cards(:hang_doors))}[data-card-priority='normal'] .priority-meta", count: 0
     assert_select "##{ActionView::RecordIdentifier.dom_id(cards(:pour_footing))} .priority-meta--low", text: /Low/
+    assert_select "##{ActionView::RecordIdentifier.dom_id(@card)}[data-card-search$='Urgent']"
+    assert_select "##{ActionView::RecordIdentifier.dom_id(cards(:hang_doors))}[data-card-search$='Normal']"
   end
 
   test "the Table view has a sortable Priority column, unset sorting last" do
@@ -112,6 +114,12 @@ class CardPriorityIntegrationTest < ActionDispatch::IntegrationTest
     assert_nil response.parsed_body["priority"]
     assert_nil card.reload.priority
 
+    patch "/api/cards/#{card.id}", headers: headers, params: { priority: "low" }, as: :json
+    patch "/api/cards/#{card.id}", headers: headers, params: { priority: nil }, as: :json
+    assert_response :ok
+    assert_nil response.parsed_body["priority"]
+    assert_nil card.reload.priority
+
     get "/api/projects/#{@project.id}", headers: headers
     tile = response.parsed_body["boards"].first["columns"].flat_map { |column| column["cards"] }.find { |each| each["id"] == @card.id }
     assert tile.key?("priority")
@@ -133,13 +141,18 @@ class CardPriorityIntegrationTest < ActionDispatch::IntegrationTest
     create = tools.find { |tool| tool["name"] == "create_card" }
     update = tools.find { |tool| tool["name"] == "update_card" }
     assert_equal Card::Priority::NAMES, create["inputSchema"]["properties"]["priority"]["enum"]
-    assert_equal [ *Card::Priority::NAMES, "" ], update["inputSchema"]["properties"]["priority"]["enum"]
+    assert_equal [ *Card::Priority::NAMES, "", nil ], update["inputSchema"]["properties"]["priority"]["enum"]
+    assert_equal %w[ string null ], update["inputSchema"]["properties"]["priority"]["type"]
 
     made = tool("create_card", board_id: @board.id, title: "Brace the walls", priority: "normal")
     assert_equal "normal", made["priority"]
     changed = tool("update_card", card_id: made["id"], priority: "urgent")
     assert_equal "urgent", changed["priority"]
     assert_equal "urgent", Card.find(made["id"]).priority
+
+    cleared = tool("update_card", card_id: made["id"], priority: nil)
+    assert_nil cleared["priority"]
+    tool("update_card", card_id: made["id"], priority: "urgent")
 
     refused = mcp("tools/call", name: "update_card", arguments: { card_id: made["id"], priority: "asap" })
     assert refused["isError"], refused.inspect

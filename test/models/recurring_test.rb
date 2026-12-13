@@ -62,7 +62,7 @@ class RecurringTest < ActiveSupport::TestCase
     card = cards(:pour_footing)
     label = Label.create_for(project: projects(:alpha), by: @pat, name: "Concrete")
     card.add_label(label, by: @pat)
-    card.revise(by: @pat, recurrence_rule: "biweekly", description: "<p>Check the forms</p>", assignee_ids: [ @pat.id ])
+    card.revise(by: @pat, recurrence_rule: "biweekly", description: "<p>Check the forms</p>", assignee_ids: [ @pat.id ], priority: "high")
     card.add_step(by: @pat, title: "Order mix").complete!(by: @pat)
     due = card.due_on
 
@@ -74,6 +74,7 @@ class RecurringTest < ActiveSupport::TestCase
     assert_equal "Pour the footing", following.title
     assert_equal due + 2.weeks, following.due_on
     assert_equal "biweekly", following.recurrence_rule
+    assert_equal "high", following.priority
     assert_equal [ label ], following.labels.to_a
     assert_equal [ @pat ], following.assignees.to_a
     assert_equal [ "Order mix" ], following.steps.map(&:title)

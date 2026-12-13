@@ -28,7 +28,7 @@ module Cairn
           title: text("New title, up to 200 characters"),
           description: text("New description, in plain text"),
           due_on: { type: "string", description: "Due date as YYYY-MM-DD, or empty string to clear" },
-          priority: { type: "string", enum: [ *Card::Priority::NAMES, "" ], description: "urgent, high, normal or low, or empty string to clear" },
+          priority: { type: %w[ string null ], enum: [ *Card::Priority::NAMES, "", nil ], description: "urgent, high, normal or low; null or empty string clears it" },
           assignee_ids: ids("Member ids assigned to this card"),
           column_id: id("Column id to move the card into"),
           position: whole("0-based position in the column"),
