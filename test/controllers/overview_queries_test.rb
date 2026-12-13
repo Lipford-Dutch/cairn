@@ -52,9 +52,12 @@ class OverviewQueriesTest < ActionDispatch::IntegrationTest
   test "my assignments for 30 projects takes no more queries than for 3" do
     add_projects(2)
     few = queries_to_load(assignments_path)
+    few_due = queries_to_load(assignments_path(group: "due"))
     add_projects(28)
     many = queries_to_load(assignments_path)
-    assert_select ".assignment-group", 31
+    many_due = queries_to_load(assignments_path(group: "due"))
+    assert_select "#assignments_due_overdue"
     assert_operator many, :<=, few, "3 projects took #{few} queries, 31 took #{many}"
+    assert_operator many_due, :<=, few_due, "3 projects (due) took #{few_due} queries, 31 took #{many_due}"
   end
 end

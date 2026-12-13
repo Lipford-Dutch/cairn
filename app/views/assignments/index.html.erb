@@ -1,32 +1,74 @@
-<% content_for :title, "My assignments" %>
+<% viewing_self = @assignee == Current.member %>
+<% member_param = (@assignee.id unless viewing_self) %>
+<% content_for :title, viewing_self ? "My assignments" : "#{member_label(@assignee)} · Assignments" %>
 
-<%= page_header "My assignments" %>
-<% if @groups.none? %>
-  <p class="muted">Nothing is assigned to you. Cards, steps and to-dos given to you show up here.</p>
+<%= page_header(viewing_self ? "My assignments" : "#{member_label(@assignee)}’s assignments",
+      description: ("Open work in projects you share." unless viewing_self)) do %>
+  <nav class="segmented" aria-label="Group assignments">
+    <% [ [ "project", "By project" ], [ "due", "By due date" ] ].each do |key, label| %>
+      <%= link_to label, assignments_path(group: (key unless key == "project"), member_id: member_param),
+            class: [ "segmented__option", ("segmented__option--active" if @group_by == key) ],
+            aria: { current: ("page" if @group_by == key) } %>
+    <% end %>
+  </nav>
+  <% if @teammates.any? %>
+    <%= form_with url: assignments_path, method: :get, class: "assignments-filter", data: { controller: "auto-submit" } do |form| %>
+      <%= hidden_field_tag :group, @group_by if @group_by == "due" %>
+      <%= form.label :member_id, "Workload for", class: "visually-hidden" %>
+      <%= form.select :member_id,
+            options_for_select([ [ "Mine", "" ] ] + @teammates.map { |member| [ member_label(member), member.id ] }, member_param.to_s),
+            {},
+            class: "input assignments-filter__select",
+            aria: { label: "Workload for" },
+            data: { action: "change->auto-submit#submit" } %>
+      <noscript><%= form.submit "Show", name: nil, class: "button button--secondary button--small" %></noscript>
+    <% end %>
+  <% end %>
 <% end %>
-<% @groups.each do |group| %>
-  <section class="assignment-group" id="assignments_<%= dom_id(group.project) %>" aria-labelledby="<%= dom_id(group.project, :heading) %>">
-    <div class="section-heading">
-      <h2 id="<%= dom_id(group.project, :heading) %>">
-        <%= group.project.name %>
-        <% if group.overdue_count > 0 %><span class="chip chip--overdue"><%= group.overdue_count %> overdue</span><% end %>
-      </h2>
-      <%= link_to "Open project", group.project %>
-    </div>
-    <ul class="list">
-      <% group.items.each do |item| %>
-        <li class="list__item assignment" id="assignment_<%= dom_id(item.record) %>">
-          <span>
-            <span><span class="kind"><%= ActivityHelper::KIND_NAMES.fetch(item.record.class.name) %> ·</span>
-              <%= link_to item.title, item_path_for(item.record), class: "item-title" %></span>
-            <span class="list__meta"><%= item.context %></span>
-          </span>
-          <span class="assignment__facts">
-            <%= priority_meta(item.record) if item.kind == :card %>
-            <%= due_label(item.due_on) %>
-          </span>
-        </li>
-      <% end %>
-    </ul>
-  </section>
+
+<% if @assignments.empty? %>
+  <p class="muted">
+    <% if viewing_self %>
+      Nothing is assigned to you. Cards, steps and to-dos given to you show up here.
+    <% else %>
+      Nothing is assigned to <%= member_label(@assignee) %> in projects you share.
+    <% end %>
+  </p>
+<% elsif @group_by == "due" %>
+  <% @due_groups.each do |group| %>
+    <section class="assignment-group" id="assignments_due_<%= group.key %>" aria-labelledby="assignments_due_<%= group.key %>_heading">
+      <div class="section-heading">
+        <h2 id="assignments_due_<%= group.key %>_heading">
+          <%= group.label %>
+          <% if group.key == :overdue %>
+            <span class="chip chip--overdue"><%= group.items.size %></span>
+          <% else %>
+            <span class="assignment-group__count meta"><%= group.items.size %></span>
+          <% end %>
+        </h2>
+      </div>
+      <ul class="list">
+        <% group.items.each do |item| %>
+          <%= render "assignments/item", item: item, show_project: true %>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+<% else %>
+  <% @groups.each do |group| %>
+    <section class="assignment-group" id="assignments_<%= dom_id(group.project) %>" aria-labelledby="<%= dom_id(group.project, :heading) %>">
+      <div class="section-heading">
+        <h2 id="<%= dom_id(group.project, :heading) %>">
+          <%= group.project.name %>
+          <% if group.overdue_count > 0 %><span class="chip chip--overdue"><%= group.overdue_count %> overdue</span><% end %>
+        </h2>
+        <%= link_to "Open project", group.project %>
+      </div>
+      <ul class="list">
+        <% group.items.each do |item| %>
+          <%= render "assignments/item", item: item, show_project: false %>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
 <% end %>

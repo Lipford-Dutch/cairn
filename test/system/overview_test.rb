@@ -41,10 +41,32 @@ class OverviewTest < ApplicationSystemTestCase
   test "the pages across projects fit a phone" do
     page.current_window.resize_to(360, 740)
     sign_in members(:person)
-    [ overview_path, assignments_path, mentions_path, activity_path, project_activity_path(projects(:alpha)) ].each do |path|
+    [ overview_path, assignments_path, assignments_path(group: "due"), mentions_path, activity_path, project_activity_path(projects(:alpha)) ].each do |path|
       visit path
       overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
       assert_operator overflow, :<=, 0, "#{path} scrolls sideways"
+    end
+  end
+
+  test "mine switches between project and due-date grouping and filters by teammate" do
+    todos(:paint).update!(due_on: Date.yesterday)
+    assert cards(:frame_walls).revise(by: members(:person), assignee_ids: [ members(:teammate).id ], due_on: Date.current)
+
+    sign_in members(:person)
+    visit assignments_path
+    assert_selector ".segmented__option--active", text: "By project"
+
+    click_on "By due date"
+    assert_selector ".segmented__option--active", text: "By due date"
+    within "#assignments_due_overdue" do
+      assert_link "Paint the door"
+    end
+
+    select "Sam Teammate", from: "Workload for"
+    assert_selector "h1", text: "Sam Teammate’s assignments"
+    assert_selector ".segmented__option--active", text: "By due date"
+    within "#assignments_due_today" do
+      assert_link "Frame the walls"
     end
   end
 end

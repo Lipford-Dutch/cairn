@@ -1,0 +1,11 @@
+<li class="list__item assignment" id="assignment_<%= dom_id(item.record) %>">
+  <span>
+    <span><span class="kind"><%= ActivityHelper::KIND_NAMES.fetch(item.record.class.name) %> ·</span>
+      <%= link_to item.title, item_path_for(item.record), class: "item-title" %></span>
+    <span class="list__meta"><%= show_project ? "#{item.project.name} · #{item.context}" : item.context %></span>
+  </span>
+  <span class="assignment__facts">
+    <%= priority_meta(item.record) if item.kind == :card %>
+    <%= due_label(item.due_on) %>
+  </span>
+</li>
