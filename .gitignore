@@ -38,3 +38,8 @@
 
 # The built documentation site (mkdocs build).
 /site/
+
+# Desktop app build artifacts and staged runtime resources.
+/desktop/src-tauri/target/
+/desktop/src-tauri/resources/ruby/
+/desktop/src-tauri/resources/app/
