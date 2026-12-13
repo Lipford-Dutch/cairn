@@ -41,7 +41,7 @@ module Card::Activity
           # The assignees are part of what a reader read (the API's lock_version).
           touch if saved && after.sort != before.sort
           Member.where(id: added).each { |member| Event.record(:assigned, item: self, by: by, assignee: member) } if saved
-          changed = attributes.keys & %i[ title description due_on recurrence_rule on_hold ]
+          changed = attributes.keys & %i[ title description due_on priority recurrence_rule on_hold ]
           Event.record(:updated, item: self, by: by, detail: changed.join(", ")) if saved && changed.any?
         end
       end

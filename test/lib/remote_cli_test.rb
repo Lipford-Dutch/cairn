@@ -61,6 +61,8 @@ class RemoteCliTest < ActiveSupport::TestCase
       %w[ board list 3 ] => "GET /api/projects/3/boards?limit=200",
       %w[ card create 3 Fix the door --due 2026-12-24 ] => [ "POST /api/boards/3/cards", { "title" => "Fix the door", "due_on" => "2026-12-24" } ],
       %w[ card move 3 4 ] => [ "PATCH /api/cards/3", { "column_id" => "4" } ],
+      %w[ card update 3 --priority urgent ] => [ "PATCH /api/cards/3", { "priority" => "urgent" } ],
+      [ "card", "update", "3", "--priority", "" ] => [ "PATCH /api/cards/3", { "priority" => "" } ],
       %w[ todo done 3 ] => [ "PATCH /api/todos/3", { "completed" => true } ],
       %w[ card comment 3 -- --looks good ] => [ "POST /api/cards/3/comments", { "body" => "--looks good" } ],
       %w[ note create 3 Spec --body x --draft ] => [ "POST /api/projects/3/notes", { "title" => "Spec", "draft" => true, "body" => "x" } ],

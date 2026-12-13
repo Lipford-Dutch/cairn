@@ -22,6 +22,7 @@ module Cairn
         board: { type: "object", properties: { type: TEXT, id: ID, name: TEXT, project: PROJECT, lock_version: VERSION, columns: LIST },
           required: %w[ type id name project columns ] },
         card: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, description: TEXT, project: PROJECT, column: OBJECT, archived: FLAG,
+          priority: { type: %w[ string null ], enum: [ *Card::Priority::NAMES, nil ], description: "urgent, high, normal or low; null when unset" },
           lock_version: VERSION, columns: LIST, assignees: LIST, labels: LIST, steps: LIST, comments: LIST, path: TEXT },
           required: %w[ type id title description project column lock_version columns assignees steps comments path ] },
         todo: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, notes: TEXT, project: PROJECT, todo_list: OBJECT, completed: FLAG,

@@ -221,3 +221,11 @@
   color: var(--color-text);
   text-decoration: underline;
 }
+
+.assignment__facts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

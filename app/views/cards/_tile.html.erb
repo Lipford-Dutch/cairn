@@ -6,13 +6,15 @@
 <% attachments_count = indicators ? indicators.attachments_count(card) : 0 %>
 <% active_work = indicators ? indicators.active_work(card) : nil %>
 <% github_links = card.github_links.sort_by(&:id) %>
-<% has_meta = github_links.any? || card.on_hold? || card.recurring? || total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>
+<% quiet_priority = priority_meta(card, quiet: true) %>
+<% has_meta = quiet_priority.present? || github_links.any? || card.on_hold? || card.recurring? || total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>
 <li class="card-tile<%= " card-tile--on-hold" if card.on_hold? %>" id="<%= dom_id(card) %>" data-card-id="<%= card.id %>"
     data-placement-url="<%= project_card_placement_path(project, card, format: :json) %>"
     data-card-search="<%= [ card.title, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" ") ].join(" ") %>"
     data-card-assignees="<%= card.assignees.map(&:id).join(",") %>"
     data-card-labels="<%= card.labels.map(&:id).join(",") %>"
     data-card-on-hold="<%= card.on_hold? %>"
+    data-card-priority="<%= card.priority %>"
     data-card-overdue="<%= card.due_on.present? && card.due_on < Date.current %>">
   <% if can_change && local_assigns[:bulk_form] %>
     <%= bulk_select_box(local_assigns[:bulk_form], "card_ids", card, card.title) %>
@@ -26,6 +28,7 @@
   <% end %>
   <% if has_meta %>
     <div class="card-tile__meta">
+      <%= quiet_priority %>
       <%= on_hold_note(card) %>
       <% if card.recurring? %>
         <span class="card-tile__indicator repeat-note" title="<%= card.recurrence_label %>"><%= icon "repeat" %><span class="visually-hidden"><%= card.recurrence_label %></span></span>

@@ -23,7 +23,7 @@ class ViewsAndTemplatesControllerTest < ActionDispatch::IntegrationTest
     get project_board_path(@project, @board, view: "table")
     assert_response :success
     assert_select ".board-views a[aria-current=page]", "Table"
-    assert_select "#board-table th", 7
+    assert_select "#board-table th", 8
     assert_select "#board-table tbody tr", 3
     assert_select "##{dom_id(cards(:frame_walls), :row)} select[name='placement[column_id]']"
     assert_select "##{dom_id(cards(:frame_walls), :row)} td", /1 of 3/

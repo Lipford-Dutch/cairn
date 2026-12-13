@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_100001) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -183,6 +183,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_100001) do
     t.boolean "visible_to_clients", default: false, null: false
     t.datetime "trashed_at"
     t.integer "trashed_by_id"
+    t.integer "priority"
     t.index ["board_id"], name: "index_cards_on_board_id"
     t.index ["column_id", "position"], name: "index_cards_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_cards_on_column_id"

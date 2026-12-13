@@ -42,7 +42,7 @@
       <table class="board-table__table" id="board-table">
         <thead>
           <tr>
-            <% [ [ "Title", "text" ], [ "Column", "number" ], [ "Assignees", "text" ], [ "Labels", "text" ], [ "Due", "text" ], [ "Steps", "number" ], [ "Updated", "text" ] ].each_with_index do |(heading, type), index| %>
+            <% [ [ "Title", "text" ], [ "Column", "number" ], [ "Assignees", "text" ], [ "Labels", "text" ], [ "Due", "text" ], [ "Priority", "number" ], [ "Steps", "number" ], [ "Updated", "text" ] ].each_with_index do |(heading, type), index| %>
               <th scope="col" aria-sort="none" data-board-table-target="header">
                 <button type="button" class="board-table__sort" data-action="board-table#sort"
                         data-index="<%= index %>" data-type="<%= type %>"><%= heading %></button>
@@ -58,6 +58,7 @@
                 data-card-assignees="<%= card.assignees.map(&:id).join(",") %>"
                 data-card-labels="<%= card.labels.map(&:id).join(",") %>"
                 data-card-on-hold="<%= card.on_hold? %>"
+                data-card-priority="<%= card.priority %>"
                 data-card-overdue="<%= card.due_on.present? && card.due_on < Date.current %>">
               <td data-sort-value="<%= card.title.downcase %>">
                 <%= link_to card.title, project_card_path(project, card), class: "item-title",
@@ -85,6 +86,9 @@
               </td>
               <td data-sort-value="<%= card.due_on&.iso8601 || "9999-12-31" %>">
                 <%= card.due_on ? due_chip(card.due_on) : tag.span("—", class: "muted") %>
+              </td>
+              <td data-sort-value="<%= card.priority ? card.priority_rank : Card::Priority::LEVELS.size %>">
+                <%= priority_meta(card) || tag.span("—", class: "muted") %>
               </td>
               <td class="tabular-nums" data-sort-value="<%= total.zero? ? -1 : (done.to_f / total).round(3) %>">
                 <%= total.zero? ? tag.span("—", class: "muted") : "#{done} of #{total}" %>

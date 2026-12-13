@@ -8,16 +8,23 @@
 # finishing column (Board::Stage), a step not ticked on a card not archived,
 # a to-do not completed on a list not archived. Archived projects are left
 # out, since nothing in them can be done. A fixed number of queries however
-# many projects or items there are.
+# many projects or items there are. On the same due date a card's priority
+# (Card::Priority) orders it, urgent first; work with none sits with normal.
 class Assignments
   Item = Data.define(:kind, :record, :project, :title, :due_on, :context) do
     def overdue?
       due_on.present? && due_on < Date.current
     end
 
-    # Overdue first (oldest first), then by due date, then undated.
+    # A card's priority; steps and to-dos have none.
+    def priority
+      record.try(:priority)
+    end
+
+    # Overdue first (oldest first), then by due date, then undated; on the
+    # same day (or among the undated) urgent work comes before low.
     def sort_key
-      [ overdue? ? 0 : 1, due_on ? 0 : 1, due_on || Date.current, title.downcase ]
+      [ overdue? ? 0 : 1, due_on ? 0 : 1, due_on || Date.current, Card.priority_rank(priority), title.downcase ]
     end
   end
 

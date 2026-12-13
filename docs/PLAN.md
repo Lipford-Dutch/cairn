@@ -48,7 +48,7 @@ a person.
 | 1 | Sign-in with local accounts; first run creates the owner; people join by invite link | v1 | M1 | |
 | 2 | Projects: create, rename, archive; choose who is on each; a project home showing its boards, to-do lists and messages | v1 | M2 | No limit on projects or people |
 | 3 | Boards: columns and cards; drag a card between columns and reorder it; changes appear live for others | v1 | M3 | |
-| 4 | Cards: title, formatted description, assignees, due date, and steps (a checklist inside the card) | v1 | M3 | Steps are how a milestone list fits on one card |
+| 4 | Cards: title, formatted description, assignees, due date, and steps (a checklist inside the card) | v1 | M3 | Steps are how a milestone list fits on one card. Since v0.5 an optional priority (`urgent`, `high`, `normal`, `low`; unset shows nothing) on Board, Table, My assignments, the API and MCP (#66) |
 | 5 | To-do lists: lists of to-dos with assignees, due dates, notes and completion | v1 | M4 | |
 | 6 | Messages and notes: a message board for announcements and discussion, and notes for longer documents, both with formatted text | v1 | M5 | |
 | 7 | Comments on cards, to-dos, messages and notes; @mentions | v1 | M6 | |
