@@ -11,7 +11,7 @@ module Cairn
         params: {
           todo_list_id: id!("The to-do list's id, from read_project"),
           title: text!("The to-do's title, up to 200 characters"),
-          notes: text("Optional notes, in plain text"),
+          notes: text("Optional notes, in Markdown or plain text"),
           due_on: date("Optional due date"),
           assignee_ids: ids("Optional member ids assigned to the to-do"),
           todo_group_id: id("The list's group to put it in"),
@@ -27,7 +27,7 @@ module Cairn
         params: {
           todo_id: id!("The to-do's id, from read_project or read_item"),
           title: text("New title, up to 200 characters"),
-          notes: text("New notes, in plain text"),
+          notes: text("New notes, in Markdown or plain text"),
           due_on: { type: "string", description: "Due date as YYYY-MM-DD, or empty string to clear" },
           assignee_ids: ids("Member ids assigned to this to-do"),
           completed: flag("true to complete it, false to reopen it"),

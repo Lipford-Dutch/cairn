@@ -7,7 +7,7 @@ module Cairn
       TOOL = "manage_calendar".freeze
       CHECK_INS = "manage_check_ins".freeze
       EVENT = {
-        description: text("What it is about, in plain text"), all_day: flag("Whether it lasts whole days"),
+        description: text("What it is about, in Markdown or plain text"), all_day: flag("Whether it lasts whole days"),
         location: text("Where it is"), url: text("A web address for it"),
         recurrence_rule: choice(CalendarEvent::RECURRENCE_RULES, "How often it repeats"), recurrence_until: date("The last day it repeats"),
         attendee_ids: ids("The members who attend")
@@ -33,9 +33,9 @@ module Cairn
         params: { calendar_event_id: id!("The event's id") }, routes: [ [ "DELETE", "calendar_events/:calendar_event_id" ] ]
 
       operation "answer_check_in", "Posts or updates your answer to a project's automatic check-in for the current round " \
-          "(or an explicit YYYY-MM-DD asked_on date). Plain text; blank lines separate paragraphs.",
+          "(or an explicit YYYY-MM-DD asked_on date). Markdown or plain text.",
         covers: %w[ check_in_answers#create check_in_answers#update ], idempotent: true,
-        params: { check_in_id: id!("The check-in's id"), body: text!("Your answer, in plain text"),
+        params: { check_in_id: id!("The check-in's id"), body: text!("Your answer, in Markdown or plain text"),
           asked_on: { type: "string", description: "Optional YYYY-MM-DD date for the round (defaults to the current round)" } },
         routes: [ [ "POST", "check_ins/:check_in_id/answers" ] ] do |api, check_in_id:, **answer|
         api.answer_check_in(check_in_id, **answer)

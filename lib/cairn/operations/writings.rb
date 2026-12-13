@@ -5,7 +5,7 @@ module Cairn
       extend Operation::Catalog
 
       TOOL = "write".freeze
-      BODY = "in plain text; blank lines separate paragraphs".freeze
+      BODY = "in Markdown or plain text".freeze
 
       operation "create_message", "Posts a message to a project's board, or with draft: true keeps it as a draft only you see.",
         tool: TOOL, returns: :writing, covers: %w[ messages#create ],
