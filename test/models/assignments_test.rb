@@ -91,4 +91,70 @@ class AssignmentsTest < ActiveSupport::TestCase
     titles = Assignments.new(@pat).groups.first.items.map(&:title)
     assert_operator titles.index("Soon and low"), :<, titles.index("Pour the footing")
   end
+
+  test "due_groups buckets items into overdue, today, this week, later and no due date" do
+    today = Date.current
+    todos(:paint).update!(due_on: today - 2.days)
+    cards(:pour_footing).update!(due_on: today)
+    steps(:studs).update!(due_on: today + 4.days)
+    later = columns(:alpha_todo).add_card(by: @pat, title: "Next month")
+    assert later.revise(by: @pat, due_on: today + 20.days, assignee_ids: [ @pat.id ])
+    undated = columns(:alpha_todo).add_card(by: @pat, title: "Someday")
+    assert undated.revise(by: @pat, assignee_ids: [ @pat.id ])
+
+    buckets = Assignments.new(@pat).due_groups(today: today)
+    assert_equal %i[ overdue today this_week later undated ], buckets.map(&:key)
+    assert_equal [ "Overdue", "Today", "This week", "Later", "No due date" ], buckets.map(&:label)
+    assert_equal [ todos(:paint) ], buckets[0].items.map(&:record)
+    assert_equal [ cards(:pour_footing) ], buckets[1].items.map(&:record)
+    assert_equal [ steps(:studs) ], buckets[2].items.map(&:record)
+    assert_equal [ later ], buckets[3].items.map(&:record)
+    assert_equal [ undated ], buckets[4].items.map(&:record)
+  end
+
+  test "due_groups leaves out empty buckets and orders same-day cards by priority" do
+    today = Date.current
+    todos(:paint).complete!(by: @pat)
+    steps(:studs).complete!(by: @pat)
+    cards(:pour_footing).update!(due_on: today, priority: "low")
+    urgent = columns(:alpha_todo).add_card(by: @pat, title: "Fix leak")
+    assert urgent.revise(by: @pat, due_on: today, priority: "urgent", assignee_ids: [ @pat.id ])
+
+    buckets = Assignments.new(@pat).due_groups(today: today)
+    assert_equal [ :today ], buckets.map(&:key)
+    assert_equal [ urgent, cards(:pour_footing) ], buckets.sole.items.map(&:record)
+  end
+
+  test "viewing a teammate's workload is scoped to active team projects shared with the viewer" do
+    Membership.create!(project: projects(:beta), member: @sam)
+    assert cards(:pour_footing).revise(by: @pat, assignee_ids: [ @sam.id ])
+    assert cards(:beta_card).revise(by: members(:other), assignee_ids: [ @sam.id ])
+
+    pat_view = Assignments.new(@sam, viewer: @pat).items.map(&:record)
+    assert_equal [ cards(:pour_footing) ], pat_view
+
+    owner_view = Assignments.new(@sam, viewer: members(:owner)).items.map(&:record)
+    assert_equal [ cards(:pour_footing), cards(:beta_card) ].to_set, owner_view.to_set
+  end
+
+  test "teammates_for lists active teammates and agents on shared team projects only" do
+    Membership.create!(project: projects(:alpha), member: members(:pats_agent))
+    Membership.create!(project: projects(:alpha), member: members(:other), role: "client")
+
+    teammates = Assignments.teammates_for(@pat)
+    assert_includes teammates, @sam
+    assert_includes teammates, members(:owner)
+    assert_includes teammates, members(:pats_agent)
+    assert_not_includes teammates, @pat
+    assert_not_includes teammates, members(:removed)
+    assert_not_includes teammates, members(:other)
+  end
+
+  test "teammates_for is empty for a client-only member" do
+    client = Member.create!(name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    Membership.create!(project: projects(:alpha), member: client, role: "client")
+
+    assert_empty Assignments.teammates_for(client)
+    assert_empty Assignments.new(@pat, viewer: client).items
+  end
 end
