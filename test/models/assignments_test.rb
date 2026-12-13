@@ -66,4 +66,29 @@ class AssignmentsTest < ActiveSupport::TestCase
     assert items.first.overdue?
     assert_equal 1, Assignments.new(@pat).groups.first.overdue_count
   end
+
+  test "on the same due date a card's priority orders it, urgent first and unset with normal" do
+    due = 5.days.from_now.to_date
+    card = cards(:pour_footing)
+    others = [ [ "Low card", "low" ], [ "Urgent card", "urgent" ], [ "Plain card", nil ], [ "High card", "high" ] ].map do |title, priority|
+      columns(:alpha_todo).add_card(by: @pat, title: title).tap do |added|
+        assert added.revise(by: @pat, due_on: due, priority: priority, assignee_ids: [ @pat.id ])
+      end
+    end
+    assert card.revise(by: @pat, due_on: due, priority: "normal")
+
+    cards = Assignments.new(@pat).groups.first.items.select { |item| item.kind == :card }
+    assert_equal [ "Urgent card", "High card", "Plain card", "Pour the footing", "Low card" ], cards.map(&:title)
+    assert_equal "urgent", cards.first.priority
+    assert_equal others.size + 1, cards.size
+  end
+
+  test "an earlier due date still comes before a higher priority" do
+    soon = columns(:alpha_todo).add_card(by: @pat, title: "Soon and low")
+    assert soon.revise(by: @pat, due_on: 1.day.from_now.to_date, priority: "low", assignee_ids: [ @pat.id ])
+    assert cards(:pour_footing).revise(by: @pat, priority: "urgent")
+
+    titles = Assignments.new(@pat).groups.first.items.map(&:title)
+    assert_operator titles.index("Soon and low"), :<, titles.index("Pour the footing")
+  end
 end

@@ -30,6 +30,7 @@ never followed.
 bin/cairn projects
 bin/cairn board list 1
 bin/cairn card create 2 "Fix the login page" --description "It 500s on a blank email." --due 2026-12-20
+bin/cairn card update 7 --priority urgent  # urgent, high, normal or low; --priority "" clears it
 bin/cairn card show 7 --markdown
 bin/cairn card move 7 4                  # to column 4
 bin/cairn card comment 7 "On it."

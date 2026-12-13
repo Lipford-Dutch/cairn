@@ -16,6 +16,11 @@
       <%= form.label :due_on, "Due date" %>
       <%= form.date_field :due_on %>
     </div>
+    <div class="field">
+      <%= form.label :priority %>
+      <%= form.select :priority, Card.priority_options %>
+      <p class="hint">Optional. Leave it at None unless the card needs to stand out.</p>
+    </div>
     <%= render "workflow/edit_fields", form: form %>
     <fieldset class="field">
       <legend>Assigned to</legend>

@@ -22,8 +22,8 @@ module Cairn
         projects                                List your projects
         projects show ID | create NAME
         board list PROJECT | show ID | create PROJECT NAME
-        card list PROJECT | show ID [--markdown] | create BOARD TITLE [--description T] [--due DATE] [--column ID]
-        card update ID [--title T] [--description T] [--due DATE] | move ID COLUMN | comment ID TEXT | archive ID
+        card list PROJECT | show ID [--markdown] | create BOARD TITLE [--description T] [--due DATE] [--priority P] [--column ID]
+        card update ID [--title T] [--description T] [--due DATE] [--priority P] | move ID COLUMN | comment ID TEXT | archive ID
         todo list PROJECT | show ID [--markdown] | create LIST TITLE [--notes T] [--due DATE]
         todo done ID | reopen ID | update ID [--title T] [--notes T] [--due DATE] | comment ID TEXT
         note list PROJECT | show ID [--markdown] | create PROJECT TITLE [--body T] [--draft] | update ID [--title T] [--body T]
@@ -38,7 +38,7 @@ module Cairn
     TEXT
 
     FLAGS = %w[ markdown draft follow help ].freeze
-    WITH_VALUE = %w[ url token profile title description notes body due column data output after wait message ].freeze
+    WITH_VALUE = %w[ url token profile title description notes body due priority column data output after wait message ].freeze
     LONGEST_WAIT = 25
     TIMEOUT = 60
 
@@ -155,7 +155,7 @@ module Cairn
       end
 
       def run_card
-        details = { "title" => "title", "description" => "description", "due" => "due_on", "column" => "column_id" }
+        details = { "title" => "title", "description" => "description", "due" => "due_on", "priority" => "priority", "column" => "column_id" }
         case action("list", "show", "create", "update", "move", "comment", "archive")
         when "list" then say get("/api/projects/#{id("a project's id")}/cards", "limit" => 200)
         when "show" then show("cards", id("a card's id"))

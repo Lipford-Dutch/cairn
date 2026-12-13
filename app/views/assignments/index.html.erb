@@ -21,7 +21,10 @@
               <%= link_to item.title, item_path_for(item.record), class: "item-title" %></span>
             <span class="list__meta"><%= item.context %></span>
           </span>
-          <%= due_label(item.due_on) %>
+          <span class="assignment__facts">
+            <%= priority_meta(item.record) if item.kind == :card %>
+            <%= due_label(item.due_on) %>
+          </span>
         </li>
       <% end %>
     </ul>

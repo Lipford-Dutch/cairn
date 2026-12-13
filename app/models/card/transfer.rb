@@ -5,7 +5,7 @@
 # project, drops labels (labels belong to a project) and step assignees who
 # are not there, its history follows it, and what showed it to clients or
 # anyone with a link is undone (Rehoming). A duplicate copies the title,
-# description, due date, repeat and steps unticked, and the labels and
+# description, due date, priority, repeat and steps unticked, and the labels and
 # assignees only within the same project.
 class Card::Transfer
   MODES = %w[ move duplicate ].freeze
@@ -69,7 +69,7 @@ class Card::Transfer
     def duplicate
       refuse_trashed!
       copy = Card.new(board: column.board, column: column, created_by: by, edited_by: by, title: card.title,
-        description: card.formatted_text&.body&.to_html, due_on: card.due_on, recurrence_rule: card.recurrence_rule)
+        description: card.formatted_text&.body&.to_html, due_on: card.due_on, priority: card.priority, recurrence_rule: card.recurrence_rule)
       Card.transaction do
         copy.position = Card.next_position(column_id: column.id)
         copy.assignees = copy.assignable_members.where(id: card.assignees.ids).to_a if same_project?

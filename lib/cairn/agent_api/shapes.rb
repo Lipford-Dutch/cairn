@@ -177,7 +177,7 @@ module Cairn
 
       def card_tile(card)
         done, total = card.progress
-        { id: card.id, title: card.title, position: card.position, due_on: card.due_on,
+        { id: card.id, title: card.title, position: card.position, due_on: card.due_on, priority: card.priority,
           assignees: card.assignees.map { |member| member(member) }, labels: labels(card),
           steps_done: done, steps_total: total }
       end
@@ -185,7 +185,7 @@ module Cairn
       def card_summary(card)
         { type: "card", id: card.id, title: card.title, project: project(card.project),
           column: { id: card.column_id, name: card.column.name }, position: card.position,
-          due_on: card.due_on, archived: card.archived?, lock_version: lock_version(card), path: url_helpers.project_card_path(card.project, card) }
+          due_on: card.due_on, priority: card.priority, archived: card.archived?, lock_version: lock_version(card), path: url_helpers.project_card_path(card.project, card) }
       end
 
       def step(step)

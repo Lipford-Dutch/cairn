@@ -101,6 +101,22 @@
                 <% end %>
               </dd>
             </div>
+            <% if @card.priority || (can_change && !@card.archived?) %>
+              <div class="detail-rail__row">
+                <dt>Priority</dt>
+                <dd id="card-priority">
+                  <%= priority_meta(@card) %>
+                  <% if can_change && !@card.archived? %>
+                    <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
+                      <%= form.label :priority, "Priority", class: "visually-hidden", for: "rail_card_priority" %>
+                      <%= form.select :priority, Card.priority_options, {}, id: "rail_card_priority", class: "input rail-date-form__input",
+                            data: { action: "change->auto-submit#submit" } %>
+                      <noscript><%= form.submit "Set", class: "button button--secondary button--small" %></noscript>
+                    <% end %>
+                  <% end %>
+                </dd>
+              </div>
+            <% end %>
             <div class="detail-rail__row">
               <dt>Assigned to</dt>
               <dd id="card-assignees">

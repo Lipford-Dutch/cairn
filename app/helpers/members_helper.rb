@@ -48,6 +48,19 @@ module MembersHelper
     safe_join(members.map { |member| member_chip(member) }, " ")
   end
 
+  # A card's priority as plain metadata with a small flag: urgent in the danger
+  # color, high in the waiting color, normal and low muted. Nothing when unset.
+  # quiet: true also leaves out normal, for the board where it is the usual case.
+  def priority_meta(record, quiet: false)
+    priority = record.try(:priority)
+    return if priority.blank? || (quiet && priority == "normal")
+
+    label = priority.capitalize
+    tag.span class: [ "priority-meta", "priority-meta--#{priority}" ], title: "#{label} priority" do
+      safe_join([ icon("flag"), label ])
+    end
+  end
+
   # "Due 2026-12-04" as plain tabular-nums metadata, switching color when overdue or due soon.
   def due_chip(due_on)
     return unless due_on

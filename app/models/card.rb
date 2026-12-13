@@ -13,6 +13,7 @@ class Card < ApplicationRecord
   include Backlinkable
   include Trashable
   include Shareable, Card::Integrations
+  include Card::Priority
 
   belongs_to :board
   belongs_to :column
@@ -33,9 +34,9 @@ class Card < ApplicationRecord
 
   scope :in_project, ->(project) { joins(:board).where(boards: { project_id: project.id }) }
 
-  REVISABLE = %i[ title description due_on assignee_ids recurrence_rule on_hold on_hold_reason ].freeze
+  REVISABLE = %i[ title description due_on priority assignee_ids recurrence_rule on_hold on_hold_reason ].freeze
 
-  # Edits the details; give any of title, description, due_on, assignee_ids,
+  # Edits the details; give any of title, description, due_on, priority, assignee_ids,
   # recurrence_rule, on_hold and on_hold_reason. Assignees must be active
   # members of the project. Returns false with errors when invalid.
   def revise(by:, **attributes)

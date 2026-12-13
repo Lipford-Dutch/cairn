@@ -78,6 +78,7 @@ for MCP, and a field of the wrong shape is a 422 that names it:
 | `assignee_ids` | a list of ids; `[]` clears |
 | `position` | a whole number from 0 |
 | `due_on` | `YYYY-MM-DD`, a real date; `null` or `""` clears it, anything else is refused and the date kept |
+| `priority` (cards) | `urgent`, `high`, `normal` or `low`; `null` or `""` clears it. Unset is the usual case and reads back as `null` |
 | `completed` | `true` or `false` (or the strings `"true"` and `"false"`), nothing else |
 
 The API ignores fields it does not know; an MCP tool refuses an argument it does
@@ -195,7 +196,7 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/js
   -d '{"title":"Fix the login page","description":"It 500s on a blank email.","column_id":4}' \
   $CAIRN/api/boards/2/cards
 
-# Edit it: any of title, description, due_on (YYYY-MM-DD), assignee_ids
+# Edit it: any of title, description, due_on (YYYY-MM-DD), priority, assignee_ids
 curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -d '{"title":"Fix the sign-in page","assignee_ids":[9]}' $CAIRN/api/cards/7
 

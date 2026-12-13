@@ -464,6 +464,31 @@ body.page--full-bleed .site-header__inner {
   font-weight: 600;
 }
 
+/* Card priority: plain metadata with a small flag, never a pill. */
+.priority-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.priority-meta .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.priority-meta--urgent {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.priority-meta--high {
+  color: var(--color-waiting);
+  font-weight: 500;
+}
+
 /* Reserved badges: agents and live work request states only. */
 .chip {
   display: inline-flex;

@@ -16,17 +16,19 @@ module Cairn
           title: text!("A short title, up to 200 characters"),
           description: text("What the card is about, in plain text"),
           column_id: id("The column to add it to; the first column if left out"),
-          due_on: date("A due date")
+          due_on: date("A due date"),
+          priority: choice(Card::Priority::NAMES, "Optional priority; leave it out unless the card needs to stand out")
         }, routes: [ [ "POST", "boards/:board_id/cards" ] ]
 
-      operation "update_card", "Edits a card's title, description, due date, assignees, column, or position. " \
-          "Give only the fields you want to change; pass an empty string for due_on to clear it.",
+      operation "update_card", "Edits a card's title, description, due date, priority, assignees, column, or position. " \
+          "Give only the fields you want to change; pass an empty string for due_on or priority to clear it.",
         returns: :card, covers: %w[ cards#update cards/placements#update ], versioned: [ "card", :card_id ], idempotent: true,
         params: {
           card_id: id!("The card's id, from read_project or read_item"),
           title: text("New title, up to 200 characters"),
           description: text("New description, in plain text"),
           due_on: { type: "string", description: "Due date as YYYY-MM-DD, or empty string to clear" },
+          priority: { type: %w[ string null ], enum: [ *Card::Priority::NAMES, "", nil ], description: "urgent, high, normal or low; null or empty string clears it" },
           assignee_ids: ids("Member ids assigned to this card"),
           column_id: id("Column id to move the card into"),
           position: whole("0-based position in the column"),

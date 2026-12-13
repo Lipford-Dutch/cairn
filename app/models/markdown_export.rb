@@ -47,6 +47,7 @@ class MarkdownExport
         lines << "- Assigned to: #{item.assignees.map(&:name).join(', ')}" if item.assignees.any?
         lines << "- Labels: #{item.labels.map(&:name).join(', ')}" if item.labels.any?
         lines << "- Due: #{item.due_on.iso8601}" if item.due_on
+        lines << "- Priority: #{item.priority_label}" if item.priority
       when Todo
         lines << "- List: #{item.todo_list.name}" << "- Status: #{item.completed? ? 'Done' : 'Open'}"
         lines << "- Due: #{item.due_on.iso8601}" if item.due_on
