@@ -140,8 +140,10 @@ jobs:
           </plist>
           PLIST
 
-            # Strip .dSYM debug bundles & ensure write permissions before signing
+            # Strip .dSYM debug bundles & cached .gem archives (notarytool unpacks
+            # .gem tarballs and rejects unsigned .bundle binaries inside them)
             find "$APP_PATH/Contents/Resources" -name "*.dSYM" -exec rm -rf {} +
+            find "$APP_PATH/Contents/Resources" -name "*.gem" -delete
             chmod -R u+w "$APP_PATH/Contents/Resources"
 
             # Sign all bundled Ruby Mach-O binaries and native gem extensions first.
