@@ -9,12 +9,12 @@ module Cairn
         on_hold: flag("Whether it is waiting on something"), on_hold_reason: text("What it is waiting on") }.freeze
 
       operation "create_card", "Adds a card to a board, at the bottom of a column (the board's first column unless you name one). " \
-          "Description is plain text; blank lines separate paragraphs.",
+          "Description is Markdown or plain text.",
         returns: :card, covers: %w[ columns/cards#create ],
         params: {
           board_id: id!("The board's id, from read_project"),
           title: text!("A short title, up to 200 characters"),
-          description: text("What the card is about, in plain text"),
+          description: text("What the card is about, in Markdown or plain text"),
           column_id: id("The column to add it to; the first column if left out"),
           due_on: date("A due date"),
           priority: choice(Card::Priority::NAMES, "Optional priority; leave it out unless the card needs to stand out")
@@ -26,7 +26,7 @@ module Cairn
         params: {
           card_id: id!("The card's id, from read_project or read_item"),
           title: text("New title, up to 200 characters"),
-          description: text("New description, in plain text"),
+          description: text("New description, in Markdown or plain text"),
           due_on: { type: "string", description: "Due date as YYYY-MM-DD, or empty string to clear" },
           priority: { type: %w[ string null ], enum: [ *Card::Priority::NAMES, "", nil ], description: "urgent, high, normal or low; null or empty string clears it" },
           assignee_ids: ids("Member ids assigned to this card"),

@@ -66,5 +66,9 @@ end
 # The official Ruby SDK for the Model Context Protocol, behind POST /mcp (M8)
 gem "mcp", "~> 1.12"
 
+# Renders GitHub-Flavored Markdown sent by agents into Action Text HTML (docs/PLAN.md section 4)
+gem "kramdown", "~> 2.5"
+gem "kramdown-parser-gfm", "~> 1.1"
+
 # Signs (VAPID) and encrypts Web Push messages for notifications (M10)
 gem "web-push", "~> 3.1"

@@ -1,8 +1,8 @@
 module Cairn
   class AgentApi
     # The JSON an agent reads: plain hashes with ids, names and plain text.
-    # Formatted text goes out as plain text and comes in as plain text (see
-    # .html); paths are relative to the install.
+    # Formatted text goes out as plain text and comes in as Markdown or plain
+    # text (see .html); paths are relative to the install.
     module Shapes
       extend self
 
@@ -344,14 +344,52 @@ module Cairn
         { id: member.id, name: member.display_name, kind: member.kind }
       end
 
-      # Plain text from an agent as formatted text: escaped, with blank lines
-      # between paragraphs and single line breaks kept.
+      # GFM parser that treats raw HTML tags as plain text (so angle brackets
+      # like "<the plates>" or "<script>" are escaped, never emitted as raw HTML)
+      # while preserving tables, fenced code blocks, lists, and links.
+      class MarkdownParser < Kramdown::Parser::GFM
+        def initialize(source, options)
+          super
+          @block_parsers.delete(:block_html)
+          @span_parsers.delete(:span_html)
+          @span_parsers.delete(:smart_quotes)
+          @span_parsers.delete(:typographic_syms)
+        end
+
+        def configure_parser
+          super
+          # Table cell splitting explicitly invokes :span_html alongside :codespan.
+          @parsers[:span_html] = self.class.parser(:span_html)
+        end
+
+        def parse_span_html
+          false
+        end
+      end
+
+      MARKDOWN_OPTIONS = Kramdown::Options.merge(
+        input: "GFM",
+        hard_wrap: true,
+        auto_ids: false,
+        syntax_highlighter: nil
+      ).freeze
+
+      # Markdown or plain text from an agent as safe formatted text for Action Text.
       def html(text)
         return if text.nil?
 
-        text.to_s.strip.split(/\n{2,}/).map do |paragraph|
-          "<p>#{ERB::Util.html_escape(paragraph).gsub("\n", "<br>")}</p>"
-        end.join
+        source = text.to_s.strip
+        return "" if source.empty?
+
+        root, = MarkdownParser.parse(source, MARKDOWN_OPTIONS)
+        rendered, = Kramdown::Converter::Html.convert(root, MARKDOWN_OPTIONS)
+        fragment = Loofah.html5_fragment(rendered)
+        fragment.css("pre > code").each do |code|
+          if (lang = code["class"].to_s[/\blanguage-([A-Za-z0-9_+-]+)\b/, 1])
+            code.parent["data-language"] = lang
+          end
+        end
+        fragment.scrub!(FormattedText::Scrubber.new).to_html.strip
       end
 
       private

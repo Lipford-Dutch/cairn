@@ -7,13 +7,12 @@ module Cairn
       TOOL = "manage_comments".freeze
 
       operation "add_comment", "Comments on a card, to-do, message, note, file, link, calendar event or check-in answer, as you. Use it to report " \
-          "progress while you work and to say what you did when you finish: what changed, where, and anything left open. Plain text; " \
-          "blank lines separate paragraphs.",
+          "progress while you work and to say what you did when you finish: what changed, where, and anything left open. Markdown or plain text.",
         covers: %w[ comments#create ],
         params: {
           type: choice(AgentApi::ITEM_TYPES, "What kind of item it is", required: true),
           id: id!("The item's id"),
-          body: text!("The comment, in plain text")
+          body: text!("The comment, in Markdown or plain text")
         },
         routes: { "cards" => "card", "todos" => "todo", "messages" => "message", "notes" => "note", "files" => "project_file", "links" => "project_link",
           "calendar_events" => "calendar_event", "check_in_answers" => "check_in_answer" }
@@ -23,7 +22,7 @@ module Cairn
 
       operation "update_comment", "Edits a comment you wrote.",
         tool: TOOL, covers: %w[ comments#update ], versioned: [ "comment", :comment_id ], idempotent: true,
-        params: { comment_id: id!("The comment's id"), body: text!("The new comment, in plain text") }, routes: [ [ "PATCH", "comments/:comment_id" ] ]
+        params: { comment_id: id!("The comment's id"), body: text!("The new comment, in Markdown or plain text") }, routes: [ [ "PATCH", "comments/:comment_id" ] ]
 
       operation "delete_comment", "Deletes a comment you wrote.",
         tool: TOOL, covers: %w[ comments#destroy ], destructive: true,
