@@ -35,7 +35,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: cairn-tauri-macos-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+            !desktop/src-tauri/target/release/resources
+            !desktop/src-tauri/target/release/bundle
+          key: cairn-tauri-macos-v2-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
 
       - name: Install tauri-cli (prebuilt)
         run: npm install -g @tauri-apps/cli@2
@@ -83,7 +85,7 @@ jobs:
         working-directory: desktop
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
-          rm -rf src-tauri/target/release/bundle
+          rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles app
 
       - name: Sign, Apple-notarize, staple DMG & upload
@@ -260,7 +262,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: cairn-tauri-windows-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+            !desktop/src-tauri/target/release/resources
+            !desktop/src-tauri/target/release/bundle
+          key: cairn-tauri-windows-v2-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
 
       - name: Install tauri-cli (prebuilt)
         shell: pwsh
@@ -311,7 +315,26 @@ jobs:
       - name: Build Cairn Windows NSIS installer (Tauri v2)
         working-directory: desktop
         shell: pwsh
-        run: tauri build --bundles nsis
+        run: |
+          $ErrorActionPreference = "Stop"
+          foreach ($dir in @("src-tauri\target\release\resources", "src-tauri\target\release\bundle")) {
+            if (Test-Path $dir) {
+              Get-ChildItem -Path $dir -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                if ($_.Attributes -band [System.IO.FileAttributes]::ReadOnly) {
+                  $_.Attributes = $_.Attributes -band (-bnot [System.IO.FileAttributes]::ReadOnly)
+                }
+              }
+              Remove-Item -Recurse -Force $dir
+            }
+          }
+          if (Test-Path "src-tauri\resources") {
+            Get-ChildItem -Path "src-tauri\resources" -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object {
+              if ($_.Attributes -band [System.IO.FileAttributes]::ReadOnly) {
+                $_.Attributes = $_.Attributes -band (-bnot [System.IO.FileAttributes]::ReadOnly)
+              }
+            }
+          }
+          tauri build --bundles nsis
 
       - name: Check Azure Artifact Signing secrets & authenticate
         id: check-azure
@@ -395,7 +418,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/src-tauri/target
-          key: cairn-tauri-linux-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+            !desktop/src-tauri/target/release/resources
+            !desktop/src-tauri/target/release/bundle
+          key: cairn-tauri-linux-v2-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
 
       - name: Install tauri-cli (prebuilt)
         run: npm install -g @tauri-apps/cli@2
@@ -443,7 +468,7 @@ jobs:
         working-directory: desktop
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
-          rm -rf src-tauri/target/release/bundle
+          rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles deb,appimage
 
       - name: Package & upload Linux builds
