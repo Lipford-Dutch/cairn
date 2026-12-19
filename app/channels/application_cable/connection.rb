@@ -8,7 +8,8 @@ module ApplicationCable
 
     private
       def set_current_member
-        if session = Session.resume(cookies.signed[:session_id])
+        session, = Session.from_cookies(cookies)
+        if session
           self.current_member = session.member
         end
       end

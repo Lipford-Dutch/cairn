@@ -33,4 +33,28 @@ class SessionTest < ActiveSupport::TestCase
     assert_not Session.exists?(old.id)
     assert Session.exists?(@session.id)
   end
+
+  test "the cairn_session_id cookie is read first, and session_id only when it is not sent" do
+    other = members(:other).sessions.create!
+    assert_equal [ @session, :cairn_session_id ], Session.from_cookies(jar(cairn_session_id: @session.id, session_id: other.id))
+    assert_equal [ other, :session_id ], Session.from_cookies(jar(session_id: other.id))
+    assert_equal [ nil, :session_id ], Session.from_cookies(jar)
+
+    @session.destroy
+    assert_equal [ nil, :cairn_session_id ], Session.from_cookies(jar(cairn_session_id: @session.id, session_id: other.id)),
+      "an ended session's cookie is not stood in for by an older one"
+  end
+
+  test "an unsigned or tampered cookie finds nothing" do
+    request = ActionDispatch::TestRequest.create
+    request.cookie_jar[:cairn_session_id] = @session.id.to_s
+    assert_equal [ nil, :cairn_session_id ], Session.from_cookies(request.cookie_jar)
+  end
+
+  private
+    def jar(values = {})
+      ActionDispatch::TestRequest.create.cookie_jar.tap do |cookies|
+        values.each { |name, value| cookies.signed[name] = value }
+      end
+    end
 end

@@ -113,7 +113,18 @@ next page; it is null on the last. `GET /api/projects` keeps its older
 Send an `Idempotency-Key` header, any string up to 255 characters, with a request
 that changes something. Sent again within a day with the same token and the same
 content, the request is not done twice: the first answer comes back, with
-`Idempotency-Replayed: true`. The same key with different content is a 422.
+`Idempotency-Replayed: true`. The same key with different content is a 422,
+and the same request while the first is still running is a 409. A key belongs
+to the token that sent it: another token, even the same agent's, never sees
+its answer. A refused request keeps no key, so the key can be sent again.
+
+### Paths and addresses
+
+Things in Cairn come with a `path`, relative to the install, like
+`/projects/1/cards/7`. When the install's `CAIRN_URL` is set, a `url` comes
+beside it with the whole address, like `https://cairn.example.org/projects/1/cards/7`,
+and `download_url` beside a file's `download_path`. A link's and a calendar
+event's own `url` is where it points, so their page in Cairn is `web_url`.
 
 ### Not overwriting
 

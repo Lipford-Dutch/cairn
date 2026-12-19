@@ -68,6 +68,21 @@ module Cairn
       building?(env) || !env["CAIRN_URL"].to_s.strip.match?(%r{\Ahttp://}i)
     end
 
+    # This install's own address from CAIRN_URL, without a trailing slash, for
+    # absolute links (https://cairn.example.org); nil when it is unset or is
+    # not an http(s) address, and then only relative paths are given.
+    def self.base_url(env = ENV)
+      url = env["CAIRN_URL"].to_s.strip
+      return unless url.match?(%r{\Ahttps?://}i)
+
+      uri = URI.parse(url)
+      return if uri.host.blank? || uri.query || uri.fragment
+
+      url.chomp("/")
+    rescue URI::InvalidURIError
+      nil
+    end
+
     # The host names the app answers to: CAIRN_URL's, and any in CAIRN_HOSTS
     # (comma-separated). Every other Host header is refused.
     def self.hosts(env = ENV)

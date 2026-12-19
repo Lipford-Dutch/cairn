@@ -4,6 +4,20 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **The sign-in cookie is now `cairn_session_id`**, so another app on the same
+  host that also calls its cookie `session_id` no longer signs you out of
+  Cairn (or Cairn out of it). A browser signed in before keeps working: the old
+  `session_id` cookie is still read, for this release only, and swapped for the
+  new one on its next page. Signing out clears both. Live updates follow the
+  same rule.
+- **Absolute links in the API.** With `CAIRN_URL` set, every `path` in what the
+  HTTP API and MCP answer comes with a `url` beside it (and `download_path`
+  with `download_url`). A project link's and a calendar event's `url` is still
+  where it points; their own page in Cairn is `web_url`. With `CAIRN_URL`
+  unset, answers are as before.
+
 ## 0.5.0 (2026-12-15)
 
 Signed desktop apps, full AI-forward HTTP/MCP/CLI connectivity, card priority, and Mine workload views.

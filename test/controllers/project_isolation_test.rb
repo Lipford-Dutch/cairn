@@ -71,8 +71,8 @@ class ProjectIsolationTest < ActionDispatch::IntegrationTest
     project = projects(:alpha)
     session = members(:removed).sessions.create!
     cookie_jar = ActionDispatch::TestRequest.create.cookie_jar
-    cookie_jar.signed[:session_id] = session.id
-    cookies["session_id"] = cookie_jar[:session_id]
+    cookie_jar.signed[:cairn_session_id] = session.id
+    cookies["cairn_session_id"] = cookie_jar[:cairn_session_id]
 
     get project_path(project)
     assert_response :not_found
