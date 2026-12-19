@@ -1,20 +1,27 @@
-# Writes Link v1 events to the outbox (SPEC §8.1, §11.4) in the transaction
-# of the change they report, one row per connection whose peer has a record
-# linked to the project, with that peer's records as the event's links. After
-# the transaction commits, an active connection whose peer takes pushes is
-# sent each one (Link::DeliverEventJob); every connection can also pull them.
+# Writes Link v1 events to the outbox (SPEC §8.1, §11.4, §12.4) in the
+# transaction of the change they report, one row per connection whose peer
+# has a record linked to the project and whose profile has the event, with
+# that peer's records as the event's links: for a chat (cairn <-> techat), the
+# rooms linked to the project, never a message a card came from. After the
+# transaction commits, an active connection whose peer takes pushes is sent
+# each one (Link::DeliverEventJob); every connection can also pull them.
 # Every event is checked against the profile's schema before it is written:
-# only plain text, no notes, bodies, emails or money.
+# only plain text, no notes, bodies, answers, emails or money.
 module Link::Outbox
   module_function
 
-  # project.created, todo_list.completed, hill_chart.milestone,
-  # project.archived and project.restored, with data as the profile names it.
+  # Emits type about project to every connection linked to it whose profile
+  # has the event, with data as the profile names it.
   def emit(project, type, subject:, data:, actor: nil, cause: nil, only: nil)
     connections = Link::Connection.not_revoked.where(id: Link::ExternalLink.where(project: project).select(:link_connection_id))
     connections = connections.where(id: only.id) if only
     connections.find_each do |connection|
-      links = connection.external_links.where(project: project, remote_app: connection.peer_app).map(&:record_ref)
+      next unless Link::Profile.emits?(connection.peer_app, type)
+
+      links = connection.external_links.where(project: project, remote_app: connection.peer_app)
+      types = Link::Profile.activity_link_types(connection.peer_app)
+      links = links.for_project_level.where(remote_type: types) if types
+      links = links.order(:id).map(&:record_ref)
       next if links.empty?
 
       write(connection, type, subject: subject, data: data, actor: actor, cause: cause, links: links)
@@ -28,7 +35,7 @@ module Link::Outbox
       occurred_at: Time.current.utc.iso8601, source: { app: Link::APP, instance_id: Link::Identity.instance_id },
       subject: subject.call(origin), actor: actor_of(actor), links: links.first(50), cause: cause, data: data.call(origin)
     }.deep_stringify_keys
-    schema = connection.peer_app == "rapport" ? "rapport-cairn-events" : "event-envelope"
+    schema = Link::Profile.events_schema(connection.peer_app)
     problems = Link::Schema.errors(schema, envelope)
     return Rails.logger.warn("Link: not sending #{type}: #{problems.to_sentence}") if problems.any?
 
@@ -51,6 +58,8 @@ module Link::Outbox
     when Project then "#{origin}/projects/#{record.id}"
     when Card then "#{origin}/projects/#{record.project.id}/cards/#{record.id}"
     when TodoList then "#{origin}/projects/#{record.project_id}/todo_lists/#{record.id}"
+    when Todo then "#{origin}/projects/#{record.project.id}/todos/#{record.id}"
+    when CheckIn then "#{origin}/projects/#{record.project_id}/check_ins/#{record.id}"
     end
   end
 
@@ -110,5 +119,44 @@ module Link::Outbox
     emit(project, "hill_chart.milestone", actor: by,
       subject: ->(origin) { ref(project, "project", project.name, origin) },
       data: ->(origin) { { project: project_data(project, origin), milestone: milestone, position: to } })
+  end
+
+  # --- The cairn <-> techat profile's events (SPEC §12.4) ---
+
+  # A card moved to another column (from and to are the columns' names).
+  def card_moved(card, from:, to:, by:)
+    project = card.project
+    emit(project, "card.moved", actor: by,
+      subject: ->(origin) { ref(card, "card", card.title, origin) },
+      data: ->(origin) { { project: project_data(project, origin),
+        card: { id: card.id.to_s, title: Link::ExternalLink.plain(card.title).to_s, url: url_for(card, origin) },
+        from_column: Link::ExternalLink.plain(from).to_s, to_column: Link::ExternalLink.plain(to).to_s } })
+  end
+
+  # Someone answered a check-in's round: its question and how many have
+  # answered this round, never what anyone wrote.
+  def check_in_answered(answer, by:)
+    check_in = answer.check_in
+    project = check_in.project
+    count = check_in.answers.where(asked_on: answer.asked_on).count
+    emit(project, "check_in.answered", actor: by,
+      subject: ->(origin) { ref(check_in, "check_in", check_in.question, origin) },
+      data: ->(origin) { { project: project_data(project, origin),
+        check_in: { id: check_in.id.to_s, question: Link::ExternalLink.plain(check_in.question).to_s, url: url_for(check_in, origin) },
+        answered_count: [ count, 1 ].max } })
+  end
+
+  # A person here linked a project (or a card or to-do) to a record in the
+  # connected app, or took the link away: link.created or link.deleted, with
+  # empty data, so the peer mirrors it (SPEC §11.3, §12.2).
+  def link_changed(link, type, by:)
+    record = link.card || link.todo || link.project
+    kind = { Card => "card", Todo => "todo", Project => "project" }.fetch(record.class)
+    title = record.is_a?(Project) ? record.name : record.title
+    connection = link.connection
+    return unless Link::Profile.emits?(connection.peer_app, type)
+
+    write(connection, type, actor: by, cause: nil, links: [ link.record_ref ],
+      subject: ->(origin) { ref(record, kind, title, origin) }, data: ->(_origin) { {} })
   end
 end

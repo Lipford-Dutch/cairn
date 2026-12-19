@@ -44,6 +44,7 @@ module Cairn
         "webhooks#create" => OUTSIDE, "webhooks#update" => OUTSIDE, "webhooks#destroy" => OUTSIDE, "webhooks#rotate" => OUTSIDE, "webhooks#ping" => OUTSIDE,
         "webhook_deliveries#replay" => OUTSIDE, "github_settings#update" => OUTSIDE, "github_settings#rotate" => OUTSIDE,
         "webhooks/github#create" => "GitHub calls it, with its own signature",
+        "projects/linked_records#create" => OUTSIDE, "projects/linked_records#destroy" => OUTSIDE,
 
         "uploads#create" => "the formatted-text editor's own; the API uploads with upload_files",
         "vault#reorder" => "ordering docs by hand, by dragging; update_note places a note",

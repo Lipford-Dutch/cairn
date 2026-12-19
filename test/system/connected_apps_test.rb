@@ -13,6 +13,7 @@ class ConnectedAppsTest < ApplicationSystemTestCase
 
     find("#link-pair summary").click
     uncheck "Start a project when a person there asks"
+    uncheck "Add a card or to-do to a linked project when a person there sends one"
     click_on "Make a pairing code"
     assert_text "Pairing code made"
     code = find("#link-pairing-code .link-code__value").text

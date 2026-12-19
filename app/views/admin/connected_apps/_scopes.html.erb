@@ -4,7 +4,8 @@
   <% { "previews:read" => "Show previews of linked projects, cards and to-do lists",
        "events:read" => "Read the events of linked projects",
        "events:write" => "Send events about its own linked records",
-       "projects:write" => "Start a project when a person there asks" }.each do |scope, words| %>
+       "projects:write" => "Start a project when a person there asks",
+       "items:write" => "Add a card or to-do to a linked project when a person there sends one" }.each do |scope, words| %>
     <div class="field--check">
       <%= check_box_tag "scopes[]", scope, true, id: "#{prefix}_scope_#{scope.tr(":", "_")}" %>
       <%= label_tag "#{prefix}_scope_#{scope.tr(":", "_")}", words %>

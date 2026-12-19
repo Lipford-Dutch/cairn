@@ -84,3 +84,27 @@
 .linked-record__meta {
   color: var(--color-muted);
 }
+
+/* A linked chat room: "Open project chat", then its name and state. */
+.linked-record__chat {
+  font-weight: 600;
+}
+
+.linked-record__unlink {
+  display: inline;
+  margin: 0 0 0 var(--space-1);
+}
+
+.linked-records__add {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.linked-records__add summary {
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.linked-records__add .form--inline {
+  margin-top: var(--space-2);
+}

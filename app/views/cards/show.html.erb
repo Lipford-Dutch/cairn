@@ -187,6 +187,9 @@
 
         <% if access.team_on?(@project) %>
           <%= render "github_links/card_section", card: @card, project: @project %>
+          <% if (sent_from = Link::ExternalLink.on_item(@card).to_a).any? %>
+            <%= render "link/item_records", project: @project, item: @card, links: sent_from, frame: false %>
+          <% end %>
           <%= render "integrations/item_panel", item: @card, project: @project %>
           <%= render "work_requests/work", item: @card %>
         <% end %>

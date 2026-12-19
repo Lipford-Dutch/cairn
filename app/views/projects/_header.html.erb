@@ -27,8 +27,11 @@
   <% end %>
 <% end %>
 
-<%# Records in connected apps this project is linked to (Link v1): its team only, never a client. %>
-<% if current == :overview && access.team_on?(project) && (linked = Link::ExternalLink.linked_to(project).to_a).any? %>
+<%# Records in connected apps this project is linked to (Link v1): its team
+    only, never a client. With a chat connected, a team member who may change
+    the project can link it to a room here; with nothing connected, nothing shows. %>
+<% if current == :overview && access.team_on?(project) &&
+      ((linked = Link::ExternalLink.linked_to(project).to_a).any? || (access.change?(project) && Link::RoomLink.available?)) %>
   <%= render "projects/linked_records", project: project, links: linked, frame: false %>
 <% end %>
 

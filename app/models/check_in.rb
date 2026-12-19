@@ -94,7 +94,12 @@ class CheckIn < ApplicationRecord
     record = answers.find_or_initialize_by(member: by, asked_on: date)
     record.body = body
     record.edited_by = by
-    record.save
+    first = record.new_record?
+    transaction do
+      # A first answer this round tells a chat linked to the project (Link v1,
+      # SPEC §12.4): the question and how many answered, never the answer.
+      Link::Outbox.check_in_answered(record, by: by) if record.save && first
+    end
     record
   end
 

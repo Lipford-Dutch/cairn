@@ -1,13 +1,30 @@
 <%# Chips for a project's linked records in connected apps (Link v1, SPEC §7,
-    §11.3): the peer's last preview as plain text, with its age. Shown to the
-    project's team only. Deal value is never part of a preview. %>
+    §11.3, §12.2): the peer's last preview as plain text, with its age, and for
+    a linked chat room an "Open project chat" chip. Shown to the project's team
+    only, never to a client. Deal value and message bodies are never part of a
+    preview. A team member who may change the project links a chat room here
+    when a chat is connected. %>
+<% can_link = access.change?(project) %>
 <%= turbo_frame_tag dom_id(project, :linked_records), src: (project_linked_records_path(project) unless frame), loading: :lazy do %>
   <ul class="linked-records" aria-label="Linked records">
     <% links.each do |link| %>
-      <li class="linked-record" id="<%= dom_id(link) %>">
-        <%= icon "link" %>
+      <li class="linked-record<%= " linked-record--chat" if link.chat_room? %>" id="<%= dom_id(link) %>">
+        <%= icon(link.chat_room? ? "message-square" : "link") %>
         <% if link.connection.revoked? %>
           <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
+        <% elsif link.chat_room? %>
+          <%= link_to "Open project chat", link.remote_url, rel: "noopener noreferrer", target: "_blank", class: "linked-record__chat" %>
+          <span class="linked-record__meta">· <%= link.title.presence || "#{link.connection.name} room" %></span>
+          <% if link.preview_missing %>
+            <span class="linked-record__meta">· No longer available</span>
+          <% else %>
+            <% [ link.subtitle, link.status ].compact_blank.each do |text| %>
+              <span class="linked-record__meta">· <%= text %></span>
+            <% end %>
+            <% if link.preview_fetched_at %>
+              <span class="linked-record__meta">· as of <%= time_ago_in_words(link.preview_fetched_at) %> ago</span>
+            <% end %>
+          <% end %>
         <% else %>
           <span class="linked-record__meta"><%= link.connection.name %> <%= link.remote_type.humanize.downcase %>:</span>
           <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
@@ -22,7 +39,22 @@
             <% end %>
           <% end %>
         <% end %>
+        <% if link.chat_room? && can_link %>
+          <%= button_to "Unlink", project_linked_record_path(project, link), method: :delete, class: "button button--quiet button--small",
+                form: { class: "linked-record__unlink", data: { turbo_frame: "_top", turbo_confirm: "Unlink this chat room from the project?" } } %>
+        <% end %>
       </li>
     <% end %>
   </ul>
+  <% if can_link && Link::RoomLink.available? %>
+    <details class="linked-records__add" id="<%= dom_id(project, :link_chat_room) %>">
+      <summary>Link a chat room</summary>
+      <%= form_with url: project_linked_records_path(project), method: :post, class: "form form--inline", data: { turbo_frame: "_top" } do %>
+        <%= label_tag :url, "Room address", class: "visually-hidden" %>
+        <%= url_field_tag :url, nil, required: true, placeholder: "https://", autocomplete: "off" %>
+        <%= submit_tag "Link", class: "button button--secondary button--small" %>
+      <% end %>
+      <p class="muted">Everyone on the project's team will see the room's name and status. Clients never do.</p>
+    </details>
+  <% end %>
 <% end %>
