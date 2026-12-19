@@ -1,21 +1,109 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod profiles;
+
+use profiles::{
+    evaluate_navigation, plan_switch, NavigationDecision, ProfileStore, RuntimeSnapshot,
+    ServerMode, ServerProfile, SwitchPlan,
+};
 use rand::RngCore;
+use serde::Serialize;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::{TcpListener, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
-use tauri::{Manager, RunEvent};
+use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+use tauri::{AppHandle, Manager, RunEvent, State, WebviewWindowBuilder};
+use url::Url;
 
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 
 #[cfg(target_os = "windows")]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+const MENU_SWITCH_SERVER: &str = "switch_server";
+const MENU_RELOAD_VIEW: &str = "reload_view";
+
+struct RuntimeState {
+    store: ProfileStore,
+    local_port: Option<u16>,
+    allowed_origin: Option<String>,
+    active_origin: Option<String>,
+    generation: u64,
+    status_message: String,
+    last_error: Option<String>,
+    bundled_ui_base: String,
+}
+
+#[derive(Clone)]
+struct AppState {
+    runtime: Arc<Mutex<RuntimeState>>,
+    child_slot: Arc<Mutex<Option<Child>>>,
+    config_path: PathBuf,
+    resource_dir: PathBuf,
+    app_data_dir: PathBuf,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct DesktopStateSnapshot {
+    profiles: Vec<ServerProfile>,
+    active_profile_id: String,
+    active_profile: ServerProfile,
+    active_origin: Option<String>,
+    local_running: bool,
+    status_message: String,
+    last_error: Option<String>,
+}
+
+impl AppState {
+    fn snapshot(&self) -> DesktopStateSnapshot {
+        let rt = self.runtime.lock().expect("runtime mutex poisoned");
+        let active_profile = rt.store.active_profile();
+        DesktopStateSnapshot {
+            profiles: rt.store.all_profiles(),
+            active_profile_id: active_profile.id.clone(),
+            active_profile,
+            active_origin: rt.active_origin.clone(),
+            local_running: rt.local_port.is_some(),
+            status_message: rt.status_message.clone(),
+            last_error: rt.last_error.clone(),
+        }
+    }
+
+    fn is_current_generation(&self, gen: u64) -> bool {
+        self.runtime
+            .lock()
+            .map(|rt| rt.generation == gen)
+            .unwrap_or(false)
+    }
+
+    fn bundled_ui_url(&self, query: Option<&str>) -> Url {
+        let base = self
+            .runtime
+            .lock()
+            .map(|rt| rt.bundled_ui_base.clone())
+            .unwrap_or_else(|_| default_bundled_ui_base().to_string());
+        let trimmed = base.trim_end_matches('/');
+        let full = match query {
+            Some(q) if !q.is_empty() => format!("{trimmed}/index.html?{q}"),
+            _ => format!("{trimmed}/index.html"),
+        };
+        Url::parse(&full).expect("valid bundled UI URL")
+    }
+}
+
+fn default_bundled_ui_base() -> &'static str {
+    if cfg!(target_os = "windows") {
+        "http://tauri.localhost"
+    } else {
+        "tauri://localhost"
+    }
+}
 
 fn pick_free_port() -> Result<u16, String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("bind failed: {e}"))?;
@@ -125,10 +213,9 @@ fn configure_rails_cmd(
 
 fn check_health(port: u16) -> bool {
     let addr = format!("127.0.0.1:{port}");
-    let Ok(mut stream) = TcpStream::connect_timeout(
-        &addr.parse().unwrap(),
-        Duration::from_millis(250),
-    ) else {
+    let Ok(mut stream) =
+        TcpStream::connect_timeout(&addr.parse().unwrap(), Duration::from_millis(250))
+    else {
         return false;
     };
     let _ = stream.set_read_timeout(Some(Duration::from_millis(500)));
@@ -145,21 +232,154 @@ fn check_health(port: u16) -> bool {
     false
 }
 
+/// Probes whether a remote origin is reachable over the network before navigating
+/// the webview to it, so offline/unreachable servers show Cairn's recovery screen
+/// instead of a bare browser error page.
+fn probe_remote_origin(origin: &str) -> Result<(), String> {
+    let parsed = Url::parse(origin).map_err(|e| format!("Invalid server URL: {e}"))?;
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| "Server URL has no hostname.".to_string())?;
+    let port = parsed
+        .port_or_known_default()
+        .ok_or_else(|| "Server URL has no port.".to_string())?;
+
+    let addrs: Vec<_> = (host, port)
+        .to_socket_addrs()
+        .map_err(|e| format!("Could not resolve {host}: {e}"))?
+        .collect();
+
+    if addrs.is_empty() {
+        return Err(format!("No network address found for {host}."));
+    }
+
+    let mut last_err = None;
+    let mut connected_stream = None;
+    for addr in addrs {
+        match TcpStream::connect_timeout(&addr, Duration::from_secs(5)) {
+            Ok(stream) => {
+                connected_stream = Some(stream);
+                break;
+            }
+            Err(e) => {
+                last_err = Some(e);
+            }
+        }
+    }
+
+    let Some(mut stream) = connected_stream else {
+        let detail = last_err
+            .map(|e| e.to_string())
+            .unwrap_or_else(|| "connection failed".to_string());
+        return Err(format!("Could not reach {origin} ({detail})."));
+    };
+
+    // For plain HTTP (localhost / 127.0.0.1 dev servers), confirm an HTTP server responds.
+    if parsed.scheme() == "http" {
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(3)));
+        let _ = stream.set_write_timeout(Some(Duration::from_secs(3)));
+        let host_header = match parsed.port() {
+            Some(p) => format!("{host}:{p}"),
+            None => host.to_string(),
+        };
+        let req = format!("GET /up HTTP/1.1\r\nHost: {host_header}\r\nConnection: close\r\n\r\n");
+        if let Err(e) = stream.write_all(req.as_bytes()) {
+            return Err(format!("Connected to {origin}, but request failed: {e}"));
+        }
+        let mut buf = [0u8; 64];
+        match stream.read(&mut buf) {
+            Ok(n) if n > 0 => {
+                let head = String::from_utf8_lossy(&buf[..n]);
+                if !head.starts_with("HTTP/") {
+                    return Err(format!("{origin} did not return a valid HTTP response."));
+                }
+            }
+            Ok(_) => {
+                return Err(format!(
+                    "{origin} closed the connection without responding."
+                ));
+            }
+            Err(e) => {
+                return Err(format!(
+                    "Timed out waiting for HTTP response from {origin}: {e}"
+                ));
+            }
+        }
+    }
+
+    Ok(())
+}
+
+fn open_external_url(url: &Url) {
+    let scheme = url.scheme();
+    if (scheme != "http" && scheme != "https")
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("open").arg(url.as_str()).spawn();
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = Command::new("xdg-open").arg(url.as_str()).spawn();
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = Command::new("rundll32");
+        cmd.args(["url.dll,FileProtocolHandler", url.as_str()])
+            .creation_flags(CREATE_NO_WINDOW);
+        let _ = cmd.spawn();
+    }
+}
+
 fn escape_js_string(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_else(|_| "\"Startup error\"".to_string())
 }
 
-fn show_ui_status(handle: &tauri::AppHandle, msg: &str) {
+fn update_window_title(handle: &AppHandle, profile: &ServerProfile) {
     if let Some(win) = handle.get_webview_window("main") {
-        let js = format!("window.__setStatus && window.__setStatus({});", escape_js_string(msg));
+        let title = match profile.mode {
+            ServerMode::Local => "Cairn".to_string(),
+            ServerMode::Remote => format!("Cairn — {}", profile.name),
+        };
+        let _ = win.set_title(&title);
+    }
+}
+
+fn show_ui_status(handle: &AppHandle, state: &AppState, msg: &str) {
+    if let Ok(mut rt) = state.runtime.lock() {
+        rt.status_message = msg.to_string();
+        rt.last_error = None;
+    }
+    if let Some(win) = handle.get_webview_window("main") {
+        let js = format!(
+            "window.__setStatus && window.__setStatus({});",
+            escape_js_string(msg)
+        );
         let _ = win.eval(&js);
     }
 }
 
-fn show_ui_error(handle: &tauri::AppHandle, msg: &str) {
+fn show_ui_error(handle: &AppHandle, state: &AppState, msg: &str) {
+    if let Ok(mut rt) = state.runtime.lock() {
+        rt.last_error = Some(msg.to_string());
+    }
     if let Some(win) = handle.get_webview_window("main") {
-        let js = format!("window.__showError && window.__showError({});", escape_js_string(msg));
+        let js = format!(
+            "window.__showError && window.__showError({});",
+            escape_js_string(msg)
+        );
         let _ = win.eval(&js);
+    }
+}
+
+fn navigate_webview(handle: &AppHandle, url: &Url) {
+    if let Some(win) = handle.get_webview_window("main") {
+        let _ = win.navigate(url.clone());
     }
 }
 
@@ -172,54 +392,164 @@ fn stop_server(child_slot: &Arc<Mutex<Option<Child>>>) {
     }
 }
 
-fn main() {
-    let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
-    let child_for_setup = Arc::clone(&child_slot);
-    let child_for_exit = Arc::clone(&child_slot);
+fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
+    update_window_title(&handle, &target);
 
-    let app = tauri::Builder::default()
-        .setup(move |app| {
-            let handle = app.handle().clone();
-            let resource_dir = app
-                .path()
-                .resource_dir()
-                .map_err(|e| format!("resource_dir failed: {e}"))?;
-            let app_data_dir = app
-                .path()
-                .app_data_dir()
-                .map_err(|e| format!("app_data_dir failed: {e}"))?;
+    let (generation, plan) = {
+        let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
+        rt.generation = rt.generation.wrapping_add(1);
+        let gen = rt.generation;
+        rt.last_error = None;
 
-            let data_dir = app_data_dir.join("data");
-            let tmp_dir = app_data_dir.join("tmp");
-            let log_dir = app_data_dir.join("logs");
-            fs::create_dir_all(&data_dir)?;
-            fs::create_dir_all(&tmp_dir)?;
-            fs::create_dir_all(&log_dir)?;
+        let local_healthy = rt.local_port.map(check_health).unwrap_or(false);
+        if !local_healthy {
+            rt.local_port = None;
+        }
 
-            let log_path = log_dir.join("desktop.log");
+        let snap = RuntimeSnapshot {
+            local_port: rt.local_port,
+            active_origin: rt.active_origin.clone(),
+        };
+        let plan = plan_switch(&snap, &target, local_healthy);
+        (gen, plan)
+    };
+
+    let plan = match plan {
+        Ok(p) => p,
+        Err(e) => {
+            show_ui_error(&handle, &state, &e);
+            return;
+        }
+    };
+
+    match plan {
+        SwitchPlan::ReuseLocal { port, origin } => {
+            if let Ok(mut rt) = state.runtime.lock() {
+                rt.local_port = Some(port);
+                rt.allowed_origin = Some(origin.clone());
+                rt.active_origin = Some(origin.clone());
+                rt.status_message = "Connected to Local Workspace.".to_string();
+                rt.last_error = None;
+            }
+            if let Ok(url) = Url::parse(&format!("{origin}/")) {
+                navigate_webview(&handle, &url);
+            }
+        }
+        SwitchPlan::ConnectRemote {
+            stop_local,
+            origin,
+            profile_name,
+        } => {
+            // Stop the bundled local Rails server cleanly so we never leave an
+            // unnecessary background server running in remote mode.
+            if stop_local {
+                stop_server(&state.child_slot);
+            } else {
+                // Defensive cleanup in case a previous startup child exists.
+                stop_server(&state.child_slot);
+            }
+
+            if let Ok(mut rt) = state.runtime.lock() {
+                rt.local_port = None;
+                rt.allowed_origin = Some(origin.clone());
+                rt.active_origin = None;
+                rt.status_message = format!("Connecting to {profile_name} ({origin})…");
+                rt.last_error = None;
+            }
+
+            show_ui_status(&handle, &state, &format!("Connecting to {origin}…"));
+
+            thread::spawn(move || match probe_remote_origin(&origin) {
+                Ok(()) => {
+                    if !state.is_current_generation(generation) {
+                        return;
+                    }
+                    if let Ok(mut rt) = state.runtime.lock() {
+                        rt.allowed_origin = Some(origin.clone());
+                        rt.active_origin = Some(origin.clone());
+                        rt.status_message = format!("Connected to {profile_name}.");
+                        rt.last_error = None;
+                    }
+                    if let Ok(url) = Url::parse(&format!("{origin}/")) {
+                        navigate_webview(&handle, &url);
+                    }
+                }
+                Err(e) => {
+                    if !state.is_current_generation(generation) {
+                        return;
+                    }
+                    show_ui_error(
+                            &handle,
+                            &state,
+                            &format!(
+                                "Unable to reach {profile_name} ({origin}). {e} Check your connection or switch servers."
+                            ),
+                        );
+                }
+            });
+        }
+        SwitchPlan::StartLocal => {
+            stop_server(&state.child_slot);
+            if let Ok(mut rt) = state.runtime.lock() {
+                rt.local_port = None;
+                rt.allowed_origin = None;
+                rt.active_origin = None;
+                rt.status_message = "Starting local workspace database & server…".to_string();
+                rt.last_error = None;
+            }
+
+            show_ui_status(
+                &handle,
+                &state,
+                "Starting local workspace database & server…",
+            );
 
             thread::spawn(move || {
+                let data_dir = state.app_data_dir.join("data");
+                let tmp_dir = state.app_data_dir.join("tmp");
+                let log_dir = state.app_data_dir.join("logs");
+                if let Err(e) = fs::create_dir_all(&data_dir)
+                    .and_then(|_| fs::create_dir_all(&tmp_dir))
+                    .and_then(|_| fs::create_dir_all(&log_dir))
+                {
+                    if state.is_current_generation(generation) {
+                        show_ui_error(&handle, &state, &format!("Failed preparing data dirs: {e}"));
+                    }
+                    return;
+                }
+                let log_path = log_dir.join("desktop.log");
+
                 let port = match pick_free_port() {
                     Ok(p) => p,
                     Err(e) => {
-                        show_ui_error(&handle, &e);
+                        if state.is_current_generation(generation) {
+                            show_ui_error(&handle, &state, &e);
+                        }
                         return;
                     }
                 };
-                let secret = match load_or_create_secret(&app_data_dir) {
+                let secret = match load_or_create_secret(&state.app_data_dir) {
                     Ok(s) => s,
                     Err(e) => {
-                        show_ui_error(&handle, &e);
+                        if state.is_current_generation(generation) {
+                            show_ui_error(&handle, &state, &e);
+                        }
                         return;
                     }
                 };
-                let (ruby_bin, app_dir) = match resolve_ruby_and_app(&resource_dir) {
+                let (ruby_bin, app_dir) = match resolve_ruby_and_app(&state.resource_dir) {
                     Ok(pair) => pair,
                     Err(e) => {
-                        show_ui_error(&handle, &e);
+                        if state.is_current_generation(generation) {
+                            show_ui_error(&handle, &state, &e);
+                        }
                         return;
                     }
                 };
+
+                if !state.is_current_generation(generation) {
+                    return;
+                }
 
                 let open_log = || {
                     OpenOptions::new()
@@ -229,10 +559,12 @@ fn main() {
                         .ok()
                 };
 
-                show_ui_status(&handle, "Preparing local SQLite database…");
+                show_ui_status(&handle, &state, "Preparing local SQLite database…");
                 let mut prep = Command::new(&ruby_bin);
                 prep.arg("bin/rails").arg("db:prepare");
-                configure_rails_cmd(&mut prep, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port);
+                configure_rails_cmd(
+                    &mut prep, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
+                );
                 if let Some(f) = open_log() {
                     if let Ok(f2) = f.try_clone() {
                         prep.stdout(Stdio::from(f)).stderr(Stdio::from(f2));
@@ -241,23 +573,32 @@ fn main() {
                 match prep.status() {
                     Ok(status) if status.success() => {}
                     Ok(status) => {
-                        show_ui_error(
-                            &handle,
-                            &format!(
-                                "Database setup failed (exit {}). See log: {}",
-                                status.code().unwrap_or(-1),
-                                log_path.display()
-                            ),
-                        );
+                        if state.is_current_generation(generation) {
+                            show_ui_error(
+                                &handle,
+                                &state,
+                                &format!(
+                                    "Database setup failed (exit {}). See log: {}",
+                                    status.code().unwrap_or(-1),
+                                    log_path.display()
+                                ),
+                            );
+                        }
                         return;
                     }
                     Err(e) => {
-                        show_ui_error(&handle, &format!("Failed launching Ruby: {e}"));
+                        if state.is_current_generation(generation) {
+                            show_ui_error(&handle, &state, &format!("Failed launching Ruby: {e}"));
+                        }
                         return;
                     }
                 }
 
-                show_ui_status(&handle, "Starting Cairn server…");
+                if !state.is_current_generation(generation) {
+                    return;
+                }
+
+                show_ui_status(&handle, &state, "Starting Cairn server…");
                 let mut srv = Command::new(&ruby_bin);
                 srv.arg("-rbundler/setup")
                     .arg("-rpuma/cli")
@@ -272,46 +613,378 @@ fn main() {
                     .arg("production")
                     .arg("--pidfile")
                     .arg(tmp_dir.join("server.pid"));
-                configure_rails_cmd(&mut srv, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port);
+                configure_rails_cmd(
+                    &mut srv, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
+                );
                 if let Some(f) = open_log() {
                     if let Ok(f2) = f.try_clone() {
                         srv.stdout(Stdio::from(f)).stderr(Stdio::from(f2));
                     }
                 }
 
-                let child = match srv.spawn() {
+                let mut child = match srv.spawn() {
                     Ok(c) => c,
                     Err(e) => {
-                        show_ui_error(&handle, &format!("Failed starting Cairn server: {e}"));
+                        if state.is_current_generation(generation) {
+                            show_ui_error(
+                                &handle,
+                                &state,
+                                &format!("Failed starting Cairn server: {e}"),
+                            );
+                        }
                         return;
                     }
                 };
 
-                if let Ok(mut guard) = child_for_setup.lock() {
+                if !state.is_current_generation(generation) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return;
+                }
+
+                if let Ok(mut guard) = state.child_slot.lock() {
                     *guard = Some(child);
+                }
+
+                let local_origin = format!("http://127.0.0.1:{port}");
+                if let Ok(mut rt) = state.runtime.lock() {
+                    if rt.generation == generation {
+                        rt.local_port = Some(port);
+                        rt.allowed_origin = Some(local_origin.clone());
+                    }
                 }
 
                 let deadline = Instant::now() + Duration::from_secs(60);
                 while Instant::now() < deadline {
+                    if !state.is_current_generation(generation) {
+                        return;
+                    }
                     if check_health(port) {
-                        let url = format!("http://127.0.0.1:{port}/");
-                        if let Some(win) = handle.get_webview_window("main") {
-                            let _ = win.eval(&format!("window.location.replace({});", escape_js_string(&url)));
+                        if !state.is_current_generation(generation) {
+                            return;
+                        }
+                        if let Ok(mut rt) = state.runtime.lock() {
+                            rt.local_port = Some(port);
+                            rt.allowed_origin = Some(local_origin.clone());
+                            rt.active_origin = Some(local_origin.clone());
+                            rt.status_message = "Connected to Local Workspace.".to_string();
+                            rt.last_error = None;
+                        }
+                        if let Ok(url) = Url::parse(&format!("{local_origin}/")) {
+                            navigate_webview(&handle, &url);
                         }
                         return;
                     }
                     thread::sleep(Duration::from_millis(250));
                 }
 
-                show_ui_error(
-                    &handle,
-                    &format!(
-                        "Timed out waiting for Cairn server on port {port}. See log: {}",
-                        log_path.display()
-                    ),
-                );
+                if state.is_current_generation(generation) {
+                    stop_server(&state.child_slot);
+                    if let Ok(mut rt) = state.runtime.lock() {
+                        if rt.generation == generation {
+                            rt.local_port = None;
+                            rt.active_origin = None;
+                        }
+                    }
+                    show_ui_error(
+                        &handle,
+                        &state,
+                        &format!(
+                            "Timed out waiting for Cairn server on port {port}. See log: {}",
+                            log_path.display()
+                        ),
+                    );
+                }
+            });
+        }
+    }
+}
+
+fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let switch_item = MenuItemBuilder::with_id(MENU_SWITCH_SERVER, "Switch Server / Workspace…")
+        .accelerator("CmdOrCtrl+Shift+S")
+        .build(handle)?;
+    let reload_item = MenuItemBuilder::with_id(MENU_RELOAD_VIEW, "Reload")
+        .accelerator("CmdOrCtrl+R")
+        .build(handle)?;
+
+    let edit_menu = SubmenuBuilder::new(handle, "Edit")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+
+    #[cfg(target_os = "macos")]
+    {
+        let app_menu = SubmenuBuilder::new(handle, "Cairn")
+            .about(None)
+            .separator()
+            .services()
+            .separator()
+            .hide()
+            .hide_others()
+            .show_all()
+            .separator()
+            .quit()
+            .build()?;
+
+        let workspace_menu = SubmenuBuilder::new(handle, "Workspace")
+            .item(&switch_item)
+            .item(&reload_item)
+            .separator()
+            .close_window()
+            .build()?;
+
+        let window_menu = SubmenuBuilder::new(handle, "Window")
+            .minimize()
+            .maximize()
+            .build()?;
+
+        MenuBuilder::new(handle)
+            .item(&app_menu)
+            .item(&workspace_menu)
+            .item(&edit_menu)
+            .item(&window_menu)
+            .build()
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let workspace_menu = SubmenuBuilder::new(handle, "Workspace")
+            .item(&switch_item)
+            .item(&reload_item)
+            .separator()
+            .item(&tauri::menu::PredefinedMenuItem::quit(handle, None)?)
+            .build()?;
+
+        MenuBuilder::new(handle)
+            .item(&workspace_menu)
+            .item(&edit_menu)
+            .build()
+    }
+}
+
+#[tauri::command]
+fn get_desktop_state(state: State<'_, AppState>) -> DesktopStateSnapshot {
+    state.snapshot()
+}
+
+#[tauri::command]
+fn connect_profile(
+    handle: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<DesktopStateSnapshot, String> {
+    let target = {
+        let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
+        let profile = rt.store.select_profile(&id)?;
+        rt.store.save(&state.config_path)?;
+        profile
+    };
+    activate_profile(handle, state.inner().clone(), target);
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+fn retry_active(handle: AppHandle, state: State<'_, AppState>) -> DesktopStateSnapshot {
+    let target = {
+        let rt = state.runtime.lock().expect("runtime mutex poisoned");
+        rt.store.active_profile()
+    };
+    activate_profile(handle, state.inner().clone(), target);
+    state.snapshot()
+}
+
+#[tauri::command]
+fn add_remote_profile(
+    state: State<'_, AppState>,
+    name: String,
+    url: String,
+) -> Result<DesktopStateSnapshot, String> {
+    {
+        let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
+        rt.store.add_remote(&name, &url)?;
+        rt.store.save(&state.config_path)?;
+    }
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+fn update_remote_profile(
+    state: State<'_, AppState>,
+    id: String,
+    name: String,
+    url: String,
+) -> Result<DesktopStateSnapshot, String> {
+    {
+        let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
+        let updated = rt.store.update_remote(&id, &name, &url)?;
+        if rt.store.active_profile_id == updated.id {
+            rt.allowed_origin = updated.url.clone();
+            rt.active_origin = None;
+        }
+        rt.store.save(&state.config_path)?;
+    }
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+fn remove_remote_profile(
+    handle: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<DesktopStateSnapshot, String> {
+    let (was_active, fallback_profile) = {
+        let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
+        let was_active = rt.store.remove_remote(&id)?;
+        if was_active {
+            rt.allowed_origin = None;
+            rt.active_origin = None;
+        }
+        rt.store.save(&state.config_path)?;
+        (was_active, rt.store.active_profile())
+    };
+    if was_active {
+        update_window_title(&handle, &fallback_profile);
+    }
+    Ok(state.snapshot())
+}
+
+#[tauri::command]
+fn return_to_active(handle: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let (origin, profile) = {
+        let rt = state.runtime.lock().expect("runtime mutex poisoned");
+        (rt.active_origin.clone(), rt.store.active_profile())
+    };
+    if let Some(origin) = origin {
+        update_window_title(&handle, &profile);
+        let url = Url::parse(&format!("{origin}/")).map_err(|e| e.to_string())?;
+        navigate_webview(&handle, &url);
+        Ok(())
+    } else {
+        activate_profile(handle, state.inner().clone(), profile);
+        Ok(())
+    }
+}
+
+fn main() {
+    let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
+    let child_for_setup = Arc::clone(&child_slot);
+    let child_for_exit = Arc::clone(&child_slot);
+
+    let app = tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            get_desktop_state,
+            connect_profile,
+            retry_active,
+            add_remote_profile,
+            update_remote_profile,
+            remove_remote_profile,
+            return_to_active,
+        ])
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            let resource_dir = app
+                .path()
+                .resource_dir()
+                .map_err(|e| format!("resource_dir failed: {e}"))?;
+            let app_data_dir = app
+                .path()
+                .app_data_dir()
+                .map_err(|e| format!("app_data_dir failed: {e}"))?;
+            let app_config_dir = app
+                .path()
+                .app_config_dir()
+                .map_err(|e| format!("app_config_dir failed: {e}"))?;
+
+            fs::create_dir_all(&app_config_dir)?;
+            let config_path = app_config_dir.join("server-profiles.json");
+            let store = ProfileStore::load(&config_path);
+            let initial_profile = store.active_profile();
+
+            let runtime = Arc::new(Mutex::new(RuntimeState {
+                store,
+                local_port: None,
+                allowed_origin: initial_profile.url.clone(),
+                active_origin: None,
+                generation: 0,
+                status_message: "Starting Cairn…".to_string(),
+                last_error: None,
+                bundled_ui_base: default_bundled_ui_base().to_string(),
+            }));
+
+            let state = AppState {
+                runtime: Arc::clone(&runtime),
+                child_slot: Arc::clone(&child_for_setup),
+                config_path,
+                resource_dir,
+                app_data_dir,
+            };
+
+            let menu = build_menu(&handle)?;
+            app.set_menu(menu)?;
+
+            let runtime_for_nav = Arc::clone(&runtime);
+            let win_cfg = app
+                .config()
+                .app
+                .windows
+                .first()
+                .cloned()
+                .ok_or("missing main window configuration")?;
+
+            let window = WebviewWindowBuilder::from_config(&handle, &win_cfg)?
+                .on_navigation(move |url| {
+                    let allowed = runtime_for_nav
+                        .lock()
+                        .ok()
+                        .and_then(|rt| rt.allowed_origin.clone());
+                    match evaluate_navigation(url, allowed.as_deref()) {
+                        NavigationDecision::AllowInWebview => true,
+                        NavigationDecision::OpenExternal => {
+                            open_external_url(url);
+                            false
+                        }
+                        NavigationDecision::Block => false,
+                    }
+                })
+                .build()?;
+
+            // Record the exact bundled UI origin Tauri used on this platform.
+            if let Ok(initial_url) = window.url() {
+                if let Some(host) = initial_url.host_str() {
+                    let scheme = initial_url.scheme();
+                    let base = match initial_url.port() {
+                        Some(p) => format!("{scheme}://{host}:{p}"),
+                        None => format!("{scheme}://{host}"),
+                    };
+                    if let Ok(mut rt) = runtime.lock() {
+                        rt.bundled_ui_base = base;
+                    }
+                }
+            }
+
+            app.manage(state.clone());
+
+            let state_for_menu = state.clone();
+            app.on_menu_event(move |app_handle, event| match event.id().as_ref() {
+                MENU_SWITCH_SERVER => {
+                    let switcher_url = state_for_menu.bundled_ui_url(Some("view=switcher"));
+                    navigate_webview(app_handle, &switcher_url);
+                }
+                MENU_RELOAD_VIEW => {
+                    if let Some(win) = app_handle.get_webview_window("main") {
+                        let _ = win.eval("window.location.reload();");
+                    }
+                }
+                _ => {}
             });
 
+            activate_profile(handle, state, initial_profile);
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -322,4 +995,31 @@ fn main() {
             stop_server(&child_for_exit);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn probe_remote_origin_detects_reachable_and_unreachable_http_servers() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server_thread = thread::spawn(move || {
+            if let Ok((mut stream, _)) = listener.accept() {
+                let mut req_buf = [0u8; 256];
+                let _ = stream.read(&mut req_buf);
+                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+            }
+        });
+
+        let origin = format!("http://127.0.0.1:{port}");
+        assert!(probe_remote_origin(&origin).is_ok());
+        let _ = server_thread.join();
+
+        // Pick a closed port and confirm probe fails cleanly.
+        let closed_port = pick_free_port().unwrap();
+        let closed_origin = format!("http://127.0.0.1:{closed_port}");
+        assert!(probe_remote_origin(&closed_origin).is_err());
+    }
 }
