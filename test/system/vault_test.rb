@@ -59,6 +59,29 @@ class VaultTest < ApplicationSystemTestCase
     assert_selector ".vault[data-vault-view=grid]"
   end
 
+  %w[network http].each do |failure|
+    test "restore Vault order after a #{failure} save failure" do
+      sign_in members(:person)
+      visit project_vault_path(projects(:alpha))
+      original = item_titles
+      execute_script(<<~JS, failure)
+        const failure = arguments[0]
+        const fetch = window.fetch
+        window.fetch = (url, options) => {
+          if (options?.method !== "PATCH") return fetch(url, options)
+          window.fetch = fetch
+          if (failure === "network") return Promise.reject(new TypeError("Failed to fetch"))
+          return Promise.resolve(new Response(null, { status: 422 }))
+        }
+      JS
+
+      find_button("Move How-to").send_keys(:arrow_up)
+      assert_selector "[role=alert]", text: "Could not save the new order."
+      assert_equal original, item_titles
+      assert_empty browser_console_log.select { |entry| entry.message.include?("Uncaught") }
+    end
+  end
+
   test "reorder docs with the keyboard, and move one into a folder" do
     project = projects(:alpha)
     Folder.make(project: project, by: members(:person), name: "Archive")
