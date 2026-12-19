@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
+import { saveOrder } from "controllers/save_order"
 
 // Docs & Files (v0.3): the Grid | List toggle (kept in localStorage), the
 // filter box, and dragging folders and items into a manual order. Folders
@@ -99,16 +100,6 @@ export default class extends Controller {
       else if (row.dataset.key) body.append("keys[]", row.dataset.key)
     })
 
-    const response = await fetch(this.orderUrlValue, {
-      method: "PATCH",
-      body,
-      headers: { "X-CSRF-Token": this.csrfToken, Accept: "application/json" },
-      credentials: "same-origin"
-    })
-    if (!response.ok) window.Turbo.visit(window.location.href, { action: "replace" })
-  }
-
-  get csrfToken() {
-    return document.querySelector("meta[name=csrf-token]")?.content
+    await saveOrder(this.orderUrlValue, body)
   }
 }

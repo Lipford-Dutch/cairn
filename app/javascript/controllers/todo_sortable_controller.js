@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
+import { saveOrder } from "controllers/save_order"
 
 // Drag and keyboard reordering for to-dos, to-do lists, card steps, and notes.
 // Each draggable item names the URL that saves its place in data-sortable-url;
@@ -57,16 +58,6 @@ export default class extends Controller {
     if (to.dataset.todoListId) body.append("todo_list_id", to.dataset.todoListId)
     if ("todoGroupId" in to.dataset) body.append("todo_group_id", to.dataset.todoGroupId)
 
-    const response = await fetch(item.dataset.sortableUrl, {
-      method: "PATCH",
-      body,
-      headers: { "X-CSRF-Token": this.csrfToken, Accept: "application/json" },
-      credentials: "same-origin"
-    })
-    if (!response.ok) window.Turbo.visit(window.location.href, { action: "replace" })
-  }
-
-  get csrfToken() {
-    return document.querySelector("meta[name=csrf-token]")?.content
+    await saveOrder(item.dataset.sortableUrl, body)
   }
 }

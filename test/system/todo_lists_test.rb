@@ -84,6 +84,29 @@ class TodoListsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Framing, level 1"
   end
 
+  %w[network http].each do |failure|
+    test "restore to-do order after a #{failure} save failure" do
+      sign_in members(:person)
+      visit project_todo_list_path(@alpha, @punch)
+      original = open_titles(@punch)
+      execute_script(<<~JS, failure)
+        const failure = arguments[0]
+        const fetch = window.fetch
+        window.fetch = (url, options) => {
+          if (options?.method !== "PATCH") return fetch(url, options)
+          window.fetch = fetch
+          if (failure === "network") return Promise.reject(new TypeError("Failed to fetch"))
+          return Promise.resolve(new Response(null, { status: 422 }))
+        }
+      JS
+
+      drag(todo_handle(todos(:trim)), find("##{ActionView::RecordIdentifier.dom_id(todos(:nails))}"))
+      assert_selector "[role=alert]", text: "Could not save the new order."
+      assert_equal original, open_titles(@punch)
+      assert_empty browser_console_log.select { |entry| entry.message.include?("Uncaught") }
+    end
+  end
+
   test "reorder to-dos by drag, and the order is saved" do
     sign_in members(:person)
     visit project_todo_list_path(@alpha, @punch)
