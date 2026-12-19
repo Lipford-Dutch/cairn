@@ -3,47 +3,93 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Cairn — Starting…</title>
+  <title>Cairn</title>
   <style>
     :root {
       --bg: #0b0e13;
       --surface: #141922;
+      --surface-2: #1a2130;
       --border: #262e3d;
+      --border-strong: #374258;
       --accent: #5ce08e;
+      --accent-hover: #73e89f;
+      --accent-ink: #072013;
       --text: #eef0f4;
       --muted: #9aa3b2;
+      --danger: #f87171;
+      --danger-bg: #2e1618;
+      --danger-border: rgba(248, 113, 113, 0.45);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
-      height: 100%;
+      min-height: 100%;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 24px;
       user-select: none;
     }
     .card {
-      text-align: center;
-      padding: 40px 48px;
+      padding: 36px 40px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      width: 420px;
+      width: 100%;
+      max-width: 520px;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
     }
+    .card.compact {
+      max-width: 440px;
+      text-align: center;
+    }
     .logo {
-      margin-bottom: 24px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card:not(.compact) .logo {
+      justify-content: space-between;
     }
     .logo svg {
-      width: 165px;
+      width: 148px;
       height: auto;
     }
+    .hidden { display: none !important; }
+
+    .target-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex: 0 0 auto;
+    }
+    .dot.error { background: var(--danger); }
+
     .status {
       font-size: 14px;
       color: var(--muted);
       margin-bottom: 18px;
+      line-height: 1.45;
     }
     .bar {
       width: 100%;
@@ -51,6 +97,7 @@
       background: rgba(92, 224, 142, 0.16);
       border-radius: 999px;
       overflow: hidden;
+      margin-bottom: 20px;
     }
     .bar-fill {
       width: 42%;
@@ -63,23 +110,233 @@
       0% { transform: translateX(-110%); }
       100% { transform: translateX(260%); }
     }
-    .error {
-      display: none;
-      margin-top: 18px;
+    .error-box {
+      margin: 14px 0 20px;
       padding: 12px 14px;
-      background: #2e1618;
-      border: 1px solid rgba(248, 113, 113, 0.45);
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
       border-radius: 8px;
       color: #fecaca;
       font-size: 13px;
+      line-height: 1.45;
       text-align: left;
       word-break: break-word;
       user-select: text;
     }
+
+    h1 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      letter-spacing: -0.01em;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 18px;
+      line-height: 1.45;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .actions.left {
+      justify-content: flex-start;
+    }
+    button {
+      font: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+    button:hover:not(:disabled) {
+      background: #222b3e;
+      border-color: #4a5875;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    button.ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+      padding: 6px 10px;
+    }
+    button.ghost:hover:not(:disabled) {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    button.danger {
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.35);
+      background: transparent;
+    }
+    button.danger:hover:not(:disabled) {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
+    button.small {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .profile-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+    .profile-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .profile-item.active {
+      border-color: rgba(92, 224, 142, 0.55);
+    }
+    .profile-meta {
+      min-width: 0;
+      flex: 1;
+      text-align: left;
+    }
+    .profile-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .profile-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(154, 163, 178, 0.14);
+      color: var(--muted);
+    }
+    .badge.active {
+      background: rgba(92, 224, 142, 0.16);
+      color: var(--accent);
+    }
+    .profile-url {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      user-select: text;
+    }
+    .profile-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 0 0 auto;
+    }
+
+    .form-box {
+      padding: 16px;
+      background: #10151e;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-top: 8px;
+      text-align: left;
+    }
+    .form-title {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+    .field {
+      margin-bottom: 10px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      outline: none;
+      user-select: text;
+    }
+    .field input:focus {
+      border-color: var(--accent);
+    }
+    .form-error {
+      margin: 8px 0 10px;
+      font-size: 12px;
+      color: #fca5a5;
+      line-height: 1.4;
+    }
+    .footnote {
+      margin-top: 14px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.45;
+      text-align: left;
+    }
+    .shortcut-hint {
+      margin-top: 14px;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+    }
   </style>
 </head>
 <body>
-  <div class="card">
+  <div id="card" class="card compact">
     <div class="logo">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 32" role="img" aria-label="Cairn">
         <g fill="#5ce08e">
@@ -89,27 +346,425 @@
         </g>
         <path fill="#eef0f4" d="M50.93 25.96Q48.59 25.96 46.77 24.96Q44.95 23.95 43.93 22.17Q42.9 20.39 42.9 18.1Q42.9 15.79 43.92 14.02Q44.94 12.25 46.74 11.25Q48.54 10.24 50.87 10.24Q53.14 10.24 54.99 11.36Q56.84 12.47 57.7 14.55L53.98 15.89Q53.56 15.02 52.68 14.49Q51.79 13.96 50.69 13.96Q49.59 13.96 48.75 14.48Q47.91 15.01 47.43 15.95Q46.95 16.88 46.95 18.1Q46.95 19.32 47.44 20.25Q47.92 21.17 48.79 21.71Q49.65 22.24 50.75 22.24Q51.85 22.24 52.73 21.68Q53.61 21.11 54.04 20.16L57.77 21.49Q56.9 23.63 55.06 24.79Q53.21 25.96 50.93 25.96Z M68.85 25.6 68.73 22.57V18.01Q68.73 16.66 68.44 15.7Q68.16 14.74 67.54 14.22Q66.93 13.69 65.88 13.69Q64.92 13.69 64.14 14.11Q63.36 14.53 62.82 15.4L59.34 14.2Q59.76 13.24 60.57 12.33Q61.38 11.41 62.68 10.83Q63.99 10.24 65.88 10.24Q68.16 10.24 69.67 11.11Q71.19 11.98 71.92 13.56Q72.66 15.13 72.63 17.29L72.54 25.6ZM64.65 25.96Q61.95 25.96 60.46 24.76Q58.98 23.56 58.98 21.37Q58.98 18.97 60.58 17.76Q62.19 16.54 65.1 16.54H68.91V19.48H66.48Q64.53 19.48 63.78 19.95Q63.03 20.41 63.03 21.25Q63.03 21.91 63.63 22.29Q64.23 22.66 65.31 22.66Q66.3 22.66 67.06 22.2Q67.83 21.73 68.28 21Q68.73 20.26 68.73 19.48H69.69Q69.69 22.54 68.53 24.25Q67.38 25.96 64.65 25.96Z M75.71 25.6V10.6H79.67V25.6ZM77.7 8.18Q76.79 8.18 76.1 7.49Q75.42 6.81 75.42 5.9Q75.42 4.95 76.1 4.29Q76.79 3.62 77.7 3.62Q78.64 3.62 79.31 4.29Q79.98 4.95 79.98 5.9Q79.98 6.81 79.31 7.49Q78.64 8.18 77.7 8.18Z M85.82 17.72Q85.82 15.29 86.77 13.7Q87.73 12.11 89.21 11.33Q90.69 10.54 92.31 10.54V14.37Q90.94 14.37 89.72 14.71Q88.51 15.05 87.75 15.79Q87 16.53 87 17.72ZM83.04 25.6V10.6H87V25.6Z M94.11 25.6V10.6H97.84L98.07 13.36V25.6ZM104.05 25.6V17.92H108.01V25.6ZM104.05 17.92Q104.05 16.4 103.7 15.55Q103.35 14.7 102.72 14.34Q102.1 13.97 101.25 13.95Q99.71 13.92 98.89 14.89Q98.07 15.86 98.07 17.73H96.74Q96.74 15.35 97.45 13.67Q98.16 12 99.43 11.12Q100.7 10.24 102.41 10.24Q104.2 10.24 105.46 10.96Q106.71 11.69 107.37 13.2Q108.02 14.71 108.01 17.1V17.92Z"/>
       </svg>
+      <button id="btn-return" class="ghost small hidden" type="button">Return to workspace</button>
     </div>
-    <p id="status" class="status">Starting local workspace database &amp; server…</p>
-    <div id="bar" class="bar"><div class="bar-fill"></div></div>
-    <div id="error" class="error"></div>
+
+    <!-- Connecting View -->
+    <section id="view-connecting">
+      <div id="connecting-pill" class="target-pill">
+        <span class="dot"></span>
+        <span id="connecting-target">Local Workspace</span>
+      </div>
+      <p id="status" class="status">Starting local workspace database &amp; server…</p>
+      <div id="bar" class="bar"><div class="bar-fill"></div></div>
+      <div class="actions">
+        <button id="btn-open-switcher-from-loading" class="ghost" type="button">Switch Server / Workspace…</button>
+      </div>
+      <p class="shortcut-hint">Tip: press <kbd>Cmd/Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> anytime to switch servers.</p>
+    </section>
+
+    <!-- Error / Offline Recovery View -->
+    <section id="view-error" class="hidden">
+      <div id="error-pill" class="target-pill">
+        <span class="dot error"></span>
+        <span id="error-target">Cairn</span>
+      </div>
+      <h1 id="error-heading">Could not connect</h1>
+      <div id="error" class="error-box"></div>
+      <div class="actions">
+        <button id="btn-retry" class="primary" type="button">Retry</button>
+        <button id="btn-open-switcher-from-error" type="button">Switch Server…</button>
+        <button id="btn-fallback-local" class="hidden" type="button">Use Local Workspace</button>
+      </div>
+    </section>
+
+    <!-- Server / Workspace Switcher View -->
+    <section id="view-switcher" class="hidden">
+      <h1>Workspaces &amp; Servers</h1>
+      <p class="subtitle">Use your offline-first Local Workspace or connect to a self-hosted remote Cairn server.</p>
+
+      <div id="profile-list" class="profile-list"></div>
+
+      <div id="add-trigger-row" class="actions left">
+        <button id="btn-show-add-form" type="button">+ Add Remote Server</button>
+      </div>
+
+      <form id="remote-form" class="form-box hidden" novalidate>
+        <div id="form-title" class="form-title">Add Remote Server</div>
+        <div class="field">
+          <label for="input-name">Friendly Name</label>
+          <input id="input-name" type="text" placeholder="Kodade Team — cairn.kodade.com" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="input-url">Server URL (origin only)</label>
+          <input id="input-url" type="url" placeholder="https://cairn.kodade.com" autocomplete="off" required />
+        </div>
+        <div id="form-error" class="form-error hidden"></div>
+        <div class="actions left">
+          <button id="btn-form-submit" class="primary" type="submit">Save &amp; Connect</button>
+          <button id="btn-form-save-only" type="button">Save Only</button>
+          <button id="btn-form-cancel" class="ghost" type="button">Cancel</button>
+        </div>
+      </form>
+
+      <p class="footnote">
+        Remote profiles accept origin-only <strong>https://</strong> URLs (or <strong>http://localhost</strong> / <strong>http://127.0.0.1</strong> for local dev). Passwords are never stored by the desktop app — sign in normally on your server.
+      </p>
+    </section>
   </div>
+
   <script>
-    window.__setStatus = function (msg) {
-      var el = document.getElementById("status");
-      if (el) el.textContent = msg;
-    };
-    window.__showError = function (msg) {
-      var bar = document.getElementById("bar");
-      var err = document.getElementById("error");
-      var st = document.getElementById("status");
-      if (bar) bar.style.display = "none";
-      if (st) st.textContent = "Cairn could not start.";
-      if (err) {
-        err.style.display = "block";
-        err.textContent = msg;
+    (function () {
+      var invoke =
+        window.__TAURI__ &&
+        window.__TAURI__.core &&
+        typeof window.__TAURI__.core.invoke === "function"
+          ? window.__TAURI__.core.invoke
+          : null;
+
+      var state = null;
+      var currentView = "connecting";
+      var editingProfileId = null;
+
+      var cardEl = document.getElementById("card");
+      var viewConnecting = document.getElementById("view-connecting");
+      var viewError = document.getElementById("view-error");
+      var viewSwitcher = document.getElementById("view-switcher");
+
+      var connectingTarget = document.getElementById("connecting-target");
+      var statusEl = document.getElementById("status");
+      var errorTarget = document.getElementById("error-target");
+      var errorHeading = document.getElementById("error-heading");
+      var errorEl = document.getElementById("error");
+      var btnFallbackLocal = document.getElementById("btn-fallback-local");
+      var btnReturn = document.getElementById("btn-return");
+
+      var profileListEl = document.getElementById("profile-list");
+      var addTriggerRow = document.getElementById("add-trigger-row");
+      var remoteForm = document.getElementById("remote-form");
+      var formTitle = document.getElementById("form-title");
+      var inputName = document.getElementById("input-name");
+      var inputUrl = document.getElementById("input-url");
+      var formError = document.getElementById("form-error");
+      var btnFormSubmit = document.getElementById("btn-form-submit");
+      var btnFormSaveOnly = document.getElementById("btn-form-save-only");
+
+      function setView(view) {
+        currentView = view;
+        viewConnecting.classList.toggle("hidden", view !== "connecting");
+        viewError.classList.toggle("hidden", view !== "error");
+        viewSwitcher.classList.toggle("hidden", view !== "switcher");
+        cardEl.classList.toggle("compact", view !== "switcher");
+
+        var canReturn = Boolean(view === "switcher" && state && state.active_origin);
+        btnReturn.classList.toggle("hidden", !canReturn);
+        if (canReturn && state && state.active_profile) {
+          btnReturn.textContent = "Return to " + state.active_profile.name;
+        }
       }
-    };
+
+      function describeProfile(profile) {
+        if (!profile) return "Local Workspace";
+        if (profile.mode === "remote" && profile.url) {
+          return profile.name + " · " + profile.url;
+        }
+        return profile.name;
+      }
+
+      function renderConnecting() {
+        if (state && state.active_profile) {
+          connectingTarget.textContent = describeProfile(state.active_profile);
+          if (state.status_message) {
+            statusEl.textContent = state.status_message;
+          }
+        }
+      }
+
+      function renderError(msg) {
+        var profile = state && state.active_profile;
+        errorTarget.textContent = describeProfile(profile);
+        var isRemote = profile && profile.mode === "remote";
+        errorHeading.textContent = isRemote
+          ? "Could not reach remote server"
+          : "Cairn could not start";
+        errorEl.textContent = msg || "An unknown error occurred.";
+        btnFallbackLocal.classList.toggle("hidden", !isRemote);
+        setView("error");
+      }
+
+      function renderProfiles() {
+        profileListEl.innerHTML = "";
+        if (!state || !Array.isArray(state.profiles)) return;
+
+        state.profiles.forEach(function (profile) {
+          var isActive = profile.id === state.active_profile_id;
+          var item = document.createElement("div");
+          item.className = "profile-item" + (isActive ? " active" : "");
+
+          var meta = document.createElement("div");
+          meta.className = "profile-meta";
+
+          var titleRow = document.createElement("div");
+          titleRow.className = "profile-title-row";
+
+          var nameSpan = document.createElement("span");
+          nameSpan.className = "profile-name";
+          nameSpan.textContent = profile.name;
+          titleRow.appendChild(nameSpan);
+
+          if (profile.mode === "local") {
+            var localBadge = document.createElement("span");
+            localBadge.className = "badge";
+            localBadge.textContent = state.local_running ? "Default · Running" : "Default · Offline-first";
+            titleRow.appendChild(localBadge);
+          }
+
+          if (isActive) {
+            var activeBadge = document.createElement("span");
+            activeBadge.className = "badge active";
+            activeBadge.textContent = "Active";
+            titleRow.appendChild(activeBadge);
+          }
+
+          meta.appendChild(titleRow);
+
+          var urlDiv = document.createElement("div");
+          urlDiv.className = "profile-url";
+          urlDiv.textContent =
+            profile.mode === "local"
+              ? "Bundled local Rails server (127.0.0.1)"
+              : profile.url || "";
+          meta.appendChild(urlDiv);
+
+          var actions = document.createElement("div");
+          actions.className = "profile-actions";
+
+          var connectBtn = document.createElement("button");
+          connectBtn.type = "button";
+          connectBtn.className = isActive ? "small" : "primary small";
+          connectBtn.textContent = isActive ? "Open" : "Connect";
+          connectBtn.addEventListener("click", function () {
+            connectProfile(profile.id);
+          });
+          actions.appendChild(connectBtn);
+
+          if (profile.mode === "remote") {
+            var editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "small";
+            editBtn.textContent = "Edit";
+            editBtn.addEventListener("click", function () {
+              openFormForEdit(profile);
+            });
+            actions.appendChild(editBtn);
+
+            var removeBtn = document.createElement("button");
+            removeBtn.type = "button";
+            removeBtn.className = "danger small";
+            removeBtn.textContent = "Remove";
+            removeBtn.addEventListener("click", function () {
+              removeProfile(profile.id);
+            });
+            actions.appendChild(removeBtn);
+          }
+
+          item.appendChild(meta);
+          item.appendChild(actions);
+          profileListEl.appendChild(item);
+        });
+      }
+
+      function showFormError(msg) {
+        if (!msg) {
+          formError.classList.add("hidden");
+          formError.textContent = "";
+        } else {
+          formError.textContent = String(msg);
+          formError.classList.remove("hidden");
+        }
+      }
+
+      function openFormForAdd() {
+        editingProfileId = null;
+        formTitle.textContent = "Add Remote Server";
+        btnFormSubmit.textContent = "Save & Connect";
+        btnFormSaveOnly.classList.remove("hidden");
+        inputName.value = "";
+        inputUrl.value = "";
+        showFormError("");
+        addTriggerRow.classList.add("hidden");
+        remoteForm.classList.remove("hidden");
+        inputUrl.focus();
+      }
+
+      function openFormForEdit(profile) {
+        editingProfileId = profile.id;
+        formTitle.textContent = "Edit Remote Server";
+        btnFormSubmit.textContent = "Save Changes";
+        btnFormSaveOnly.classList.add("hidden");
+        inputName.value = profile.name || "";
+        inputUrl.value = profile.url || "";
+        showFormError("");
+        addTriggerRow.classList.add("hidden");
+        remoteForm.classList.remove("hidden");
+        inputName.focus();
+      }
+
+      function closeForm() {
+        editingProfileId = null;
+        showFormError("");
+        remoteForm.classList.add("hidden");
+        addTriggerRow.classList.remove("hidden");
+      }
+
+      async function refreshState() {
+        if (!invoke) return;
+        state = await invoke("get_desktop_state");
+        renderConnecting();
+        renderProfiles();
+      }
+
+      async function connectProfile(id) {
+        if (!invoke) return;
+        closeForm();
+        setView("connecting");
+        try {
+          state = await invoke("connect_profile", { id: id });
+          renderConnecting();
+          renderProfiles();
+        } catch (err) {
+          renderError(String(err));
+        }
+      }
+
+      async function retryActive() {
+        if (!invoke) return;
+        setView("connecting");
+        try {
+          state = await invoke("retry_active");
+          renderConnecting();
+        } catch (err) {
+          renderError(String(err));
+        }
+      }
+
+      async function saveRemote(andConnect) {
+        if (!invoke) return;
+        showFormError("");
+        var name = inputName.value.trim();
+        var url = inputUrl.value.trim();
+        try {
+          if (editingProfileId) {
+            state = await invoke("update_remote_profile", {
+              id: editingProfileId,
+              name: name,
+              url: url
+            });
+            closeForm();
+            renderProfiles();
+          } else {
+            var beforeIds = new Set((state ? state.profiles : []).map(function (p) { return p.id; }));
+            state = await invoke("add_remote_profile", {
+              name: name,
+              url: url
+            });
+            closeForm();
+            renderProfiles();
+            if (andConnect) {
+              var created = state.profiles.find(function (p) { return !beforeIds.has(p.id); });
+              if (created) {
+                await connectProfile(created.id);
+              }
+            }
+          }
+        } catch (err) {
+          showFormError(err);
+        }
+      }
+
+      async function removeProfile(id) {
+        if (!invoke) return;
+        try {
+          state = await invoke("remove_remote_profile", { id: id });
+          if (editingProfileId === id) closeForm();
+          renderProfiles();
+          setView("switcher");
+        } catch (err) {
+          showFormError(err);
+        }
+      }
+
+      // Hooks called by Rust during startup and profile transitions.
+      window.__setStatus = function (msg) {
+        if (state) state.status_message = msg;
+        statusEl.textContent = msg;
+        if (currentView !== "switcher") {
+          setView("connecting");
+        }
+      };
+
+      window.__showError = function (msg) {
+        if (state) state.last_error = msg;
+        if (currentView !== "switcher") {
+          renderError(msg);
+        }
+      };
+
+      document.getElementById("btn-open-switcher-from-loading").addEventListener("click", function () {
+        renderProfiles();
+        setView("switcher");
+      });
+      document.getElementById("btn-open-switcher-from-error").addEventListener("click", function () {
+        renderProfiles();
+        setView("switcher");
+      });
+      document.getElementById("btn-retry").addEventListener("click", retryActive);
+      btnFallbackLocal.addEventListener("click", function () {
+        connectProfile("local");
+      });
+      btnReturn.addEventListener("click", async function () {
+        if (!invoke) return;
+        try {
+          await invoke("return_to_active");
+        } catch (err) {
+          renderError(String(err));
+        }
+      });
+
+      document.getElementById("btn-show-add-form").addEventListener("click", openFormForAdd);
+      document.getElementById("btn-form-cancel").addEventListener("click", closeForm);
+      btnFormSaveOnly.addEventListener("click", function () {
+        saveRemote(false);
+      });
+      remoteForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        saveRemote(!editingProfileId);
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          if (!remoteForm.classList.contains("hidden")) {
+            closeForm();
+          } else if (currentView === "switcher" && state && state.active_origin && invoke) {
+            invoke("return_to_active");
+          }
+        }
+      });
+
+      // Initialize view based on query param and backend state.
+      (async function init() {
+        var params = new URLSearchParams(window.location.search);
+        var requestedView = params.get("view");
+        await refreshState();
+        if (requestedView === "switcher") {
+          setView("switcher");
+        } else if (state && state.last_error) {
+          renderError(state.last_error);
+        } else {
+          setView("connecting");
+        }
+      })();
+    })();
   </script>
 </body>
 </html>

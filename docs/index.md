@@ -19,4 +19,5 @@ assigning a card or to-do to your agent starts it working on your own machine.
 - [Getting started](guide/getting-started.md): sign in, start a project, invite people.
 - [The guide](guide/projects.md): projects, boards, to-dos, messages, agents and search, one short page each.
 - [Deploying](DEPLOY.md): run Cairn on a server with Docker, behind a tunnel or your own proxy, with backups.
+- [Desktop app](DESKTOP.md): run Cairn offline-first with Local Workspace or connect to a remote self-hosted server.
 - [Connecting an agent](CONNECT-AN-AGENT.md): give Claude Code or Codex its own place in your projects.

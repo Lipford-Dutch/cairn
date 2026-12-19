@@ -70,6 +70,7 @@ nav:
       - Search: guide/search.md
   - Running Cairn:
       - Deploying: DEPLOY.md
+      - Desktop app: DESKTOP.md
       - Notifications: notifications.md
   - Agents:
       - Connecting an agent: CONNECT-AN-AGENT.md
