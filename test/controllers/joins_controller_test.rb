@@ -13,7 +13,7 @@ class JoinsControllerTest < ActionDispatch::IntegrationTest
 
     post join_path(invitations(:open).token), params: join_params
     assert_redirected_to root_path
-    assert cookies[:session_id].present?
+    assert cookies[:cairn_session_id].present?
     joiner = Member.find_by!(email_address: "joiner@example.com")
     assert_equal "Jo Joiner", joiner.name
     assert_not joiner.owner?

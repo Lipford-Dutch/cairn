@@ -12,6 +12,14 @@ class CairnDeploymentTest < ActiveSupport::TestCase
     end
   end
 
+  test "base_url is CAIRN_URL without a trailing slash, or nil when it is not an address" do
+    assert_equal "https://cairn.example.org", Cairn::Deployment.base_url("CAIRN_URL" => " https://cairn.example.org/ ")
+    assert_equal "http://localhost:3000/cairn", Cairn::Deployment.base_url("CAIRN_URL" => "http://localhost:3000/cairn")
+    [ nil, "", "cairn.example.org", "ftp://cairn.example.org", "https://", "https://x.org/?a=1", "https://bad host" ].each do |url|
+      assert_nil Cairn::Deployment.base_url("CAIRN_URL" => url), url.inspect
+    end
+  end
+
   test "hosts are CAIRN_URL's and CAIRN_HOSTS'" do
     assert_equal [ "cairn.example.org" ], Cairn::Deployment.hosts("CAIRN_URL" => "https://cairn.example.org")
     assert_equal [ "cairn.example.org", "cairn.internal", "10.0.0.5" ],

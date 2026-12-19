@@ -15,7 +15,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
     post session_path, params: { email_address: @member.email_address, password: "password123" }
     assert_redirected_to profile_url
-    assert cookies[:session_id].present?
+    assert cookies[:cairn_session_id].present?
   end
 
   test "the session cookie expires with the session, and moves on with use" do
@@ -25,7 +25,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     travel 20.days
     get profile_path
     assert_response :success
-    assert_match(/session_id=.*expires=#{Regexp.escape(30.days.from_now.utc.strftime("%a, %d %b %Y"))}/i, response.headers["Set-Cookie"].to_s)
+    assert_match(/cairn_session_id=.*expires=#{Regexp.escape(30.days.from_now.utc.strftime("%a, %d %b %Y"))}/i, response.headers["Set-Cookie"].to_s)
 
     travel 31.days
     get profile_path
@@ -36,7 +36,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     post session_path, params: { email_address: @member.email_address, password: "wrong" }
 
     assert_redirected_to new_session_path
-    assert_nil cookies[:session_id]
+    assert_nil cookies[:cairn_session_id]
     follow_redirect!
     assert_select ".flash--alert", /do not match/
   end
@@ -44,7 +44,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   test "a removed member cannot sign in" do
     post session_path, params: { email_address: "rory@example.com", password: "password123" }
     assert_redirected_to new_session_path
-    assert_nil cookies[:session_id]
+    assert_nil cookies[:cairn_session_id]
   end
 
   test "sign-in attempts are rate limited" do
@@ -52,7 +52,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
 
     post session_path, params: { email_address: @member.email_address, password: "password123" }
     assert_redirected_to new_session_path
-    assert_nil cookies[:session_id]
+    assert_nil cookies[:cairn_session_id]
     follow_redirect!
     assert_select ".flash--alert", /Too many attempts/
 
@@ -68,8 +68,84 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     delete session_path
 
     assert_redirected_to new_session_path
-    assert_empty cookies[:session_id]
+    assert_empty cookies[:cairn_session_id]
     get root_path
     assert_redirected_to new_session_path
+  end
+
+  test "signing in writes cairn_session_id and not session_id" do
+    post session_path, params: { email_address: @member.email_address, password: "password123" }
+    assert cookies[:cairn_session_id].present?
+    assert_nil cookies[:session_id]
+    assert_match(/cairn_session_id=[^;]+;.*httponly/i, response.headers["Set-Cookie"].to_s)
+  end
+
+  test "an old session_id cookie still signs in, for one release, and is swapped for cairn_session_id" do
+    sign_in_with_legacy_cookie_as(@member)
+    get profile_path
+    assert_response :success
+    assert cookies[:cairn_session_id].present?
+    assert_empty cookies[:session_id]
+
+    get profile_path
+    assert_response :success, "the new cookie carries on"
+  end
+
+  test "cairn_session_id comes first: an ended one is not rescued by an old session_id" do
+    sign_in_with_legacy_cookie_as(members(:other))
+    newer = @member.sessions.create!
+    set_signed_cookie(:cairn_session_id, newer.id)
+    get profile_path
+    assert_response :success
+    assert_select "body", /#{Regexp.escape(@member.name)}/
+
+    newer.destroy
+    get profile_path
+    assert_redirected_to new_session_path
+  end
+
+  test "an ended, unknown or forged session cookie is refused" do
+    ended = @member.sessions.create!
+    ended.destroy
+    set_signed_cookie(:cairn_session_id, ended.id)
+    get profile_path
+    assert_redirected_to new_session_path
+
+    set_signed_cookie(:cairn_session_id, 0)
+    get profile_path
+    assert_redirected_to new_session_path
+
+    cookies[:cairn_session_id] = @member.sessions.create!.id.to_s
+    get profile_path
+    assert_redirected_to new_session_path
+
+    cookies.delete("cairn_session_id")
+    ended = @member.sessions.create!
+    ended.destroy
+    set_signed_cookie(:session_id, ended.id)
+    get profile_path
+    assert_redirected_to new_session_path
+  end
+
+  test "signing out clears both cookies" do
+    sign_in_with_legacy_cookie_as(@member)
+    session_id = Current.session.id
+    set_signed_cookie(:cairn_session_id, session_id)
+
+    delete session_path
+    assert_redirected_to new_session_path
+    assert_empty cookies[:cairn_session_id]
+    assert_empty cookies[:session_id]
+    assert_not Session.exists?(session_id)
+  end
+
+  test "another app's session_id cookie on the same host is left alone" do
+    cookies[:session_id] = "another-apps-session"
+    post session_path, params: { email_address: @member.email_address, password: "password123" }
+    assert_equal "another-apps-session", cookies[:session_id]
+
+    delete session_path
+    assert_equal "another-apps-session", cookies[:session_id]
+    assert_empty cookies[:cairn_session_id]
   end
 end

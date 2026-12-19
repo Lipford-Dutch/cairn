@@ -28,7 +28,7 @@ puts JSON.generate(
   hsts: page.headers["strict-transport-security"],
   page_cookies: cookies.(page),
   signed_in: signed_in.status,
-  session_cookie: cookies.(signed_in).find { |c| c.start_with?("session_id=") },
+  session_cookie: cookies.(signed_in).find { |c| c.start_with?("cairn_session_id=") },
   session_ip: Session.last&.ip_address,
   other_host: app.get("http://evil.example/session/new", tunnel.merge("HTTP_HOST" => "evil.example")).status,
   health_on_localhost: app.get("http://localhost:3000/up", "REMOTE_ADDR" => "127.0.0.1").status

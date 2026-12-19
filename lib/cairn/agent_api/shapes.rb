@@ -2,7 +2,10 @@ module Cairn
   class AgentApi
     # The JSON an agent reads: plain hashes with ids, names and plain text.
     # Formatted text goes out as plain text and comes in as Markdown or plain
-    # text (see .html); paths are relative to the install.
+    # text (see .html); paths are relative to the install. When CAIRN_URL is
+    # set, each path also comes as an absolute address (url beside path,
+    # download_url beside download_path). A project link's and a calendar
+    # event's url is where it points, so theirs in Cairn is web_url.
     module Shapes
       extend self
 
@@ -29,7 +32,7 @@ module Cairn
         boards = boards.select { |board| board.columns.any? { |column| column.active_cards.any?(&:visible_to_clients?) } } if client
         project(project).merge(
           lock_version: lock_version(project),
-          path: url_helpers.project_path(project),
+          **at(url_helpers.project_path(project)),
           members: project.members.active.includes(:owned_by).by_name.map { |member| member(member) },
           boards: boards.map { |board| board(board, client: client) },
           todo_lists: lists.map { |list| todo_list(list) },
@@ -51,7 +54,7 @@ module Cairn
 
       def board_line(board)
         { type: "board", id: board.id, name: board.name, project: project(board.project), lock_version: lock_version(board),
-          path: url_helpers.project_board_path(board.project, board) }
+          **at(url_helpers.project_board_path(board.project, board)) }
       end
 
       def board_detail(board)
@@ -75,7 +78,7 @@ module Cairn
 
       def todo_list_line(list)
         { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
-          lock_version: lock_version(list), path: url_helpers.project_todo_list_path(list.project, list) }
+          lock_version: lock_version(list), **at(url_helpers.project_todo_list_path(list.project, list)) }
       end
 
       def folder(folder)
@@ -84,22 +87,22 @@ module Cairn
 
       def file_line(file)
         { type: "project_file", id: file.id, title: file.title, filename: file.filename, byte_size: file.byte_size, folder_id: file.folder_id,
-          created_at: file.created_at, download_path: download_path(file), path: url_helpers.project_project_file_path(file.project, file) }
+          created_at: file.created_at, **at(download_path(file), path_key: :download_path, as: :download_url), **at(url_helpers.project_project_file_path(file.project, file)) }
       end
 
       def link_line(link)
         { type: "project_link", id: link.id, title: link.title, url: link.url, folder_id: link.folder_id, created_at: link.created_at,
-          path: url_helpers.project_project_link_path(link.project, link) }
+          **at(url_helpers.project_project_link_path(link.project, link), as: :web_url) }
       end
 
       def writing_line(writing)
         { type: writing.class.name.underscore, id: writing.id, title: writing.title, author: member(writing.author), draft: writing.draft?,
-          published_at: writing.published_at, lock_version: lock_version(writing), path: url_helpers.polymorphic_path([ writing.project, writing ]) }
+          published_at: writing.published_at, lock_version: lock_version(writing), **at(url_helpers.polymorphic_path([ writing.project, writing ])) }
       end
 
       def calendar_event_line(event)
         { type: "calendar_event", id: event.id, title: event.title, starts_at: event.starts_at, ends_at: event.ends_at, all_day: event.all_day?,
-          recurrence_rule: event.recurrence_rule, path: url_helpers.project_calendar_event_path(event.project, event) }
+          recurrence_rule: event.recurrence_rule, **at(url_helpers.project_calendar_event_path(event.project, event), as: :web_url) }
       end
 
       def note_revision(revision)
@@ -124,7 +127,7 @@ module Cairn
           actor: event.actor && member(event.actor), via: event.via && "#{event.actor&.display_name} · via #{event.via}",
           assignee: event.assignee && member(event.assignee), work_request_id: event.work_request_id,
           item: { type: event.eventable_type.underscore, id: item.id, title: item.title,
-            path: url_helpers.polymorphic_path([ event.project, item ]) } }
+            **at(url_helpers.polymorphic_path([ event.project, item ])) } }
       end
 
       # A card, to-do, message or note as Markdown, with its comments.
@@ -151,7 +154,7 @@ module Cairn
           done: list.progress.done, total: list.progress.total,
           open_todos: list.open_todos.map { |todo| todo_line(todo) },
           completed_todos: list.completed_todos.map { |todo| todo_line(todo) },
-          path: url_helpers.project_todo_list_path(list.project, list) }
+          **at(url_helpers.project_todo_list_path(list.project, list)) }
       end
 
       def todo_line(todo)
@@ -185,7 +188,7 @@ module Cairn
       def card_summary(card)
         { type: "card", id: card.id, title: card.title, project: project(card.project),
           column: { id: card.column_id, name: card.column.name }, position: card.position,
-          due_on: card.due_on, priority: card.priority, archived: card.archived?, lock_version: lock_version(card), path: url_helpers.project_card_path(card.project, card) }
+          due_on: card.due_on, priority: card.priority, archived: card.archived?, lock_version: lock_version(card), **at(url_helpers.project_card_path(card.project, card)) }
       end
 
       def step(step)
@@ -207,7 +210,7 @@ module Cairn
       def todo_summary(todo)
         { type: "todo", id: todo.id, title: todo.title, project: project(todo.project),
           todo_list: { id: todo.todo_list_id, name: todo.todo_list.name },
-          due_on: todo.due_on, completed: todo.completed?, lock_version: lock_version(todo), path: url_helpers.project_todo_path(todo.project, todo) }
+          due_on: todo.due_on, completed: todo.completed?, lock_version: lock_version(todo), **at(url_helpers.project_todo_path(todo.project, todo)) }
       end
 
       # A message or a note.
@@ -218,7 +221,7 @@ module Cairn
           lock_version: lock_version(writing), category: writing.try(:category), pinned: (writing.pinned? if writing.is_a?(Message)),
           folder_id: writing.try(:folder_id),
           body: text(writing.body), comments: comments(writing), attachments: attachments(writing, writing.comments),
-          path: url_helpers.polymorphic_path([ writing.project, writing ]) }
+          **at(url_helpers.polymorphic_path([ writing.project, writing ])) }
       end
 
       def comment(comment)
@@ -247,7 +250,7 @@ module Cairn
           answered_current: for_member.present? && latest_answers.any? { |answer| answer.member_id == for_member.id },
           participants: check_in.active_participants.map { |person| member(person) },
           latest_answers: latest_answers.map { |answer| check_in_answer(answer) },
-          path: url_helpers.project_check_in_path(check_in.project, check_in)
+          **at(url_helpers.project_check_in_path(check_in.project, check_in))
         }
       end
 
@@ -263,7 +266,7 @@ module Cairn
           body: text(answer.body),
           created_at: answer.created_at,
           updated_at: answer.updated_at,
-          path: url_helpers.project_check_in_path(answer.project, answer.check_in, anchor: ActionView::RecordIdentifier.dom_id(answer))
+          **at(url_helpers.project_check_in_path(answer.project, answer.check_in, anchor: ActionView::RecordIdentifier.dom_id(answer)))
         }
       end
 
@@ -278,12 +281,12 @@ module Cairn
           byte_size: file.byte_size,
           folder_id: file.folder_id,
           lock_version: lock_version(file),
-          download_path: download_path(file),
+          **at(download_path(file), path_key: :download_path, as: :download_url),
           project: project(file.project),
           uploaded_by: member(file.uploaded_by),
           comments: comments(file),
           created_at: file.created_at,
-          path: url_helpers.project_project_file_path(file.project, file)
+          **at(url_helpers.project_project_file_path(file.project, file))
         }
       end
 
@@ -300,7 +303,7 @@ module Cairn
           created_by: member(link.created_by),
           comments: comments(link),
           created_at: link.created_at,
-          path: url_helpers.project_project_link_path(link.project, link)
+          **at(url_helpers.project_project_link_path(link.project, link), as: :web_url)
         }
       end
 
@@ -322,7 +325,7 @@ module Cairn
           created_by: member(event.created_by),
           attendees: event.attendees.includes(:owned_by).map { |m| member(m) },
           comments: comments(event),
-          path: url_helpers.project_calendar_event_path(event.project, event)
+          **at(url_helpers.project_calendar_event_path(event.project, event), as: :web_url)
         }
       end
 
@@ -335,7 +338,7 @@ module Cairn
           kind: result.kind, id: result.record.id, title: marked(result.title), excerpt: marked(result.excerpt),
           project: project(result.project),
           item: { type: item.class.name.underscore, id: item.id, title: item.title },
-          path: url_helpers.polymorphic_path([ item.project, item ])
+          **at(url_helpers.polymorphic_path([ item.project, item ]))
         }
       end
 
@@ -393,6 +396,12 @@ module Cairn
       end
 
       private
+        # A path, and its absolute address when this install's is known.
+        def at(path, as: :url, path_key: :path)
+          base = Cairn::Deployment.base_url
+          base ? { path_key => path, as => "#{base}#{path}" } : { path_key => path }
+        end
+
         def download_path(file)
           "/api/files/#{file.id}/download"
         end

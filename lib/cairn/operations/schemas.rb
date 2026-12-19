@@ -11,6 +11,8 @@ module Cairn
       VERSION = { type: "integer", description: "Send it back with a change to be refused if it is out of date" }.freeze
       OBJECT = { type: "object" }.freeze
       LIST = { type: "array", items: { type: "object" } }.freeze
+      PATH = { type: "string", description: "Where it is in Cairn, relative to the install" }.freeze
+      URL = { type: "string", format: "uri", description: "Where it is in Cairn, absolute; only when the install's CAIRN_URL is set" }.freeze
       PROJECT = { type: "object", properties: { id: ID, name: TEXT, archived: FLAG }, required: %w[ id name archived ] }.freeze
 
       ALL = {
@@ -23,15 +25,15 @@ module Cairn
           required: %w[ type id name project columns ] },
         card: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, description: TEXT, project: PROJECT, column: OBJECT, archived: FLAG,
           priority: { type: %w[ string null ], enum: [ *Card::Priority::NAMES, nil ], description: "urgent, high, normal or low; null when unset" },
-          lock_version: VERSION, columns: LIST, assignees: LIST, labels: LIST, steps: LIST, comments: LIST, path: TEXT },
+          lock_version: VERSION, columns: LIST, assignees: LIST, labels: LIST, steps: LIST, comments: LIST, path: PATH, url: URL },
           required: %w[ type id title description project column lock_version columns assignees steps comments path ] },
         todo: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, notes: TEXT, project: PROJECT, todo_list: OBJECT, completed: FLAG,
-          lock_version: VERSION, assignees: LIST, comments: LIST, path: TEXT },
+          lock_version: VERSION, assignees: LIST, comments: LIST, path: PATH, url: URL },
           required: %w[ type id title project todo_list completed lock_version path ] },
         todo_list: { type: "object", properties: { type: TEXT, id: ID, name: TEXT, project: PROJECT, archived: FLAG, lock_version: VERSION,
-          open_todos: LIST, completed_todos: LIST, path: TEXT }, required: %w[ type id name project open_todos completed_todos path ] },
+          open_todos: LIST, completed_todos: LIST, path: PATH, url: URL }, required: %w[ type id name project open_todos completed_todos path ] },
         writing: { type: "object", properties: { type: TEXT, id: ID, title: TEXT, body: TEXT, project: PROJECT, draft: FLAG, lock_version: VERSION,
-          comments: LIST, path: TEXT }, required: %w[ type id title body project draft lock_version path ] }
+          comments: LIST, path: PATH, url: URL }, required: %w[ type id title body project draft lock_version path ] }
       }.freeze
 
       def for(operation)

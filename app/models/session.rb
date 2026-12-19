@@ -6,6 +6,12 @@
 class Session < ApplicationRecord
   LIFETIME = 30.days
   REFRESH_AFTER = 1.hour
+  # The signed cookie that holds a session's id. It was session_id until
+  # v0.5, a name other apps on the same host use too, so one signed the other
+  # out. LEGACY_COOKIE is still read, when COOKIE is not sent, for one
+  # release, and swapped for COOKIE on first use; then it can go.
+  COOKIE = :cairn_session_id
+  LEGACY_COOKIE = :session_id
 
   belongs_to :member
   # Push stops for a device once its session ends (M10).
@@ -19,6 +25,14 @@ class Session < ApplicationRecord
     session = where(updated_at: LIFETIME.ago..).find_by(id: id)
     session&.refresh
     session
+  end
+
+  # The live session a browser's signed cookies name, and which cookie named
+  # it. COOKIE comes first: when it is sent, LEGACY_COOKIE is not looked at,
+  # so an old cookie can never stand in for a newer one that has ended.
+  def self.from_cookies(cookies)
+    name = cookies[COOKIE].present? || cookies.signed[COOKIE].present? ? COOKIE : LEGACY_COOKIE
+    [ resume(cookies.signed[name]), name ]
   end
 
   def self.expire_old
