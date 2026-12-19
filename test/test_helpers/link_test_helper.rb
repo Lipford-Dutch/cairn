@@ -4,6 +4,9 @@
 module LinkTestHelper
   LINK_FIXTURES = Rails.root.join("test/fixtures/files/link_v1")
   RAPPORT_INSTANCE = "inst_01JF8Z9A8B7C6D5E4F3G2H1J0K".freeze
+  TECHAT_INSTANCE = "inst_01JF8Z7T6U5V4W3X2Y1Z0A9B8C".freeze
+  TECHAT_ORIGIN = "https://chat.example.com".freeze
+  TECHAT_SCOPES = %w[ previews:read events:read events:write items:write ].freeze
   CAIRN_ORIGIN = "https://cairn.example.com".freeze
 
   def link_fixture(path)
@@ -23,6 +26,24 @@ module LinkTestHelper
       outgoing_token_ciphertext: Link::Credentials.encrypt(Link::Credentials.new_token),
       outgoing_signing_secret_ciphertext: Link::Credentials.encrypt(Link::Credentials.new_signing_secret) }.merge(attributes))
     [ connection, token, secret ]
+  end
+
+  # A connection to a Techat at https://chat.example.com, with the scopes of
+  # the cairn <-> techat profile (SPEC §12.1).
+  def techat_connection(**attributes)
+    link_connection(peer_app: "techat", peer_version: "0.9.0", peer_instance_id: TECHAT_INSTANCE, peer_origin: TECHAT_ORIGIN,
+      scopes: TECHAT_SCOPES, **attributes)
+  end
+
+  def link_room(connection, project, id: "14", title: "Website rebuild")
+    connection.external_links.create!(project: project, remote_app: "techat", remote_type: "room", remote_id: id,
+      remote_url: "#{TECHAT_ORIGIN}/rooms/#{id}", title: title)
+  end
+
+  # Techat's answer to a previews request for one room (or other record) by URL.
+  def techat_room_preview(url, type: "room", id: "14", title: "Website rebuild")
+    { protocol: "link/v1", cache_seconds: 300, previews: [ { ref: { url: url },
+      preview: { type: type, id: id, url: url, title: title, status: "Active", subtitle: "Team room", updated_at: "2026-12-28T17:40:00Z" } } ] }
   end
 
   def link_deal(connection, project, id: "42", title: "Website rebuild")

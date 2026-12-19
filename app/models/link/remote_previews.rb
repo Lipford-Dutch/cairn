@@ -2,8 +2,9 @@
 # the cached chips of a project's links to records in connected apps, in one
 # batch of at most 25 per connection, with a 3 second timeout, only for
 # links whose URL is on an active connection's own address and only when
-# the cache (5 minutes, or what the peer said) has run out. A peer that does
-# not answer leaves the last cached preview in place.
+# the cache (5 minutes, or what the peer said) has run out, and only for
+# records the peer previews (a chat's rooms and threads, never its
+# messages). A peer that does not answer leaves the last cached preview in place.
 class Link::RemotePreviews
   def self.refresh(links)
     links.select(&:preview_stale?).group_by(&:connection).each do |connection, stale|
@@ -21,7 +22,7 @@ class Link::RemotePreviews
     request = { protocol: Link::PROTOCOL, refs: links.map { |link| { url: link.remote_url } } }
     answer = @connection.client.post("#{Link::BASE_PATH}/previews", request.to_json, timeout: Link::Client::PREVIEW_TIMEOUT)
     document = answer.json if answer.success?
-    return unless document.is_a?(Hash) && Link::Schema.valid?("previews-response", document)
+    return unless document.is_a?(Hash) && Link::Schema.valid?(Link::Profile.previews_schema(@connection.peer_app), document)
 
     links.zip(document["previews"]).each do |link, result|
       preview = result && result["preview"]

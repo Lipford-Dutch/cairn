@@ -1,0 +1,33 @@
+<%# Chips on a card's or to-do's page for the records in connected apps it
+    was sent from (Link v1, SPEC §12.3, §12.5): the chat message or thread, as
+    plain text, with a thread's last preview. The team only, never a client:
+    the caller renders it for the team, and the frame's route is not found
+    for a client. %>
+<% src = (project_linked_records_path(project, (item.is_a?(Card) ? :card_id : :todo_id) => item.id) unless frame) %>
+<%= turbo_frame_tag dom_id(item, :linked_records), src: src, loading: :lazy do %>
+  <section class="integration-panel" aria-labelledby="<%= dom_id(item, :linked_records_heading) %>">
+    <h2 class="integration-panel__heading" id="<%= dom_id(item, :linked_records_heading) %>"><%= icon "message-square" %>Sent from</h2>
+    <ul class="linked-records">
+      <% links.each do |link| %>
+        <li class="linked-record" id="<%= dom_id(link) %>">
+          <% unless link.connection.revoked? %>
+            <span class="linked-record__meta"><%= link.connection.name %> <%= link.remote_type.humanize.downcase %>:</span>
+          <% end %>
+          <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
+          <% unless link.connection.revoked? %>
+            <% if link.preview_missing %>
+              <span class="linked-record__meta">· No longer available</span>
+            <% else %>
+              <% [ link.subtitle, link.status ].compact_blank.each do |text| %>
+                <span class="linked-record__meta">· <%= text %></span>
+              <% end %>
+              <% if link.preview_fetched_at %>
+                <span class="linked-record__meta">· as of <%= time_ago_in_words(link.preview_fetched_at) %> ago</span>
+              <% end %>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

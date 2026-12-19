@@ -35,7 +35,7 @@ class Link::PairingTest < ActiveSupport::TestCase
     request = sent.sole
     assert Link::Schema.valid?("pair-request", request), request.to_json
     assert_equal CAIRN_ORIGIN, request.dig("peer", "origin")
-    assert_equal Link::SCOPES, request["scopes"]
+    assert_equal %w[ previews:read events:read events:write projects:write ], request["scopes"], "only scopes Cairn knows, as chosen"
 
     assert_equal [ "initiator", "rapport", ORIGIN, "active" ], connection.values_at(:role, :peer_app, :peer_origin, :status)
     assert_equal Link::Credentials.digest(request.dig("credentials", "token")), connection.incoming_token_digest

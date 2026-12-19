@@ -12,7 +12,9 @@ module Link
   BASE_PATH = "/api/link/v1".freeze
 
   # Scopes Cairn grants a peer, and those it understands from one.
-  SCOPES = %w[ previews:read events:read events:write projects:write ].freeze
+  # projects:write is the rapport <-> cairn profile's (SPEC §11.2), items:write
+  # the cairn <-> techat profile's (SPEC §12.3).
+  SCOPES = %w[ previews:read events:read events:write projects:write items:write ].freeze
 
   def self.table_name_prefix
     "link_"

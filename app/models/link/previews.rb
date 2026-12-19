@@ -1,14 +1,16 @@
-# Answers a peer's batch of preview refs (SPEC §7): for each, in order, a
-# plain-text badge (title, status, progress, canonical URL, time) or null.
-# A connection sees only projects linked to it (a project started from one
-# of its records, or one a person linked), and the cards and to-do lists in
-# them; anything else, and anything that does not exist, is null alike.
+# Answers a peer's batch of preview refs (SPEC §7, §12.5): for each, in
+# order, a plain-text badge (title, status, progress, canonical URL, time) or
+# null. A connection sees only projects linked to it (a project started from
+# one of its records, or one a person linked), and the cards, to-do lists and
+# to-dos in them, as its profile names them (a chat sees projects, cards and
+# to-dos); anything else, and anything that does not exist, is null alike.
 class Link::Previews
   CACHE_SECONDS = 300
   PATHS = {
     %r{\A/projects/(\d+)\z} => "project",
     %r{\A/projects/\d+/cards/(\d+)\z} => "card",
-    %r{\A/projects/\d+/todo_lists/(\d+)\z} => "todo_list"
+    %r{\A/projects/\d+/todo_lists/(\d+)\z} => "todo_list",
+    %r{\A/projects/\d+/todos/(\d+)\z} => "todo"
   }.freeze
 
   def initialize(connection, origin:)
@@ -41,11 +43,13 @@ class Link::Previews
 
     def find(type, id)
       return unless id.to_s.match?(/\A\d{1,19}\z/)
+      return unless Link::Profile.preview_types(@connection.peer_app).include?(type)
 
       record = case type
       when "project" then Project.find_by(id: id)
       when "card" then Card.not_trashed.find_by(id: id)
       when "todo_list" then TodoList.find_by(id: id)
+      when "todo" then Todo.not_trashed.find_by(id: id)
       end
       record if record && linked?(record.is_a?(Project) ? record : record.project)
     end
@@ -66,12 +70,15 @@ class Link::Previews
         progress = record.progress
         status = record.archived? ? "Archived" : (progress.total.positive? && progress.done == progress.total ? "Completed" : "In progress")
         preview(record, "todo_list", record.name, status, progress.done, progress.total)
+      when Todo
+        preview(record, "todo", record.title, record.completed? ? "Completed" : "Open", nil, nil, subtitle: record.todo_list.name)
       end
     end
 
-    def preview(record, type, title, status, done, total)
+    def preview(record, type, title, status, done, total, subtitle: nil)
       { type: type, id: record.id.to_s, url: Link::Outbox.url_for(record, @origin),
         title: Link::ExternalLink.plain(title).to_s, status: Link::ExternalLink.plain(status)&.truncate(40),
-        progress: { done: [ done, total ].min, total: total }, updated_at: record.updated_at.utc.iso8601 }.compact
+        subtitle: Link::ExternalLink.plain(subtitle),
+        progress: ({ done: [ done, total ].min, total: total } if total), updated_at: record.updated_at.utc.iso8601 }.compact
     end
 end

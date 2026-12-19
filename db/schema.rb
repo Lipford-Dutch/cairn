@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_150000) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -475,10 +475,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
     t.boolean "preview_missing", default: false, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "todo_id"
     t.index ["card_id"], name: "index_link_external_links_on_card_id"
-    t.index ["link_connection_id", "project_id", "card_id", "remote_type", "remote_id"], name: "index_link_external_links_uniqueness", unique: true
+    t.index ["link_connection_id", "project_id", "card_id", "todo_id", "remote_type", "remote_id"], name: "index_link_external_links_uniqueness", unique: true
     t.index ["link_connection_id"], name: "index_link_external_links_on_link_connection_id"
     t.index ["project_id"], name: "index_link_external_links_on_project_id"
+    t.index ["todo_id"], name: "index_link_external_links_on_todo_id"
   end
 
   create_table "link_idempotency_keys", force: :cascade do |t|
@@ -1035,6 +1037,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
   add_foreign_key "link_external_links", "cards", on_delete: :cascade
   add_foreign_key "link_external_links", "link_connections", on_delete: :cascade
   add_foreign_key "link_external_links", "projects", on_delete: :cascade
+  add_foreign_key "link_external_links", "todos", on_delete: :cascade
   add_foreign_key "link_idempotency_keys", "link_connections", on_delete: :cascade
   add_foreign_key "link_pairing_codes", "members", column: "created_by_id"
   add_foreign_key "link_received_events", "link_connections", on_delete: :cascade

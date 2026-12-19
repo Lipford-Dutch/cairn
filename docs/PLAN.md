@@ -69,7 +69,7 @@ a person.
 | 22 | Gantt charts, portfolios, time tracking, single sign-on | Later | | No need seen yet |
 | 23 | Chat | Drop | | That is techat |
 | 24 | Per-seat or per-project limits | Drop | | The reason Cairn exists |
-| 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, and starting a project from a won deal | v0.6 | | Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `416d2b4`; issue #64 |
+| 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, starting a project from a won deal, and a team chat's room links and Send to Cairn | v0.6 | | Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `3425444` (`rapport <-> cairn` and `cairn <-> techat` profiles); issue #64 |
 
 ## 4. Architecture
 
@@ -948,7 +948,10 @@ needs nothing outside this repository. A connection's token is its own kind and
 never starts an agent; a restore pauses every connection and webhook; a
 peer's records are shown to a project's team only, never its clients, and
 never with money. Cairn as a Link client pulls previews for its header chip
-only; pulling a peer's event feed is left for later.
+only; pulling a peer's event feed is left for later. The `cairn <-> techat`
+profile (Phase 2 of #64) adds `items:write` for Send to Cairn: a card or to-do
+in a project linked to a chat room, never into a column with an automation,
+and never able to start an agent.
 
 Proposed in planning, open to challenge:
 

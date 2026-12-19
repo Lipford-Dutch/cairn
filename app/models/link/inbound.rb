@@ -6,8 +6,9 @@
 #
 # What a peer's event does here is small on purpose: a rapport deal event
 # refreshes the cached chip of the projects linked to that deal, and
-# link.created / link.deleted mirror a link a person made in the other app.
-# No event ever makes a card, starts an agent or carries CRM content into
+# link.created / link.deleted mirror a link a person made in the other app
+# (a deal to a project, or a chat room to a project, card or to-do). No event
+# ever makes a card, starts an agent or carries CRM or chat content into
 # Cairn's own records.
 class Link::Inbound
   def initialize(connection, now: Time.current)
@@ -36,7 +37,7 @@ class Link::Inbound
   private
     def parse(raw_body)
       envelope = JSON.parse(raw_body)
-      schema = @connection.peer_app == "rapport" ? "rapport-cairn-events" : "event-envelope"
+      schema = Link::Profile.events_schema(@connection.peer_app)
       problems = Link::Schema.errors(schema, envelope)
       raise invalid("The event is not valid: #{problems.to_sentence}") if problems.any?
 
@@ -66,12 +67,13 @@ class Link::Inbound
       end
     end
 
-    # Rapport linked one of its deals or companies to a Cairn project or card.
+    # The peer linked one of its records (a deal, a company, a chat room) to a
+    # Cairn project, card or to-do. Kept team-only, as every link is.
     def mirror_link(envelope)
       subject = envelope["subject"]
       target = cairn_target(envelope["links"].first) or return
-      project, card = target
-      link = @connection.external_links.find_or_initialize_by(project: project, card: card,
+      project, card, todo = target
+      link = @connection.external_links.find_or_initialize_by(project: project, card: card, todo: todo,
         remote_type: subject["type"], remote_id: subject["id"])
       link.update!(remote_app: subject["app"], remote_url: subject["url"], title: subject["title"].presence || link.title || subject["type"].titleize)
     rescue ActiveRecord::RecordInvalid => error
@@ -81,8 +83,8 @@ class Link::Inbound
     def unmirror_link(envelope)
       subject = envelope["subject"]
       target = cairn_target(envelope["links"].first) or return
-      project, card = target
-      @connection.external_links.where(project: project, card: card, remote_type: subject["type"], remote_id: subject["id"]).delete_all
+      project, card, todo = target
+      @connection.external_links.where(project: project, card: card, todo: todo, remote_type: subject["type"], remote_id: subject["id"]).delete_all
     end
 
     # A deal changed: the chip on every project linked to it shows the new
@@ -100,8 +102,8 @@ class Link::Inbound
       @connection.external_links.where(remote_type: "deal", remote_id: envelope.dig("subject", "id")).find_each { |link| link.update(attributes) }
     end
 
-    # The Cairn project (and card) a link names, when it is on this install's
-    # own address and exists.
+    # The Cairn project (and card or to-do) a link names, when it is on this
+    # install's own address and exists.
     def cairn_target(ref)
       return unless ref && ref["app"] == Link::APP
       return unless ref["url"].to_s.start_with?("#{@connection.local_origin}/")
@@ -109,10 +111,13 @@ class Link::Inbound
       case ref["type"]
       when "project"
         project = Project.find_by(id: ref["id"])
-        [ project, nil ] if project && !project.template?
+        [ project, nil, nil ] if project && !project.template?
       when "card"
         card = Card.not_trashed.find_by(id: ref["id"])
-        [ card.project, card ] if card && !card.project.template?
+        [ card.project, card, nil ] if card && !card.project.template?
+      when "todo"
+        todo = Todo.not_trashed.find_by(id: ref["id"])
+        [ todo.project, nil, todo ] if todo && !todo.project.template?
       end
     end
 

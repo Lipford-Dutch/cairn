@@ -18,9 +18,18 @@ end
 post "api/projects" => "api/link_v1/projects#create", defaults: { format: :json }, as: :link_project_start,
   constraints: ->(request) { request.authorization.to_s.match?(/\ABearer[ \t]+ldlink_/i) }
 
-# The chips on a project's header for its linked records, loaded after the page.
+# A connected chat sends a card or to-do with "Send to Cairn…" (SPEC §12.3),
+# with its Link token; no person's or agent's API route answers here.
+post "api/projects/:project_id/items" => "api/link_v1/items#create", defaults: { format: :json }, as: :link_item_create,
+  constraints: ->(request) { request.authorization.to_s.match?(/\ABearer[ \t]+ldlink_/i) }
+
+# The chips on a project's header (and a card's or to-do's page) for its
+# linked records, loaded after the page; and a team member linking a project
+# to a room in a connected chat, or unlinking it.
 resources :projects, only: [] do
   get "linked_records" => "projects/linked_records#show", as: :linked_records
+  post "linked_records" => "projects/linked_records#create"
+  delete "linked_records/:id" => "projects/linked_records#destroy", as: :linked_record
 end
 
 # The owner's Connected apps screen.

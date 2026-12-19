@@ -137,5 +137,9 @@
     </div>
 
     <%= render "work_requests/work", item: @todo unless access.client_on?(@project) %>
+    <%# The chat message or thread it was sent from (Link v1): the team only, never a client. %>
+    <% if access.team_on?(@project) && (sent_from = Link::ExternalLink.on_item(@todo).to_a).any? %>
+      <%= render "link/item_records", project: @project, item: @todo, links: sent_from, frame: false %>
+    <% end %>
   </aside>
 </div>

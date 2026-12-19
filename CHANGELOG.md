@@ -16,6 +16,17 @@ change what an earlier one did.
   template the owner allowed. The deal shows as a chip on the project's page
   to its team, never to clients, and never with its value. Nothing of this
   shows until an app is connected. See `docs/LINK.md`.
+- **A team chat as a connected app (Link v1, `cairn <-> techat`).** Pair a
+  chat and grant it the new `items:write`: a team member links a project to a
+  chat room by its address (an **Open project chat** chip on the project's
+  page), the room hears when a card moves, a to-do list is completed, the hill
+  chart passes the top or reaches done, a check-in is answered (how many, never
+  what) or the project is archived, and **Send to Cairn…** in the chat makes a
+  card or to-do in the linked project, once per `Idempotency-Key`, with the
+  message as a team-only **Sent from** link. Nothing from the chat ever starts
+  an agent: a connection never passes `Access#start?`, and a card never goes
+  into a column with an automation. Clients see none of it. The Link v1
+  contract copy is now `link-protocol` commit `3425444`.
 - **Restores pause connected apps and webhooks.** `bin/cairn restore` now
   pauses every connected app and outbound webhook before Cairn serves a
   request, so a restored copy cannot post as the live install. Resume them on

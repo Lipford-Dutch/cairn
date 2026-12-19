@@ -33,6 +33,8 @@ module Card::Placement
       Card.write_order(Card.active.where(column_id: from).ordered.ids, column_id: from) unless from == column.id
       touch
       spawn_next_occurrence(by || created_by) if recurring? && moved_column && column.terminal?
+      # Tells a chat linked to the project (Link v1, SPEC §12.4), in this transaction.
+      Link::Outbox.card_moved(self, from: Column.find(from).name, to: column.name, by: by) if moved_column
     end
     reload
     column.automation&.apply_to!(self, by: by) if moved_column

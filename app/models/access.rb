@@ -34,6 +34,12 @@
 # a read-only token (Member#read_only?) changes nothing. Build a
 # new Access per request or action; it caches roles and does not see
 # membership changes made after it looked.
+#
+# Only a Member is granted anything. A connected app (Link::Connection, Link
+# v1) is its own kind of principal, never a member: built for one, every
+# check here is false, so it can never see, change or start anything through
+# Access, and above all never start an agent (SPEC §2.5, §12.1). What a
+# connection may do is its scopes, checked on its own routes.
 class Access
   def initialize(member)
     @member = member
@@ -180,6 +186,8 @@ class Access
   # Never another agent, the install's owner included only if allowed, and
   # never through a personal access token made without the start_agents scope.
   def start?(agent)
+    return false if @member.is_a?(Link::Connection)
+
     active? && @member.person? && !@member.read_only? && @member.starts_agents? && agent&.agent? && agent.active? && agent.startable_by?(@member)
   end
 
@@ -190,7 +198,7 @@ class Access
 
   private
     def active?
-      @member.present? && @member.active?
+      @member.is_a?(Member) && @member.active?
     end
 
     def project_of(record)

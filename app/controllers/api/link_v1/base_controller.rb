@@ -53,6 +53,28 @@ class Api::LinkV1::BaseController < ActionController::API
       raise Link::Error.new("invalid_request", "The request body is not valid JSON.", status: 400)
     end
 
+    # Answers a command once per Idempotency-Key (SPEC §3.1), kept a day per
+    # connection: 201 with what the block returns, then 200 with the same
+    # answer and created: false for the same key and body; the same key with
+    # a different body, or while the first still runs, is 409.
+    def once(key)
+      raise Link::Error.new("invalid_request", "Idempotency-Key is at most 255 characters.", status: 400) if key.length > Link::IdempotencyKey::MAX_LENGTH
+
+      fingerprint = Link::IdempotencyKey.fingerprint(request.request_method, request.path, JSON.generate(IdempotencyKey.canonical(json_body)))
+      attempt = Link::IdempotencyKey.take!(@connection, key, fingerprint)
+      return render(json: JSON.parse(attempt.body).merge("created" => false), status: :ok) if attempt.replay?
+
+      begin
+        answer = yield
+        attempt.update!(status: 201, body: answer.to_json)
+        render json: answer, status: :created
+      ensure
+        attempt.delete unless attempt.status
+      end
+    rescue Link::IdempotencyKey::Conflict => error
+      raise Link::Error.new("idempotency_conflict", error.message, status: 409)
+    end
+
     def render_link_error(error)
       response.headers["Retry-After"] = error.retry_after.to_s if error.retry_after
       render json: error.as_json, status: error.status
