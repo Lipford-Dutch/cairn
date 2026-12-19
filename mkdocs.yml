@@ -72,6 +72,7 @@ nav:
       - Deploying: DEPLOY.md
       - Desktop app: DESKTOP.md
       - Notifications: notifications.md
+      - Connected apps: LINK.md
   - Agents:
       - Connecting an agent: CONNECT-AN-AGENT.md
       - Starting agent work: STARTING-AGENT-WORK.md

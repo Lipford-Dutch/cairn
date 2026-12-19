@@ -1,0 +1,92 @@
+<% content_for :title, "Connected apps · Admin" %>
+
+<div class="page page--narrow">
+  <%= page_header "Connected apps", crumbs: [ [ "Admin", admin_path ] ],
+        description: "Pair this install with another app you run, so each can show the other's records and hear what happens." %>
+
+  <% if @code %>
+    <section class="ops-card link-code" aria-labelledby="link-code-heading" id="link-pairing-code">
+      <h2 id="link-code-heading">Pairing code</h2>
+      <p class="ops-card__note">In the other app, connect to this address with this code. It works once, for ten minutes, and is not shown again.</p>
+      <dl class="ops-facts">
+        <div class="ops-facts__row"><dt>Address</dt><dd><code><%= @origin %></code></dd></div>
+        <div class="ops-facts__row"><dt>Code</dt><dd><code class="link-code__value"><%= @code %></code></dd></div>
+      </dl>
+    </section>
+  <% end %>
+
+  <% if @connections.empty? %>
+    <p class="muted" id="link-empty">Connect another app by its address.</p>
+  <% else %>
+    <ul class="link-connections" id="link-connections">
+      <% @connections.each do |connection| %>
+        <li class="ops-card link-connection" id="<%= dom_id(connection) %>">
+          <div class="link-connection__head">
+            <h2><%= connection.name %></h2>
+            <span class="link-status link-status--<%= connection.status %>"><%= connection.status.capitalize %><%= " · #{connection.status_reason.humanize.downcase}" if connection.status_reason %></span>
+          </div>
+          <dl class="ops-facts">
+            <div class="ops-facts__row"><dt>Address</dt><dd><%= connection.peer_origin %></dd></div>
+            <% if connection.peer_server_origin.present? %>
+              <div class="ops-facts__row"><dt>Server address</dt><dd><%= connection.peer_server_origin %></dd></div>
+            <% end %>
+            <div class="ops-facts__row"><dt>Version</dt><dd class="tabular-nums"><%= connection.peer_version %></dd></div>
+            <div class="ops-facts__row"><dt>It may here</dt><dd><%= connection.scopes_granted_to_peer.to_sentence.presence || "Nothing" %></dd></div>
+            <div class="ops-facts__row"><dt>Cairn may there</dt><dd><%= connection.scopes_granted_by_peer.to_sentence.presence || "Nothing" %></dd></div>
+            <div class="ops-facts__row"><dt>Linked projects</dt><dd class="tabular-nums"><%= connection.external_links.distinct.count(:project_id) %></dd></div>
+            <% if connection.paused_at && connection.paused? %>
+              <div class="ops-facts__row"><dt>Paused</dt><dd><%= local_time_tag(connection.paused_at) %></dd></div>
+            <% end %>
+            <% if connection.last_error.present? %>
+              <div class="ops-facts__row"><dt>Last problem</dt><dd><%= connection.last_error %></dd></div>
+            <% end %>
+          </dl>
+          <% if connection.status_reason == "restore" %>
+            <p class="ops-card__note">Paused because a backup was restored. If this install is the live one, resume it. If it is a copy, forget the connection here: disconnecting from a copy would cut off the live install.</p>
+          <% end %>
+          <div class="ops-card__actions link-connection__actions">
+            <% if connection.active? %>
+              <%= button_to "Pause", pause_connected_app_path(connection), class: "button button--secondary button--small" %>
+            <% elsif connection.paused? %>
+              <%= button_to "Resume", resume_connected_app_path(connection), class: "button button--secondary button--small" %>
+              <%= button_to "Forget locally", forget_connected_app_path(connection), class: "button button--quiet button--small",
+                    form: { data: { turbo_confirm: "Forget #{connection.name} here without telling it? Use this on a restored copy." } } %>
+            <% end %>
+            <% if connection.revoked? %>
+              <%= button_to "Remove", connected_app_path(connection), method: :delete, class: "button button--quiet button--small" %>
+            <% else %>
+              <%= button_to "Disconnect", disconnect_connected_app_path(connection), class: "button button--quiet button--small",
+                    form: { data: { turbo_confirm: "Disconnect #{connection.name}? Both sides stop, and links become plain addresses." } } %>
+            <% end %>
+          </div>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <details class="ops-card link-form" id="link-pair">
+    <summary><h2>Pair an app</h2></summary>
+    <p class="ops-card__note">Make a code, then paste this install's address and the code into the other app.</p>
+    <%= form_with url: pairing_code_connected_apps_path, method: :post, class: "form" do %>
+      <%= render "admin/connected_apps/scopes", prefix: "pair", templates: @templates %>
+      <div class="actions"><%= submit_tag "Make a pairing code", class: "button" %></div>
+    <% end %>
+  </details>
+
+  <details class="ops-card link-form" id="link-connect">
+    <summary><h2>Connect to an app</h2></summary>
+    <p class="ops-card__note">Paste the other app's address and the code its owner made.</p>
+    <%= form_with url: connect_connected_apps_path, method: :post, class: "form" do %>
+      <div class="field">
+        <%= label_tag :peer_origin, "Address" %>
+        <%= url_field_tag :peer_origin, nil, required: true, placeholder: "https://", autocomplete: "off" %>
+      </div>
+      <div class="field">
+        <%= label_tag :code, "Pairing code" %>
+        <%= text_field_tag :code, nil, required: true, autocomplete: "off", spellcheck: false %>
+      </div>
+      <%= render "admin/connected_apps/scopes", prefix: "connect", templates: @templates %>
+      <div class="actions"><%= submit_tag "Connect", class: "button" %></div>
+    <% end %>
+  </details>
+</div>

@@ -65,6 +65,9 @@ end
 
 # The official Ruby SDK for the Model Context Protocol, behind POST /mcp (M8)
 gem "mcp", "~> 1.12"
+# Link v1 checks what it receives and sends against the protocol's JSON
+# Schemas (draft 2020-12). Already installed with mcp; named so it stays.
+gem "json_schemer", "~> 2.4"
 
 # Renders GitHub-Flavored Markdown sent by agents into Action Text HTML (docs/PLAN.md section 4)
 gem "kramdown", "~> 2.5"

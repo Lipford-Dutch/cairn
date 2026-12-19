@@ -1,0 +1,28 @@
+<%# What this install grants the other app, chosen when pairing (SPEC §9). %>
+<fieldset class="field">
+  <legend>What the other app may do here</legend>
+  <% { "previews:read" => "Show previews of linked projects, cards and to-do lists",
+       "events:read" => "Read the events of linked projects",
+       "events:write" => "Send events about its own linked records",
+       "projects:write" => "Start a project when a person there asks" }.each do |scope, words| %>
+    <div class="field--check">
+      <%= check_box_tag "scopes[]", scope, true, id: "#{prefix}_scope_#{scope.tr(":", "_")}" %>
+      <%= label_tag "#{prefix}_scope_#{scope.tr(":", "_")}", words %>
+    </div>
+  <% end %>
+</fieldset>
+<div class="field field--check">
+  <%= check_box_tag :allow_private, "1", false, id: "#{prefix}_allow_private" %>
+  <%= label_tag "#{prefix}_allow_private", "Allow private addresses (this machine, a home network or a tailnet)" %>
+</div>
+<% if templates.any? %>
+  <fieldset class="field">
+    <legend>Templates it may start projects from</legend>
+    <% templates.each do |template| %>
+      <div class="field--check">
+        <%= check_box_tag "template_ids[]", template.id, false, id: "#{prefix}_template_#{template.id}" %>
+        <%= label_tag "#{prefix}_template_#{template.id}", template.name %>
+      </div>
+    <% end %>
+  </fieldset>
+<% end %>

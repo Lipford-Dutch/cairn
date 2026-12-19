@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_19_120000) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -406,6 +406,127 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
     t.datetime "updated_at", null: false
     t.index ["project_id", "name"], name: "index_labels_on_project_id_and_name", unique: true
     t.index ["project_id"], name: "index_labels_on_project_id"
+  end
+
+  create_table "link_connections", force: :cascade do |t|
+    t.string "public_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "role", null: false
+    t.string "local_origin", null: false
+    t.string "peer_app", null: false
+    t.string "peer_version", null: false
+    t.string "peer_instance_id", null: false
+    t.string "peer_origin", null: false
+    t.string "peer_server_origin"
+    t.boolean "peer_receives_push", default: true, null: false
+    t.string "status", default: "active", null: false
+    t.string "status_reason"
+    t.datetime "paused_at"
+    t.datetime "revoked_at"
+    t.text "scopes_granted_to_peer"
+    t.text "scopes_granted_by_peer"
+    t.text "allowed_template_ids"
+    t.boolean "allow_private", default: false, null: false
+    t.string "incoming_token_digest"
+    t.text "incoming_signing_secret_ciphertext"
+    t.text "outgoing_token_ciphertext"
+    t.text "outgoing_signing_secret_ciphertext"
+    t.string "last_error"
+    t.datetime "last_delivered_at"
+    t.integer "dead_deliveries", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_link_connections_on_created_by_id"
+    t.index ["incoming_token_digest"], name: "index_link_connections_on_incoming_token_digest", unique: true
+    t.index ["peer_instance_id"], name: "index_link_connections_on_peer_instance_id"
+    t.index ["public_id"], name: "index_link_connections_on_public_id", unique: true
+  end
+
+  create_table "link_events", force: :cascade do |t|
+    t.integer "link_connection_id", null: false
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.text "body", null: false
+    t.datetime "occurred_at", null: false
+    t.string "delivery_state", default: "pending", null: false
+    t.integer "attempts", default: 0, null: false
+    t.string "last_error"
+    t.datetime "delivered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_link_events_on_created_at"
+    t.index ["link_connection_id", "event_id"], name: "index_link_events_on_link_connection_id_and_event_id", unique: true
+    t.index ["link_connection_id"], name: "index_link_events_on_link_connection_id"
+  end
+
+  create_table "link_external_links", force: :cascade do |t|
+    t.integer "link_connection_id", null: false
+    t.integer "project_id", null: false
+    t.integer "card_id"
+    t.string "remote_app", null: false
+    t.string "remote_type", null: false
+    t.string "remote_id", null: false
+    t.string "remote_url", null: false
+    t.string "title"
+    t.string "subtitle"
+    t.string "status"
+    t.boolean "visible_to_clients", default: false, null: false
+    t.datetime "preview_fetched_at"
+    t.boolean "preview_missing", default: false, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["card_id"], name: "index_link_external_links_on_card_id"
+    t.index ["link_connection_id", "project_id", "card_id", "remote_type", "remote_id"], name: "index_link_external_links_uniqueness", unique: true
+    t.index ["link_connection_id"], name: "index_link_external_links_on_link_connection_id"
+    t.index ["project_id"], name: "index_link_external_links_on_project_id"
+  end
+
+  create_table "link_idempotency_keys", force: :cascade do |t|
+    t.integer "link_connection_id", null: false
+    t.string "key", null: false
+    t.string "fingerprint", null: false
+    t.integer "status"
+    t.text "body"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_at"], name: "index_link_idempotency_keys_on_created_at"
+    t.index ["link_connection_id", "key"], name: "index_link_idempotency_keys_on_link_connection_id_and_key", unique: true
+    t.index ["link_connection_id"], name: "index_link_idempotency_keys_on_link_connection_id"
+  end
+
+  create_table "link_identities", force: :cascade do |t|
+    t.string "instance_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["instance_id"], name: "index_link_identities_on_instance_id", unique: true
+  end
+
+  create_table "link_pairing_codes", force: :cascade do |t|
+    t.integer "created_by_id", null: false
+    t.string "code_digest", null: false
+    t.text "scopes"
+    t.text "allowed_template_ids"
+    t.boolean "allow_private", default: false, null: false
+    t.integer "failed_attempts", default: 0, null: false
+    t.datetime "expires_at", null: false
+    t.datetime "used_at"
+    t.datetime "voided_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["code_digest"], name: "index_link_pairing_codes_on_code_digest", unique: true
+    t.index ["created_by_id"], name: "index_link_pairing_codes_on_created_by_id"
+  end
+
+  create_table "link_received_events", force: :cascade do |t|
+    t.integer "link_connection_id", null: false
+    t.string "event_id", null: false
+    t.string "event_type", null: false
+    t.text "body", null: false
+    t.datetime "processed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["link_connection_id", "event_id"], name: "index_link_received_events_on_link_connection_id_and_event_id", unique: true
+    t.index ["link_connection_id"], name: "index_link_received_events_on_link_connection_id"
   end
 
   create_table "members", force: :cascade do |t|
@@ -909,6 +1030,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   add_foreign_key "invitations", "projects", on_delete: :nullify
   add_foreign_key "item_links", "projects"
   add_foreign_key "labels", "projects"
+  add_foreign_key "link_connections", "members", column: "created_by_id"
+  add_foreign_key "link_events", "link_connections", on_delete: :cascade
+  add_foreign_key "link_external_links", "cards", on_delete: :cascade
+  add_foreign_key "link_external_links", "link_connections", on_delete: :cascade
+  add_foreign_key "link_external_links", "projects", on_delete: :cascade
+  add_foreign_key "link_idempotency_keys", "link_connections", on_delete: :cascade
+  add_foreign_key "link_pairing_codes", "members", column: "created_by_id"
+  add_foreign_key "link_received_events", "link_connections", on_delete: :cascade
   add_foreign_key "members", "members", column: "owned_by_id"
   add_foreign_key "memberships", "members"
   add_foreign_key "memberships", "projects"

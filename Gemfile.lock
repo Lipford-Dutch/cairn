@@ -417,6 +417,7 @@ DEPENDENCIES
   image_processing (~> 1.2)
   importmap-rails
   jbuilder
+  json_schemer (~> 2.4)
   kramdown (~> 2.5)
   kramdown-parser-gfm (~> 1.1)
   lexxy (~> 1.0)

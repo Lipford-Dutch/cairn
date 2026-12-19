@@ -69,6 +69,7 @@ a person.
 | 22 | Gantt charts, portfolios, time tracking, single sign-on | Later | | No need seen yet |
 | 23 | Chat | Drop | | That is techat |
 | 24 | Per-seat or per-project limits | Drop | | The reason Cairn exists |
+| 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, and starting a project from a won deal | v0.6 | | Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `416d2b4`; issue #64 |
 
 ## 4. Architecture
 
@@ -612,6 +613,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 | `mcp` | The official Ruby SDK for the Model Context Protocol (1.12.0, added in M8). It implements the streamable HTTP transport and both protocol lifecycles that clients speak today (Claude Code 2.1 opens with the 2026-07-28 `server/discover`), which Cairn would otherwise have to write and keep up with itself |
 | `web-push` | Encrypting push messages for each browser (RFC 8291, aes128gcm) and signing them with the install's VAPID keys (RFC 8292), which Cairn would otherwise write and keep correct itself. Checked on RubyGems on 2026-11-28: `web-push` 3.1.0 (2025-12-18, MIT, the pushpad fork, repository active in October 2026, about 7.7 million downloads, depends only on `jwt` and `openssl`) against `webpush` 1.1.0, whose last release was 2020-11-16. Added in M10 |
 | `lexxy` | The Action Text editor, replacing Trix in v0.2: code blocks with syntax highlighting, tables, Markdown shortcuts and paste, and @mention prompts, served through the import map and Propshaft with no Node and nothing fetched from elsewhere. Basecamp's MIT-licensed gem built on Meta's Lexical; it writes the same `<action-text-attachment>` markup Action Text stores, so files, mentions, cleaning, search (`to_plain_text`) and the API are unchanged. Checked on RubyGems on 2026-12-07: 1.0.4, depends only on `railties` |
+| `json_schemer` | Checking Link v1 documents, received and sent, against the protocol's JSON Schemas (draft 2020-12), the contract shared with the apps Cairn pairs with (`docs/LINK.md`). Already installed as a dependency of `mcp`; named in the Gemfile in v0.6 so it stays. Pure Ruby, MIT |
 | `kramdown`, `kramdown-parser-gfm` | Pure-Ruby GitHub-Flavored Markdown to HTML converter for text sent through the Agent HTTP API and MCP endpoint (`Cairn::AgentApi::Shapes.html`). Pure Ruby avoids native compilation issues in CI and bundled desktop Ruby 3.4 |
 | SortableJS (one vendored JS file) | Drag and drop on boards and to-do lists. Vendored at 1.15.6 in `vendor/javascript/sortablejs.js` and pinned in the import map (no npm). It runs in pointer mode (`forceFallback`), which behaves the same for mouse and touch; the keyboard path is Cairn's own |
 
@@ -937,6 +939,16 @@ architectural stone/slate neutrals, Steel Cobalt reserved for Agents, self-hoste
 Figtree, 2-column card/to-do detail with sticky metadata rail, and no decorative
 pill soup) is finalized in `docs/DESIGN.md` for a pre-deployment UI polish pass
 (see section 4).
+
+Decided on 2026-12-19 (Decision 2A, issue #64): Cairn speaks Link v1 with
+other Lipford-Dutch apps, Rapport first, as an opt-in the owner turns on by
+pairing (`docs/LINK.md`). It conforms to the `link-protocol` repository's spec,
+schemas and signing vectors, copied into Cairn and pinned to a commit, so CI
+needs nothing outside this repository. A connection's token is its own kind and
+never starts an agent; a restore pauses every connection and webhook; a
+peer's records are shown to a project's team only, never its clients, and
+never with money. Cairn as a Link client pulls previews for its header chip
+only; pulling a peer's event feed is left for later.
 
 Proposed in planning, open to challenge:
 

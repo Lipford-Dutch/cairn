@@ -1,0 +1,65 @@
+# Link v1 endpoints (SPEC §5 to §8): JSON in and out, every error in the
+# protocol's shape ({ "error": { "code", "message" } }). Authenticated ones
+# take the bearer token Cairn issued the peer at pairing (ldlink_), which is
+# a connection's and nothing else's: it is never a person's, an agent's or an
+# MCP token, and it can never start an agent.
+class Api::LinkV1::BaseController < ActionController::API
+  MAX_BODY = 1.megabyte
+  BEARER = /\ABearer[ \t]+([^\s,]+)[ \t]*\z/i
+  RATE_LIMIT = 300 # requests per connection per minute
+
+  wrap_parameters false
+
+  before_action :refuse_large_bodies
+  before_action :authenticate_connection
+  before_action :refuse_unless_active
+
+  rate_limit to: RATE_LIMIT, within: 1.minute, by: -> { @connection&.id || request.remote_ip }, scope: "link-v1",
+    with: -> { render_link_error Link::Error.new("rate_limited", "Too many requests; wait a minute.", status: 429, retry_after: 60) }
+
+  rescue_from Link::Error, with: :render_link_error
+  rescue_from StandardError, with: :internal_error unless Rails.env.test?
+
+  private
+    def authenticate_connection
+      @connection = Link::Connection.authenticate(request.authorization.to_s[BEARER, 1])
+      return if @connection
+
+      response.headers["WWW-Authenticate"] = %(Bearer realm="cairn-link")
+      raise Link::Error.new("unauthorized", "A Link v1 connection token is needed: Authorization: Bearer ldlink_…", status: 401)
+    end
+
+    def refuse_unless_active
+      raise Link::Error.new("connection_revoked", "This connection was disconnected.", status: 401) if @connection.revoked?
+      raise Link::Error.new("connection_paused", "This connection is paused on Cairn (#{@connection.status_reason}).", status: 423) if @connection.paused?
+    end
+
+    def require_scope(scope)
+      return if @connection.granted_to_peer?(scope)
+
+      raise Link::Error.new("scope_missing", "This connection was not granted #{scope}.", status: 403)
+    end
+
+    def refuse_large_bodies
+      return unless request.content_length.to_i > MAX_BODY || request.raw_post.to_s.bytesize > MAX_BODY
+
+      raise Link::Error.new("invalid_request", "The request body is larger than 1 MiB.", status: 413)
+    end
+
+    # The raw body as JSON (never through Rails' params, so it is read as sent).
+    def json_body
+      @json_body ||= JSON.parse(request.raw_post.to_s)
+    rescue JSON::ParserError
+      raise Link::Error.new("invalid_request", "The request body is not valid JSON.", status: 400)
+    end
+
+    def render_link_error(error)
+      response.headers["Retry-After"] = error.retry_after.to_s if error.retry_after
+      render json: error.as_json, status: error.status
+    end
+
+    def internal_error(error)
+      Rails.error.report(error)
+      render_link_error Link::Error.new("internal_error", "Something went wrong on Cairn; try again later.", status: 500)
+    end
+end

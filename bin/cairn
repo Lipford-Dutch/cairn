@@ -16,7 +16,7 @@ USAGE = <<~TEXT
     search    Rebuild the search index (bin/cairn search rebuild)
     agent     Add, list or revoke agents (bin/cairn agent for help)
     backup    Write a backup: bin/cairn backup FILE (- for stdout)
-    restore   Restore a backup: bin/cairn restore FILE [--replace] (- for stdin)
+    restore   Restore a backup: bin/cairn restore FILE [--replace] [--keep-connections] (- for stdin)
     import    Import data: bin/cairn import basecamp FILE --owner EMAIL
     calendar  Move events after changing the time zone (bin/cairn calendar for help)
     version   Print the Cairn version

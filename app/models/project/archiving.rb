@@ -13,11 +13,17 @@ module Project::Archiving
 
   def archive!(by:)
     Access.new(by).change!(self)
-    update!(archived_at: Time.current)
+    transaction do
+      update!(archived_at: Time.current)
+      Link::Outbox.project_archived(self, by: by)
+    end
   end
 
   def restore!(by:)
     raise NotAllowed, "you cannot restore this project" unless Access.new(by).restore?(self)
-    update!(archived_at: nil)
+    transaction do
+      update!(archived_at: nil)
+      Link::Outbox.project_archived(self, by: by)
+    end
   end
 end

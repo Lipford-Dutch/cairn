@@ -49,6 +49,14 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal "before", seen["keys"], "the push keys came back"
     assert_equal "ok", seen["integrity"]
     assert_equal [ "Before the backup" ], seen["search"], "the search index came back with the records"
+
+    assert_equal({ "connections" => 1, "webhooks" => 1 }, seen["paused"])
+    assert_equal "paused", seen["link_after_restore"]["status"], "a restored copy cannot post as the live install"
+    assert_equal "restore", seen["link_after_restore"]["status_reason"]
+    assert seen["link_after_restore"]["paused_at"].present?
+    assert_equal false, seen["webhook_after_restore"], "and its webhooks are paused too"
+    assert_nil seen["kept_paused"]
+    assert_equal "active", seen["link_after_keep"], "--keep-connections leaves them as they were"
   end
 
   test "a backup from bin/cairn backup is a gzipped tar of the manifest, database and files" do
@@ -188,6 +196,6 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal 2, Cairn::BackupCommand.new("backup", [], stderr: err).run
     assert_equal 2, Cairn::BackupCommand.new("backup", [ "a", "b" ], stderr: err).run
     assert_equal 2, Cairn::BackupCommand.new("backup", [ "a", "--replace" ], stderr: err).run
-    assert_match(/bin\/cairn restore FILE \[--replace\]/, err.string)
+    assert_match(/bin\/cairn restore FILE \[--replace\] \[--keep-connections\]/, err.string)
   end
 end

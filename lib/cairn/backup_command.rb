@@ -6,7 +6,9 @@ module Cairn
     USAGE = <<~TEXT
       Usage:
         bin/cairn backup FILE              Write a backup of the databases, files and push keys (- for stdout)
-        bin/cairn restore FILE [--replace] Restore a backup (- for stdin); --replace to replace data already here
+        bin/cairn restore FILE [--replace] [--keep-connections]
+                                           Restore a backup (- for stdin); --replace to replace data already here.
+                                           Connected apps and webhooks are paused unless --keep-connections
     TEXT
 
     def initialize(command, argv, stdin: $stdin, stdout: $stdout, stderr: $stderr)
@@ -15,7 +17,7 @@ module Cairn
 
     # Returns the exit status.
     def run
-      file = @argv.reject { |arg| arg == "--replace" }
+      file = @argv.reject { |arg| arg.in?(%w[ --replace --keep-connections ]) }
       return usage_error unless file.size == 1 && (@command == "restore" || @argv.size == 1)
 
       @command == "backup" ? backup(file.first) : restore(file.first)
@@ -33,8 +35,13 @@ module Cairn
       end
 
       def restore(file)
-        result = Cairn::Restore.run(file == "-" ? @stdin.binmode : file, replace: @argv.include?("--replace"))
+        result = Cairn::Restore.run(file == "-" ? @stdin.binmode : file, replace: @argv.include?("--replace"),
+          keep_connections: @argv.include?("--keep-connections"))
         @stderr.puts "Kept a safety copy of what was here in #{result[:safety_copy]}" if result[:safety_copy]
+        if (paused = result[:paused]) && (paused[:connections] + paused[:webhooks]).positive?
+          @stderr.puts "Paused #{paused[:connections]} connected #{paused[:connections] == 1 ? "app" : "apps"} and #{paused[:webhooks]} " \
+            "#{paused[:webhooks] == 1 ? "webhook" : "webhooks"} so this copy cannot post as the live install; resume them in Cairn if it is the live one."
+        end
         @stderr.puts "Restored the backup made #{result[:manifest]["made_at"]} by Cairn #{result[:manifest]["cairn_version"] || result[:manifest]["pmb_version"]}. " \
           "Restart Cairn now; it brings an older database up to date as it starts."
         0

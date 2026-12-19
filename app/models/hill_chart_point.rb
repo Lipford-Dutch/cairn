@@ -34,6 +34,7 @@ class HillChartPoint < ApplicationRecord
     transaction do
       saved = save
       snapshots.create!(position: previous, recorded_by: by) if saved && !previous.nil? && previous != self.position
+      Link::Outbox.hill_moved(self, from: previous, by: by) if saved && previous != self.position
       saved
     end
   end

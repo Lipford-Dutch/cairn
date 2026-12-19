@@ -48,6 +48,10 @@ Rails.application.routes.draw do
   # Search across every project you are on (M11).
   draw :search
 
+  # Link v1: pairing with other apps, previews and signed events (v0.6).
+  # Before the HTTP API, whose POST /api/projects a Link token takes over.
+  draw :link
+
   # Agents as members, the HTTP API and the MCP endpoint (M8).
   draw :agents
 

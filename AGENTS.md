@@ -11,7 +11,7 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M12 (`v0.1.0`) and `v0.2.0` through `v0.4.1` shipped: the Rails 8.1 app on SQLite with Hotwire/import maps and Lexxy rich text; sign-in, first-run owner, project/role-scoped invites, and SMTP password reset; projects, Project Folders, membership (`member` and `client` roles), and the single `Access` check; Project Hub Tool Card Gallery with Boards (`Board | Table | Calendar` views, Quick-Peek Drawer, step drag handles, filters, bulk ops), To-do lists (groups, recurring, on-hold), Docs & Files Vault (folders, files, links, note revisions, client visibility), Message Board & Notes (drafts, votes, reactions, `[[Backlinks]]`), Schedule/Calendar (`.ics` feeds), Automatic Check-ins, and Hill Charts; Agents as members with HTTP API, MCP endpoint, and Agent Command Center (connector live telemetry, automations); GitHub sync, outbound webhooks, and revocable public share links (`/s/:token`); Basecamp JSON importer, 30-day Trash bin, and Owner Ops dashboard (`/admin`); persistent bottom dock shell, `Cmd+K` / `Ctrl K` command palette, profile avatars, and local relative timestamps. Last touched 2026-12-09. Issues #1 to #13 are M0 to M12.
+M0 to M12 (`v0.1.0`) and `v0.2.0` through `v0.4.1` shipped: the Rails 8.1 app on SQLite with Hotwire/import maps and Lexxy rich text; sign-in, first-run owner, project/role-scoped invites, and SMTP password reset; projects, Project Folders, membership (`member` and `client` roles), and the single `Access` check; Project Hub Tool Card Gallery with Boards (`Board | Table | Calendar` views, Quick-Peek Drawer, step drag handles, filters, bulk ops), To-do lists (groups, recurring, on-hold), Docs & Files Vault (folders, files, links, note revisions, client visibility), Message Board & Notes (drafts, votes, reactions, `[[Backlinks]]`), Schedule/Calendar (`.ics` feeds), Automatic Check-ins, and Hill Charts; Agents as members with HTTP API, MCP endpoint, and Agent Command Center (connector live telemetry, automations); GitHub sync, outbound webhooks, and revocable public share links (`/s/:token`); Basecamp JSON importer, 30-day Trash bin, and Owner Ops dashboard (`/admin`); persistent bottom dock shell, `Cmd+K` / `Ctrl K` command palette, profile avatars, and local relative timestamps. Unreleased: opt-in Connected apps (Link v1, issue #64, `docs/LINK.md`). Last touched 2026-12-19. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
@@ -38,6 +38,7 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
 - `docs/DESIGN.md` — how Cairn looks and talks: colors, type, layout, components and words.
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
+- `docs/LINK.md` — Connected apps (Link v1); the contract is copied in `config/link_v1/` from the `link-protocol` repo.
 - The docs site is built from `docs/` by MkDocs (`mkdocs.yml`) and published on every push to `main`; preview with `uvx --with-requirements requirements-docs.txt mkdocs serve`.
 - Sister project: `techat` (same organisation), a chat with the same idea of
   agents as members. Cairn speaks the same connector API so one connector serves both.
