@@ -10,6 +10,12 @@ require "open3"
 # people or files is replaced only when asked (replace: true), and then a
 # safety copy of it is written first, to safety/ in the data folder.
 #
+# In the same step as the data is put back, before the app serves a request
+# or runs a job, every Link v1 connection that is not revoked is paused, and
+# so is every outbound webhook (Link v1 SPEC §6.3), so a restored copy can
+# never post as the live install. keep_connections: true (bin/cairn restore
+# --keep-connections) skips that, for a genuine recovery of the live install.
+#
 # The database is copied in with SQLite's backup API, page by page under
 # SQLite's own locks, so a running app sees the restored data rather than a
 # file swapped under it; stopping the app first is still the safer way and
@@ -32,23 +38,26 @@ module Cairn
     # Tables every Cairn database has had since the first release.
     CAIRN_TABLES = %w[ schema_migrations members projects memberships ].freeze
 
-    def self.run(source, replace: false, now: Time.now.utc)
-      new(source, replace: replace, now: now).run
+    def self.run(source, replace: false, keep_connections: false, now: Time.now.utc)
+      new(source, replace: replace, keep_connections: keep_connections, now: now).run
     end
 
     # source: a path, or an IO (for `-`, stdin).
-    def initialize(source, replace:, now:)
-      @source, @replace, @now = source, replace, now
+    def initialize(source, replace:, now:, keep_connections: false)
+      @source, @replace, @now, @keep_connections = source, replace, now, keep_connections
     end
 
-    # Returns { manifest:, safety_copy: } (safety_copy is nil when there was nothing to keep).
+    # Returns { manifest:, safety_copy:, paused: } (safety_copy is nil when
+    # there was nothing to keep; paused counts the connections and webhooks
+    # paused, and is nil with keep_connections).
     def run
       Dir.mktmpdir(".restore", Cairn::Data.root.tap(&:mkpath)) do |dir|
         unpack(dir)
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
         put_back(dir)
-        { manifest: manifest, safety_copy: safety }
+        paused = pause_outbound unless @keep_connections
+        { manifest: manifest, safety_copy: safety, paused: paused }
       end
     end
 
@@ -143,6 +152,16 @@ module Cairn
         path.dirname.mkpath
         Backup.write(path.to_s)
         path.to_s
+      end
+
+      # Pauses what would post to other apps: Link v1 connections (status
+      # paused, reason restore) and outbound webhooks. Tables an older backup
+      # does not have yet hold nothing to pause.
+      def pause_outbound
+        connection = ActiveRecord::Base.connection
+        connections = connection.table_exists?(:link_connections) ? Link::Connection.pause_all_for_restore!(now: @now) : 0
+        webhooks = connection.table_exists?(:webhooks) ? Webhook.active.update_all(active: false, updated_at: @now) : 0
+        { connections: connections, webhooks: webhooks }
       end
 
       def put_back(dir)

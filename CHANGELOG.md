@@ -6,6 +6,22 @@ change what an earlier one did.
 
 ## Unreleased
 
+- **Connected apps (Link v1).** The owner can pair Cairn with another app they
+  run, such as a CRM, on **Admin → Connected apps**: make a one-use pairing
+  code, or connect to an app by its address and code. A paired app sees
+  plain-text previews of the projects linked to it, hears when a to-do list is
+  completed, a hill chart passes the top or reaches done, or a project is
+  started, archived or restored (signed Standard Webhooks pushes, and a pull
+  feed), and can start a project from a won deal, once per deal, from a
+  template the owner allowed. The deal shows as a chip on the project's page
+  to its team, never to clients, and never with its value. Nothing of this
+  shows until an app is connected. See `docs/LINK.md`.
+- **Restores pause connected apps and webhooks.** `bin/cairn restore` now
+  pauses every connected app and outbound webhook before Cairn serves a
+  request, so a restored copy cannot post as the live install. Resume them on
+  the live install, or **Forget locally** on a copy;
+  `--keep-connections` keeps them as they were.
+
 - **The sign-in cookie is now `cairn_session_id`**, so another app on the same
   host that also calls its cookie `session_id` no longer signs you out of
   Cairn (or Cairn out of it). A browser signed in before keeps working: the old

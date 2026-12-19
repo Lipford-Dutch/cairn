@@ -1,0 +1,28 @@
+<%# Chips for a project's linked records in connected apps (Link v1, SPEC §7,
+    §11.3): the peer's last preview as plain text, with its age. Shown to the
+    project's team only. Deal value is never part of a preview. %>
+<%= turbo_frame_tag dom_id(project, :linked_records), src: (project_linked_records_path(project) unless frame), loading: :lazy do %>
+  <ul class="linked-records" aria-label="Linked records">
+    <% links.each do |link| %>
+      <li class="linked-record" id="<%= dom_id(link) %>">
+        <%= icon "link" %>
+        <% if link.connection.revoked? %>
+          <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
+        <% else %>
+          <span class="linked-record__meta"><%= link.connection.name %> <%= link.remote_type.humanize.downcase %>:</span>
+          <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
+          <% if link.preview_missing %>
+            <span class="linked-record__meta">· No longer available</span>
+          <% else %>
+            <% [ link.subtitle, link.status ].compact_blank.each do |text| %>
+              <span class="linked-record__meta">· <%= text %></span>
+            <% end %>
+            <% if link.preview_fetched_at %>
+              <span class="linked-record__meta">· as of <%= time_ago_in_words(link.preview_fetched_at) %> ago</span>
+            <% end %>
+          <% end %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

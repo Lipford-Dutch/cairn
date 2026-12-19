@@ -2,6 +2,9 @@
 
 <div class="page">
   <%= page_header "Admin", description: "System status, search index, backups and project import." do %>
+    <%= link_to connected_apps_path, class: "button button--secondary" do %>
+      <%= icon "plug" %>Connected apps
+    <% end %>
     <%= link_to admin_import_path, class: "button button--secondary" do %>
       <%= icon "upload" %>Import from Basecamp
     <% end %>

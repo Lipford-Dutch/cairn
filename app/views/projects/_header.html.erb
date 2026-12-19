@@ -27,6 +27,11 @@
   <% end %>
 <% end %>
 
+<%# Records in connected apps this project is linked to (Link v1): its team only, never a client. %>
+<% if current == :overview && access.team_on?(project) && (linked = Link::ExternalLink.linked_to(project).to_a).any? %>
+  <%= render "projects/linked_records", project: project, links: linked, frame: false %>
+<% end %>
+
 <% if project.archived? %>
   <p class="flash flash--alert" id="archived-notice">Archived <time datetime="<%= project.archived_at.iso8601 %>"><%= l(project.archived_at, format: :cairn) %></time>. This project is read-only.</p>
 <% end %>

@@ -48,3 +48,9 @@ production:
   purge_trash:
     class: PurgeTrashJob
     schedule: every day at 3:45am
+
+  # Link v1 outbox events past the pull feed's retention, received event ids
+  # and command idempotency keys (Link::Event::RETENTION, Link::IdempotencyKey::KEEP_FOR).
+  prune_link_records:
+    command: "Link::Event.prune!"
+    schedule: every day at 4:41am

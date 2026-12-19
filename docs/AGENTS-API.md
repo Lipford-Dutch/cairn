@@ -199,6 +199,11 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects/1/SKILL.md
 Anyone may read `/llms.txt` and `/.well-known/cairn.json`, with no token. They say
 what Cairn is and where its endpoints are, and nothing about what is in it.
 
+Apps paired with Cairn as connected apps use their own token on their own
+routes under `/api/link/v1`, and `POST /api/projects` with that token starts a
+project from a won deal. Those tokens are not agent or personal tokens and open
+nothing here; see [Connected apps](LINK.md).
+
 ## Cards and steps
 
 ```bash

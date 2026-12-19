@@ -29,6 +29,8 @@ module Todo::Completion
       update!(completed_at: Time.current, completed_by: by, position: nil)
       Todo.write_order(Todo.open.where(todo_list_id: todo_list_id).ordered.ids, todo_list_id: todo_list_id)
       spawn_next_occurrence(by) if recurring?
+      # Tells a connected app (Link v1) when this was the list's last open to-do.
+      Link::Outbox.todo_list_completed(todo_list, by: by) unless Todo.open.where(todo_list_id: todo_list_id).exists?
       true
     end
     announce_change if changed

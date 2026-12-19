@@ -28,6 +28,9 @@ module Cairn
 
         "members#destroy" => OWNER, "invitations#create" => OWNER, "invitations#destroy" => OWNER,
         "admin/dashboards#backup" => OWNER, "admin/dashboards#search_rebuild" => OWNER, "admin/imports#create" => OWNER,
+        "admin/connected_apps#pairing_code" => OWNER, "admin/connected_apps#connect" => OWNER, "admin/connected_apps#pause" => OWNER,
+        "admin/connected_apps#resume" => OWNER, "admin/connected_apps#disconnect" => OWNER, "admin/connected_apps#forget" => OWNER,
+        "admin/connected_apps#destroy" => OWNER,
 
         "bookmarks#create" => PERSONAL, "bookmarks#destroy" => PERSONAL, "inbox#read" => PERSONAL, "inbox#read_all" => PERSONAL,
         "personal_notes#create" => PERSONAL, "personal_notes#update" => PERSONAL, "personal_notes#destroy" => PERSONAL, "personal_notes#promote" => PERSONAL,

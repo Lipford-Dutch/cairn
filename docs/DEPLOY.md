@@ -365,7 +365,11 @@ docker compose up -d --wait
 ```
 
 (Use the name of the backup you are restoring.) It prints where it kept the
-safety copy and when the backup was made. Cairn brings an older backup's
+safety copy and when the backup was made. It also pauses every connected app
+and outbound webhook, so a restored copy cannot post as the live install:
+resume them on **Admin → Connected apps** and each project's Integrations page
+once you know this is the live install, or add `--keep-connections` to keep
+them as they were (`docs/LINK.md`). Cairn brings an older backup's
 database up to date as it starts. Everyone stays signed in as they were when
 the backup was made.
 

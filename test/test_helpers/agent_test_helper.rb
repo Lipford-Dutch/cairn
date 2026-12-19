@@ -76,6 +76,8 @@ module AgentTestHelper
     Rails.application.routes.routes.filter_map do |route|
       path = route.path.spec.to_s.delete_suffix("(.:format)")
       next if !path.start_with?("/api/") || path.start_with?("/api/connector/") || path.include?("*")
+      # Link v1's routes take a connection's token, never an agent's (test/integration/link_v1_test.rb).
+      next if route.defaults[:controller].to_s.start_with?("api/link_v1/")
 
       operation = route.defaults[:cairn_operation]
       [ route.verb, path, operation && Cairn::Operations.find(operation) ]

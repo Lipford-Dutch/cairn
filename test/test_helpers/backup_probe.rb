@@ -17,6 +17,11 @@ blob = Upload.start(by: owner, filename: "plan.txt", byte_size: bytes.bytesize,
 blob.upload_without_unfurling(StringIO.new(bytes))
 card.comment(by: owner, body: %(<p>See the plan</p><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
 File.write(Cairn::Data.path("vapid.json"), JSON.generate(public_key: "before", private_key: "before"))
+# What posts to other apps, which a restore pauses (Link v1 SPEC §6.3).
+webhook, _secret = Webhook.add(project: project, by: owner, url: "https://hooks.example.com/cairn", events: [ "card.created" ])
+link = Link::Connection.create!(role: "issuer", created_by: owner, local_origin: "https://cairn.example.com", peer_app: "rapport",
+  peer_version: "0.3.0", peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J0K", peer_origin: "https://crm.example.com",
+  incoming_token_digest: Link::Credentials.digest(Link::Credentials.new_token))
 
 writer = Thread.new do
   40.times { |i| Column.find(column_id).add_card(by: Member.find(owner.id), title: "Written during #{i}") }
@@ -37,6 +42,10 @@ rescue Cairn::Restore::Refused => e
 end
 after_refusal = Card.find(card.id).title
 result = Cairn::Restore.run(backup, replace: true)
+link_after_restore = Link::Connection.find(link.id).slice(:status, :status_reason, :paused_at)
+webhook_after_restore = Webhook.find(webhook.id).active
+kept = Cairn::Restore.run(backup, replace: true, keep_connections: true, now: Time.now.utc + 1)
+link_after_keep = Link::Connection.find(link.id).status
 
 restored_blob = ActiveStorage::Blob.find(blob.id)
 puts JSON.generate(
@@ -44,6 +53,11 @@ puts JSON.generate(
   refused: refused,
   title_after_refusal: after_refusal,
   safety_copy: result[:safety_copy],
+  paused: result[:paused],
+  link_after_restore: link_after_restore,
+  webhook_after_restore: webhook_after_restore,
+  kept_paused: kept[:paused],
+  link_after_keep: link_after_keep,
   safety_copy_size: File.size(result[:safety_copy]),
   title: Card.find(card.id).title,
   added_after: Card.where(title: "Added after the backup").count,
