@@ -402,4 +402,15 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     assert_equal [ client.email_address, members(:removed).email_address ], response.parsed_body["skipped_member_emails"]
     assert_not_includes Project.last.members, client
   end
+
+  test "parameter filter redacts Link v1 pairing codes without hiding other code keys" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    filtered = filter.filter(
+      "protocol" => "link/v1",
+      "code" => "ldpair_test1234567890",
+      "status_code" => "200"
+    )
+    assert_equal "[FILTERED]", filtered["code"]
+    assert_equal "200", filtered["status_code"]
+  end
 end

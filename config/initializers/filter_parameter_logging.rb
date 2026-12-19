@@ -6,5 +6,7 @@
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :cvv, :cvc,
   # Agent tokens (M8) travel in the Authorization header; filtered wherever headers are logged or shown.
-  :authorization
+  :authorization,
+  # Link v1 pairing codes (ldpair_...) arrive as "code"; credentials are never logged.
+  /\Acode\z/
 ]
