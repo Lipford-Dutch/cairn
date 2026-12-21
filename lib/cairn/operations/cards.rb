@@ -21,9 +21,9 @@ module Cairn
           milestone_id: id("Optional milestone id in this project")
         }, routes: [ [ "POST", "boards/:board_id/cards" ] ]
 
-      operation "update_card", "Edits a card's title, description, due date, priority, assignees, column, or position. " \
+      operation "update_card", "Edits a card's title, description, due date, priority, assignees, what it is blocked by, column, or position. " \
           "Give only the fields you want to change; pass an empty string for due_on or priority to clear it.",
-        returns: :card, covers: %w[ cards#update cards/placements#update ], versioned: [ "card", :card_id ], idempotent: true,
+        returns: :card, covers: %w[ cards#update cards/placements#update cards/blockers#create cards/blockers#destroy ], versioned: [ "card", :card_id ], idempotent: true,
         params: {
           card_id: id!("The card's id, from read_project or read_item"),
           title: text("New title, up to 200 characters"),
@@ -32,6 +32,8 @@ module Cairn
           priority: { type: %w[ string null ], enum: [ *Card::Priority::NAMES, "", nil ], description: "urgent, high, normal or low; null or empty string clears it" },
           milestone_id: { type: %w[ integer string null ], description: "Milestone id in this project, or null or empty string to clear" },
           assignee_ids: ids("Member ids assigned to this card"),
+          blocked_by_ids: ids("Every card in this project this card waits on, replacing the list; an empty list clears it. " \
+            "No card can block itself, and no loops"),
           column_id: id("Column id to move the card into"),
           position: whole("0-based position in the column"),
           **REPEATS

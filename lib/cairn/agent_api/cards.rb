@@ -16,12 +16,16 @@ module Cairn
         Shapes.card(card.reload)
       end
 
-      # Moves the card to a column on any board they may change, or copies it there.
+      # Moves the card to a column on any board they may change, or copies it
+      # there. Moved to another project, it says how many blocked-by and
+      # blocking links it left behind (dropped_dependencies).
       def transfer_card(card_id:, column_id:, mode: nil)
         card, column = find("card", card_id), find("column", column_id)
         mode = Input.choice("mode", mode, Card::Transfer::MODES) || "move"
-        result = refusing { Card::Transfer.new(card: card, column: column, by: agent, mode: mode).call }
-        Shapes.card(Card.find(result.id))
+        transfer = Card::Transfer.new(card: card, column: column, by: agent, mode: mode)
+        result = refusing { transfer.call }
+        shape = Shapes.card(Card.find(result.id))
+        transfer.dropped_dependencies.positive? ? shape.merge(dropped_dependencies: transfer.dropped_dependencies) : shape
       end
 
       def label_card(card_id:, label_id:)

@@ -4,6 +4,7 @@
 <% members = local_assigns[:members] || [] %>
 <% labels = local_assigns[:labels] || project.labels.by_name.to_a %>
 <% milestones = local_assigns[:milestones] || project.milestones.ordered.to_a %>
+<% indicators = local_assigns[:indicators] || @card_indicators %>
 <div class="board-table" data-controller="board-table">
   <% filter = local_assigns[:filter] || {} %>
   <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:milestone].present? || filter[:hold] || filter[:overdue] %>
@@ -54,6 +55,7 @@
         <tbody data-board-table-target="body">
           <% cards.each do |card, column| %>
             <% done, total = card.progress %>
+            <% blocked = indicators ? indicators.blocked?(card) : card.blocked? %>
             <tr id="<%= dom_id(card, :row) %>" data-board-table-target="row"
                 data-card-id="<%= card.id %>"
                 data-card-search="<%= [ card.title, column.name, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" "), card.milestone&.name, card.priority_label ].compact_blank.join(" ") %>"
@@ -61,11 +63,13 @@
                 data-card-labels="<%= card.labels.map(&:id).join(",") %>"
                 data-card-milestone="<%= card.milestone_id %>"
                 data-card-on-hold="<%= card.on_hold? %>"
+                data-card-blocked="<%= blocked %>"
                 data-card-priority="<%= card.priority %>"
                 data-card-overdue="<%= card.due_on.present? && card.due_on < Date.current %>">
               <td data-sort-value="<%= card.title.downcase %>">
                 <%= link_to card.title, project_card_path(project, card), class: "item-title",
                       data: { turbo_frame: "card_drawer", action: "click->card-drawer#open" } %>
+                <%= render "cards/blocked_note" if blocked %>
               </td>
               <td data-sort-value="<%= column.position %>">
                 <% if can_change %>

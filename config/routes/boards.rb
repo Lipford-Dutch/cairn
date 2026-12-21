@@ -18,6 +18,7 @@ resources :projects, only: [] do
       resource :placement, only: :update
       resource :archive, only: %i[ create destroy ]
       resources :steps, only: :create
+      resources :blockers, only: %i[ index create destroy ]
     end
   end
 

@@ -197,8 +197,9 @@ module Cairn
       end
 
       # One card with everything an agent needs to work on it, including the
-      # board's columns, so it can be moved.
-      def card(card)
+      # board's columns, so it can be moved. A client is told only of the cards
+      # around it that are shown to clients.
+      def card(card, client: false)
         card_summary(card).merge(
           description: text(card.description),
           milestone: milestone_ref(card.milestone),
@@ -208,10 +209,26 @@ module Cairn
           assignees: card.assignees.includes(:owned_by).map { |member| member(member) },
           labels: labels(card),
           steps: card.steps.includes(:assignee).map { |step| step(step) },
+          **dependencies(card, client: client),
           work: agent_work(card),
           comments: comments(card),
           attachments: attachments(card, card.comments)
         )
+      end
+
+      # What the card waits on and what waits on it, leaving out cards in the
+      # trash; blocked while any it waits on is unfinished.
+      def dependencies(card, client: false)
+        blockers, blocking = card.blockers_with_state, card.blocking_with_state
+        blocked = blockers.any? { |_other, finished| !finished }
+        blockers, blocking = [ blockers, blocking ].map { |list| list.select { |other, _| other.visible_to_clients? } } if client
+        { blocked: blocked, blocked_by: blockers.map { |other, finished| card_ref(other, finished) },
+          blocking: blocking.map { |other, finished| card_ref(other, finished) } }
+      end
+
+      def card_ref(card, finished)
+        { id: card.id, title: card.title, column: { id: card.column_id, name: card.column.name }, finished: finished,
+          **at(url_helpers.project_card_path(card.project, card)) }
       end
 
       def card_tile(card)

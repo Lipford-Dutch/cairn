@@ -209,6 +209,9 @@
                 <% end %>
               </dd>
             </div>
+            <% if access.team_on?(@project) %>
+              <%= render "cards/dependencies", card: @card, project: @project, can_change: can_change && !@card.archived?, in_drawer: in_drawer %>
+            <% end %>
           </dl>
           </div>
 

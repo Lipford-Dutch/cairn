@@ -21,6 +21,9 @@
         <% end %>
       </select>
       <p class="hint">On another project, assignees not on it and labels are left behind. A duplicate keeps its steps, unticked.</p>
+      <% if @card.blocker_links.exists? || @card.blocking_links.exists? %>
+        <p class="hint" id="transfer-dependencies-note">On another project it is no longer blocked by or blocking cards here. A duplicate starts with none.</p>
+      <% end %>
     </div>
     <div class="actions">
       <%= form.submit "Move or duplicate", class: "button" %>

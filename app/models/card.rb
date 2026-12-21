@@ -14,6 +14,7 @@ class Card < ApplicationRecord
   include Trashable
   include Shareable, Card::Integrations
   include Card::Priority
+  include Card::Dependencies
 
   belongs_to :board
   belongs_to :column
@@ -36,11 +37,12 @@ class Card < ApplicationRecord
 
   scope :in_project, ->(project) { joins(:board).where(boards: { project_id: project.id }) }
 
-  REVISABLE = %i[ title description due_on priority milestone_id assignee_ids recurrence_rule on_hold on_hold_reason ].freeze
+  REVISABLE = %i[ title description due_on priority milestone_id assignee_ids blocked_by_ids recurrence_rule on_hold on_hold_reason ].freeze
 
   # Edits the details; give any of title, description, due_on, priority, milestone_id, assignee_ids,
-  # recurrence_rule, on_hold and on_hold_reason. Assignees must be active
-  # members of the project. Returns false with errors when invalid.
+  # blocked_by_ids, recurrence_rule, on_hold and on_hold_reason. Assignees must be active
+  # members of the project; blocked_by_ids replaces what the card waits on
+  # (Card::Dependencies). Returns false with errors when invalid.
   def revise(by:, **attributes)
     Access.new(by).change!(self)
     attributes = attributes.slice(*REVISABLE)
@@ -58,8 +60,12 @@ class Card < ApplicationRecord
         return false
       end
     end
+    blocked_by_ids = Array(attributes.delete(:blocked_by_ids)).compact_blank if attributes.key?(:blocked_by_ids)
     self.edited_by = by
-    saved = transaction { update(attributes) }
+    # A savepoint, so a refused blocker undoes the rest even inside another transaction.
+    saved = transaction(requires_new: true) do
+      update(attributes) && (blocked_by_ids.nil? || replace_blockers(blocked_by_ids) || raise(ActiveRecord::Rollback))
+    end || false
     board.announce_change if saved
     saved
   end

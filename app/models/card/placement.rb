@@ -40,6 +40,7 @@ module Card::Placement
     SearchEntry.refresh(self) if moved_column # whether it is done follows its column
     column.automation&.apply_to!(self, by: by) if moved_column
     board.announce_change
+    announce_blocked_boards if moved_column
     self
   end
 end

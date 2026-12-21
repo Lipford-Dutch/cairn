@@ -13,8 +13,10 @@ class Cards::TransfersController < ApplicationController
 
   def create
     column = Column.joins(:board).where(boards: { project_id: access.projects.select(:id) }).find(transfer_params[:column_id])
-    result = Card::Transfer.new(card: @card, column: column, by: Current.member, mode: transfer_params[:mode]).call
+    transfer = Card::Transfer.new(card: @card, column: column, by: Current.member, mode: transfer_params[:mode])
+    result = transfer.call
     notice = transfer_params[:mode] == "duplicate" ? "Card duplicated." : "Card moved."
+    notice += " It is no longer blocked by or blocking cards in #{@project.name}." if transfer.dropped_dependencies.positive?
     redirect_to project_card_path(result.project, result), notice: notice, status: :see_other
   rescue ArgumentError, ActiveRecord::RecordInvalid => error
     redirect_to new_project_card_transfer_path(@project, @card), alert: "#{error.message.upcase_first}.", status: :see_other
