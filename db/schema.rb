@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_19_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_172504) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -290,8 +290,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_19_150000) do
     t.integer "assignee_id"
     t.integer "work_request_id"
     t.integer "token_id"
+    t.integer "comment_id"
     t.index ["actor_id"], name: "index_events_on_actor_id"
     t.index ["assignee_id"], name: "index_events_on_assignee_id"
+    t.index ["comment_id"], name: "index_events_on_comment_id"
     t.index ["eventable_type", "eventable_id"], name: "index_events_on_eventable"
     t.index ["project_id", "id"], name: "index_events_on_project_id_and_id"
     t.index ["token_id"], name: "index_events_on_token_id"

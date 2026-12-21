@@ -19,6 +19,33 @@
     <%= form.label :body %>
     <div class="composer">
       <%= formatted_text_field form, :body, project: project %>
+      <% if writing.is_a?(Message) && (writing.new_record? || writing.draft?) %>
+        <% notifiable = writing.notifiable_members(excluding: Current.member).to_a %>
+        <% if notifiable.any? %>
+          <fieldset class="notify-picker" data-controller="notify-picker">
+            <legend class="notify-picker__legend">Notify when published</legend>
+            <div class="notify-picker__bar">
+              <span class="notify-picker__count" data-notify-picker-target="count" aria-live="polite">
+                <%= notifiable.size == 1 ? "1 person will be told" : "#{notifiable.size} people will be told" %>
+              </span>
+              <div class="notify-picker__actions">
+                <button type="button" class="button button--quiet button--small" data-action="notify-picker#all">Everyone</button>
+                <button type="button" class="button button--quiet button--small" data-action="notify-picker#none">No one</button>
+              </div>
+            </div>
+            <%= hidden_field_tag :notify_selection_present, "1" %>
+            <div class="notify-picker__list">
+              <% notifiable.each do |member| %>
+                <label class="notify-picker__member">
+                  <%= check_box_tag "notify_member_ids[]", member.id, true, id: "notify_member_#{member.id}",
+                        data: { notify_picker_target: "checkbox", action: "change->notify-picker#update" } %>
+                  <span><%= member_label(member) %></span>
+                </label>
+              <% end %>
+            </div>
+          </fieldset>
+        <% end %>
+      <% end %>
       <div class="composer__footer">
         <% if writing.new_record? %>
           <%= form.submit "Save as draft", name: "draft", class: "button button--secondary" %>
@@ -32,22 +59,4 @@
       </div>
     </div>
   </div>
-  <% if writing.is_a?(Message) && (writing.new_record? || writing.draft?) %>
-    <% notifiable = writing.notifiable_members(excluding: Current.member).to_a %>
-    <% if notifiable.any? %>
-      <fieldset class="notify-picker">
-        <legend class="notify-picker__legend">Notify when published</legend>
-        <p class="notify-picker__hint">Uncheck everyone to post quietly without sending notifications.</p>
-        <%= hidden_field_tag :notify_selection_present, "1" %>
-        <div class="notify-picker__list">
-          <% notifiable.each do |member| %>
-            <label class="notify-picker__member">
-              <%= check_box_tag "notify_member_ids[]", member.id, true, id: "notify_member_#{member.id}" %>
-              <span><%= member_label(member) %></span>
-            </label>
-          <% end %>
-        </div>
-      </fieldset>
-    <% end %>
-  <% end %>
 <% end %>

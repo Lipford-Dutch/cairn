@@ -75,7 +75,7 @@ class CardPriorityIntegrationTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#board-table thead button.board-table__sort[data-type='number']", text: "Priority"
     assert_select "#board-table tr##{ActionView::RecordIdentifier.dom_id(@card, :row)} td[data-sort-value='1'] .priority-meta--high"
-    assert_select "#board-table tr##{ActionView::RecordIdentifier.dom_id(cards(:hang_doors), :row)} td[data-sort-value='4']", text: "—"
+    assert_select "#board-table tr##{ActionView::RecordIdentifier.dom_id(cards(:hang_doors), :row)} td[data-sort-value='4']", text: ""
   end
 
   test "My assignments shows a card's priority beside its due date" do

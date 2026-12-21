@@ -5,7 +5,8 @@ class NotificationPreference < ApplicationRecord
   KIND_LABELS = {
     "assigned" => "A card, step or to-do is given to you",
     "mentioned" => "Someone @mentions you",
-    "commented" => "A comment on something you are assigned to or wrote",
+    "posted" => "A new message is posted",
+    "commented" => "A comment on something you are assigned to, wrote or commented on",
     "work" => "Work you asked an agent for finishes or fails",
     "check_in" => "An automatic check-in asks you a question"
   }.freeze

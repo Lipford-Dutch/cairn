@@ -106,7 +106,7 @@ class NavigationToolsTest < ApplicationSystemTestCase
 
     open_menu "Account"
     within("#account-menu") { click_on "Mentions" }
-    assert_current_path mentions_path
+    assert_current_path inbox_path(filter: "mentions")
 
     [ inbox_path, bookmarks_path, personal_notes_path, new_personal_note_path, command_palette_path(q: "alpha"),
       project_card_path(@project, @card) ].each do |path|

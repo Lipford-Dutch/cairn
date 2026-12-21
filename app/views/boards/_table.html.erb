@@ -4,34 +4,28 @@
 <% members = local_assigns[:members] || [] %>
 <% labels = local_assigns[:labels] || project.labels.by_name.to_a %>
 <div class="board-table" data-controller="board-table">
+  <% filter = local_assigns[:filter] || {} %>
+  <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:hold] || filter[:overdue] %>
   <div class="board-filter" role="search" aria-label="Filter cards">
     <div class="board-filter__search">
       <%= icon "search" %>
-      <input type="search" class="input board-filter__input" placeholder="Filter cards..." aria-label="Filter cards"
+      <input type="search" class="input board-filter__input" placeholder="Filter cards..." aria-label="Filter cards" value="<%= filter[:q] %>"
              data-board-table-target="query" data-action="input->board-table#filter">
     </div>
     <select class="input board-filter__select" aria-label="Filter by assignee"
             data-board-table-target="assignee" data-action="change->board-table#filter">
-      <option value="">All assignees</option>
-      <option value="unassigned">Unassigned</option>
-      <% members.each do |member| %>
-        <option value="<%= member.id %>"><%= member_label(member) %></option>
-      <% end %>
+      <%= options_for_select([ [ "All assignees", "" ], [ "Unassigned", "unassigned" ] ] + members.map { |member| [ member_label(member), member.id.to_s ] }, filter[:assignee]) %>
     </select>
     <select class="input board-filter__select" aria-label="Filter by label"
             data-board-table-target="label" data-action="change->board-table#filter">
-      <option value="">All labels</option>
-      <option value="unlabeled">Unlabeled</option>
-      <% labels.each do |label| %>
-        <option value="<%= label.id %>"><%= label.name %></option>
-      <% end %>
+      <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
     </select>
-    <button type="button" class="button button--secondary button--small board-filter__toggle"
-            aria-pressed="false" data-board-table-target="onHold" data-action="board-table#toggleOnHold">On hold</button>
-    <button type="button" class="button button--secondary button--small board-filter__toggle"
-            aria-pressed="false" data-board-table-target="overdue" data-action="board-table#toggleOverdue">Overdue</button>
+    <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:hold] %>"
+            aria-pressed="<%= filter[:hold] ? "true" : "false" %>" data-board-table-target="onHold" data-action="board-table#toggleOnHold">On hold</button>
+    <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:overdue] %>"
+            aria-pressed="<%= filter[:overdue] ? "true" : "false" %>" data-board-table-target="overdue" data-action="board-table#toggleOverdue">Overdue</button>
     <button type="button" class="button button--quiet button--small" data-board-table-target="clear"
-            data-action="board-table#clear" hidden>Clear</button>
+            data-action="board-table#clear" <%= "hidden" unless filtering %>>Clear</button>
     <span class="meta board-table__count tabular-nums" data-board-table-target="count" aria-live="polite"><%= pluralize(cards.size, "card") %></span>
   </div>
 
@@ -55,6 +49,7 @@
             <% done, total = card.progress %>
             <tr id="<%= dom_id(card, :row) %>" data-board-table-target="row"
                 data-card-id="<%= card.id %>"
+                data-card-search="<%= [ card.title, column.name, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" "), card.priority_label ].compact_blank.join(" ") %>"
                 data-card-assignees="<%= card.assignees.map(&:id).join(",") %>"
                 data-card-labels="<%= card.labels.map(&:id).join(",") %>"
                 data-card-on-hold="<%= card.on_hold? %>"
@@ -79,19 +74,19 @@
                 <% end %>
               </td>
               <td data-sort-value="<%= card.assignees.map { |member| member.name.downcase }.sort.join(", ") %>">
-                <%= card.assignees.any? ? member_chips(card.assignees) : tag.span("—", class: "muted") %>
+                <%= member_chips(card.assignees) if card.assignees.any? %>
               </td>
               <td data-sort-value="<%= card.labels.map { |label| label.name.downcase }.sort.join(", ") %>">
-                <%= card.labels.any? ? render("labels/card_labels", card: card) : tag.span("—", class: "muted") %>
+                <%= render("labels/card_labels", card: card) if card.labels.any? %>
               </td>
               <td data-sort-value="<%= card.due_on&.iso8601 || "9999-12-31" %>">
-                <%= card.due_on ? due_chip(card.due_on) : tag.span("—", class: "muted") %>
+                <%= due_chip(card.due_on) if card.due_on %>
               </td>
               <td data-sort-value="<%= card.priority ? card.priority_rank : Card::Priority::LEVELS.size %>">
-                <%= priority_meta(card) || tag.span("—", class: "muted") %>
+                <%= priority_meta(card) %>
               </td>
               <td class="tabular-nums" data-sort-value="<%= total.zero? ? -1 : (done.to_f / total).round(3) %>">
-                <%= total.zero? ? tag.span("—", class: "muted") : "#{done} of #{total}" %>
+                <%= "#{done} of #{total}" unless total.zero? %>
               </td>
               <td class="meta tabular-nums" data-sort-value="<%= card.updated_at.iso8601 %>">
                 <%= time_tag card.updated_at, l(card.updated_at.to_date, format: :cairn), data: { controller: "local-time" } %>

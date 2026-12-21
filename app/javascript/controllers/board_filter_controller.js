@@ -1,8 +1,22 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Client-side board filter by card text, assignee, label, on-hold, and overdue status.
+// The filter lives in the address (?q=, assignee=, label=, hold=1, overdue=1):
+// the server renders the controls from it, so a link opens the board filtered
+// and a live refresh (which morphs the page from the same address) keeps it.
+// A morph puts the tiles back as the server rendered them, so it is re-applied.
 export default class extends Controller {
   static targets = [ "query", "assignee", "label", "onHold", "overdue", "clear" ]
+
+  connect() {
+    this.reapply = () => this.filter()
+    document.addEventListener("turbo:morph", this.reapply)
+    this.filter()
+  }
+
+  disconnect() {
+    document.removeEventListener("turbo:morph", this.reapply)
+  }
 
   toggleOnHold() {
     this.toggleButton(this.onHoldTarget)
@@ -15,14 +29,14 @@ export default class extends Controller {
   }
 
   filter() {
-    const query = (this.hasQueryTarget ? this.queryTarget.value : "").trim().toLowerCase()
-    const assignee = this.hasAssigneeTarget ? this.assigneeTarget.value : ""
-    const label = this.hasLabelTarget ? this.labelTarget.value : ""
-    const onlyOnHold = this.hasOnHoldTarget && this.onHoldTarget.getAttribute("aria-pressed") === "true"
-    const onlyOverdue = this.hasOverdueTarget && this.overdueTarget.getAttribute("aria-pressed") === "true"
-    const active = query !== "" || assignee !== "" || label !== "" || onlyOnHold || onlyOverdue
+    if (!this.hasQueryTarget) return // Table and Calendar views have their own
+
+    const state = this.state
+    const query = state.q.toLowerCase()
+    const active = query !== "" || state.assignee !== "" || state.label !== "" || state.hold || state.overdue
 
     if (this.hasClearTarget) this.clearTarget.hidden = !active
+    this.writeAddress(state)
 
     this.element.querySelectorAll(".board-column[data-collapse-key]").forEach((column) => {
       const cards = Array.from(column.querySelectorAll(".card-tile"))
@@ -37,15 +51,15 @@ export default class extends Controller {
 
         const textMatch = query === "" || text.includes(query)
         const assigneeMatch =
-          assignee === "" ||
-          (assignee === "unassigned" && assignees.length === 0) ||
-          assignees.includes(assignee)
+          state.assignee === "" ||
+          (state.assignee === "unassigned" && assignees.length === 0) ||
+          assignees.includes(state.assignee)
         const labelMatch =
-          label === "" ||
-          (label === "unlabeled" && labels.length === 0) ||
-          labels.includes(label)
-        const holdMatch = !onlyOnHold || onHold
-        const overdueMatch = !onlyOverdue || overdue
+          state.label === "" ||
+          (state.label === "unlabeled" && labels.length === 0) ||
+          labels.includes(state.label)
+        const holdMatch = !state.hold || onHold
+        const overdueMatch = !state.overdue || overdue
 
         const show = textMatch && assigneeMatch && labelMatch && holdMatch && overdueMatch
         card.hidden = !show
@@ -66,6 +80,29 @@ export default class extends Controller {
     if (this.hasOnHoldTarget) this.setButtonState(this.onHoldTarget, false)
     if (this.hasOverdueTarget) this.setButtonState(this.overdueTarget, false)
     this.filter()
+  }
+
+  get state() {
+    return {
+      q: (this.hasQueryTarget ? this.queryTarget.value : "").trim(),
+      assignee: this.hasAssigneeTarget ? this.assigneeTarget.value : "",
+      label: this.hasLabelTarget ? this.labelTarget.value : "",
+      hold: this.hasOnHoldTarget && this.onHoldTarget.getAttribute("aria-pressed") === "true",
+      overdue: this.hasOverdueTarget && this.overdueTarget.getAttribute("aria-pressed") === "true"
+    }
+  }
+
+  // Replaces the address without a visit, keeping Turbo's history state and
+  // every other parameter (view, card).
+  writeAddress({ q, assignee, label, hold, overdue }) {
+    const url = new URL(window.location.href)
+    const set = (name, value) => value ? url.searchParams.set(name, value) : url.searchParams.delete(name)
+    set("q", q)
+    set("assignee", assignee)
+    set("label", label)
+    set("hold", hold ? "1" : "")
+    set("overdue", overdue ? "1" : "")
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url)
   }
 
   toggleButton(button) {

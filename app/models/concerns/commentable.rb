@@ -11,6 +11,8 @@ module Commentable
 
   # Adds a comment. Returns it, unsaved with errors when invalid.
   def comment(by:, body:)
+    raise NotAllowed, "you cannot comment on an item in the trash" if try(:trashed?)
+
     check_commenting!(by)
     comment = comments.new(author: by, body: body, edited_by: by)
     comment.save.tap { |saved| announce_comments if saved }
@@ -26,12 +28,14 @@ module Commentable
   end
 
   # May this member comment here? Whoever may change the item, and a client
-  # on an item shown to clients (Access#comment_on?).
+  # on an item shown to clients (Access#comment_on?), never on a trashed item.
   def commenting_allowed?(access)
-    access.comment_on?(self)
+    !try(:trashed?) && access.comment_on?(self)
   end
 
   def check_commenting!(by)
+    raise NotAllowed, "you cannot comment on an item in the trash" if try(:trashed?)
+
     Access.new(by).comment_on?(self) or raise NotAllowed, "you cannot comment on that"
   end
 

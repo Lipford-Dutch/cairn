@@ -4,19 +4,25 @@
 <%= turbo_stream_from @board %>
 <% can_change = access.change?(@board) %>
 
-<div class="board-page bulk-scope" data-controller="board-filter card-drawer column-collapse bulk-select" data-column-collapse-board-id-value="<%= @board.id %>">
+<div class="board-page bulk-scope<%= " board-page--board" if @view == "board" %>" data-controller="board-filter card-drawer column-collapse bulk-select" data-column-collapse-board-id-value="<%= @board.id %>">
   <%= page_header @board.name, crumbs: project_crumbs(@project, [ "Boards", project_boards_path(@project) ]) do %>
     <%= render "boards/view_toggle", project: @project, board: @board, view: @view %>
-    <% if can_change && @view == "board" %>
+    <% if @view != "calendar" %>
       <details class="menu board-help">
         <summary class="menu__toggle" aria-label="Keyboard shortcuts" title="Keyboard shortcuts">
           <%= icon "help-circle" %>
         </summary>
         <div class="menu__items board-help__panel" id="board-help">
-          <p class="board-help__title">Moving cards</p>
-          <p class="hint">Drag cards to move them. With the keyboard, focus a card's move handle and use the arrow keys.</p>
+          <% if can_change && @view == "board" %>
+            <p class="board-help__title">Moving cards</p>
+            <p class="hint">Drag cards to move them. With the keyboard, focus a card's move handle and use the arrow keys.</p>
+          <% end %>
+          <p class="board-help__title">Quick peek</p>
+          <p class="hint">With a card open, press <kbd>j</kbd> or <kbd>↓</kbd> for the next card in its column and <kbd>k</kbd> or <kbd>↑</kbd> for the one before. Cards the filter hides are skipped. <kbd>Esc</kbd> closes it.</p>
         </div>
       </details>
+    <% end %>
+    <% if can_change && @view == "board" %>
       <button type="button" class="button button--secondary bulk-select__toggle" id="bulk-select-toggle"
               data-action="bulk-select#toggle" data-bulk-select-target="toggle" aria-pressed="false">Select</button>
     <% end %>
@@ -31,38 +37,32 @@
 
   <% labels = @project.labels.by_name.to_a %>
   <% if @view == "table" %>
-    <%= render "boards/table", project: @project, board: @board, columns: @columns, members: @members, labels: labels, can_change: can_change %>
+    <%= render "boards/table", project: @project, board: @board, columns: @columns, members: @members, labels: labels, can_change: can_change, filter: @filter %>
   <% elsif @view == "calendar" %>
     <%= render "boards/calendar", project: @project, board: @board, grid: @grid %>
   <% else %>
+    <% filter = @filter %>
+    <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:hold] || filter[:overdue] %>
     <div class="board-filter" role="search" aria-label="Filter board">
       <div class="board-filter__search">
         <%= icon "search" %>
-        <input type="search" class="input board-filter__input" placeholder="Filter cards..."
+        <input type="search" class="input board-filter__input" placeholder="Filter cards..." value="<%= filter[:q] %>"
                aria-label="Filter cards" data-board-filter-target="query" data-action="input->board-filter#filter">
       </div>
       <select class="input board-filter__select" aria-label="Filter by assignee"
               data-board-filter-target="assignee" data-action="change->board-filter#filter">
-        <option value="">All assignees</option>
-        <option value="unassigned">Unassigned</option>
-        <% @members.each do |member| %>
-          <option value="<%= member.id %>"><%= member_label(member) %></option>
-        <% end %>
+        <%= options_for_select([ [ "All assignees", "" ], [ "Unassigned", "unassigned" ] ] + @members.map { |member| [ member_label(member), member.id.to_s ] }, filter[:assignee]) %>
       </select>
       <select class="input board-filter__select" aria-label="Filter by label"
               data-board-filter-target="label" data-action="change->board-filter#filter">
-        <option value="">All labels</option>
-        <option value="unlabeled">Unlabeled</option>
-        <% labels.each do |label| %>
-          <option value="<%= label.id %>"><%= label.name %></option>
-        <% end %>
+        <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
       </select>
-      <button type="button" class="button button--secondary button--small board-filter__toggle"
-              aria-pressed="false" data-board-filter-target="onHold" data-action="board-filter#toggleOnHold">On hold</button>
-      <button type="button" class="button button--secondary button--small board-filter__toggle"
-              aria-pressed="false" data-board-filter-target="overdue" data-action="board-filter#toggleOverdue">Overdue</button>
+      <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:hold] %>"
+              aria-pressed="<%= filter[:hold] %>" data-board-filter-target="onHold" data-action="board-filter#toggleOnHold">On hold</button>
+      <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:overdue] %>"
+              aria-pressed="<%= filter[:overdue] %>" data-board-filter-target="overdue" data-action="board-filter#toggleOverdue">Overdue</button>
       <button type="button" class="button button--quiet button--small" data-board-filter-target="clear"
-              data-action="board-filter#clear" hidden>Clear</button>
+              data-action="board-filter#clear" <%= "hidden" unless filtering %>>Clear</button>
     </div>
 
     <div class="board" id="<%= dom_id(@board) %>"
@@ -85,14 +85,33 @@
       <p class="visually-hidden" aria-live="polite" data-board-target="status"></p>
     </div>
 
-    <% if @archived_cards.any? %>
-      <details class="archived-cards" id="archived-cards">
-        <summary>Archived cards (<%= @archived_cards.size %>)</summary>
+    <% if @archived_count.positive? %>
+      <details class="archived-cards" id="archived-cards" <%= "open" if params[:archived_page].present? %>>
+        <summary>Archived cards (<%= @archived_count %>)</summary>
         <ul class="list">
           <% @archived_cards.each do |card| %>
-            <li class="list__item"><%= link_to card.title, project_card_path(@project, card), class: "item-title" %></li>
+            <li class="list__item archived-cards__item">
+              <%= link_to card.title, project_card_path(@project, card), class: "item-title" %>
+              <% if can_change %>
+                <%= button_to "Restore", project_card_archive_path(@project, card), method: :delete, params: { return_to: "board" },
+                      class: "button button--secondary button--small", form_class: "archived-cards__restore",
+                      aria: { label: "Restore #{card.title}" } %>
+              <% end %>
+            </li>
           <% end %>
         </ul>
+        <% pages = (@archived_count.to_f / BoardsController::ARCHIVED_PER_PAGE).ceil %>
+        <% if pages > 1 %>
+          <nav class="archived-cards__pages meta" aria-label="Archived cards pages">
+            <% if @archived_page > 1 %>
+              <%= link_to "Newer", project_board_path(@project, @board, archived_page: @archived_page - 1, anchor: "archived-cards") %>
+            <% end %>
+            <span class="tabular-nums">Page <%= @archived_page %> of <%= pages %></span>
+            <% if @archived_page < pages %>
+              <%= link_to "Older", project_board_path(@project, @board, archived_page: @archived_page + 1, anchor: "archived-cards") %>
+            <% end %>
+          </nav>
+        <% end %>
       </details>
     <% end %>
 
@@ -106,25 +125,44 @@
           <%= form.button "Move", name: "operation", value: "move", class: "button button--secondary button--small" %>
         </span>
         <span class="bulk-bar__group">
-          <%= form.label :assignee_id, "Assign to", class: "visually-hidden" %>
+          <%= form.label :assignee_id, "Member", class: "visually-hidden" %>
           <%= form.select :assignee_id, @members.map { |member| [ member_label(member), member.id ] }, {}, class: "input bulk-bar__input" %>
           <%= form.button "Assign", name: "operation", value: "assign", class: "button button--secondary button--small" %>
+          <%= form.button "Unassign", name: "operation", value: "unassign", class: "button button--secondary button--small" %>
         </span>
         <span class="bulk-bar__group">
           <%= form.label :due_on, "Due date", class: "visually-hidden" %>
           <%= form.date_field :due_on, class: "input bulk-bar__input" %>
           <%= form.button "Set due date", name: "operation", value: "due", class: "button button--secondary button--small" %>
+          <%= form.button "Clear due date", name: "operation", value: "undue", class: "button button--secondary button--small",
+                data: { turbo_confirm: "Clear the due date on the selected cards?" } %>
         </span>
+        <span class="bulk-bar__group">
+          <%= form.label :priority, "Priority", class: "visually-hidden" %>
+          <%= form.select :priority, Card.priority_options, {}, class: "input bulk-bar__input" %>
+          <%= form.button "Set priority", name: "operation", value: "priority", class: "button button--secondary button--small" %>
+        </span>
+        <% if labels.any? %>
+          <span class="bulk-bar__group">
+            <%= form.label :label_id, "Label", class: "visually-hidden" %>
+            <%= form.select :label_id, labels.map { |label| [ label.name, label.id ] }, {}, class: "input bulk-bar__input" %>
+            <%= form.button "Add label", name: "operation", value: "label", class: "button button--secondary button--small" %>
+          </span>
+        <% end %>
         <%= form.button "Archive", name: "operation", value: "archive", class: "button button--secondary button--small button--danger",
               data: { turbo_confirm: "Archive the selected cards? They leave the board until restored." } %>
+        <%= form.button "Move to trash", name: "operation", value: "trash", class: "button button--secondary button--small button--danger",
+              data: { turbo_confirm: "Move the selected cards to trash? They can be restored for 30 days." } %>
         <button type="button" class="button button--quiet button--small" data-action="bulk-select#clear">Clear</button>
       <% end %>
     <% end %>
 
   <% end %>
 
-  <div class="card-drawer-backdrop" data-card-drawer-target="backdrop" data-action="click->card-drawer#close" hidden></div>
-  <aside class="card-drawer" role="dialog" aria-modal="true" tabindex="-1" data-card-drawer-target="drawer" aria-label="Card quick peek" hidden>
+  <%# Permanent, so a live refresh of the board leaves an open drawer, and
+      whatever is typed in it, alone. %>
+  <div class="card-drawer-backdrop" id="card-drawer-backdrop" data-turbo-permanent data-card-drawer-target="backdrop" data-action="click->card-drawer#close" hidden></div>
+  <aside class="card-drawer" id="card-drawer" data-turbo-permanent role="dialog" aria-modal="true" tabindex="-1" data-card-drawer-target="drawer" aria-label="Card quick peek" hidden>
     <turbo-frame id="card_drawer" data-card-drawer-target="frame"></turbo-frame>
   </aside>
 </div>

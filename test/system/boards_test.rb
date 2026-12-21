@@ -197,4 +197,245 @@ class BoardsTest < ApplicationSystemTestCase
     assert_equal [ "Doing", "Done" ], all(".board-column h2").map(&:text)
     assert_equal [ "Frame the walls", "Hang the doors" ], titles_in("Done")
   end
+
+  # The filter's controls are named by aria-label, which Capybara's fill_in
+  # does not look at.
+  def filter_cards(text)
+    find("input[aria-label='Filter cards']").set(text)
+  end
+
+  # Visible card titles on the board, column by column.
+  def visible_titles
+    all(".card-tile__title").map(&:text)
+  end
+
+  def filter_board
+    Label.create_for(project: @project, by: members(:person), name: "Framing").tap do |label|
+      cards(:frame_walls).revise(by: members(:person), assignee_ids: [ members(:teammate).id ])
+      cards(:frame_walls).add_label(label, by: members(:person))
+      cards(:hang_doors).revise(by: members(:person), on_hold: true)
+      cards(:pour_footing).revise(by: members(:person), due_on: 2.days.ago.to_date)
+    end
+  end
+
+  test "the board filter hides the cards that do not match, alone and combined" do
+    filter_board
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    assert_equal [ "Frame the walls", "Hang the doors", "Pour the footing" ], visible_titles
+
+    filter_cards "frame"
+    assert_no_selector ".card-tile", text: "Hang the doors"
+    assert_equal [ "Frame the walls" ], visible_titles
+    assert_selector ".board-column__count", text: "1/2"
+    filter_cards ""
+
+    find("select[aria-label='Filter by assignee']").select "Sam Teammate"
+    assert_no_selector ".card-tile", text: "Pour the footing"
+    assert_equal [ "Frame the walls" ], visible_titles
+    find("select[aria-label='Filter by assignee']").select "Unassigned"
+    assert_no_selector ".card-tile", text: "Frame the walls"
+    assert_equal [ "Hang the doors" ], visible_titles
+    find("select[aria-label='Filter by assignee']").select "All assignees"
+
+    find("select[aria-label='Filter by label']").select "Framing"
+    assert_no_selector ".card-tile", text: "Hang the doors"
+    assert_equal [ "Frame the walls" ], visible_titles
+    find("select[aria-label='Filter by label']").select "All labels"
+
+    click_on "On hold"
+    assert_no_selector ".card-tile", text: "Frame the walls"
+    assert_equal [ "Hang the doors" ], visible_titles
+    click_on "On hold"
+
+    click_on "Overdue"
+    assert_no_selector ".card-tile", text: "Frame the walls"
+    assert_equal [ "Pour the footing" ], visible_titles
+
+    find("select[aria-label='Filter by assignee']").select "Sam Teammate"
+    assert_no_selector ".card-tile__title"
+    assert_selector ".board-column__count", text: "0/1"
+    click_on "Overdue"
+    filter_cards "walls"
+    assert_equal [ "Frame the walls" ], visible_titles
+    filter_cards "doors"
+    assert_no_selector ".card-tile__title"
+
+    click_on "Clear"
+    assert_equal [ "Frame the walls", "Hang the doors", "Pour the footing" ], visible_titles
+    assert_no_button "Clear"
+  end
+
+  test "the filter is kept in the address, restored on load, and cleared" do
+    filter_board
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+
+    filter_cards "the"
+    find("select[aria-label='Filter by assignee']").select "Sam Teammate"
+    click_on "Overdue"
+    assert_no_selector ".card-tile__title"
+    query = Rack::Utils.parse_query(URI(page.current_url).query)
+    assert_equal({ "q" => "the", "assignee" => members(:teammate).id.to_s, "overdue" => "1" }, query)
+
+    visit page.current_url
+    assert_selector "button[aria-pressed='true']", text: "Overdue"
+    assert_equal "the", find("input[aria-label='Filter cards']").value
+    assert_no_selector ".card-tile__title"
+
+    click_on "Clear"
+    assert_equal 3, visible_titles.size
+    assert_nil URI(page.current_url).query
+
+    visit project_board_path(@project, @board, overdue: 1)
+    assert_selector "button[aria-pressed='true']", text: "Overdue"
+    assert_equal [ "Pour the footing" ], visible_titles
+    assert_selector "button", text: "Clear"
+  end
+
+  test "an edit in the quick-peek drawer shows on the board behind it" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+
+    within("#card-drawer") do
+      assert_selector "h1", text: "Frame the walls"
+      # Each control saves on change; wait for the drawer to show each saved.
+      select "High", from: "Priority"
+      assert_selector ".priority-meta", text: "High"
+      check "Put on hold"
+      assert_selector ".hold-form--on"
+      select "Done", from: "Column"
+      click_on "Move"
+      assert_selector "#card-column", text: "Done"
+    end
+    # The board behind updates while the drawer is still open.
+    assert_equal [ "Frame the walls" ], titles_in("Done")
+
+    find("#card-drawer").send_keys(:escape)
+    assert_no_selector "#card-drawer"
+    assert_equal [ "Hang the doors" ], titles_in("To do")
+    tile = find(".card-tile", text: "Frame the walls")
+    assert_equal "high", tile["data-card-priority"]
+    assert_includes tile[:class], "card-tile--on-hold"
+  end
+
+  test "j and k open the next and previous card in the column, skipping filtered cards" do
+    columns(:alpha_todo).add_card(by: members(:person), title: "Fit the trim")
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    drawer = find("#card-drawer")
+    assert_selector "#card-drawer h1", text: "Frame the walls"
+
+    drawer.send_keys("j")
+    assert_selector "#card-drawer h1", text: "Hang the doors"
+    assert_equal cards(:hang_doors).id.to_s, Rack::Utils.parse_query(URI(page.current_url).query)["card"]
+    drawer.send_keys(:arrow_down)
+    assert_selector "#card-drawer h1", text: "Fit the trim"
+    drawer.send_keys("j")
+    assert_selector "#card-drawer h1", text: "Fit the trim"
+    drawer.send_keys("k")
+    assert_selector "#card-drawer h1", text: "Hang the doors"
+    drawer.send_keys(:escape)
+
+    cards(:hang_doors).revise(by: members(:person), title: "Hang a door")
+    visit project_board_path(@project, @board, q: "the")
+    assert_equal [ "Frame the walls", "Fit the trim", "Pour the footing" ], visible_titles
+    click_on "Frame the walls"
+    assert_selector "#card-drawer h1", text: "Frame the walls"
+    find("#card-drawer").send_keys("j")
+    assert_selector "#card-drawer h1", text: "Fit the trim"
+    find("#card-drawer").send_keys(:arrow_up)
+    assert_selector "#card-drawer h1", text: "Frame the walls"
+    find("#card-drawer").send_keys("k")
+    assert_selector "#card-drawer h1", text: "Frame the walls"
+
+    find("#card-drawer").send_keys(:escape)
+    find("summary[aria-label='Keyboard shortcuts']").click
+    assert_selector "#board-help", text: "the next card in its column"
+  end
+
+  test "the table filter matches a row's own words, not its column menu, and keeps the address" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board, view: "table")
+    rows = -> { all("#board-table tbody tr").map { |row| row.find("a.item-title").text } }
+    assert_equal 3, rows.call.size
+    assert_no_text "—"
+
+    filter_cards "done"
+    assert_selector "p", text: "No cards match."
+    assert_equal [], rows.call
+
+    filter_cards "doing"
+    assert_selector ".board-table__count", text: "1 card"
+    assert_equal [ "Pour the footing" ], rows.call
+    assert_equal "doing", Rack::Utils.parse_query(URI(page.current_url).query)["q"]
+
+    visit page.current_url
+    assert_equal [ "Pour the footing" ], rows.call
+    click_on "Clear"
+    assert_equal 3, rows.call.size
+    assert_equal({ "view" => "table" }, Rack::Utils.parse_query(URI(page.current_url).query))
+  end
+
+  test "the board fits the window: no page scroll, no column under the dock" do
+    now = Time.current
+    Card.insert_all(40.times.map do |i|
+      { board_id: @board.id, column_id: columns(:alpha_todo).id, created_by_id: members(:person).id,
+        title: "Extra card #{i}", position: i + 2, created_at: now, updated_at: now }
+    end)
+    sign_in members(:person)
+    page.current_window.resize_to(1440, 900)
+    visit project_board_path(@project, @board)
+    assert_selector ".card-tile", text: "Extra card 0"
+
+    sizes = page.evaluate_script(<<~JS)
+      (() => {
+        const dock = document.querySelector(".dock").getBoundingClientRect().top
+        const columns = Array.from(document.querySelectorAll(".board-column"), (c) => c.getBoundingClientRect().bottom)
+        const list = document.querySelector(".board-column .card-list")
+        return { scroll: document.documentElement.scrollHeight, height: window.innerHeight, dock,
+                 lowest: Math.max(...columns), listScrolls: list.scrollHeight > list.clientHeight }
+      })()
+    JS
+    assert_operator sizes["scroll"], :<=, sizes["height"], "the page scrolls: #{sizes.inspect}"
+    assert_operator sizes["lowest"], :<=, sizes["dock"], "a column sits under the dock: #{sizes.inspect}"
+    assert sizes["listScrolls"], "the long column scrolls inside itself"
+
+    page.current_window.resize_to(390, 844)
+    visit project_board_path(@project, @board)
+    assert_selector ".card-tile", text: "Extra card 0"
+    page.execute_script("window.scrollTo(0, document.documentElement.scrollHeight)")
+    phone = page.evaluate_script(<<~JS)
+      (() => ({ dock: document.querySelector(".dock").getBoundingClientRect().top,
+                board: document.querySelector(".board").getBoundingClientRect().bottom,
+                wide: document.documentElement.scrollWidth, width: window.innerWidth }))()
+    JS
+    assert_operator phone["board"], :<=, phone["dock"], "the board ends under the dock at 390px: #{phone.inspect}"
+    assert_operator phone["wide"], :<=, phone["width"], "the page scrolls sideways at 390px: #{phone.inspect}"
+  end
+
+  test "bulk clear due date asks first, and set due date needs a date" do
+    [ cards(:frame_walls), cards(:hang_doors) ].each { |card| card.revise(by: members(:person), due_on: Date.new(2027, 1, 5)) }
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Select"
+    check "Select Frame the walls"
+    check "Select Hang the doors"
+
+    click_on "Set due date"
+    assert_text "Choose a due date."
+    assert_equal Date.new(2027, 1, 5), cards(:frame_walls).reload.due_on
+
+    click_on "Select"
+    check "Select Frame the walls"
+    check "Select Hang the doors"
+    dismiss_confirm("Clear the due date on the selected cards?") { click_on "Clear due date" }
+    assert_equal Date.new(2027, 1, 5), cards(:frame_walls).reload.due_on
+    accept_confirm("Clear the due date on the selected cards?") { click_on "Clear due date" }
+    assert_text "2 cards updated."
+    assert_nil cards(:frame_walls).reload.due_on
+    assert_nil cards(:hang_doors).reload.due_on
+  end
 end

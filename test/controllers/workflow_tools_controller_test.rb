@@ -137,6 +137,41 @@ class WorkflowToolsControllerTest < ActionDispatch::IntegrationTest
     assert Card.where(id: ids).all?(&:archived?)
   end
 
+  test "bulk set due date needs a date; clear due date, priority, label, unassign and trash" do
+    board = boards(:alpha_board)
+    ids = [ cards(:frame_walls).id, cards(:hang_doors).id ]
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "due", due_on: "2027-03-01" }
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "due", due_on: "" }
+    assert_equal "Choose a due date.", flash[:alert]
+    assert Card.where(id: ids).all? { |card| card.due_on == Date.new(2027, 3, 1) }
+
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "undue" }
+    assert Card.where(id: ids).all? { |card| card.due_on.nil? }
+
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "priority", priority: "urgent" }
+    assert Card.where(id: ids).all? { |card| card.priority == "urgent" }
+
+    label = Label.create_for(project: @alpha, by: @pat, name: "Framing")
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "label", label_id: label.id }
+    assert Card.where(id: ids).all? { |card| card.labels.include?(label) }
+
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "assign", assignee_id: members(:teammate).id }
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "unassign", assignee_id: members(:teammate).id }
+    assert Card.where(id: ids).all? { |card| card.assignees.empty? }
+
+    post project_board_cards_bulk_path(@alpha, board), params: { card_ids: ids, operation: "trash" }
+    assert_equal "2 cards updated.", flash[:notice]
+    assert Card.where(id: ids).all?(&:trashed?)
+  end
+
+  test "a bulk change with a card already in trash changes nothing" do
+    cards(:hang_doors).trash!(by: @pat)
+    post project_board_cards_bulk_path(@alpha, boards(:alpha_board)), params: { card_ids: [ cards(:frame_walls).id, cards(:hang_doors).id ], operation: "move", column_id: columns(:alpha_doing).id }
+    assert_response :not_found
+    assert_equal columns(:alpha_todo), cards(:frame_walls).reload.column
+    assert_nil cards(:hang_doors).reload.position
+  end
+
   test "bulk change to-dos on a list" do
     ids = [ todos(:nails).id, todos(:trim).id ]
     post project_todo_list_todos_bulk_path(@alpha, @punch), params: { todo_ids: ids, operation: "due", due_on: "2027-03-01" }

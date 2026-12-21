@@ -2,17 +2,37 @@ import { Controller } from "@hotwired/stimulus"
 
 // Slide-over quick-peek drawer for board cards backed by <turbo-frame id="card_drawer">.
 // Manages dialog semantics, focus move/restore, loading placeholder, and ?card=:id URL sync.
+// The drawer is data-turbo-permanent, so a live refresh leaves it open. An
+// edit made in it refreshes the board behind it: the broadcast refresh that
+// edit causes is skipped by Turbo, because it came from this page's request.
+// j / k (and the down and up arrows) open the next and previous card in the
+// same column (or table), skipping cards the filter hides.
+const NEXT_KEYS = [ "j", "ArrowDown" ]
+const PREVIOUS_KEYS = [ "k", "ArrowUp" ]
+
 export default class extends Controller {
   static targets = [ "drawer", "backdrop", "frame" ]
 
   connect() {
     this.previousFocus = null
+    this.cardId = null
+    this.boardStale = false
     this.onKeydown = (event) => {
-      if (event.key === "Escape" && this.isOpen) {
+      if (!this.isOpen) return
+      if (event.key === "Escape") {
         event.preventDefault()
         this.close()
+      } else if (this.isStepKey(event)) {
+        const step = NEXT_KEYS.includes(event.key) ? 1 : -1
+        if (this.step(step)) event.preventDefault()
       }
     }
+    this.onSubmitEnd = (event) => {
+      if (!event.detail.success || this.leavesPage(event.target)) return
+      this.boardStale = true
+      this.refreshBoard()
+    }
+    this.onMorph = () => { this.boardStale = false }
     this.onFrameLoad = () => {
       if (!this.isOpen) return
       this.drawerTarget.removeAttribute("aria-busy")
@@ -29,9 +49,11 @@ export default class extends Controller {
     }
 
     document.addEventListener("keydown", this.onKeydown)
+    document.addEventListener("turbo:morph", this.onMorph)
     window.addEventListener("popstate", this.onPopstate)
     if (this.hasFrameTarget) {
       this.frameTarget.addEventListener("turbo:frame-load", this.onFrameLoad)
+      this.frameTarget.addEventListener("turbo:submit-end", this.onSubmitEnd)
     }
 
     const initialCardId = new URLSearchParams(window.location.search).get("card")
@@ -42,9 +64,11 @@ export default class extends Controller {
 
   disconnect() {
     document.removeEventListener("keydown", this.onKeydown)
+    document.removeEventListener("turbo:morph", this.onMorph)
     window.removeEventListener("popstate", this.onPopstate)
     if (this.hasFrameTarget) {
       this.frameTarget.removeEventListener("turbo:frame-load", this.onFrameLoad)
+      this.frameTarget.removeEventListener("turbo:submit-end", this.onSubmitEnd)
     }
   }
 
@@ -58,7 +82,7 @@ export default class extends Controller {
   }
 
   openCardById(cardId, { pushUrl = true } = {}) {
-    const link = this.element.querySelector(`[data-card-id="${CSS.escape(cardId)}"] a[data-turbo-frame="card_drawer"]`)
+    const link = this.linkFor(cardId)
     if (!link) return
 
     this.previousFocus = document.activeElement
@@ -68,7 +92,28 @@ export default class extends Controller {
     }
   }
 
+  // Opens the next (1) or previous (-1) visible card in the open card's
+  // column, or in the table. Returns whether there was one.
+  step(offset) {
+    const current = this.cardId && this.element.querySelector(`[data-card-id="${CSS.escape(this.cardId)}"]`)
+    if (!current) return false
+
+    const list = current.closest(".card-list, tbody")
+    const siblings = Array.from(list.querySelectorAll(":scope > [data-card-id]")).filter((item) => !item.hidden)
+    const target = siblings[siblings.indexOf(current) + offset]
+    const link = target?.querySelector("a[data-turbo-frame='card_drawer']")
+    if (!link) return false
+
+    this.previousFocus = link
+    this.cardId = target.dataset.cardId
+    this.drawerTarget.setAttribute("aria-busy", "true")
+    this.setCardQueryParam(this.cardId, false)
+    this.frameTarget.src = link.href
+    return true
+  }
+
   showDrawer({ cardId = null, pushUrl = true } = {}) {
+    this.cardId = cardId
     this.drawerTarget.hidden = false
     this.backdropTarget.hidden = false
     this.drawerTarget.setAttribute("aria-busy", "true")
@@ -88,6 +133,7 @@ export default class extends Controller {
 
   close({ syncUrl = true } = {}) {
     if (!this.isOpen) return
+    this.cardId = null
     this.drawerTarget.classList.remove("card-drawer--open")
     this.backdropTarget.classList.remove("card-drawer-backdrop--open")
     this.drawerTarget.hidden = true
@@ -100,6 +146,7 @@ export default class extends Controller {
     if (syncUrl) {
       this.setCardQueryParam(null, false)
     }
+    if (this.boardStale) this.refreshBoard()
     if (this.previousFocus && this.previousFocus.isConnected && typeof this.previousFocus.focus === "function") {
       this.previousFocus.focus()
     }
@@ -118,8 +165,35 @@ export default class extends Controller {
     if (push) {
       window.history.pushState({ cardDrawer: cardId }, "", url)
     } else {
-      window.history.replaceState({}, "", url)
+      window.history.replaceState(window.history.state, "", url)
     }
+  }
+
+  // Morphs the board from the server, as a live refresh does. Turbo skips it
+  // while another visit runs; boardStale stays set until a morph lands, and
+  // closing the drawer tries again.
+  refreshBoard() {
+    window.Turbo?.session.refresh(document.baseURI)
+  }
+
+  // A form that takes the whole page somewhere (Open full page, Archive,
+  // Move to trash) needs no refresh of the board.
+  leavesPage(form) {
+    const frame = form?.closest?.("form")?.getAttribute("data-turbo-frame")
+    return frame === "_top"
+  }
+
+  isStepKey(event) {
+    if (!NEXT_KEYS.includes(event.key) && !PREVIOUS_KEYS.includes(event.key)) return false
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.isComposing) return false
+    // Typing, a menu, and a step's or card's move handle keep their keys.
+    const target = event.target
+    if (target.closest?.("input, textarea, select, [contenteditable], lexxy-editor, details[open], .drag-handle")) return false
+    return true
+  }
+
+  linkFor(cardId) {
+    return this.element.querySelector(`[data-card-id="${CSS.escape(String(cardId))}"] a[data-turbo-frame="card_drawer"]`)
   }
 
   get isOpen() {

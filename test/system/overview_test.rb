@@ -4,7 +4,9 @@ require "application_system_test_case"
 class OverviewTest < ApplicationSystemTestCase
   setup do
     cards(:frame_walls).move_to(columns(:alpha_doing), position: 0, by: members(:teammate))
-    cards(:frame_walls).comment(by: members(:teammate), body: "<p>Studs are in, #{mention(members(:person))}</p>")
+    perform_enqueued_jobs do
+      cards(:frame_walls).comment(by: members(:teammate), body: "<p>Studs are in, #{mention(members(:person))}</p>")
+    end
   end
 
   test "read what is next, follow it to a card, and see what is mine" do
@@ -22,7 +24,8 @@ class OverviewTest < ApplicationSystemTestCase
     assert_link "Paint the door"
 
     click_on "Mentions"
-    assert_selector ".mention-line", text: "Sam Teammate mentioned you in a comment on a card"
+    assert_current_path inbox_path(filter: "mentions")
+    assert_selector ".inbox-item", text: /Sam Teammate mentioned you in a comment/
 
     click_on "Activity"
     assert_selector ".event", text: "Sam Teammate commented on Frame the walls: “Studs are in, @Pat Person”"

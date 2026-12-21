@@ -26,6 +26,48 @@ class BulkTest < ActiveSupport::TestCase
     assert @cards.all? { |card| card.reload.archived? }
   end
 
+  test "set due date needs a date, and clear due date clears it" do
+    Card::Bulk.new(cards: @cards, by: @pat).apply("due", due_on: "2027-01-15")
+    error = assert_raises(ArgumentError) { Card::Bulk.new(cards: @cards, by: @pat).apply("due", due_on: "") }
+    assert_equal "choose a due date", error.message
+    assert @cards.all? { |card| card.reload.due_on == Date.new(2027, 1, 15) }
+
+    Card::Bulk.new(cards: @cards, by: @pat).apply("undue")
+    assert @cards.all? { |card| card.reload.due_on.nil? }
+  end
+
+  test "cards are taken off a member, keeping the others" do
+    @cards.each { |card| card.revise(by: @pat, assignee_ids: [ @pat.id, @sam.id ]) }
+    Card::Bulk.new(cards: @cards, by: @pat).apply("unassign", assignee_id: @sam.id.to_s)
+    assert @cards.all? { |card| card.reload.assignees.to_a == [ @pat ] }
+    assert_raises(ArgumentError) { Card::Bulk.new(cards: @cards, by: @pat).apply("unassign") }
+  end
+
+  test "cards get a priority, and lose it" do
+    Card::Bulk.new(cards: @cards, by: @pat).apply("priority", priority: "high")
+    assert @cards.all? { |card| card.reload.priority == "high" }
+    assert_raises(ArgumentError) { Card::Bulk.new(cards: @cards, by: @pat).apply("priority", priority: "loud") }
+    assert @cards.all? { |card| card.reload.priority == "high" }
+    Card::Bulk.new(cards: @cards, by: @pat).apply("priority", priority: "")
+    assert @cards.all? { |card| card.reload.priority.nil? }
+  end
+
+  test "cards get a label of their project, once" do
+    label = Label.create_for(project: projects(:alpha), by: @pat, name: "Framing")
+    2.times { Card::Bulk.new(cards: @cards, by: @pat).apply("label", label_id: label.id) }
+    assert @cards.all? { |card| card.reload.labels.to_a == [ label ] }
+
+    secret = Label.create_for(project: projects(:beta), by: members(:owner), name: "Secret")
+    assert_raises(ArgumentError) { Card::Bulk.new(cards: @cards, by: @pat).apply("label", label_id: secret.id) }
+    assert_raises(ArgumentError) { Card::Bulk.new(cards: @cards, by: @pat).apply("label") }
+  end
+
+  test "cards move to trash together" do
+    assert_equal 2, Card::Bulk.new(cards: @cards, by: @pat).apply("trash")
+    assert @cards.all? { |card| card.reload.trashed? }
+    assert_equal [ cards(:pour_footing) ], boards(:alpha_board).cards.active.to_a
+  end
+
   test "one card the member cannot change stops the whole batch" do
     batch = @cards + [ cards(:beta_card) ]
     assert_raises(NotAllowed) { Card::Bulk.new(cards: batch, by: @pat).apply("archive") }

@@ -100,11 +100,15 @@ module Cairn
         tool: TOOL, returns: :card, covers: %w[ card_labels#destroy ], idempotent: true,
         params: { card_id: id!("The card's id"), label_id: id!("The label's id") }, routes: [ [ "DELETE", "cards/:card_id/labels/:label_id" ] ]
 
-      operation "change_cards", "Moves, assigns, dates or archives many cards on a board at once: all of them, or none when one is refused.",
+      operation "change_cards", "Moves, assigns or unassigns, dates or undates, prioritizes, labels, archives or trashes many cards " \
+          "on a board at once: all of them, or none when one is refused.",
         tool: TOOL, covers: %w[ cards/bulk#create ],
         params: { board_id: id!("The board's id"), card_ids: ids("The cards' ids", required: true),
-          change: choice(AgentApi::Cards::CHANGES, "What to do with them", required: true),
-          column_id: id("For move: the column"), assignee_id: id("For assign: the member"), due_on: date("For due: the date, or empty to clear") },
+          change: choice(AgentApi::Cards::CHANGES, "What to do with them: undue clears the due date, trash moves them to trash", required: true),
+          column_id: id("For move: the column"), assignee_id: id("For assign and unassign: the member"),
+          due_on: date("For due: the date (required)"),
+          priority: choice(Card::Priority::NAMES, "For priority: the level; leave it out to clear it"),
+          label_id: id("For label: one of the project's labels") },
         routes: [ [ "POST", "boards/:board_id/cards/bulk" ] ]
 
       operation "link_github", "Links a card to a GitHub pull request or issue, so it shows its state and a merge can finish the card.",

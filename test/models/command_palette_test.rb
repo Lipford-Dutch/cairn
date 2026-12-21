@@ -80,4 +80,16 @@ class CommandPaletteTest < ActiveSupport::TestCase
   test "a query that is not text is treated as empty" do
     assert_equal "", CommandPalette.new(@pat, [ "x" ]).query
   end
+
+  test "trashed items do not appear in command palette bookmarks or search" do
+    card = cards(:frame_walls)
+    card.revise(by: @pat, title: "UniqueTrashedCard")
+    Bookmark.add!(card, by: @pat)
+    assert_includes titles(""), "UniqueTrashedCard"
+    assert_includes titles("UniqueTrashedCard"), "UniqueTrashedCard"
+
+    card.trash!(by: @pat)
+    assert_not_includes titles(""), "UniqueTrashedCard"
+    assert_not_includes titles("UniqueTrashedCard"), "UniqueTrashedCard"
+  end
 end

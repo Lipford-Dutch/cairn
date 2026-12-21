@@ -45,12 +45,15 @@ class OverviewPagesTest < ActionDispatch::IntegrationTest
     assert_select "#project-activity .event", text: /completed Buy nails/
   end
 
-  test "mentions link to where they happened" do
-    comment = cards(:frame_walls).comment(by: members(:teammate), body: "<p>Ask #{mention(@pat)}</p>")
+  test "mentions redirect to the inbox mentions filter" do
+    perform_enqueued_jobs do
+      cards(:frame_walls).comment(by: members(:teammate), body: "<p>Ask #{mention(@pat)}</p>")
+    end
     get mentions_path
+    assert_redirected_to inbox_path(filter: "mentions")
+    follow_redirect!
     assert_response :success
-    assert_select ".mention-line", text: /Sam Teammate mentioned you in a comment on a card/
-    assert_select ".mention-line a[href=?]", project_card_path(projects(:alpha), cards(:frame_walls), anchor: ActionView::RecordIdentifier.dom_id(comment))
+    assert_select ".inbox-item", text: /Sam Teammate mentioned you in a comment/
   end
 
   test "signed out, every page asks for sign-in" do
