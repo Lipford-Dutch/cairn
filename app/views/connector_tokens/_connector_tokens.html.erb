@@ -1,9 +1,10 @@
-<%# Your connector tokens, on your profile (M9). %>
-<section class="agents" id="connectors" aria-labelledby="connectors-heading">
-  <h2 id="connectors-heading">Your connectors</h2>
+<%# Your connector tokens, on the Agents page (M9). %>
+<section id="connectors" aria-labelledby="connectors-heading">
+  <h2 id="connectors-heading" class="page-section">Your connectors</h2>
   <p class="hint">A connector is a small program on your own machine (it comes with techat) that starts your agents when they are
     asked to work. Cairn sends it only an item's title, description and a link; your connector's own config decides the
-    folder and the command (see <%= link_to "Starting agent work", docs_url("STARTING-AGENT-WORK") %>). A token sees work for your agents only.</p>
+    folder and the command (see <%= link_to "Starting agent work", docs_url("STARTING-AGENT-WORK") %>). A token sees work for your agents only.
+    An agent that asks for its own work needs no connector.</p>
 
   <% if tokens.any? %>
     <ul class="list">

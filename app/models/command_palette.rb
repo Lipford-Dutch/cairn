@@ -15,6 +15,7 @@ class CommandPalette
     [ "My assignments", :assignments_path ],
     [ "My bookmarks", :bookmarks_path ],
     [ "My notes", :personal_notes_path ],
+    [ "Agents", :agents_path ],
     [ "Notifications", :inbox_path ]
   ].freeze
   # Each group's most items.
@@ -49,6 +50,7 @@ class CommandPalette
     def actions
       ACTIONS.filter_map do |title, route|
         next if route == :new_project_path && !@access.create_project?
+        next if route == :agents_path && @access.client_only?
         next unless query.empty? || words.all? { |word| title.downcase.include?(word) }
 
         Item.new(group: "Actions", kind: "Action", title: title, detail: nil, path: routes.public_send(route))

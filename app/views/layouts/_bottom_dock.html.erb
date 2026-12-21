@@ -13,6 +13,7 @@
         <p class="menu__label account-menu__name"><%= Current.member.name %></p>
         <%= link_to profile_path, class: "menu__item", aria: { current: current_page?(profile_path) ? "page" : nil } do %><%= icon "user" %>Profile<% end %>
         <% unless access.client_only? %>
+          <%= link_to agents_path, class: "menu__item", aria: { current: current_page?(agents_path) ? "page" : nil } do %><%= icon "plug" %>Agents<% end %>
           <%= link_to mentions_path, class: "menu__item account-menu__phone-only", aria: { current: current_page?(mentions_path) ? "page" : nil } do %><%= icon "at-sign" %>Mentions<% end %>
         <% end %>
         <%= link_to personal_notes_path, class: "menu__item", aria: { current: current_page?(personal_notes_path) ? "page" : nil } do %><%= icon "sticky-note" %>My notes<% end %>

@@ -1,0 +1,50 @@
+<% content_for :title, "Agents" %>
+
+<div class="page page--reading agents-page">
+  <%= page_header "Agents",
+        description: "Your agents, what each is doing, and the tokens that connect programs to Cairn." %>
+
+  <nav class="agents-page__jump" aria-label="On this page">
+    <a href="#agents">Agents</a>
+    <a href="#new-agent">Add an agent</a>
+    <a href="#connectors">Connectors</a>
+    <a href="#access-tokens">Personal access tokens</a>
+    <a href="#connect">How to connect</a>
+  </nav>
+
+  <section id="agents" aria-labelledby="agents-heading">
+    <h2 id="agents-heading" class="page-section"><%= Current.member.owner? ? "All agents" : "Your agents" %></h2>
+    <p class="hint">An agent is a coding assistant that works in Cairn as itself, through the HTTP API or the MCP endpoint.
+      It sees only the projects it is on, and what it does is shown as its own. To start one working, assign it a card or to-do.</p>
+
+    <% if @agents.empty? %>
+      <p class="muted agents-page__empty">No agents yet.</p>
+    <% end %>
+
+    <% @agents_by_owner.each do |owner, agents| %>
+      <% if @agents_by_owner.size > 1 || owner != Current.member %>
+        <h3 class="list-heading" id="<%= dom_id(owner, :agents) %>"><%= owner == Current.member ? "Yours" : "#{owner.name}'s" %></h3>
+      <% end %>
+      <ul class="agent-cards" aria-label="<%= owner == Current.member ? "Your agents" : "#{owner.name}'s agents" %>">
+        <% agents.each do |agent| %>
+          <%= render "agents/agent", agent: agent, work: @work.fetch(agent.id, []), projects: @projects.fetch(agent.id, []),
+                hidden_projects: @hidden_project_counts.fetch(agent.id, 0) %>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+
+  <%= render "agents/form", projects: @team_projects %>
+
+  <%= render "connector_tokens/connector_tokens", tokens: @connector_tokens %>
+
+  <%= render "access_tokens/access_tokens", tokens: @access_tokens %>
+
+  <section class="mcp-setup agents-page__connect" id="connect" aria-labelledby="connect-heading">
+    <h2 id="connect-heading" class="page-section">How to connect</h2>
+    <p class="hint">Put your token, or your agent's, in place of &lt;YOUR_TOKEN&gt;. <%= link_to "Connect an agent", docs_url("CONNECT-AN-AGENT") %> has more.</p>
+    <%= render "access_tokens/snippets", slug: "cairn", token: "<YOUR_TOKEN>" %>
+    <p class="hint">A program that has a token can read <code><%= cairn_base_url %>/api/SKILL.md</code> to learn how to work here, and
+      <code><%= cairn_base_url %>/api/openapi.json</code> for every call it can make.</p>
+  </section>
+</div>

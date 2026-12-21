@@ -50,23 +50,27 @@ class ClientAccountsPagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "a client-only account's dock holds Projects alone and their profile offers no agents or tokens" do
+  test "a client-only account's dock holds Projects alone and no agents or tokens are offered" do
     sign_in_as @clara
     get projects_path
     assert_select ".dock__nav a.dock__place", count: 1
     assert_select ".dock__nav a.dock__place", text: "Projects"
     assert_select "#account-menu a[href='#{mentions_path}']", count: 0
+    assert_select "#account-menu a[href='#{agents_path}']", count: 0
 
     get profile_path
     assert_response :success
-    assert_select "a[href='#{connect_path}']", count: 0
-    assert_no_match "Connect a program", response.body
+    assert_select "#agent-form, #access-token-form, #connector-token-form", count: 0
+    get agents_path
+    assert_response :forbidden
+    assert_not CommandPalette.new(@clara, "agents").items.any? { |item| item.title == "Agents" }
 
     sign_in_as members(:person)
     get projects_path
     assert_select ".dock__nav a.dock__place", count: 7
-    get profile_path
-    assert_select "a[href='#{connect_path}']", text: "Connect a program"
+    assert_select "#account-menu a[href='#{agents_path}']", text: "Agents"
+    get agents_path
+    assert_response :success
   end
 
   test "the owner's add list marks a client elsewhere and chooses Client for them" do
@@ -173,8 +177,8 @@ class ClientAccountsPagesTest < ActionDispatch::IntegrationTest
     sign_in_as @clara
     get projects_path
     assert_select ".dock__nav a.dock__place", count: 1
-    get profile_path
-    assert_no_match "Connect a program", response.body
+    get agents_path
+    assert_response :forbidden
     assert_no_difference("Project.count") { post projects_path, params: { project: { name: "Mine now" } } }
     assert_response :forbidden
   end
