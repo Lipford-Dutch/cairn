@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_181353) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_182702) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -1110,5 +1110,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181353) do
 
   # Virtual tables defined in this database.
   # Note that virtual tables may not work with other database engines. Be careful if changing database.
-  create_virtual_table "search_entries", "fts5", ["title", "body", "searchable_type UNINDEXED", "searchable_id UNINDEXED", "project_id UNINDEXED", "private_to_id UNINDEXED", "tokenize='unicode61 remove_diacritics 2'"]
+  create_virtual_table "search_entries", "fts5", ["title", "body", "searchable_type UNINDEXED", "searchable_id UNINDEXED", "project_id UNINDEXED", "private_to_id UNINDEXED", "client_visible UNINDEXED", "done UNINDEXED", "tokenize='unicode61 remove_diacritics 2'"]
 end

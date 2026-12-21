@@ -24,7 +24,7 @@ class SearchesControllerTest < ActionDispatch::IntegrationTest
   test "results show the matching text and open each item in place" do
     get search_path(q: "pressure")
     assert_response :success
-    assert_select "#search-count", /3 results/
+    assert_select "#search-count", "3 results."
     assert_select "##{dom_id(@card, :search)} a[href=?]", project_card_path(projects(:alpha), @card), text: "Frame the walls"
     assert_select "##{dom_id(@card, :search)} .search-result__excerpt mark", "pressure"
     assert_select "##{dom_id(@step, :search)} a[href=?]", project_card_path(projects(:alpha), @card, anchor: dom_id(@step))
@@ -38,6 +38,36 @@ class SearchesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "#search-count", "Nothing found."
     assert_select "select#project_id option", text: projects(:beta).name, count: 0
+  end
+
+  test "a long search pages, says so in two sentences, and marks archived projects" do
+    52.times { |i| columns(:alpha_todo).add_card(by: @pat, title: "Shiplap #{i}") }
+    old = cards(:archived_card)
+    old.update_column(:title, "Shiplap from before")
+    SearchEntry.refresh(old)
+
+    get search_path(q: "shiplap")
+    assert_select "#search-count", "The best 50 results. Add words to narrow them, or see more below."
+    assert_select "a#search-more[href=?]", search_path(q: "shiplap", page: 2)
+
+    get search_path(q: "shiplap", page: 2)
+    assert_select "#search-count", "Results 51 to 53."
+    assert_select ".search-result", 3
+    assert_select "a#search-more", 0
+    assert_select "a[rel=prev]", "Previous results"
+    assert_select "##{dom_id(old, :search)} .search-result__archived", "Archived project"
+  end
+
+  test "narrows to open or done, and check-in answers have their own kind" do
+    todo = todo_lists(:punch).add_todo(by: @pat, title: "Pressure test the lines")
+    todo.complete!(by: @pat)
+    get search_path(q: "pressure", status: "done")
+    assert_select ".search-result", 1
+    assert_select "##{dom_id(todo, :search)}"
+    get search_path(q: "pressure", status: "open")
+    assert_select "##{dom_id(todo, :search)}", 0
+    assert_select "input[type=radio][name=status][value=done]"
+    assert_select "input[type=radio][name=kind][value=check_in_answer]"
   end
 
   test "narrows by kind" do
