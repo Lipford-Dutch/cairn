@@ -23,6 +23,6 @@
     <%= render "access_tokens/snippets", slug: "cairn-#{@agent.name.parameterize.presence || "agent"}", token: @token %>
   </section>
 
-  <p class="hint">Give it to the agent as <code>Authorization: Bearer &lt;token&gt;</code>. docs/CONNECT-AN-AGENT.md has more details.</p>
+  <p class="hint">Give it to the agent as <code>Authorization: Bearer &lt;token&gt;</code>. <%= link_to "Connect an agent", docs_url("CONNECT-AN-AGENT") %> has more details.</p>
   <%= link_to "Back to your profile", profile_path, class: "button" %>
 </div>

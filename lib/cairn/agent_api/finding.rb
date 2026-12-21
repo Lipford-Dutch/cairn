@@ -11,6 +11,7 @@ module Cairn
         "card" => ->(api) { Card.not_trashed.joins(:board).where(boards: { project_id: api.project_ids }) },
         "step" => ->(api) { Step.joins(card: :board).where(boards: { project_id: api.project_ids }, cards: { trashed_at: nil }) },
         "label" => ->(api) { Label.where(project_id: api.project_ids) },
+        "milestone" => ->(api) { Milestone.where(project_id: api.project_ids) },
         "todo_list" => ->(api) { TodoList.where(project_id: api.project_ids) },
         "todo_group" => ->(api) { TodoGroup.joins(:todo_list).where(todo_lists: { project_id: api.project_ids }) },
         "todo" => ->(api) { Todo.not_trashed.joins(:todo_list).where(todo_lists: { project_id: api.project_ids }) },

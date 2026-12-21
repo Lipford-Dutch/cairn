@@ -12,9 +12,11 @@ module Cairn
       def next_work(wait: nil)
         wait = Input.integer("wait", wait, min: 0, cap: Feed::MAX_WAIT) || 0
         takes_work!
+        # Shown on its items as "Pulling, asked ... ago", not "Connector offline".
+        work_agents.update_all(work_asked_at: Time.current)
         request = waiting(wait) do
           WorkRequest.expire_overdue
-          WorkRequest.hand_out(work_agents.ids)
+          WorkRequest.hand_out(work_agents.ids, by_agent: true)
         end
         { work: request && Cairn::Work::Shapes.work(request, base_url, claim: true) }
       end
@@ -65,6 +67,7 @@ module Cairn
         end
 
         def report(request, status, claim, message, exit_status)
+          raise WorkRequest::Conflict, request.cancellation if request.cancelled?
           return request.decline!(claim: claim, reason: message) if status == "declined"
 
           request.start!(claim: claim) if request.queued? && status != "progress"

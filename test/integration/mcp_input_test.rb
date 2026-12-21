@@ -12,6 +12,8 @@ class McpInputTest < ActionDispatch::IntegrationTest
 
   test "an argument a tool does not take is -32602 naming it, on every tool" do
     Cairn::Mcp::TOOLS.each do |tool|
+      # start_work is a person's (start_agents); an agent is never offered it.
+      @token = personal_token(members(:person), "start_agents") if tool.name_value == "start_work"
       body = call(tool.name_value, **tool_arguments.fetch(tool.name_value), zzz: 1)
       assert_equal(-32602, body.dig("error", "code"), "#{tool.name_value}: #{body}")
       assert_match(/zzz/, body.dig("error", "message"))

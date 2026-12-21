@@ -6,6 +6,7 @@ module Cairn
     module Projects
       def create_project(name:, description: nil)
         name = Input.text("name", name, required: true)
+        agent_may_start_projects!
         project = Project.start(by: agent, name: name, description: Input.text("description", description))
         invalid!(project) unless project.persisted?
         Shapes.project(project)
@@ -60,14 +61,49 @@ module Cairn
         { id: member.id, removed: true }
       end
 
+      def create_milestone(project_id:, name:, due_on: nil)
+        project = team_project(project_id)
+        milestone = Milestone.start(project: project, by: agent,
+          name: Input.text("name", name, required: true),
+          due_on: Input.date("due_on", due_on))
+        invalid!(milestone) unless milestone.persisted?
+        Shapes.milestone(milestone)
+      end
+
+      def update_milestone(milestone_id:, **changes)
+        unknown!(changes, %i[ name due_on ])
+        milestone = find("milestone", milestone_id)
+        details = {}
+        details[:name] = Input.text("name", changes[:name], required: true) if changes.key?(:name)
+        details[:due_on] = Input.date("due_on", changes[:due_on]) if changes.key?(:due_on)
+        raise Invalid, "give name or due_on" if details.empty?
+
+        milestone.revise(by: agent, **details) || invalid!(milestone)
+        Shapes.milestone(milestone.reload)
+      end
+
+      def delete_milestone(milestone_id:)
+        milestone = find("milestone", milestone_id)
+        milestone.remove(by: agent)
+        deleted(milestone)
+      end
+
       private
         def managed_project(id)
           project = team_project(id)
-          unless agent.person? || access.create_project?
-            raise NotAllowed, "this agent may not manage projects; its owner can allow it on their profile"
-          end
-
+          agent_may_start_projects!
           project
+        end
+
+        # Says what an agent's owner must do, rather than a bare no.
+        def agent_may_start_projects!
+          return if agent.person? || access.create_project?
+
+          unless agent.create_project?
+            raise NotAllowed, "your owner, #{agent.owned_by.name}, has not let you start or manage projects; " \
+              "they can turn that on under Your agents on their profile (Let it start projects)"
+          end
+          raise NotAllowed, "your owner, #{agent.owned_by.name}, cannot start projects themselves, so neither can you"
         end
     end
   end

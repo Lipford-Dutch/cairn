@@ -94,6 +94,7 @@ Every route answers with this one shape (or `204`, or an error):
   "ended_at": null,
   "exit_status": null,
   "reason": null,
+  "cancelled_by": null,
   "claim": "4fT9qWm2Zr8KbXc1Hs7Lp3Ad"
 }
 ```
@@ -112,6 +113,7 @@ Every route answers with this one shape (or `204`, or an error):
 | `started_at`, `ended_at` | When it was reported started, and when it reached a final state; `null` until then |
 | `exit_status` | The whole number reported with `finished`; `null` until then, and for a request that failed or was cancelled without one |
 | `reason` | Why it failed or was cancelled, in words: `"ended with exit status 2"` (or plain-English reasons for exit codes `125`, `126`, `127`), `"no connector reported it started"`, `"did not finish within 12 hours"`, a declined reason, or one of the access reasons above; otherwise `null` |
+| `cancelled_by` | Who cancelled it, `{"id": .., "name": ".."}`, when a person did; otherwise `null` |
 | `claim` | **Only in the answer to the take that handed it out.** A fresh random value for this hand-out, sent back with `started` and `finished` |
 
 `title` and `text` are what the item said when the agent was asked; editing

@@ -36,9 +36,19 @@ module AgentTestHelper
       "manage_trash" => { action: "trash_item", type: "card", id: cards(:frame_walls).id },
       "next_work" => {},
       "report_work" => { work_request_id: 1, claim: "none", status: "started" },
+      "me" => {},
+      "read_work" => { work_request_id: queued_work.id },
+      "start_work" => { type: "card", id: cards(:frame_walls).id, agent_id: members(:pats_agent).id },
+      "cancel_work" => { work_request_id: queued_work.id },
       "list_check_ins" => { project_id: projects(:alpha).id },
       "answer_check_in" => { check_in_id: check_ins(:weekly_alpha).id, body: "Changed" }
     }
+  end
+
+  # Work queued for Pat's agent on a card in Alpha, made as assigning it would.
+  def queued_work(agent: members(:pats_agent), item: cards(:hang_doors), by: members(:person))
+    WorkRequest.where(agent: agent, item: item).unfinished.first ||
+      WorkRequest.create!(agent: agent, requested_by: by, project: item.project, item: item, title: item.title, path: item.work_path)
   end
 
   # A personal access token for a person, with these scopes besides read.
@@ -57,6 +67,7 @@ module AgentTestHelper
       files: [ Rack::Test::UploadedFile.new(StringIO.new("walk"), "text/plain", original_filename: "walk.txt") ]).first
     { "projects" => project, "boards" => board, "columns" => board.columns.first, "cards" => card,
       "steps" => card.add_step(by: by, title: "Walk step"), "labels" => Label.create_for(project: project, by: by, name: "Walk"),
+      "milestones" => Milestone.start(project: project, by: by, name: "Walk milestone"),
       "todo_lists" => list, "todo_groups" => TodoGroup.start(todo_list: list, by: by, name: "Walk group"),
       "todos" => list.add_todo(by: by, title: "Walk to-do"),
       "messages" => Message.write(project: project, by: by, title: "Walk message", body: "<p>x</p>"),

@@ -21,6 +21,12 @@
       <%= form.select :priority, Card.priority_options %>
       <p class="hint">Optional. Leave it at None unless the card needs to stand out.</p>
     </div>
+    <% if (milestones = @project.milestones.ordered.to_a).any? %>
+      <div class="field">
+        <%= form.label :milestone_id, "Milestone" %>
+        <%= form.select :milestone_id, [ [ "None", "" ] ] + milestones.map { |m| [ m.name, m.id ] } %>
+      </div>
+    <% end %>
     <%= render "workflow/edit_fields", form: form %>
     <fieldset class="field">
       <legend>Assigned to</legend>

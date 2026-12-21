@@ -12,12 +12,12 @@ class AgentApiSafetyTest < ActionDispatch::IntegrationTest
     get "/api/does-not-exist"
     assert_response :not_found
     assert_equal "application/json", response.media_type
-    assert_equal({ "error" => "not found" }, response.parsed_body)
+    assert_equal({ "error" => "Not found." }, response.parsed_body)
 
     post "/api/unknown/nested/path", headers: @headers, params: { foo: "bar" }, as: :json
     assert_response :not_found
     assert_equal "application/json", response.media_type
-    assert_equal({ "error" => "not found" }, response.parsed_body)
+    assert_equal({ "error" => "Not found." }, response.parsed_body)
   end
 
   test "trashed messages and notes are not found via API or AgentApi" do

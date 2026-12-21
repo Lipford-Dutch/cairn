@@ -1,0 +1,6 @@
+<% content_for :title, "New milestone · #{@project.name}" %>
+
+<div class="page page--narrow">
+  <%= page_header "New milestone", crumbs: project_crumbs(@project, [ "Milestones", project_milestones_path(@project) ]) %>
+  <%= render "form", milestone: @milestone, url: project_milestones_path(@project), submit: "Create milestone", cancel_path: project_milestones_path(@project) %>
+</div>

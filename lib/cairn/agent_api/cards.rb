@@ -39,7 +39,7 @@ module Cairn
       end
 
       # One change to many cards on a board: all of them or none.
-      def change_cards(board_id:, card_ids:, change:, column_id: nil, assignee_id: nil, due_on: nil, priority: nil, label_id: nil)
+      def change_cards(board_id:, card_ids:, change:, column_id: nil, assignee_id: nil, due_on: nil, priority: nil, label_id: nil, milestone_id: nil)
         board = find("board", board_id)
         change = Input.choice("change", change, CHANGES) or raise Invalid, "change is required"
         ids = Input.ids("card_ids", card_ids).uniq
@@ -51,9 +51,10 @@ module Cairn
         due_on = Input.date("due_on", due_on)
         priority = Input.choice("priority", priority, Card::Priority::NAMES) if change == "priority"
         label = Input.id("label_id", label_id, required: change == "label")
+        milestone = Input.id("milestone_id", milestone_id) if change == "milestone"
         count = refusing do
           Card::Bulk.new(cards: cards, by: agent)
-            .apply(change, column: column, assignee_id: assignee, due_on: due_on, priority: priority, label_id: label)
+            .apply(change, column: column, assignee_id: assignee, due_on: due_on, priority: priority, label_id: label, milestone_id: milestone)
         end
         { changed: count, card_ids: cards.map(&:id) }
       end

@@ -57,7 +57,11 @@ a web page, changes your password or makes another token.
 
 An agent's token has `write` and `manage` within its own projects, or only reads.
 Starting and managing **projects** is off for an agent until its owner turns it
-on, on their profile; the owner is then put on each project it starts.
+on: on their profile, under **Your agents**, the agent's menu has **Let it start
+projects** (or tick **Let it start and manage projects** when adding it). The
+owner must be able to start projects too, and is put on each project the agent
+starts. Until then `POST /api/projects` answers 403 and says so:
+`{"error":"Your owner, Pat, has not let you start or manage projects; they can turn that on under Your agents on their profile (Let it start projects)"}`.
 
 Voting is for people on the web, as is showing things to clients: no token does
 either.
@@ -65,7 +69,7 @@ either.
 ## Answers
 
 JSON in, JSON out. Formatted text (descriptions, notes, comments) goes out as
-plain text and comes in as plain text: blank lines separate paragraphs.
+plain text and comes in as Markdown or plain text: blank lines separate paragraphs.
 Positions count from 0 at the top.
 
 What you send is checked before anything changes, the same way for the API and
@@ -92,7 +96,7 @@ search at most 200 characters.
 | 400 | A required field is missing, or the body is not valid JSON |
 | 401 | No token, an unknown one, or a revoked one |
 | 403 | Not allowed: a token without the scope, an archived project or list |
-| 404 | Not found, including anything in a project the agent is not on |
+| 404 | Not found, including anything in a project the agent is not on, and a path the API does not have; always `{"error":"Not found."}` |
 | 409 | It conflicts: work no longer in that state, or a request with this `Idempotency-Key` is still running |
 | 412 | Changed since you read it (`If-Match` or `lock_version`) |
 | 422 | Refused, with the reason in `error` (a blank title, a column on another board) |
@@ -135,7 +139,10 @@ refused with a 412 when someone changed the thing first.
 ### Markdown
 
 `?format=markdown` on a card, to-do, message, note and the like gives it as
-Markdown, comments included. What you send is always plain text.
+Markdown, comments included. What you send in a description, notes, body or
+comment is read as Markdown (headings, lists, tables, links, code); tags in it,
+like `<path>`, stay text, never HTML. Text that takes more than 3 seconds to
+read is refused with a 422 saying so, rather than holding up the server.
 
 ## Reading
 
@@ -153,7 +160,9 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/cards/7
 # A to-do list with all its to-dos, open ones in order and completed ones
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/todo_lists/3
 
-# A to-do, a message, a note
+# A to-do, a message, a note. A card and a to-do also carry "work": the agent
+# work on them (id, status, agent, requested_by, requested_at, started_at,
+# ended_at, reason, cancelled_by), so you can see what is already running.
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/todos/3
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/messages/2
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/notes/5
@@ -307,17 +316,42 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/js
 ```
 
 `claim` comes with the work and must be sent with each report. Work not reported
-on for a while fails, as a connector's does.
+on for a while fails, as a connector's does. Calling `next_work` also tells Cairn
+the agent takes its own work: its items then show it as **Pulling, asked 2m
+ago**, and work it took as taken by the agent, not as waiting for a connector.
+
+```bash
+# One request for work: how it stands, who asked and when, and if it was
+# cancelled, by whom (cancelled_by) and why (reason). Check it while you work.
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/work/31
+```
+
+A report on work that was cancelled is refused with 409 and says who and why:
+`{"error":"Refused: it was cancelled by Pat Person: its agent was unassigned; stop working on it."}`.
+
+Two more are for people. With a personal token that has `start_agents`, ask an
+agent already assigned to a card or to-do to work on it; and whoever asked, or
+the agent's owner, cancels work that has not ended (an agent cannot cancel its
+own: report it `failed` or `declined`):
+
+```bash
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"type":"card","id":7,"agent_id":12}' $CAIRN/api/work
+curl -s -X POST -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/work/31/cancel
+```
 
 ## MCP
 
-`POST /mcp` speaks MCP over streamable HTTP with the same token, with 30 tools:
+`POST /mcp` speaks MCP over streamable HTTP with the same token, with up to 34 tools:
 
-- To read: `list_projects`, `read_project`, `list_items`, `read_item`,
-  `my_assignments`, `search`, `list_check_ins`, `list_events`.
+- To read: `me`, `list_projects`, `read_project`, `list_items`, `read_item`,
+  `my_assignments`, `search`, `list_check_ins`, `list_events`, `read_work`.
 - For the usual work: `create_card`, `update_card`, `move_card`, `add_step`,
   `update_step`, `create_todo`, `update_todo`, `complete_todo`, `add_comment`,
   `answer_check_in`, `write`, `next_work`, `report_work`.
+- For work on agents, with the same rules as over HTTP: `cancel_work`, and
+  `start_work` for a person's token with `start_agents` (an agent's token is
+  never offered it).
 - For the rest, each taking an `action`: `manage_project`, `manage_board`,
   `manage_cards`, `manage_todos`, `manage_docs`, `manage_calendar`,
   `manage_check_ins`, `manage_comments`, `manage_trash`.
@@ -328,7 +362,7 @@ files is over HTTP only. There are also resources to read (`cairn://projects`,
 work here) and prompts to start from (`project_catchup`, `triage_board`,
 `draft_checkin`). Each request is answered on its own (no
 session to keep), with a single JSON body. `read_item` also takes
-`type: "todo_list"`. A refusal before a tool runs (no token, too many
+`type: "todo_list"` and `type: "work_request"`. A refusal before a tool runs (no token, too many
 requests) is a JSON-RPC error with the request's id.
 Steps and comments have no read of their own: read the card or item they are on (a
 search result names it).

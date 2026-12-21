@@ -18,6 +18,7 @@ class Card < ApplicationRecord
   belongs_to :board
   belongs_to :column
   belongs_to :created_by, class_name: "Member"
+  belongs_to :milestone, optional: true
   has_many :card_assignments, dependent: :destroy
   has_many :assignees, through: :card_assignments, source: :member
   has_many :card_labels, dependent: :destroy
@@ -31,17 +32,19 @@ class Card < ApplicationRecord
   normalizes :title, with: ->(title) { title.squish }
   validates :title, presence: true, length: { maximum: 200 }
   validate :column_on_same_board
+  validate :milestone_in_same_project
 
   scope :in_project, ->(project) { joins(:board).where(boards: { project_id: project.id }) }
 
-  REVISABLE = %i[ title description due_on priority assignee_ids recurrence_rule on_hold on_hold_reason ].freeze
+  REVISABLE = %i[ title description due_on priority milestone_id assignee_ids recurrence_rule on_hold on_hold_reason ].freeze
 
-  # Edits the details; give any of title, description, due_on, priority, assignee_ids,
+  # Edits the details; give any of title, description, due_on, priority, milestone_id, assignee_ids,
   # recurrence_rule, on_hold and on_hold_reason. Assignees must be active
   # members of the project. Returns false with errors when invalid.
   def revise(by:, **attributes)
     Access.new(by).change!(self)
     attributes = attributes.slice(*REVISABLE)
+    attributes[:milestone_id] = attributes[:milestone_id].presence if attributes.key?(:milestone_id)
     if attributes.key?(:assignee_ids)
       ids = Array(attributes.delete(:assignee_ids)).compact_blank
       unless ids.all? { |id| id.is_a?(Integer) || id.to_s.match?(/\A\d+\z/) }
@@ -105,5 +108,12 @@ class Card < ApplicationRecord
   private
     def column_on_same_board
       errors.add(:column, "must be on the card's board") if column && board_id && column.board_id != board_id
+    end
+
+    def milestone_in_same_project
+      return if milestone_id.blank?
+      return if milestone && board && milestone.project_id == board.project_id
+
+      errors.add(:milestone, "must belong to this project")
     end
 end

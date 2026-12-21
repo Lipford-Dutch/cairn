@@ -27,6 +27,6 @@ class CardsController < ApplicationController
     end
 
     def card_params
-      params.expect(card: [ :title, :description, :due_on, :priority, :recurrence_rule, :on_hold, :on_hold_reason, assignee_ids: [] ]).to_h.symbolize_keys
+      params.expect(card: [ :title, :description, :due_on, :priority, :milestone_id, :recurrence_rule, :on_hold, :on_hold_reason, assignee_ids: [] ]).to_h.symbolize_keys
     end
 end
