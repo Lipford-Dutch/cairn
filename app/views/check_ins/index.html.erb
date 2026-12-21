@@ -1,13 +1,12 @@
 <% content_for :title, "Check-ins · #{@project.name}" %>
 
-<%= render "projects/header", project: @project, current: :check_ins %>
-
-<section class="section page--reading" aria-labelledby="check-ins-heading">
-  <%= section_header "Check-ins", id: "check-ins-heading" do %>
-    <% if access.change?(@project) %>
-      <%= link_to "+ New check-in", new_project_check_in_path(@project), class: "button button--small" %>
-    <% end %>
+<%= project_header @project, :check_ins do %>
+  <% if access.change?(@project) %>
+    <%= link_to "New check-in", new_project_check_in_path(@project), class: "button button--secondary" %>
   <% end %>
+<% end %>
+
+<section class="section page--reading" aria-label="Check-ins">
 
   <% if @check_ins.any? %>
     <ul class="list check-in-list" id="check-ins">

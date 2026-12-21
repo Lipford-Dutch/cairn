@@ -38,8 +38,21 @@ class ApplicationController < ActionController::Base
       view["project_id"] if view.is_a?(Hash) && Current.member && view["member_id"] == Current.member.id
     end
 
+    # A page in the app's frame with a way back (B45); plain text for
+    # anything that is not a page.
     def forbidden
-      render plain: "You are not allowed to do that.", status: :forbidden
+      if request.format.html? || request.format.turbo_stream?
+        render "shared/not_allowed", formats: :html, content_type: "text/html", status: :forbidden
+      else
+        render plain: "You are not allowed to do that.", status: :forbidden
+      end
+    end
+
+    # A notice for the page a redirect lands on. A request made inside a
+    # frame (the board's quick-peek drawer) sets none: the frame never shows
+    # it, so it would wait and then appear on the board behind, out of place.
+    def page_notice(text)
+      text unless turbo_frame_request?
     end
 
     # For the owner's pages. The rule itself lives in the models.

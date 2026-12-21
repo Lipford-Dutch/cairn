@@ -126,9 +126,13 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
       "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tool, path|
       get path
       assert_response :success
-      assert_select "h1", tool == "Calendar" ? "Calendar" : "Alpha Build"
+      # D4, D5: one frame. Projects › the project, the tool's own h1, one Tools menu.
+      assert_select "h1", tool
+      assert_select "nav.breadcrumb li", 2
+      assert_select "nav.breadcrumb a[href=?]", project_path(project), text: "Alpha Build"
+      assert_select ".page-heading__actions #project-tools-menu", 1
       assert_select "nav.project-nav a[aria-current=page]", /\A#{Regexp.escape(tool)}/
-      assert_select "nav.project-nav a.project-nav__back[href=?]", project_path(project)
+      assert_select ".project-tools-menu__count", 0
     end
 
     # The old /notes address lands on the docs in Docs & Files.

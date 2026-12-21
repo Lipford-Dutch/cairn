@@ -18,7 +18,7 @@
         <%= formatted_text_field form, :body, project: @project %>
         <div class="composer__footer">
           <%= link_to "Cancel", project_check_in_path(@project, @check_in, anchor: dom_id(@answer)), class: "button button--secondary" %>
-          <%= form.submit "Save answer", class: "button" %>
+          <%= form.submit "Save", class: "button" %>
         </div>
       </div>
     </div>

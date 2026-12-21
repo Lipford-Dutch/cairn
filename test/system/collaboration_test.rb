@@ -64,7 +64,7 @@ class CollaborationTest < ApplicationSystemTestCase
     fill_in "Title", with: "Roof decision"
     select "Decision", from: "Category"
     fill_in_rich_textarea "Body", with: "Standing seam metal."
-    click_on "Post message"
+    click_on "Post"
 
     assert_selector ".byline__notified", text: /Notified \d+ (person|people)/
 

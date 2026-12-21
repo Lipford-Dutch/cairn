@@ -1,14 +1,12 @@
 <% content_for :title, "Milestones · #{@project.name}" %>
 
-<%= render "projects/header", project: @project, current: :milestones %>
+<%= project_header @project, :milestones do %>
+  <% if access.change?(@project) %>
+    <%= link_to "New milestone", new_project_milestone_path(@project), class: "button button--secondary" %>
+  <% end %>
+<% end %>
 
 <div class="page page--reading">
-  <div class="section__head">
-    <h2>Milestones</h2>
-    <% if access.change?(@project) %>
-      <%= link_to "New milestone", new_project_milestone_path(@project), class: "button" %>
-    <% end %>
-  </div>
 
   <% if @milestones.any? %>
     <ul class="list" id="milestones-list">

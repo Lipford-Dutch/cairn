@@ -23,7 +23,10 @@ class OverviewTest < ApplicationSystemTestCase
     assert_link "Cut the studs"
     assert_link "Paint the door"
 
-    click_on "Mentions"
+    # Mentions is the inbox's filter (D11), not a place in the dock.
+    within("nav.dock__nav") { assert_no_link "Mentions" }
+    visit inbox_path
+    within(".inbox-filters") { click_on "Mentions" }
     assert_current_path inbox_path(filter: "mentions")
     assert_selector ".inbox-item", text: /Sam Teammate mentioned you in a comment/
 

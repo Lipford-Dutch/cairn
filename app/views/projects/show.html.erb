@@ -6,17 +6,58 @@
 <% if access.client_on?(@project) %>
   <%= render "projects/client_overview", project: @project %>
 <% else %>
+  <% hub = @hub %>
+  <% can_start = access.change?(@project) %>
+  <%# A tool with nothing in it yet is one quiet "start" link under the cards
+      rather than an empty card (D6). %>
+  <% tools = [] %>
+  <% if @project.tool_enabled?(:boards) %>
+    <% tools << [ hub.boards.any?, "projects/sections/boards", { boards: hub.boards }, "New board", new_project_board_path(@project), project_boards_path(@project), "Boards", "list-checks" ] %>
+  <% end %>
+  <% if @project.tool_enabled?(:todos) %>
+    <% tools << [ hub.todo_lists.any?, "projects/sections/todo_lists", { todo_lists: hub.todo_lists }, "New to-do list", new_project_todo_list_path(@project), project_todo_lists_path(@project), "To-dos", "check" ] %>
+  <% end %>
+  <% if hub.milestones.any? %>
+    <% tools << [ true, "projects/sections/milestones", { milestones: hub.milestones } ] %>
+  <% end %>
+  <% if @project.tool_enabled?(:vault) %>
+    <% vault = hub.vault %>
+    <% vault_used = (vault.notes_count + vault.folders_count + vault.files_count + vault.links_count + vault.drafts_count).positive? %>
+    <% tools << [ vault_used, "projects/sections/vault", { vault: vault }, "New doc", new_project_note_path(@project), project_vault_path(@project), "Docs & Files", "folder" ] %>
+  <% end %>
+  <% if @project.tool_enabled?(:messages) %>
+    <% tools << [ (hub.messages.total_count + hub.messages.drafts_count).positive?, "projects/sections/messages", { messages: hub.messages }, "New message", new_project_message_path(@project), project_messages_path(@project), "Messages", "message-square" ] %>
+  <% end %>
+  <% if @project.tool_enabled?(:calendar) %>
+    <% tools << [ hub.calendar.upcoming_count.positive? || @project.calendar_events.exists?, "projects/sections/calendar", { calendar: hub.calendar }, "New event", new_project_calendar_event_path(@project), project_calendar_path(@project), "Calendar", "calendar" ] %>
+  <% end %>
+  <% if @project.tool_enabled?(:check_ins) %>
+    <% tools << [ hub.check_ins.active_count.positive?, "projects/sections/check_ins", { check_ins: hub.check_ins }, "New check-in", new_project_check_in_path(@project), project_check_ins_path(@project), "Check-ins", "repeat" ] %>
+  <% end %>
+  <% if hub.hill_chart&.entries&.any? %>
+    <% tools << [ true, "projects/sections/hill_chart", { hill_chart: hub.hill_chart } ] %>
+  <% end %>
+  <% used, unused = tools.partition(&:first) %>
+
   <div class="project-hub">
-    <div class="project-hub__gallery" aria-label="Project tools">
-      <%= render "projects/sections/boards", project: @project, boards: @hub.boards if @project.tool_enabled?(:boards) %>
-      <%= render "projects/sections/todo_lists", project: @project, todo_lists: @hub.todo_lists if @project.tool_enabled?(:todos) %>
-      <%= render "projects/sections/milestones", project: @project, milestones: @hub.milestones if @hub.milestones.any? %>
-      <%= render "projects/sections/vault", project: @project, vault: @hub.vault if @project.tool_enabled?(:vault) || @project.tool_enabled?(:notes) %>
-      <%= render "projects/sections/messages", project: @project, messages: @hub.messages if @project.tool_enabled?(:messages) %>
-      <%= render "projects/sections/calendar", project: @project, calendar: @hub.calendar if @project.tool_enabled?(:calendar) %>
-      <%= render "projects/sections/check_ins", project: @project, check_ins: @hub.check_ins if @project.tool_enabled?(:check_ins) %>
-      <%= render "projects/sections/hill_chart", project: @project, hill_chart: @hub.hill_chart if @project.tool_enabled?(:boards) || @project.tool_enabled?(:todos) %>
-    </div>
+    <% if used.any? %>
+      <div class="project-hub__gallery" aria-label="Project tools">
+        <% used.each do |_, partial, locals| %>
+          <%= render partial, project: @project, **locals %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% if unused.any? %>
+      <nav class="hub-start" id="project-start" aria-label="Tools with nothing in them yet">
+        <span class="hub-start__label"><%= used.any? ? "Nothing here yet" : "Start with" %></span>
+        <% unused.each do |_, _, _, new_label, new_path, tool_path, tool_label, icon_name| %>
+          <%= link_to (can_start ? new_path : tool_path), class: "hub-start__link" do %>
+            <%= icon icon_name %><span><%= can_start ? new_label : tool_label %></span>
+          <% end %>
+        <% end %>
+      </nav>
+    <% end %>
 
     <div class="project-hub__lower">
       <%= render "projects/sections/activity", project: @project, events: @hub.activity_events %>

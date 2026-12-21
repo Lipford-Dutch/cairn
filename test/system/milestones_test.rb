@@ -39,13 +39,13 @@ class MilestonesTest < ApplicationSystemTestCase
     # Assign a card from the card rail.
     visit project_card_path(@project, cards(:frame_walls))
     select "v0.5 Launch", from: "rail_card_milestone_id"
-    assert_selector "#card-milestone a", text: "v0.5 Launch"
+    assert_selector "#card-milestone select option[selected]", text: "v0.5 Launch"
     assert_equal milestone.id, cards(:frame_walls).reload.milestone_id
 
     # Assign a to-do list from its rail.
     visit project_todo_list_path(@project, todo_lists(:punch))
     select "v0.5 Launch", from: "rail_todo_list_milestone_id"
-    assert_selector "#todo-list-milestone a", text: "v0.5 Launch"
+    assert_selector "#todo-list-milestone select option[selected]", text: "v0.5 Launch"
     assert_equal milestone.id, todo_lists(:punch).reload.milestone_id
 
     # Bulk-assign another card on the board.
@@ -53,6 +53,7 @@ class MilestonesTest < ApplicationSystemTestCase
     click_on "Select"
     within("#card_#{cards(:hang_doors).id}") { find("input[type='checkbox']").check }
     within("#cards-bulk-form") do
+      find("#bulk-bar-more > summary").click
       select "v0.5 Launch", from: "milestone_id"
       click_on "Set milestone"
     end
@@ -101,7 +102,7 @@ class MilestonesTest < ApplicationSystemTestCase
     visit project_milestone_path(@project, milestone)
     click_on "Edit"
     fill_in "Name", with: "v0.5 Shipped"
-    click_on "Save milestone"
+    click_on "Save"
     assert_selector "h1", text: "v0.5 Shipped"
 
     find(".page .menu__toggle").click

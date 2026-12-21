@@ -3,8 +3,13 @@ class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[ new create ]
   rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_path, alert: "Too many attempts. Try again in a few minutes." }
 
+  # Someone already signed in goes home rather than to a second sign-in.
   def new
-    redirect_to new_first_run_path if Member.first_run?
+    if Member.first_run?
+      redirect_to new_first_run_path
+    elsif authenticated?
+      redirect_to root_path
+    end
   end
 
   def create
@@ -12,7 +17,9 @@ class SessionsController < ApplicationController
       start_new_session_for member
       redirect_to after_authentication_url
     else
-      redirect_to new_session_path, alert: "That email address and password do not match an account."
+      # Shown again, not redirected, so the email address typed stays (B44).
+      flash.now[:alert] = "That email address and password do not match an account."
+      render :new, status: :unprocessable_entity
     end
   end
 

@@ -9,7 +9,7 @@
       <%= button_to "Restore board", project_board_archive_path(@project, @board), method: :delete, class: "button" %>
     </div>
   <% else %>
-    <%= render "form", board: @board, submit: "Save board" %>
+    <%= render "form", board: @board, submit: "Save" %>
 
     <section class="project-settings__trash" aria-labelledby="archive-board-heading">
       <h2 id="archive-board-heading">Archive board</h2>

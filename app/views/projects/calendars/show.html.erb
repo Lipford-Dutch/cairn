@@ -8,7 +8,5 @@
     <% end %>
   <% end %>
 
-  <%= render "projects/tabs", project: @project, current: :calendar %>
-
   <%= render "calendars/calendar", grid: @grid, view: @view, project: @project, new_feed_url: @new_feed_url %>
 </section>

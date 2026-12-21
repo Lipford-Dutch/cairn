@@ -14,12 +14,13 @@
     <% if project.description.present? %>
       <span class="list__meta project-item__desc"><%= truncate(project.description, length: 140) %></span>
     <% end %>
+    <%# Counts that are zero say nothing, so they are left out (D13). %>
+    <% counts = [ (pluralize(cards_count, "card") if cards_count.positive?),
+                  (pluralize(open_todos_count, "open to-do") if open_todos_count.positive?) ].compact %>
     <div class="project-item__stats list__meta">
-      <span><%= pluralize(cards_count, "card") %> · <%= pluralize(open_todos_count, "open to-do") %></span>
+      <% if counts.any? %><span class="tabular-nums"><%= counts.join(" · ") %></span><% end %>
       <% if last_activity %>
-        <span class="project-item__activity">
-          <time datetime="<%= last_activity.iso8601 %>"><%= l(last_activity, format: :cairn) %></time>
-        </span>
+        <span class="project-item__activity">Active <%= local_time_tag(last_activity, class: "tabular-nums") %></span>
       <% end %>
     </div>
   </div>

@@ -13,7 +13,7 @@
           <%= form_with model: ProjectFolder.new, url: home_folders_path, class: "folder-form" do |form| %>
             <%= form.label :name, "Folder name", class: "folder-form__label", for: "new_project_folder_name" %>
             <%= form.text_field :name, required: true, maxlength: 80, class: "input", id: "new_project_folder_name" %>
-            <%= form.submit "Make folder", class: "button button--small" %>
+            <%= form.submit "Add folder", class: "button button--small" %>
           <% end %>
         </div>
       </details>

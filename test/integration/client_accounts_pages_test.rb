@@ -67,8 +67,8 @@ class ClientAccountsPagesTest < ActionDispatch::IntegrationTest
 
     sign_in_as members(:person)
     get projects_path
-    assert_select ".dock__nav a.dock__place", count: 7
-    assert_select "#account-menu a[href='#{agents_path}']", text: "Agents"
+    assert_select ".dock__nav a.dock__place", count: 6
+    assert_select ".dock__nav a[href='#{agents_path}']", text: "Agents"
     get agents_path
     assert_response :success
   end

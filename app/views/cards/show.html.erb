@@ -127,11 +127,7 @@
                 <div class="detail-rail__row">
                   <dt>Milestone</dt>
                   <dd id="card-milestone">
-                    <% if @card.milestone %>
-                      <%= link_to @card.milestone.name, project_milestone_path(@project, @card.milestone), class: "item-title", data: { turbo_frame: "_top" } %>
-                    <% elsif !can_change %>
-                      <span class="muted">None</span>
-                    <% end %>
+                    <%# One control: the menu when it can change, else the name (as Column). %>
                     <% if can_change && !@card.archived? && milestones.any? %>
                       <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
                         <%= form.label :milestone_id, "Milestone", class: "visually-hidden", for: "rail_card_milestone_id" %>
@@ -139,6 +135,10 @@
                               data: { action: "change->auto-submit#submit" } %>
                         <noscript><%= form.submit "Set", class: "button button--secondary button--small" %></noscript>
                       <% end %>
+                    <% elsif @card.milestone %>
+                      <%= link_to @card.milestone.name, project_milestone_path(@project, @card.milestone), class: "item-title", data: { turbo_frame: "_top" } %>
+                    <% else %>
+                      <span class="muted">None</span>
                     <% end %>
                   </dd>
                 </div>

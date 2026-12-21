@@ -16,8 +16,5 @@
     <%= form.check_box :pinned %>
     <%= form.label :pinned, "Keep at the top" %>
   </div>
-  <div class="actions">
-    <%= form.submit "Save note", class: "button" %>
-    <%= link_to "Cancel", personal_note.persisted? ? personal_note : personal_notes_path, class: "button button--quiet" %>
-  </div>
+  <%= form_actions form, personal_note.persisted? ? "Save" : "Create note", cancel: personal_note.persisted? ? personal_note : personal_notes_path %>
 <% end %>

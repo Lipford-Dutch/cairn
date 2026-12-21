@@ -13,7 +13,7 @@ class CheckInsControllerTest < ActionDispatch::IntegrationTest
   test "creates, lists, shows, edits, pauses, resumes, and deletes a check-in" do
     get project_check_ins_path(@alpha)
     assert_response :success
-    assert_select "a", text: "+ New check-in"
+    assert_select "a", text: "New check-in"
 
     assert_difference -> { @alpha.check_ins.count }, 1 do
       post project_check_ins_path(@alpha), params: {

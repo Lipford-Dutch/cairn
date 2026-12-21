@@ -23,7 +23,7 @@ class TodosController < ApplicationController
 
   def update
     if @todo.revise(by: Current.member, **todo_params)
-      redirect_to project_todo_path(@project, @todo), notice: "To-do saved.", status: :see_other
+      redirect_to project_todo_path(@project, @todo), notice: page_notice("To-do saved."), status: :see_other
     else
       render :edit, status: :unprocessable_entity
     end

@@ -1,8 +1,9 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
 
-// The command palette (v0.2). ⌘K or Ctrl+K anywhere, or "/" when the person
-// is not typing in a field or the editor, opens the <dialog>; anything marked
+// The command palette (v0.2). ⌘K or Ctrl+K anywhere but the editor (where
+// it makes a link), or "/" when the person is not typing in a field or the
+// editor, opens the <dialog>; anything marked
 // data-command-palette-open (the top bar's trigger) opens it too. Typing
 // loads matches into the results frame from /jump; the arrow keys move
 // through them, Enter opens one (or advances a quick-create step), ⌘Enter
@@ -34,7 +35,8 @@ export default class extends Controller {
   shortcut(event) {
     if (this.dialogTarget.open || event.defaultPrevented) return
 
-    const combo = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k"
+    const combo = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" &&
+      !event.target.closest?.("lexxy-editor")
     const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !this.typing(event.target)
     if (!combo && !slash) return
 

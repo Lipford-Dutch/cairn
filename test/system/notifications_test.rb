@@ -67,7 +67,7 @@ class NotificationsTest < ApplicationSystemTestCase
     visit notification_settings_path
     uncheck "preferences_mentioned_email"
     uncheck "preferences_mentioned_push"
-    click_on "Save choices"
+    click_on "Save"
     assert_text "Your choices are saved."
     assert_no_checked_field "preferences_mentioned_push"
     assert_checked_field "preferences_assigned_push"

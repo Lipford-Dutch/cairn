@@ -29,6 +29,6 @@
         <%= box.label { box.check_box + " " + box.text } %>
       <% end %>
     </fieldset>
-    <%= form.submit "Save to-do", class: "button" %>
+    <%= form_actions form, "Save", cancel: project_todo_path(@project, @todo) %>
   <% end %>
 </div>

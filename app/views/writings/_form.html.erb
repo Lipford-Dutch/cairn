@@ -47,6 +47,7 @@
         <% end %>
       <% end %>
       <div class="composer__footer">
+        <%= link_to "Cancel", writing_cancel_path(project, writing), class: "button button--secondary writing-form__cancel" %>
         <% if writing.new_record? %>
           <%= form.submit "Save as draft", name: "draft", class: "button button--secondary" %>
           <%= form.submit publish_label, class: "button" %>
@@ -54,7 +55,7 @@
           <%= form.submit "Save draft", class: "button button--secondary" %>
           <%= form.submit "Publish", name: "publish", class: "button" %>
         <% else %>
-          <%= form.submit "Save changes", class: "button" %>
+          <%= form.submit "Save", class: "button" %>
         <% end %>
       </div>
     </div>

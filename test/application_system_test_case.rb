@@ -84,10 +84,26 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     []
   end
 
+  # Turbo shows its cached copy of a page seen before while it fetches the
+  # page again. An assertion can pass on that copy, and a menu opened on it
+  # is thrown away, closed, when the real page arrives (a stale element, or
+  # a menu item never found). Wait until the page shown is the real one.
+  def assert_real_page
+    assert_no_selector "html[data-turbo-preview]", visible: :all
+  end
+
+  # Opens the project's Tools menu, on the real page.
+  def open_tools_menu
+    assert_real_page
+    find("#project-tools-menu > summary").click unless has_selector?("#project-tools-menu[open]", wait: 0)
+    assert_selector "#project-tools-menu[open]"
+  end
+
   # Opens a ••• menu (a <details>) so the actions inside it can be clicked.
   # A live page can morph right after a click and close it again, so this
   # checks that it stayed open and clicks again if not.
   def open_menu(label = "More actions")
+    assert_real_page
     open = "details[open] > summary[aria-label='#{label}']"
     3.times do
       find("summary[aria-label='#{label}']").click unless has_selector?(open, wait: 0)

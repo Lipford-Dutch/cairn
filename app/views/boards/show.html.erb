@@ -27,7 +27,7 @@
               data-action="bulk-select#toggle" data-bulk-select-target="toggle" aria-pressed="false">Select</button>
     <% end %>
     <% if can_change %>
-      <%= link_to "Rename", edit_project_board_path(@project, @board), class: "button button--secondary" %>
+      <%= link_to "Board settings", edit_project_board_path(@project, @board), class: "button button--secondary" %>
     <% end %>
   <% end %>
 
@@ -134,38 +134,46 @@
           <%= form.label :assignee_id, "Member", class: "visually-hidden" %>
           <%= form.select :assignee_id, @members.map { |member| [ member_label(member), member.id ] }, {}, class: "input bulk-bar__input" %>
           <%= form.button "Assign", name: "operation", value: "assign", class: "button button--secondary button--small" %>
-          <%= form.button "Unassign", name: "operation", value: "unassign", class: "button button--secondary button--small" %>
         </span>
         <span class="bulk-bar__group">
           <%= form.label :due_on, "Due date", class: "visually-hidden" %>
           <%= form.date_field :due_on, class: "input bulk-bar__input" %>
           <%= form.button "Set due date", name: "operation", value: "due", class: "button button--secondary button--small" %>
-          <%= form.button "Clear due date", name: "operation", value: "undue", class: "button button--secondary button--small",
-                data: { turbo_confirm: "Clear the due date on the selected cards?" } %>
         </span>
-        <span class="bulk-bar__group">
-          <%= form.label :priority, "Priority", class: "visually-hidden" %>
-          <%= form.select :priority, Card.priority_options, {}, class: "input bulk-bar__input" %>
-          <%= form.button "Set priority", name: "operation", value: "priority", class: "button button--secondary button--small" %>
-        </span>
-        <% if labels.any? %>
-          <span class="bulk-bar__group">
-            <%= form.label :label_id, "Label", class: "visually-hidden" %>
-            <%= form.select :label_id, labels.map { |label| [ label.name, label.id ] }, {}, class: "input bulk-bar__input" %>
-            <%= form.button "Add label", name: "operation", value: "label", class: "button button--secondary button--small" %>
-          </span>
-        <% end %>
-        <% if @milestones.any? %>
-          <span class="bulk-bar__group">
-            <%= form.label :milestone_id, "Milestone", class: "visually-hidden" %>
-            <%= form.select :milestone_id, [ [ "No milestone", "" ] ] + @milestones.map { |milestone| [ milestone.name, milestone.id ] }, {}, class: "input bulk-bar__input" %>
-            <%= form.button "Set milestone", name: "operation", value: "milestone", class: "button button--secondary button--small" %>
-          </span>
-        <% end %>
-        <%= form.button "Archive", name: "operation", value: "archive", class: "button button--secondary button--small button--danger",
-              data: { turbo_confirm: "Archive the selected cards? They leave the board until restored." } %>
-        <%= form.button "Move to trash", name: "operation", value: "trash", class: "button button--secondary button--small button--danger",
-              data: { turbo_confirm: "Move the selected cards to trash? They can be restored for 30 days." } %>
+        <%# The rarer changes fold into one menu so the bar fits on one row. %>
+        <details class="menu bulk-bar__more" id="bulk-bar-more">
+          <summary class="button button--secondary button--small bulk-bar__more-toggle">More <span aria-hidden="true">▾</span></summary>
+          <div class="menu__items bulk-bar__more-items">
+            <%= form.button "Unassign the member chosen", name: "operation", value: "unassign", class: "menu__item" %>
+            <%= form.button "Clear due date", name: "operation", value: "undue", class: "menu__item",
+                  data: { turbo_confirm: "Clear the due date on the selected cards?" } %>
+            <div class="menu__rule" role="separator"></div>
+            <span class="bulk-bar__group bulk-bar__more-group">
+              <%= form.label :priority, "Priority", class: "visually-hidden" %>
+              <%= form.select :priority, Card.priority_options, {}, class: "input bulk-bar__input" %>
+              <%= form.button "Set priority", name: "operation", value: "priority", class: "button button--secondary button--small" %>
+            </span>
+            <% if labels.any? %>
+              <span class="bulk-bar__group bulk-bar__more-group">
+                <%= form.label :label_id, "Label", class: "visually-hidden" %>
+                <%= form.select :label_id, labels.map { |label| [ label.name, label.id ] }, {}, class: "input bulk-bar__input" %>
+                <%= form.button "Add label", name: "operation", value: "label", class: "button button--secondary button--small" %>
+              </span>
+            <% end %>
+            <% if @milestones.any? %>
+              <span class="bulk-bar__group bulk-bar__more-group">
+                <%= form.label :milestone_id, "Milestone", class: "visually-hidden" %>
+                <%= form.select :milestone_id, [ [ "No milestone", "" ] ] + @milestones.map { |milestone| [ milestone.name, milestone.id ] }, {}, class: "input bulk-bar__input" %>
+                <%= form.button "Set milestone", name: "operation", value: "milestone", class: "button button--secondary button--small" %>
+              </span>
+            <% end %>
+            <div class="menu__rule" role="separator"></div>
+            <%= form.button "Archive", name: "operation", value: "archive", class: "menu__item menu__item--danger",
+                  data: { turbo_confirm: "Archive the selected cards? They leave the board until restored." } %>
+            <%= form.button "Move to trash", name: "operation", value: "trash", class: "menu__item menu__item--danger",
+                  data: { turbo_confirm: "Move the selected cards to trash? They can be restored for 30 days." } %>
+          </div>
+        </details>
         <button type="button" class="button button--quiet button--small" data-action="bulk-select#clear">Clear</button>
       <% end %>
     <% end %>

@@ -11,11 +11,10 @@ class AgentsPageSystemTest < ApplicationSystemTestCase
     @token = AgentToken.issue!(@agent)
   end
 
-  test "the account menu opens it, and it shows what the agent is doing" do
+  test "the dock opens it, and it shows what the agent is doing" do
     WorkRequest.ask(agent: @agent, item: cards(:frame_walls), by: @pat)
     sign_in @pat
-    find("summary[aria-label='Account']").click
-    within("#account-menu") { click_link "Agents" }
+    within("nav.dock__nav") { click_link "Agents" }
 
     assert_selector "h1", text: "Agents"
     within("##{dom_id(@agent)}") do

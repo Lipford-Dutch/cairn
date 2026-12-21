@@ -14,7 +14,7 @@ class CardsController < ApplicationController
 
   def update
     if @card.revise(by: Current.member, **card_params)
-      redirect_to project_card_path(@project, @card), notice: "Card saved.", status: :see_other
+      redirect_to project_card_path(@project, @card), notice: page_notice("Card saved."), status: :see_other
     else
       render :edit, status: :unprocessable_entity
     end

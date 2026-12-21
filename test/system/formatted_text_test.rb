@@ -13,7 +13,7 @@ class FormattedTextTest < ApplicationSystemTestCase
       <pre data-language="ruby">def gate_open?(latch)\n  latch.state == :open # checked daily\nend</pre>
       <table><tbody><tr><th>Post</th><th>Depth</th></tr><tr><td>Corner</td><td>36 in</td></tr></tbody></table>
     HTML
-    click_on "Post message"
+    click_on "Post"
     assert_text "Fence spec"
 
     within(".writing__body") do
@@ -33,7 +33,7 @@ class FormattedTextTest < ApplicationSystemTestCase
       type_in editor, "## Studs", :enter, "- sixteen inches", :enter
       assert_selector "lexxy-editor h2", text: "Studs"
       assert_selector "lexxy-editor ul li", text: "sixteen inches"
-      click_on "Post comment"
+      click_on "Post"
     end
     assert_selector ".comment__body h2", text: "Studs"
     assert_selector ".comment__body ul li", text: "sixteen inches"

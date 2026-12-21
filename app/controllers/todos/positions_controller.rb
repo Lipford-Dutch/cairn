@@ -10,7 +10,7 @@ class Todos::PositionsController < ApplicationController
     group = params.key?(:todo_group_id) ? (to.todo_groups.find(params[:todo_group_id]) if params[:todo_group_id].present?) : :keep
     todo.move(by: Current.member, to: to, position: params[:position].presence, group: group)
     respond_to do |format|
-      format.html { redirect_to project_todo_path(@project, todo), notice: "Moved to #{to.name}.", status: :see_other }
+      format.html { redirect_to project_todo_path(@project, todo), notice: page_notice("Moved to #{to.name}."), status: :see_other }
       format.json { head :no_content }
     end
   end

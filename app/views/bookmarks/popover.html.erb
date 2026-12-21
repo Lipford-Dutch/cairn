@@ -1,6 +1,6 @@
 <turbo-frame id="bookmarks_popover" target="_top">
   <% if @bookmarks.empty? %>
-    <p class="header-popover__empty meta">No bookmarks yet.</p>
+    <p class="header-popover__empty meta">Bookmark a card, to-do, message or doc with the ribbon at the top of its page.</p>
   <% else %>
     <ul class="bookmark-list bookmark-list--compact">
       <%= render partial: "bookmarks/bookmark", collection: @bookmarks.first(8) %>

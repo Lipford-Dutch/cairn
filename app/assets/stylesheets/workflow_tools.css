@@ -244,7 +244,49 @@
   font-size: var(--text-sm);
 }
 
+/* The bar's More menu opens upward, since the bar sits at the bottom. */
+.bulk-bar__more {
+  position: relative;
+}
+
+.bulk-bar__more > summary {
+  list-style: none;
+}
+
+.bulk-bar__more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.bulk-bar .bulk-bar__more-items {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + var(--space-2));
+  display: grid;
+  gap: var(--space-1);
+  min-width: 17rem;
+}
+
+.bulk-bar__more-group {
+  padding: var(--space-1) var(--space-2);
+}
+
+.bulk-bar__more-group .bulk-bar__input {
+  flex: 1;
+  max-width: none;
+}
+
 @media (max-width: 40rem) {
+  .bulk-bar__more {
+    flex: 1 1 100%;
+  }
+
+  .bulk-bar .bulk-bar__more-items {
+    right: auto;
+    left: 0;
+    min-width: 0;
+    width: calc(100vw - 2rem - 2 * var(--space-3) - 2px);
+  }
+
   .bulk-bar {
     left: 1rem;
     right: 1rem;

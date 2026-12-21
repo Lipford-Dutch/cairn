@@ -1,5 +1,6 @@
-# Which tools a project shows as tabs. enabled_tools is nil when every tool is
-# on (every project before v0.4), or the list of tool keys that are. Turning a
+# Which tools a project shows. enabled_tools is nil when every tool is on
+# (every project before v0.4), or the list of tool keys that are; a new
+# project starts with DEFAULT_TOOLS. Turning a
 # tool off hides its tab and its Overview section; its pages still answer, so
 # nothing is lost and links keep working.
 #
@@ -14,12 +15,16 @@ module Project::Tools
     "boards" => "Boards", "todos" => "To-dos", "messages" => "Messages",
     "vault" => "Docs & Files", "calendar" => "Calendar", "check_ins" => "Check-ins"
   }.freeze
+  # What a new project starts with (decided 2026-12-21): the rest are one
+  # click away in Edit project. Projects made before keep what they have.
+  DEFAULT_TOOLS = %w[ boards todos vault ].freeze
   # Old names still understood, and the tool each now means.
   ALIASES = { "notes" => "vault" }.freeze
 
   included do
     serialize :enabled_tools, coder: JSON
     normalizes :enabled_tools, with: ->(tools) { Project::Tools.normalize(tools) }, apply_to_nil: false
+    after_initialize { self.enabled_tools = DEFAULT_TOOLS if new_record? && enabled_tools.nil? }
   end
 
   # Keeps known keys in their usual order; every tool on is stored as nil.

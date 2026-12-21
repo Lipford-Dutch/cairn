@@ -81,7 +81,7 @@ class NavigationToolsTest < ApplicationSystemTestCase
     click_on "New note"
     fill_in "Title", with: "Order lumber"
     fill_in "Note", with: "Two pallets of studs"
-    click_on "Save note"
+    click_on "Create note"
     assert_text "Only you can see it."
 
     select "Alpha Build · Build Board", from: "As a card on"
@@ -90,13 +90,18 @@ class NavigationToolsTest < ApplicationSystemTestCase
     assert_text "Copied into Alpha Build."
   end
 
-  test "on a phone the dock keeps five places, the account menu holds the rest, and the trigger opens the palette" do
+  test "on a phone the dock keeps its six places, the account menu holds the rest, and the trigger opens the palette" do
     page.current_window.resize_to(360, 740)
     sign_in @pat
     within("nav.dock__nav") do
-      %w[Projects Next Mine Calendar Activity].each { |name| assert_link name, visible: true }
+      %w[Projects Next Mine Calendar Agents Activity].each { |name| assert_link name, visible: true }
       assert_no_link "Mentions", visible: true
       assert_no_link "My notes", visible: true
+      # Each place keeps a usable width and its word on one line.
+      all("a.dock__place").each do |place|
+        assert_operator place.rect.width, :>=, 44, "#{place.text} is squeezed"
+        assert_operator place.find(".dock__label").rect.height, :<, 24, "#{place.text} wraps"
+      end
     end
     assert_selector ".inbox-bell", visible: true
 
@@ -105,8 +110,8 @@ class NavigationToolsTest < ApplicationSystemTestCase
     find("#command-palette-q").send_keys(:escape)
 
     open_menu "Account"
-    within("#account-menu") { click_on "Mentions" }
-    assert_current_path inbox_path(filter: "mentions")
+    within("#account-menu") { click_on "My notes" }
+    assert_current_path personal_notes_path
 
     [ inbox_path, bookmarks_path, personal_notes_path, new_personal_note_path, command_palette_path(q: "alpha"),
       project_card_path(@project, @card) ].each do |path|

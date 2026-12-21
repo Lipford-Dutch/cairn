@@ -34,11 +34,7 @@
         <div class="detail-rail__row">
           <dt>Milestone</dt>
           <dd id="todo-list-milestone">
-            <% if @todo_list.milestone %>
-              <%= link_to @todo_list.milestone.name, project_milestone_path(@project, @todo_list.milestone), class: "item-title" %>
-            <% elsif !changeable %>
-              <span class="muted">None</span>
-            <% end %>
+            <%# One control: the menu when it can change, else the name. %>
             <% if changeable && milestones.any? %>
               <%= form_with model: @todo_list, url: project_todo_list_path(@project, @todo_list), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
                 <%= form.label :milestone_id, "Milestone", class: "visually-hidden", for: "rail_todo_list_milestone_id" %>
@@ -46,6 +42,10 @@
                       data: { action: "change->auto-submit#submit" } %>
                 <noscript><%= form.submit "Set", class: "button button--secondary button--small" %></noscript>
               <% end %>
+            <% elsif @todo_list.milestone %>
+              <%= link_to @todo_list.milestone.name, project_milestone_path(@project, @todo_list.milestone), class: "item-title" %>
+            <% else %>
+              <span class="muted">None</span>
             <% end %>
           </dd>
         </div>
