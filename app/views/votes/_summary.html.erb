@@ -1,5 +1,5 @@
-<%# Compact metadata line for card tiles showing vote progress (e.g. "Vote 1/2"). %>
-<% if vote %>
+<%# Compact metadata line for card tiles showing vote progress (e.g. "Vote 1/2"), for the team only. %>
+<% if vote && access.team_on?(vote.project) %>
   <span class="vote-summary<%= " vote-summary--approved" if vote.approved? %><%= " vote-summary--blocked" if vote.blocked? %>"
         aria-label="<%= vote.approvals_count %> of <%= vote.quorum %> approved">
     <%= vote.summary_label %>

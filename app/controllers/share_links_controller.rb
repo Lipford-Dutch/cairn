@@ -1,12 +1,13 @@
 # Public share links (v0.4). A team member makes one for a card, note or
 # message, and sees its address once; they revoke it whenever they like.
 # Anyone holding the address reads the item, signed in or not, on a bare
-# read-only page: no navigation, no people, no comments.
+# read-only page: who shared it, and no navigation, comments or other people.
 class ShareLinksController < ApplicationController
   include ProjectScoped
 
   allow_unauthenticated_access only: :show
   skip_before_action :set_project, only: :show
+  helper_method :without_signed_ids
 
   SHAREABLES = { "Card" => ->(project, _access) { Card.in_project(project) },
                  "Note" => ->(project, access) { access.readable(project.notes) },
@@ -41,6 +42,23 @@ class ShareLinksController < ApplicationController
     def find_shareable
       scope = SHAREABLES[params[:shareable_type].to_s] or raise ActiveRecord::RecordNotFound
       scope.call(@project, access).find(params[:shareable_id]).tap { |item| require_sight!(item) }
+    end
+
+    # Formatted text for the public page: a mention becomes plain "@Name",
+    # and no attachment keeps its signed id, which names a record inside Cairn.
+    def without_signed_ids(html)
+      fragment = Nokogiri::HTML5.fragment(html.to_s)
+      fragment.css(ActionText::Attachment.tag_name).each do |node|
+        attachable = ActionText::Attachable.from_attachable_sgid(node["sgid"]) if node["sgid"].present?
+        if attachable.is_a?(Member)
+          node.replace(Nokogiri::XML::Text.new("@#{attachable.name}", fragment.document))
+        else
+          node.remove_attribute("sgid")
+        end
+      rescue ActiveRecord::RecordNotFound
+        node.remove_attribute("sgid")
+      end
+      fragment.to_html.html_safe # rubocop:disable Rails/OutputSafety -- sanitized Action Text HTML, rewritten by Nokogiri
     end
 
     def expiry

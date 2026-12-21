@@ -1,7 +1,8 @@
 <%# The bottom dock (v0.4.1), on every width: the account menu on the left
     (it opens upward), the places in the middle, and the keyboard shortcuts
     and bookmarks on the right. On a phone the middle keeps five places;
-    Mentions and My notes move into the account menu. %>
+    Mentions and My notes move into the account menu. A client-only account
+    has Projects alone (ApplicationHelper#dock_places). %>
 <div class="dock">
   <div class="dock__inner">
     <details class="menu account-menu dock__account" id="account-menu">
@@ -11,7 +12,9 @@
       <div class="menu__items">
         <p class="menu__label account-menu__name"><%= Current.member.name %></p>
         <%= link_to profile_path, class: "menu__item", aria: { current: current_page?(profile_path) ? "page" : nil } do %><%= icon "user" %>Profile<% end %>
-        <%= link_to mentions_path, class: "menu__item account-menu__phone-only", aria: { current: current_page?(mentions_path) ? "page" : nil } do %><%= icon "at-sign" %>Mentions<% end %>
+        <% unless access.client_only? %>
+          <%= link_to mentions_path, class: "menu__item account-menu__phone-only", aria: { current: current_page?(mentions_path) ? "page" : nil } do %><%= icon "at-sign" %>Mentions<% end %>
+        <% end %>
         <%= link_to personal_notes_path, class: "menu__item", aria: { current: current_page?(personal_notes_path) ? "page" : nil } do %><%= icon "sticky-note" %>My notes<% end %>
         <%= link_to bookmarks_path, class: "menu__item", aria: { current: current_page?(bookmarks_path) ? "page" : nil } do %><%= icon "book-marked" %>Bookmarks<% end %>
         <% if Current.member.owner? %>
