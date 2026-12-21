@@ -250,6 +250,17 @@
   margin: 0 0 0.25rem;
 }
 
+/* Text in a preview is never smaller than the preview itself (13px): the
+   rendered text's own smaller sizes (inline code, captions) are for reading
+   at full size. */
+.vault-item__preview .lexxy-content * {
+  font-size: inherit;
+}
+
+.vault-item__preview .lexxy-content :is(h1, h2, h3) {
+  font-size: var(--text-body);
+}
+
 .vault-item__preview p,
 .vault-item__preview ul,
 .vault-item__preview ol,
@@ -320,22 +331,36 @@
   color: var(--color-muted);
 }
 
+/* A link: a compact strip with its mark and host, not a large block, on a
+   card no taller than it needs. */
+.vault-item--link {
+  align-self: start;
+}
+
 .vault-item__thumb--link {
-  gap: 0.375rem;
-  align-content: center;
+  aspect-ratio: auto;
+  grid-auto-flow: column;
+  justify-content: start;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+  padding: var(--space-2) 0.875rem;
   color: var(--color-muted);
 }
 
+.vault-item__link-mark {
+  display: inline-flex;
+}
+
 .vault-item__link-mark .icon {
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 
 .vault-item__host {
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
-  padding: 0 var(--space-2);
-  text-align: center;
+  min-width: 0;
 }
 
 /* A folder: a smaller card with a tabbed silhouette, drawn with borders in

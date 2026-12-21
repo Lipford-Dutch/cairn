@@ -36,6 +36,19 @@ class VaultTest < ActiveSupport::TestCase
     assert_empty Vault.new(@project, members(:teammate), type: "files").folders
   end
 
+  test "a draft started in a folder shows there to its author alone, after everything else" do
+    draft = Note.write(project: @project, by: @pat, title: "Half done", folder: @folder, draft: true)
+    assert_equal [ @doc, @file, @link, draft ], vault.items
+    assert_not_includes Vault.new(@project, members(:teammate), folder: @folder).items, draft
+  end
+
+  test "All docs at the top lists the docs of every folder" do
+    docs = Vault.new(@project, @pat, type: "docs").items
+    assert_includes docs, @doc
+    assert_includes docs, notes(:spec)
+    assert_not_includes Vault.new(@project, @pat).items, @doc
+  end
+
   test "reorder puts a folder's items in the given order" do
     Vault.reorder!(project: @project, folder: @folder, keys: [ "link-#{@link.id}", "note-#{@doc.id}", "file-#{@file.id}" ], by: @pat)
     assert_equal [ @link, @doc, @file ], vault.items

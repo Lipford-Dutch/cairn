@@ -1,14 +1,13 @@
-# A project's notes: the ordered list, writing, reading and editing a note.
-# Drafts are found only by their author; see Access#readable.
+# A project's docs (the model is Note): writing, reading and editing one.
+# Docs live in Docs & Files, so the old list of notes sends you there, to
+# its docs. Drafts are found only by their author; see Access#readable.
 class NotesController < ApplicationController
   include ProjectScoped
   open_to_clients :index, :show
   before_action :set_note, only: %i[ show edit update ]
 
   def index
-    visible = access.readable(@project.notes).includes(:author, :rich_text_body, :comments)
-    @notes = visible.published.ordered
-    @drafts = visible.drafts.order(updated_at: :desc)
+    redirect_to project_vault_path(@project, type: "docs")
   end
 
   def show
@@ -22,7 +21,7 @@ class NotesController < ApplicationController
   def create
     @note = Note.write(project: @project, by: Current.member, draft: params[:draft].present?, folder: note_folder, **note_params)
     if @note.persisted?
-      redirect_to [ @project, @note ], notice: @note.draft? ? "Draft saved. Only you can see it." : "Note saved."
+      redirect_to [ @project, @note ], notice: @note.draft? ? "Draft saved. Only you can see it." : "Doc saved."
     else
       render :new, status: :unprocessable_entity
     end
@@ -34,7 +33,7 @@ class NotesController < ApplicationController
 
   def update
     if @note.revise(by: Current.member, publish: params[:publish].present?, **note_params)
-      redirect_to [ @project, @note ], notice: @note.draft? ? "Draft saved." : "Note saved."
+      redirect_to [ @project, @note ], notice: @note.draft? ? "Draft saved." : "Doc saved."
     else
       render :edit, status: :unprocessable_entity
     end
@@ -45,7 +44,7 @@ class NotesController < ApplicationController
       @note = access.readable(@project.notes).find(params[:id])
     end
 
-    # The Docs & Files folder a new note is written into (v0.3), or nil.
+    # The Docs & Files folder a new doc is written into (v0.3), or nil.
     def note_folder
       @project.folders.find(params[:folder_id]) if params[:folder_id].present?
     end

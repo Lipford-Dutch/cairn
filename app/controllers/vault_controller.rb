@@ -4,6 +4,8 @@
 class VaultController < ApplicationController
   include ProjectScoped
   include VaultScoped
+  # A client sees the docs, files and links shown to them, as one list.
+  open_to_clients :show
 
   def show
     @vault = build_vault(nil)

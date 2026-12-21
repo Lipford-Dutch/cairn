@@ -21,7 +21,19 @@
     <ul class="list" id="messages"><%= render partial: "messages/message", collection: @messages %></ul>
   <% end %>
   <% if @pinned.none? && @messages.none? %>
-    <p class="muted">No messages yet.</p>
+    <p class="muted"><%= @page > 1 ? "No older messages." : "No messages yet." %></p>
+  <% end %>
+  <% if @older || @page > 1 %>
+    <nav class="actions" aria-label="More messages">
+      <% if @page > 1 %>
+        <%= link_to "Newer messages", project_messages_path(@project, category: @category, page: (@page - 1 if @page > 2)),
+              class: "button button--secondary", rel: "prev" %>
+      <% end %>
+      <% if @older %>
+        <%= link_to "Older messages", project_messages_path(@project, category: @category, page: @page + 1),
+              class: "button button--secondary", rel: "next", id: "messages-older" %>
+      <% end %>
+    </nav>
   <% end %>
 
   <% if @drafts.any? %>

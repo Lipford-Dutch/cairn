@@ -231,6 +231,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_184809) do
     t.date "next_ask_on"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "day_of_month"
     t.index ["created_by_id"], name: "index_check_ins_on_created_by_id"
     t.index ["paused", "next_ask_on"], name: "index_check_ins_on_paused_and_next_ask_on"
     t.index ["project_id"], name: "index_check_ins_on_project_id"
@@ -1120,5 +1121,5 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_184809) do
 
   # Virtual tables defined in this database.
   # Note that virtual tables may not work with other database engines. Be careful if changing database.
-  create_virtual_table "search_entries", "fts5", ["title", "body", "searchable_type UNINDEXED", "searchable_id UNINDEXED", "project_id UNINDEXED", "private_to_id UNINDEXED", "tokenize='unicode61 remove_diacritics 2'"]
+  create_virtual_table "search_entries", "fts5", ["title", "body", "searchable_type UNINDEXED", "searchable_id UNINDEXED", "project_id UNINDEXED", "private_to_id UNINDEXED", "client_visible UNINDEXED", "done UNINDEXED", "tokenize='unicode61 remove_diacritics 2'"]
 end

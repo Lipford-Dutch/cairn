@@ -35,10 +35,11 @@ class ProjectLinksController < ApplicationController
     end
   end
 
+  # Deleting moves it to the trash; it is deleted for good from there.
   def destroy
     folder = @project_link.folder
-    @project_link.remove(by: Current.member)
-    redirect_to vault_location(folder), notice: "Link deleted.", status: :see_other
+    @project_link.trash!(by: Current.member)
+    redirect_to vault_location(folder), notice: "Moved to trash. Recoverable for 30 days.", status: :see_other
   end
 
   private

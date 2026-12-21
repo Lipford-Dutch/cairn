@@ -17,9 +17,7 @@
                     class: "calendar-agenda__row calendar-entry--#{item.kind}#{ " calendar-entry--overdue" if item.overdue }" do %>
                 <span class="calendar-agenda__main">
                   <%= render "calendars/item_marker", item: item %>
-                  <% if (time_label = calendar_event_time_label(item)) %>
-                    <span class="calendar-entry__time"><%= time_label %></span>
-                  <% end %>
+                  <%= calendar_event_time_label(item) %>
                   <span class="calendar-agenda__title"><%= item.title %></span>
                 </span>
                 <% meta_parts = [ (item.project.name unless project), item.context ].compact_blank %>

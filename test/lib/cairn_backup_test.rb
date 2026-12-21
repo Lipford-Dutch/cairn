@@ -200,4 +200,59 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal 2, Cairn::BackupCommand.new("backup", [ "a", "--replace" ], stderr: err).run
     assert_match(/bin\/cairn restore FILE \[--replace\] \[--keep-connections\]/, err.string)
   end
+
+  test "open_stream yields gzipped tar chunks while writing and cleans up on early abort" do
+    data = File.join(@dir, "stream-data")
+    FileUtils.mkdir_p(data)
+
+    with_env("CAIRN_DATA" => data) do
+      chunks = []
+      Cairn::Backup.open_stream(chunk_size: 1024).each do |chunk|
+        chunks << chunk
+        assert_operator chunk.bytesize, :<=, 1024
+        assert_empty Dir.glob(File.join(data, "**", "*.tar.gz")), "no .tar.gz file written to disk"
+      end
+
+      assert_operator chunks.size, :>, 1, "streamed in multiple chunks"
+      assert_empty Dir.children(data), "temporary snapshot directory removed after stream"
+
+      entries = []
+      Zlib::GzipReader.wrap(StringIO.new(chunks.join)) do |gz|
+        Gem::Package::TarReader.new(gz) do |tar|
+          tar.each { |entry| entries << entry.full_name }
+        end
+      end
+      assert_includes entries, Cairn::Backup::MANIFEST
+      assert_includes entries, Cairn::Backup::DATABASE
+
+      # Early disconnect still removes the temporary snapshot directory.
+      Cairn::Backup.open_stream(chunk_size: 1024).each { break }
+      assert_empty Dir.children(data), "temporary snapshot directory removed on early abort"
+    end
+  end
+
+  test "write_nightly writes into backups/ and prunes beyond the retention limit" do
+    data = File.join(@dir, "nightly-data")
+    FileUtils.mkdir_p(data)
+
+    with_env("CAIRN_DATA" => data) do
+      assert_nil Cairn::Backup.latest_nightly
+
+      base = Time.utc(2026, 12, 1, 3, 17, 0)
+      16.times do |i|
+        Cairn::Backup.write_nightly(keep: Cairn::Backup::KEEP_NIGHTLY, now: base + i.days)
+      end
+
+      kept = Cairn::Backup.nightly_backups
+      assert_equal 14, kept.size
+      assert_equal "cairn-backup-20261216-031700.tar.gz", kept.first.basename.to_s
+      assert_equal "cairn-backup-20261203-031700.tar.gz", kept.last.basename.to_s
+
+      latest = Cairn::Backup.latest_nightly
+      assert_equal "cairn-backup-20261216-031700.tar.gz", latest.filename
+      assert_equal Time.utc(2026, 12, 16, 3, 17, 0), latest.ran_at
+      assert_operator latest.bytes, :>, 0
+      assert_equal 14, latest.count
+    end
+  end
 end

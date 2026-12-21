@@ -73,7 +73,7 @@ class CalendarEvent < ApplicationRecord
     Access.new(by).change!(project)
     event = project.calendar_events.new(created_by: by, edited_by: by)
     event.assign_event_attributes(attributes)
-    event.save if event.errors.empty?
+    event.tell_added_attendees(by: by) if event.errors.empty? && event.save
     event
   end
 
@@ -84,7 +84,21 @@ class CalendarEvent < ApplicationRecord
     assign_event_attributes(attributes)
     return false if errors.any?
 
-    save
+    save.tap { |saved| tell_added_attendees(by: by) if saved }
+  end
+
+  # Tells each person just added as an attendee, except whoever added them,
+  # in their inbox and the ways they chose for things given to them.
+  def tell_added_attendees(by:)
+    added = Array(@added_attendees)
+    @added_attendees = nil
+    path = Rails.application.routes.url_helpers.project_calendar_event_path(project, self)
+    body = "#{by&.display_name || "Someone"} added you to this event"
+    added.each do |member|
+      next unless member.person? && member.active? && member != by && Access.new(member).see?(self)
+
+      Notification.deliver(Notifier::Notice.new(member: member, kind: "assigned", subject: self, title: title, body: body, path: path), actor: by)
+    end
   end
 
   def remove(by:)
@@ -167,6 +181,7 @@ class CalendarEvent < ApplicationRecord
         errors.add(:attendees, "must be people on this project")
         return
       end
+      @added_attendees = members - attendees.to_a
       self.attendees = members
     end
   end

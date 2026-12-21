@@ -2,7 +2,7 @@
 
 <article class="page page--reading writing note-history">
   <%= page_header @revision.title,
-        crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ], [ @note.title, project_note_path(@project, @note) ],
+        crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ], [ @note.title, project_note_path(@project, @note) ],
           [ "History", project_note_revisions_path(@project, @note) ]) do %>
     <% if access.change?(@note) %>
       <%= button_to "Restore this version", restore_project_note_revision_path(@project, @note, @revision), class: "button",

@@ -87,12 +87,12 @@ class VaultTest < ApplicationSystemTestCase
     Folder.make(project: project, by: members(:person), name: "Archive")
     sign_in members(:person)
     visit project_vault_path(project)
-    assert_equal [ "Spec", "Decisions", "How-to" ], item_titles
+    assert_equal [ "Spec", "Decisions", "How-to", "Pat draft note" ], item_titles
 
     find_button("Move How-to").send_keys(:arrow_up)
     assert_selector "#vault-items li:nth-child(2) .vault-item__title", text: "How-to"
     visit current_path
-    assert_equal [ "Spec", "How-to", "Decisions" ], item_titles
+    assert_equal [ "Spec", "How-to", "Decisions", "Pat draft note" ], item_titles
 
     find("#vault-items .vault-item", text: "Spec").hover
     open_menu "Actions for Spec"
@@ -110,8 +110,8 @@ class VaultTest < ApplicationSystemTestCase
     visit new_project_note_path(projects(:alpha))
     fill_in "Title", with: "Slab spec"
     fill_in_rich_textarea "Body", with: "Four inch slab."
-    click_on "Save note"
-    assert_text "Note saved."
+    click_on "Save doc"
+    assert_text "Doc saved."
 
     click_on "Edit"
     fill_in_rich_textarea "Body", with: "Six inch slab."
@@ -127,5 +127,35 @@ class VaultTest < ApplicationSystemTestCase
     assert_text "Restored the version"
     assert_selector ".writing__body", text: "Four inch slab."
     assert_selector "a.writing__history-link", text: "History (2)"
+  end
+
+  test "files and links offer one delete, doc previews are readable, and link tiles are compact" do
+    project = projects(:alpha)
+    pat = members(:person)
+    notes(:spec).revise(by: pat, body: "<p>Use <code>M12</code> anchors, see the caption.</p>")
+    link = ProjectLink.add(project: project, by: pat, url: "https://example.com/specs", title: "Supplier specs")
+    file = upload_to_project(project, "notes.txt", by: pat)
+    sign_in pat
+
+    visit project_vault_path(project)
+    smallest = page.evaluate_script(<<~JS)
+      Math.min(...[ ...document.querySelectorAll(".vault-item__preview *") ].map((e) => parseFloat(getComputedStyle(e).fontSize)))
+    JS
+    assert_operator smallest, :>=, 13
+    link_height = find("##{ActionView::RecordIdentifier.dom_id(link)} .vault-item__thumb").evaluate_script("this.getBoundingClientRect().height")
+    doc_height = find("##{ActionView::RecordIdentifier.dom_id(notes(:spec))} .vault-item__thumb").evaluate_script("this.getBoundingClientRect().height")
+    assert_operator link_height, :<, doc_height / 2
+
+    [ project_project_file_path(project, file), project_project_link_path(project, link) ].each do |path|
+      visit path
+      open_menu
+      within("details[open]") do
+        assert_selector ".menu__item", text: "Move to trash"
+        assert_no_selector ".menu__item", text: /Delete/
+      end
+    end
+    accept_confirm { within("details[open]") { click_on "Move to trash" } }
+    assert_text "Moved to trash"
+    assert link.reload.trashed?
   end
 end

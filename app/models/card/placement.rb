@@ -37,6 +37,7 @@ module Card::Placement
       Link::Outbox.card_moved(self, from: Column.find(from).name, to: column.name, by: by) if moved_column
     end
     reload
+    SearchEntry.refresh(self) if moved_column # whether it is done follows its column
     column.automation&.apply_to!(self, by: by) if moved_column
     board.announce_change
     self

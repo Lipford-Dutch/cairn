@@ -7,7 +7,7 @@ module Note::History
   extend ActiveSupport::Concern
 
   included do
-    has_many :revisions, -> { chronological }, class_name: "NoteRevision", dependent: :delete_all, inverse_of: :note
+    has_many :revisions, -> { chronological }, class_name: "NoteRevision", dependent: :destroy, inverse_of: :note
   end
 
   def revise(by:, **attributes)

@@ -1,6 +1,6 @@
-<% content_for :title, "New note · #{@project.name}" %>
+<% content_for :title, "New doc · #{@project.name}" %>
 
 <div class="page page--reading">
-  <%= page_header "New note", crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ]) %>
-  <%= render "writings/form", project: @project, writing: @note, publish_label: "Save note" %>
+  <%= page_header "New doc", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ]) %>
+  <%= render "writings/form", project: @project, writing: @note, publish_label: "Save doc" %>
 </div>

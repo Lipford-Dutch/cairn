@@ -33,6 +33,33 @@ class CalendarEventTest < ActiveSupport::TestCase
     assert_not CalendarEvent.exists?(event.id)
   end
 
+  test "people added as attendees are told, once, and see it under Mine" do
+    sam = members(:teammate)
+    event = nil
+    assert_difference -> { Notification.where(member: sam, subject_type: "CalendarEvent").count } do
+      event = CalendarEvent.schedule(project: @project, by: @pat, title: "Inspection",
+        starts_at: Time.zone.local(2026, 12, 10, 9), ends_at: Time.zone.local(2026, 12, 10, 10), attendee_ids: [ @pat.id, sam.id ])
+    end
+    assert_equal "Pat Person added you to this event", Notification.where(member: sam).last.body
+    assert_equal 0, Notification.where(member: @pat, subject: event).count, "not the one who added them"
+
+    assert_no_difference -> { Notification.where(member: sam).count } do
+      event.revise(by: @pat, title: "Inspection, moved", attendee_ids: [ @pat.id, sam.id ])
+    end
+    event.revise(by: @pat, attendee_ids: [ @pat.id ])
+    assert_difference -> { Notification.where(member: sam).count } do
+      event.revise(by: sam, attendee_ids: [ @pat.id, sam.id ]) # sam adds themself: not told
+      event.revise(by: @pat, attendee_ids: [ @pat.id ])
+      event.revise(by: @pat, attendee_ids: [ @pat.id, sam.id ])
+    end
+
+    mine = Calendar::Grid.new(sam, start_date: Date.new(2026, 12, 6), filter: "mine")
+    assert_includes mine.items_on(Date.new(2026, 12, 10)).map(&:record), event
+    other = CalendarEvent.schedule(project: @project, by: @pat, title: "Not Sam's",
+      starts_at: Time.zone.local(2026, 12, 10, 11), ends_at: Time.zone.local(2026, 12, 10, 12))
+    assert_not_includes Calendar::Grid.new(sam, start_date: Date.new(2026, 12, 6), filter: "mine").items_on(Date.new(2026, 12, 10)).map(&:record), other
+  end
+
   test "validates url scheme is http or https only" do
     base = {
       project: @project,

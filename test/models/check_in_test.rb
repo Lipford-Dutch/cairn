@@ -1,4 +1,5 @@
 require "test_helper"
+require Rails.root.join("db/migrate/20261221183247_add_day_of_month_to_check_ins")
 
 class CheckInTest < ActiveSupport::TestCase
   setup do
@@ -35,6 +36,47 @@ class CheckInTest < ActiveSupport::TestCase
     monthly = CheckIn.new(project: @alpha, created_by: @pat, question: "Monthly?", frequency: "monthly", ask_time: "09:00", timezone: "UTC")
     assert_equal Date.new(2027, 1, 7), CheckIn::Scheduler.new(monthly).next_ask_on(after: monday)
     assert_equal Date.new(2027, 2, 28), CheckIn::Scheduler.new(monthly).next_ask_on(after: Date.new(2027, 1, 31))
+  end
+
+  test "a monthly check-in stays on its day of the month, clamped in short months" do
+    monthly = CheckIn.new(project: @alpha, created_by: @pat, question: "Monthly?", frequency: "monthly", day_of_month: 31,
+      ask_time: "09:00", timezone: "UTC")
+    scheduler = CheckIn::Scheduler.new(monthly)
+    dates = [ Date.new(2027, 1, 31) ]
+    5.times { dates << scheduler.next_ask_on(after: dates.last) }
+    assert_equal [ [ 1, 31 ], [ 2, 28 ], [ 3, 31 ], [ 4, 30 ], [ 5, 31 ], [ 6, 30 ] ], dates.map { |date| [ date.month, date.day ] }
+
+    travel_to Time.utc(2027, 2, 10, 12) do
+      check_in = CheckIn.start(project: @alpha, by: @pat, question: "Invoices?", frequency: "monthly", day_of_month: "30")
+      assert_equal Date.new(2027, 2, 28), check_in.next_ask_on
+      assert_equal "Monthly on the 30th (or the month's last day) at 09:00", check_in.schedule_summary
+
+      plain = CheckIn.start(project: @alpha, by: @pat, question: "Retro?", frequency: "monthly")
+      assert_equal 11, plain.day_of_month, "with no day given, the day of its first round"
+      assert_not CheckIn.start(project: @alpha, by: @pat, question: "Bad", frequency: "monthly", day_of_month: 32).persisted?
+    end
+  end
+
+  test "a new check-in asks in the install's time zone unless told otherwise" do
+    Time.use_zone("America/New_York") do
+      assert_equal "Eastern Time (US & Canada)", CheckIn.default_timezone
+      assert_equal "Eastern Time (US & Canada)", CheckIn.start(project: @alpha, by: @pat, question: "Zone?").timezone
+      assert_equal "Tokyo", CheckIn.start(project: @alpha, by: @pat, question: "Zone?", timezone: "Tokyo").timezone
+    end
+    assert_includes CheckIn.timezone_names(including: "America/Boise"), "America/Boise"
+  end
+
+  test "the migration gives monthly check-ins the day they were made on" do
+    check_in = CheckIn.start(project: @alpha, by: @pat, question: "Old monthly", frequency: "monthly", timezone: "Tokyo")
+    check_in.update_columns(day_of_month: nil, created_at: Time.utc(2026, 10, 30, 20))
+    weekly = CheckIn.start(project: @alpha, by: @pat, question: "Weekly")
+    connection = ActiveRecord::Base.connection
+    connection.remove_column :check_ins, :day_of_month
+    ActiveRecord::Migration.suppress_messages { AddDayOfMonthToCheckIns.new.up }
+    CheckIn.reset_column_information
+
+    assert_equal 31, check_in.reload.day_of_month, "Oct 30 20:00 UTC is the 31st in Tokyo"
+    assert_nil weekly.reload.day_of_month
   end
 
   test "DeliverCheckInsJob notifies active human participants idempotently and skips agents, paused, and archived" do

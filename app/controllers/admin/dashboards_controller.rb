@@ -2,12 +2,13 @@
 # search rebuild, and 1-click backup download.
 module Admin
   class DashboardsController < ApplicationController
-    CHUNK = 64.kilobytes
+    CHUNK = Cairn::Backup::STREAM_CHUNK
 
     before_action :require_owner
 
     def show
       @snapshot = Admin::OpsSnapshot.new
+      @nightly_backup = Cairn::Backup.latest_nightly
     end
 
     def search_rebuild
@@ -15,34 +16,19 @@ module Admin
       redirect_to admin_path, notice: "Rebuilt search index (#{count} items).", status: :see_other
     end
 
-    # Streamed from disk: an install's files do not fit in memory. The archive
-    # is opened and then unlinked before the download begins, so nothing is
-    # left on disk however the download ends.
+    # Streams the .tar.gz archive straight to the response while it is written,
+    # so the first bytes leave immediately and the full archive is never held
+    # in memory or written to disk.
     def backup
       filename = "cairn-backup-#{Time.current.utc.strftime("%Y%m%d-%H%M%S")}.tar.gz"
-      archive = Dir.mktmpdir("cairn-admin-backup", Cairn::Data.root.tap(&:mkpath)) do |dir|
-        target = File.join(dir, filename)
-        Cairn::Backup.write(target)
-        File.open(target, "rb")
-      end
+      stream = Cairn::Backup.open_stream(chunk_size: CHUNK)
       send_file_headers! filename: filename, type: "application/gzip", disposition: "attachment"
-      response.headers["Content-Length"] = archive.size.to_s
-      self.response_body = chunks_of(archive)
+      response.headers.delete("Content-Length")
+      response.headers["Cache-Control"] = "no-store"
+      response.headers["X-Accel-Buffering"] = "no"
+      self.response_body = stream
     rescue Cairn::Backup::Failed => e
       redirect_to admin_path, alert: "Backup failed: #{e.message}", status: :see_other
     end
-
-    private
-      # A response body that reads the file a piece at a time and closes it at
-      # the end, or when whoever is downloading hangs up.
-      def chunks_of(file)
-        Enumerator.new do |body|
-          while (chunk = file.read(CHUNK))
-            body << chunk
-          end
-        ensure
-          file.close
-        end
-      end
   end
 end

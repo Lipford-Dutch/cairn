@@ -1,6 +1,7 @@
 require "rubygems/package"
 require "zlib"
 require "json"
+require "fileutils"
 
 # `bin/cairn backup`: one .tar.gz holding everything an install needs back
 # (M12). Safe while the app runs:
@@ -22,8 +23,39 @@ module Cairn
     DATABASE = "database.sqlite3".freeze
     FILES = "files".freeze
     KEYS = "vapid.json".freeze
+    BACKUPS_DIR = "backups".freeze
+    NIGHTLY_GLOB = "cairn-backup-*.tar.gz".freeze
+    KEEP_NIGHTLY = 14
+    STREAM_CHUNK = 64 * 1024
+
+    NightlyInfo = ::Data.define(:path, :filename, :bytes, :ran_at, :count)
 
     class Failed < StandardError; end
+
+    # Buffers compressed bytes from Zlib::GzipWriter into fixed-size chunks
+    # yielded straight to an HTTP response body without holding the archive in
+    # memory or writing a whole .tar.gz to disk.
+    class ChunkWriter
+      def initialize(yielder, chunk_size = STREAM_CHUNK)
+        @yielder = yielder
+        @chunk_size = chunk_size
+        @buffer = +"".b
+      end
+
+      def write(data)
+        bytes = data.to_s.b
+        @buffer << bytes
+        while @buffer.bytesize >= @chunk_size
+          @yielder << @buffer.slice!(0, @chunk_size)
+        end
+        bytes.bytesize
+      end
+
+      def flush
+        @yielder << @buffer.slice!(0, @buffer.bytesize) unless @buffer.empty?
+        self
+      end
+    end
 
     def self.database_path
       ActiveRecord::Base.connection_db_config.database
@@ -37,11 +69,85 @@ module Cairn
       Cairn::Data.path(KEYS)
     end
 
+    def self.backups_dir
+      Cairn::Data.root.join(BACKUPS_DIR)
+    end
+
     # Writes the backup to path, or to io when given (for `-`, stdout).
     # Returns the counts of what went in.
     def self.write(path = nil, io: nil)
       new.write(path, io: io)
     end
+
+    # Takes a consistent SQLite snapshot up front (raising Failed before any
+    # response headers are sent), then returns an Enumerator that streams the
+    # gzipped tar archive in chunks and deletes the snapshot when done or cut
+    # short.
+    def self.open_stream(chunk_size: STREAM_CHUNK)
+      new.open_stream(chunk_size: chunk_size)
+    end
+
+    # Writes a timestamped nightly backup into CAIRN_DATA/backups/ and prunes
+    # older archives beyond `keep`.
+    def self.write_nightly(keep: KEEP_NIGHTLY, now: Time.now.utc)
+      dir = backups_dir
+      FileUtils.mkdir_p(dir)
+      File.chmod(0o700, dir)
+
+      base = "cairn-backup-#{now.utc.strftime("%Y%m%d-%H%M%S")}"
+      path = dir.join("#{base}.tar.gz")
+      suffix = 1
+      while path.exist?
+        path = dir.join("#{base}-#{suffix}.tar.gz")
+        suffix += 1
+      end
+
+      counts = write(path.to_s)
+      prune_nightly(keep: keep)
+      { path: path.to_s, bytes: path.size, counts: counts }
+    rescue SystemCallError => e
+      raise Failed, "the backup could not be written: #{e.message}"
+    end
+
+    def self.nightly_backups
+      dir = backups_dir
+      return [] unless dir.directory?
+
+      dir.glob(NIGHTLY_GLOB).select(&:file?).sort_by { |p| p.basename.to_s }.reverse
+    end
+
+    def self.latest_nightly
+      files = nightly_backups
+      return nil if files.empty?
+
+      latest = files.first
+      ran_at = parse_nightly_time(latest.basename.to_s) || latest.mtime.utc
+      NightlyInfo.new(
+        path: latest.to_s,
+        filename: latest.basename.to_s,
+        bytes: latest.size,
+        ran_at: ran_at,
+        count: files.size
+      )
+    end
+
+    def self.prune_nightly(keep: KEEP_NIGHTLY)
+      nightly_backups.drop(keep).each do |old_file|
+        old_file.delete
+      rescue Errno::ENOENT
+        next
+      end
+    end
+
+    def self.parse_nightly_time(filename)
+      match = /\Acairn-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-\d+)?\.tar\.gz\z/.match(filename)
+      return nil unless match
+
+      Time.utc(*match.captures.map(&:to_i))
+    rescue ArgumentError
+      nil
+    end
+    private_class_method :parse_nightly_time
 
     # Raises Failed, with a sentence, when the database cannot be read or the
     # backup cannot be written.
@@ -50,6 +156,26 @@ module Cairn
         snapshot = File.join(dir, DATABASE)
         take_snapshot(snapshot)
         io ? archive(io, snapshot) : write_file(path, snapshot)
+      end
+    rescue SystemCallError => e
+      raise Failed, "the backup could not be written: #{e.message}"
+    end
+
+    def open_stream(chunk_size: STREAM_CHUNK)
+      dir = Dir.mktmpdir("cairn-backup", Cairn::Data.root.tap(&:mkpath))
+      snapshot = File.join(dir, DATABASE)
+      begin
+        take_snapshot(snapshot)
+      rescue StandardError
+        FileUtils.rm_rf(dir)
+        raise
+      end
+
+      Enumerator.new do |yielder|
+        writer = ChunkWriter.new(yielder, chunk_size)
+        archive(writer, snapshot)
+      ensure
+        FileUtils.rm_rf(dir)
       end
     rescue SystemCallError => e
       raise Failed, "the backup could not be written: #{e.message}"
