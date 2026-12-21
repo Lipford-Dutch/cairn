@@ -18,7 +18,7 @@ module Cairn
           WorkRequest.expire_overdue
           WorkRequest.hand_out(work_agents.ids, by_agent: true)
         end
-        { work: request && Cairn::Work::Shapes.work(request, base_url, claim: true) }
+        { work: request && Cairn::Work::Shapes.work(request, base_url, claim: true).merge(blocking_note(request)) }
       end
 
       def read_work(work_request_id:)
@@ -58,6 +58,15 @@ module Cairn
       end
 
       private
+        # On a card, whether it waits on unfinished cards and which, so an
+        # agent can see before it starts that the work may have to wait.
+        def blocking_note(request)
+          return {} unless request.item.is_a?(Card)
+
+          waiting = request.item.blockers_with_state.reject(&:last).map { |card, _| { id: card.id, title: card.title, column: card.column.name } }
+          { blocked: waiting.any?, blocked_by: waiting }
+        end
+
         def takes_work!
           allow!("start_agents") if agent.person?
         end

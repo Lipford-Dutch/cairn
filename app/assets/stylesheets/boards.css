@@ -610,6 +610,48 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Blocked by and blocking on a card's rail (Card::Dependencies). */
+.card-dependencies {
+  width: 100%;
+}
+
+.card-dependencies__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.card-dependencies__item > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.blocker-picker {
+  width: 100%;
+  margin-top: 0;
+}
+
+.blocker-picker__input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.blocker-picker__results {
+  margin-top: var(--space-2);
+}
+
+.blocker-picker__results .label-picker__option {
+  gap: var(--space-2);
+}
+
+.blocker-picker__results .meta {
+  flex: none;
+  max-width: 50%;
+  text-align: right;
+}
+
 .detail-rail__value {
   font-weight: 500;
   color: var(--color-text);

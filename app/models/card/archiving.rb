@@ -21,6 +21,7 @@ module Card::Archiving
       Card.write_order(Card.active.where(column_id: column_id).ordered.ids, column_id: column_id)
     end
     board.announce_change
+    announce_blocked_boards
   end
 
   def restore!(by:)
@@ -31,6 +32,7 @@ module Card::Archiving
       update!(archived_at: nil, position: Card.next_position(column_id: column_id))
     end
     board.announce_change
+    announce_blocked_boards
   end
 
   private

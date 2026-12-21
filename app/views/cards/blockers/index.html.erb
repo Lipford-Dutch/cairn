@@ -1,0 +1,22 @@
+<%# Cards matching the search, each a button that adds it to what the card is
+    blocked by. In the drawer the add reloads the drawer; on the page, the page. %>
+<% target = params[:drawer].present? ? "card_drawer" : "_top" %>
+<turbo-frame id="<%= dom_id(@card, :blocker_results) %>">
+  <% if params[:q].to_s.squish.present? %>
+    <% if @candidates.any? %>
+      <ul class="label-picker__list blocker-picker__results">
+        <% @candidates.each do |candidate| %>
+          <li class="label-picker__item">
+            <%= button_to project_card_blockers_path(@project, @card), params: { blocker_id: candidate.id }, class: "label-picker__option",
+                  form: { data: { turbo_frame: target } } do %>
+              <span><%= candidate.title %></span>
+              <span class="meta"><%= candidate.board.name %> · <%= candidate.column.name %></span>
+            <% end %>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="muted">No card matches.</p>
+    <% end %>
+  <% end %>
+</turbo-frame>
