@@ -29,6 +29,8 @@ never followed.
 ```bash
 bin/cairn projects
 bin/cairn board list 1
+bin/cairn card list 1                    # the first 200; --cursor C goes on from next_cursor
+bin/cairn card list 1 --all              # every card, all pages as one list
 bin/cairn card create 2 "Fix the login page" --description "It 500s on a blank email." --due 2026-12-20
 bin/cairn card update 7 --priority urgent  # urgent, high, normal or low; --priority "" clears it
 bin/cairn card show 7 --markdown
@@ -40,12 +42,19 @@ bin/cairn file upload 1 plan.pdf
 bin/cairn events --follow                # a line of JSON for each thing that happens
 bin/cairn work next --wait 25            # take the next work an agent was asked to do
 bin/cairn work report 31 CLAIM finished --message "Done in the sign-in controller."
+bin/cairn work report 31 CLAIM failed --exit-status 2 --message "Tests fail on main."
+bin/cairn work show 31                   # see whether it was cancelled, by whom and why
 bin/cairn api GET /api/assignments       # any call the API has
 bin/cairn projects --help                # all of it
 ```
 
-Answers are JSON. It exits 0 when done, 1 when Cairn refused or could not be
-reached, and 2 when the command was not one it knows.
+Answers are JSON. `board`, `card`, `todo`, `note` and `file list` give a page of
+up to 200 with its `next_cursor`; `--cursor` goes on from there, and `--all`
+fetches every page and prints them as one `{"data": [...]}`.
+
+It exits 0 when done, 1 when Cairn refused or could not be reached, and 2 when
+the command was not one it knows. A `work report` Cairn refuses, such as one on
+work that was cancelled, exits 1 with Cairn's reason.
 
 ## MCP over stdin and stdout
 

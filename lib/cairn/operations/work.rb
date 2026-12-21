@@ -18,17 +18,21 @@ module Cairn
           exit_status: whole("For failed: its exit status, 1 if left out")
         }, routes: [ [ "POST", "work/:work_request_id/report" ] ]
 
-      operation "read_work", "Reads one request for work, to see whether it was cancelled.",
-        scope: "read", tool: nil, params: { work_request_id: id!("The work's id") }, routes: [ [ "GET", "work/:work_request_id" ] ]
+      operation "read_work", "Reads one request for work, from next_work or from a card's or to-do's work: how it stands, " \
+          "who asked and when, and whether it was cancelled, by whom and why. Check it while you work so you stop when it is cancelled.",
+        scope: "read", params: { work_request_id: id!("The work's id") }, routes: [ [ "GET", "work/:work_request_id" ] ]
 
-      # These start and stop programs on someone's machine, so a person asks, and only over HTTP.
+      # These start and stop programs on someone's machine. start_agents is a
+      # scope only a person's token has, so an agent is never offered start_work,
+      # and only whoever asked or the agent's owner cancels: the same rules as HTTP.
       operation "start_work", "Asks an agent already assigned to a card or to-do to work on it. People's tokens with start_agents only.",
-        scope: "start_agents", tool: nil, covers: %w[ work_requests#create projects/work_requests#rerun ],
+        scope: "start_agents", covers: %w[ work_requests#create projects/work_requests#rerun ],
         params: { type: choice(%w[ card todo ], "What it is", required: true), id: id!("Its id"), agent_id: id!("The agent's member id") },
         routes: [ [ "POST", "work" ] ]
 
-      operation "cancel_work", "Cancels work you asked for, or asked of your agent, that has not ended.",
-        tool: nil, covers: %w[ work_requests/cancellations#create ], destructive: true,
+      operation "cancel_work", "Cancels work that has not ended. Only whoever asked for it, or the agent's owner, can; an agent " \
+          "cannot cancel its own work, so use report_work with failed or declined to stop it.",
+        covers: %w[ work_requests/cancellations#create ], destructive: true,
         params: { work_request_id: id!("The work's id") }, routes: [ [ "POST", "work/:work_request_id/cancel" ] ]
     end
   end

@@ -6,6 +6,7 @@ module Cairn
     module Projects
       def create_project(name:, description: nil)
         name = Input.text("name", name, required: true)
+        agent_may_start_projects!
         project = Project.start(by: agent, name: name, description: Input.text("description", description))
         invalid!(project) unless project.persisted?
         Shapes.project(project)
@@ -63,11 +64,19 @@ module Cairn
       private
         def managed_project(id)
           project = team_project(id)
-          unless agent.person? || access.create_project?
-            raise NotAllowed, "this agent may not manage projects; its owner can allow it on their profile"
-          end
-
+          agent_may_start_projects!
           project
+        end
+
+        # Says what an agent's owner must do, rather than a bare no.
+        def agent_may_start_projects!
+          return if agent.person? || access.create_project?
+
+          unless agent.create_project?
+            raise NotAllowed, "your owner, #{agent.owned_by.name}, has not let you start or manage projects; " \
+              "they can turn that on under Your agents on their profile (Let it start projects)"
+          end
+          raise NotAllowed, "your owner, #{agent.owned_by.name}, cannot start projects themselves, so neither can you"
         end
     end
   end

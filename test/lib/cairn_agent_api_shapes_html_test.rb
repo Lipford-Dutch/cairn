@@ -152,4 +152,54 @@ class CairnAgentApiShapesHtmlTest < ActiveSupport::TestCase
     cells = Nokogiri::HTML5.fragment(Cairn::AgentApi::Shapes.html(tables["tag-like cell"])).css("td").map(&:text)
     assert_equal [ "--out <path>", "where to write" ], cells
   end
+
+  test "text that takes too long to read is refused as invalid, never left running" do
+    limit = Cairn::AgentApi::Shapes.markdown_time_limit
+    Cairn::AgentApi::Shapes.markdown_time_limit = 0.001
+    long = "| a | <b> |\n|---|---|\n| [x](y) | - <z> |\n\n" * 2_000
+    error = assert_raises(Cairn::AgentApi::Invalid) { Cairn::AgentApi::Shapes.html(long) }
+    assert_match(/took too long/, error.message)
+  ensure
+    Cairn::AgentApi::Shapes.markdown_time_limit = limit
+  end
+
+  test "an agent's comment that takes too long is a plain 422" do
+    limit = Cairn::AgentApi::Shapes.markdown_time_limit
+    Cairn::AgentApi::Shapes.markdown_time_limit = 0.001
+    api = Cairn::AgentApi.new(members(:person))
+    error = assert_raises(Cairn::AgentApi::Invalid) do
+      api.add_comment("card", cards(:frame_walls).id, body: "| a | <b> |\n|---|---|\n| 1 | 2 |\n\n" * 2_000)
+    end
+    assert_match(/took too long/, error.message)
+    assert_empty cards(:frame_walls).comments
+  ensure
+    Cairn::AgentApi::Shapes.markdown_time_limit = limit
+  end
+
+  # Tag-like text wherever Markdown nests it: cells, list items, link text and
+  # targets, headings, quotes. Every mix must come back promptly as text,
+  # with no raw HTML let through (review B1 and its fuzz follow-up).
+  test "fuzz: tag-like text in tables, lists and links always returns, and stays text" do
+    random = Random.new(20261221)
+    tags = [ "<path>", "<b>", "</td>", "<img src=x onerror=alert(1)>", "<!-- x -->", "<", ">", "<<a>>", "<a href='javascript:x'>",
+      "<script>alert(1)</script>", "<x y=\"|\">", "`<code>`", "<id>", "<", "<br/>", "&lt;", "<https://example.com>", "<div", "<|>" ]
+    words = [ "word", "--out", "|", "*", "**", "[", "]", "(", ")", "`", "\\", "1.", "-", "~~", "_", "!" ]
+    fragment = -> { Array.new(random.rand(1..5)) { random.rand < 0.5 ? tags.sample(random: random) : words.sample(random: random) }.join(" ") }
+    shapes = [
+      -> { "| #{fragment.call} | #{fragment.call} |\n|---|---|\n| #{fragment.call} | #{fragment.call} |" },
+      -> { "#{fragment.call} | a |\n|---|---|\n| #{fragment.call} |" },
+      -> { "- #{fragment.call}\n  - #{fragment.call}\n1. #{fragment.call}" },
+      -> { "[#{fragment.call}](#{fragment.call}) and [x](https://example.com/#{fragment.call})" },
+      -> { "# #{fragment.call}\n\n> #{fragment.call}\n\n#{fragment.call}" },
+      -> { "- | #{fragment.call} |\n  |---|\n  | [#{fragment.call}](<#{fragment.call}>) |" }
+    ]
+
+    300.times do |round|
+      markdown = Array.new(random.rand(1..3)) { shapes.sample(random: random).call }.join("\n\n")
+      html = Timeout.timeout(5, nil, "round #{round} did not return: #{markdown.inspect}") { Cairn::AgentApi::Shapes.html(markdown) }
+      doc = Nokogiri::HTML5.fragment(html)
+      assert_empty doc.css("script, img, div, br + script, iframe, [onerror]"), "round #{round}: raw HTML from #{markdown.inspect}: #{html}"
+      assert_empty doc.css("a[href^='javascript']"), "round #{round}: a script link from #{markdown.inspect}"
+    end
+  end
 end

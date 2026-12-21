@@ -57,7 +57,7 @@ class ConnectorApiTest < ActionDispatch::IntegrationTest
 
     get "/api/connector/work", headers: @connector
     url = "http://www.example.com/projects/#{@project.id}/cards/#{@card.id}"
-    assert_equal %w[ id status agent scope source text requested_by requested_at handed_out started_at ended_at exit_status reason claim ],
+    assert_equal %w[ id status agent scope source text requested_by requested_at handed_out started_at ended_at exit_status reason cancelled_by claim ],
       json.keys
     assert_equal({ "kind" => "card", "id" => @card.id, "title" => "Frame the walls", "url" => url }, json["source"])
     assert_equal "Frame the walls\n\nStuds at 16 inches.\n\n#{url}", json["text"]

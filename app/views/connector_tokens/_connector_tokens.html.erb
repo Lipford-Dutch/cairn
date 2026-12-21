@@ -3,7 +3,7 @@
   <h2 id="connectors-heading">Your connectors</h2>
   <p class="hint">A connector is a small program on your own machine (it comes with techat) that starts your agents when they are
     asked to work. Cairn sends it only an item's title, description and a link; your connector's own config decides the
-    folder and the command (see docs/STARTING-AGENT-WORK.md). A token sees work for your agents only.</p>
+    folder and the command (see <%= link_to "Starting agent work", docs_url("STARTING-AGENT-WORK") %>). A token sees work for your agents only.</p>
 
   <% if tokens.any? %>
     <ul class="list">
@@ -12,7 +12,7 @@
           <span class="connector-token__summary">
             <strong><%= token.name %></strong>
             <%= connector_presence_badge(token) %>
-            <span class="muted"><% if token.last_used_at %>Last checked in <time datetime="<%= token.last_used_at.iso8601 %>"><%= l(token.last_used_at, format: :cairn) %></time><% else %>Never used<% end %></span>
+            <span class="muted"><% if token.last_used_at %>Last checked in <%= local_time_tag(token.last_used_at) %><% else %>Never used<% end %></span>
           </span>
           <%= render layout: "shared/menu", locals: { label: "More actions for #{token.name}", small: true } do %>
             <%= button_to connector_token_path(token), method: :delete, class: "menu__item menu__item--danger",

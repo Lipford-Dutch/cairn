@@ -1,4 +1,4 @@
-<%# Agent work on a card or to-do (M9 & v0.4): each agent assigned, its connector presence, unfinished/latest requests, live progress logs, Start, and Re-run with note. %>
+<%# Agent work on a card or to-do (M9 & v0.4): each agent assigned, its connector or pulling presence, unfinished/latest requests, live progress logs, Start, and Re-run with note. %>
 <% work = item.agent_work %>
 <% if work.any? %>
   <% kind = item.class.name.underscore %>
@@ -33,7 +33,7 @@
                     <div class="agent-work__request-body">
                       <span class="work-status work-status--<%= request.status %>"><%= work_status(request) %></span>
                       <span class="agent-work__meta">asked by <%= member_label(request.requested_by) %>,
-                        <time datetime="<%= request.created_at.iso8601 %>"><%= l(request.created_at, format: :cairn) %></time></span>
+                        <%= local_time_tag(request.created_at) %></span>
                     </div>
                     <% if request.cancellable_by?(Current.member) %>
                       <%= button_to "Cancel", work_request_cancellation_path(request), class: "button button--secondary button--small",
@@ -46,7 +46,7 @@
                         <li class="agent-work__log agent-work__log--<%= log.kind %>">
                           <span class="agent-work__log-kind"><%= log.kind %></span>
                           <span class="agent-work__log-message"><%= log.message %></span>
-                          <time class="agent-work__log-time" datetime="<%= log.created_at.iso8601 %>"><%= l(log.created_at, format: :cairn) %></time>
+                          <%= local_time_tag(log.created_at, class: "agent-work__log-time") %>
                         </li>
                       <% end %>
                     </ol>

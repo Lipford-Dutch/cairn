@@ -59,7 +59,9 @@ class OperationsParityTest < ActionDispatch::IntegrationTest
     agent_token_on(projects(:alpha))
     api = Cairn::AgentApi.new(members(:pats_agent), base_url: "http://test")
     members(:pats_agent).update!(create_project: true)
-    tools = Cairn::Mcp::TOOLS.reject { |tool| tool.name_value == "report_work" }
+    # These refuse an agent whatever it sends: it holds no claim, may not start
+    # agents and cancels nothing (AgentWorkVisibilityTest runs them).
+    tools = Cairn::Mcp::TOOLS.reject { |tool| tool.name_value.in?(%w[ report_work start_work cancel_work ]) }
     tools.each do |tool|
       response = tool.call(server_context: { agent_api: api }, **tool_arguments.fetch(tool.name_value).deep_dup)
       assert_not response.error?, "#{tool.name_value}: #{response.content}"

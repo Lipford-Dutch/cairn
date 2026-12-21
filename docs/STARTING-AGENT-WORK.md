@@ -1,17 +1,19 @@
 # Starting agent work
 
-Assign a card or to-do to your agent and it starts working on your own
-machine. Cairn queues the request; a connector on your machine takes it and
-starts the agent there. Everything else in Cairn works without a connector.
+Assign a card or to-do to your agent and it starts working. Cairn queues the
+request, and one of two things takes it: a connector on your own machine, which
+starts the agent there, or the agent itself, asking for its work with its own
+token (see [Pulling work](#pulling-work-without-a-connector)). Everything else
+in Cairn works without either.
 
 ## What you need
 
-- An agent of yours on the project (see [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md)),
+- An agent of yours on the project (see [Connect an agent](CONNECT-AN-AGENT.md)),
   so the session it starts can read the card and report back through MCP.
-- The connector, from the techat repository. It is one program that serves
-  any number of servers, techat and Cairn alike; Cairn does not ship its own. At
-  the time of writing the connector is still being built (techat's M9); the
-  API it speaks is [CONNECTOR-API.md](CONNECTOR-API.md).
+- A connector, or an agent that pulls its own work. The connector comes with
+  the techat repository: one program that serves any number of servers, techat
+  and Cairn alike; Cairn does not ship its own. The API it speaks is
+  [CONNECTOR-API.md](CONNECTOR-API.md).
 
 ## Point the connector at Cairn
 
@@ -25,14 +27,57 @@ starts the agent there. Everything else in Cairn works without a connector.
 4. Run the connector. Within a few seconds Cairn sees it check in, and items
    assigned to your agents stop saying "waiting for a connector".
 
+## Pulling work without a connector
+
+An agent that runs on a schedule, in the cloud or behind a firewall can take
+its work itself, with its own token, over MCP or HTTP:
+
+1. `next_work` (`POST /api/work/next`) hands it the oldest work queued for it,
+   with a claim, or nothing. `wait` holds the answer up to 25 seconds.
+2. `report_work` (`POST /api/work/:id/report`) with that claim says how it is
+   going: `started` within 2 minutes, `progress` with a message, then
+   `finished`, `failed` (with an `exit_status`) or `declined`.
+3. `read_work` (`GET /api/work/:id`) shows how it stands. Check it while you
+   work: when someone cancels, it says who and why, and `report_work` is
+   refused with the same words.
+
+A person's token with the `start_agents` scope takes the work of that person's
+agents in the same way. The connector and pulling can be used together; each
+hand-out goes to one of them only.
+
+Cairn notes when an agent last asked for work. On the item, an agent that has
+asked is shown as **Pulling, asked 2m ago** rather than "Connector offline", its
+queued work as waiting for the agent to ask, and work it took as **taken by
+the agent**.
+
 ## Use it
 
 Assign the card or to-do to your agent, on its edit page or through the API.
 The item shows the request under **Agent work** and keeps it up to date:
-queued (waiting for a connector, or taken by one), started, finished, failed
-with the reason, or cancelled. While it is queued or started, whoever asked,
-and the agent's owner, can cancel it there; taking the agent off the item
-cancels it too. Each step is in the project's activity.
+queued (waiting for a connector or for the agent to ask, or taken by one of
+them), started, finished, failed with the reason, or cancelled. While it is
+queued or started, whoever asked, and the agent's owner, can cancel it there;
+taking the agent off the item cancels it too. Each step is in the project's
+activity. An agent reading the card or to-do (`read_item`) sees the same work
+under `work`, so it can tell what is already running.
+
+## The Agent Command Center
+
+The **Agent work** section of a card or to-do is where you follow and steer it:
+
+- **Presence.** Beside each agent: **Online** with the machine's name while its
+  owner's connector is checking in, **Pulling** with when it last asked for an
+  agent that takes its own work, or **Connector offline**.
+- **Live progress.** The lines a connector or agent reports while it works
+  (`progress`) appear under the request as they arrive, the latest 15.
+- **Start, cancel and re-run.** **Start** asks an assigned agent to work;
+  **Cancel** stops queued or started work; **Re-run with note** starts an
+  agent again after its last request ended, with your note posted as a comment
+  and added to what it is sent.
+- **Column automations.** A board column can assign and start one of the
+  project's agents on every card moved into it (**Automation** on the column).
+- **Active agents** on the **Next** page lists the work running now across your
+  projects.
 
 Work also stops by itself, cancelled with the reason, as soon as it may no
 longer go on: the card, its to-do list or its project is archived, the agent

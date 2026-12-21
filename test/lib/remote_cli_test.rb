@@ -122,6 +122,32 @@ class RemoteCliTest < ActiveSupport::TestCase
     assert_empty @out
   end
 
+  test "a list goes on from a cursor, or gets every page with --all" do
+    %w[ card todo note file ].each do |kind|
+      path = "/api/projects/3/#{kind == "file" ? "files" : "#{kind}s"}"
+      answer 200, { data: [ { id: 1 } ], next_cursor: "c1" }
+      assert_equal 0, run_cli(kind, "list", "3", "--cursor", "c0", **as_token), @err
+      assert_equal "GET #{path}?limit=200&cursor=c0", "#{@sent.last.method} #{@sent.last.path}"
+
+      answer 200, { data: [ { id: 1 }, { id: 2 } ], next_cursor: "c1" }
+      answer 200, { data: [ { id: 3 } ], next_cursor: nil }
+      assert_equal 0, run_cli(kind, "list", "3", "--all", **as_token), @err
+      assert_equal [ "#{path}?limit=200", "#{path}?limit=200&cursor=c1" ], @sent.last(2).map(&:path)
+      assert_equal({ "data" => [ { "id" => 1 }, { "id" => 2 }, { "id" => 3 } ], "next_cursor" => nil }, JSON.parse(@out))
+    end
+  end
+
+  test "work report sends a failure's exit status, and a refused report exits non-zero" do
+    answer 200, { status: "failed" }
+    assert_equal 0, run_cli("work", "report", "3", "abc", "failed", "--exit-status", "4", "--message", "Broke", **as_token), @err
+    assert_equal({ "claim" => "abc", "status" => "failed", "message" => "Broke", "exit_status" => 4 }, JSON.parse(@sent.last.body))
+
+    assert_equal 2, run_cli("work", "report", "3", "abc", "failed", "--exit-status", "x", **as_token)
+    answer 409, { error: "Refused: it was cancelled by Pat Person; stop working on it." }
+    assert_equal 1, run_cli("work", "report", "3", "abc", "failed", **as_token)
+    assert_match(/409 Refused: it was cancelled by Pat Person/, @err)
+  end
+
   test "it warns of a token sent in the open" do
     run_cli("projects", env: { "CAIRN_URL" => "http://cairn.invalid", "CAIRN_TOKEN" => "cairnp_x" })
     assert_match(/not https/, @err)
