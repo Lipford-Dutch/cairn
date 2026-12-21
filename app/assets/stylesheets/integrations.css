@@ -427,3 +427,27 @@
     transition-duration: 0.01ms;
   }
 }
+
+/* "View as client": the banner over every page until the team member leaves it. */
+.client-view-banner {
+  flex-wrap: wrap;
+}
+
+.client-view-banner .icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.client-view-banner__text {
+  flex: 1 1 16rem;
+}
+
+.client-view-banner__text a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.client-view-banner__action {
+  margin-left: auto;
+}

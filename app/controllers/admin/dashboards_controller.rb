@@ -1,5 +1,5 @@
 # Owner-only operational dashboard (/admin): system & storage status, FTS5
-# search rebuild, and 1-click backup download.
+# search rebuild, 1-click backup download, and every public share link.
 module Admin
   class DashboardsController < ApplicationController
     CHUNK = Cairn::Backup::STREAM_CHUNK
@@ -9,6 +9,7 @@ module Admin
     def show
       @snapshot = Admin::OpsSnapshot.new
       @nightly_backup = Cairn::Backup.latest_nightly
+      @share_links = ShareLink.live
     end
 
     def search_rebuild

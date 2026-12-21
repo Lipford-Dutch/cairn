@@ -12,6 +12,8 @@ module ProjectScoped
   included do
     include ReadsNotifications
     class_attribute :client_actions, instance_writer: false, default: [].freeze
+    # Writes that are a person's own (a pin), allowed in a client view.
+    class_attribute :personal_in_client_view, instance_writer: false, default: false
     before_action :set_project
   end
 
@@ -25,6 +27,14 @@ module ProjectScoped
     def set_project
       @project = access.projects.find(params[:project_id])
       raise ActiveRecord::RecordNotFound if access.client_on?(@project) && !client_actions.include?(action_name)
+      refuse_in_client_view if access.client_view?(@project) && !request.get? && !request.head? && !personal_in_client_view
+    end
+
+    # A client view is read-only: the models ask their own Access, which
+    # knows nothing of it, so a write is stopped here.
+    def refuse_in_client_view
+      redirect_to project_path(@project), alert: "You are viewing this project as a client. Leave the client view to make changes.",
+        status: :see_other
     end
 
     # Not found, rather than refused, for a record the member cannot see.

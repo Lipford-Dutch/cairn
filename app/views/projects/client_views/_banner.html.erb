@@ -1,0 +1,7 @@
+<%# Over every page while a team member views a project as a client would (Access#client_view?). %>
+<div class="flash flash--notice client-view-banner" id="client-view-banner" role="status">
+  <%= icon "eye" %>
+  <span class="client-view-banner__text">You are viewing <%= link_to project.name, project_path(project) %> as a client would see it. Its pages are read-only until you go back to the team view.</span>
+  <%= button_to "Back to team view", project_client_view_path(project), method: :delete,
+        class: "button button--secondary button--small", form: { class: "client-view-banner__action" } %>
+</div>

@@ -4,11 +4,15 @@ Rails.application.routes.draw do
   resource :first_run, path: "setup", only: %i[ new create ]
   get "join/:token" => "joins#new", as: :join
   post "join/:token" => "joins#create"
-  resource :profile, only: %i[ show update ]
+  resource :profile, only: %i[ show update ] do
+    patch :email
+  end
   resource :password, only: :update
   resources :password_resets, only: %i[ new create edit update ], param: :token
-  resources :members, only: %i[ index destroy ] do
+  resources :members, only: %i[ index edit update destroy ] do
     patch :restore, on: :member
+    # Handing over ownership to this person.
+    patch :ownership, on: :member
   end
   resources :invitations, only: %i[ create destroy ]
 
@@ -19,6 +23,8 @@ Rails.application.routes.draw do
       resource :archive, only: %i[ create destroy ]
       resource :pin, only: %i[ create destroy ]
       resources :memberships, only: %i[ create destroy ]
+      # "View as client" in this browser, and back.
+      resource :client_view, only: %i[ create destroy ]
     end
     # The project's People tab: its members, and adding and removing them.
     get "people" => "projects/memberships#index", as: :people

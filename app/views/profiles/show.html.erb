@@ -61,6 +61,21 @@
     </div>
   </div>
 
+  <h2 class="page-section">Email address</h2>
+  <%= form_with model: @member, url: email_profile_path, method: :patch, class: "form", id: "email-form" do |form| %>
+    <%= render "shared/errors", record: @member, only: [ :email_address, :current_password ] %>
+    <div class="field">
+      <%= form.label :email_address, "Email address" %>
+      <%= form.email_field :email_address, required: true, autocomplete: "username", maxlength: 255 %>
+      <p class="hint">You sign in with this.</p>
+    </div>
+    <div class="field">
+      <%= form.label :current_password, "Your password", for: "email_current_password" %>
+      <%= form.password_field :current_password, id: "email_current_password", required: true, autocomplete: "current-password", maxlength: 72 %>
+    </div>
+    <%= form.submit "Change email", class: "button button--secondary" %>
+  <% end %>
+
   <h2 class="page-section">Password</h2>
   <%= form_with model: @member, url: password_path, method: :patch, class: "form", id: "password-form" do |form| %>
     <%= render "shared/errors", record: @member, only: [ :password, :password_confirmation, :password_challenge ] %>

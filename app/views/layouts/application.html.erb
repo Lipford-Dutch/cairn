@@ -47,6 +47,7 @@
     </header>
 
     <main id="main" class="site-main<%= " site-main--full-bleed" if content_for?(:full_bleed) %>" tabindex="-1">
+      <%= render "projects/client_views/banner", project: client_view_project if authenticated? && client_view_project %>
       <% flash.each do |type, message| %>
         <div class="flash flash--<%= type == "alert" ? "alert" : "notice" %>" role="<%= type == "alert" ? "alert" : "status" %>">
           <%= message %>

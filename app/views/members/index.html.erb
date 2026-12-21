@@ -15,6 +15,10 @@
         <% end %>
       <% elsif Current.member.can_remove?(member) %>
         <%= render layout: "shared/menu", locals: { label: "More actions for #{member.name}", small: true } do %>
+          <% if member.person? %>
+            <%= link_to edit_member_path(member), class: "menu__item" do %><%= icon "pencil" %>Change email or make owner<% end %>
+            <div class="menu__rule" role="separator"></div>
+          <% end %>
           <%= button_to member_path(member), method: :delete, class: "menu__item menu__item--danger",
                 form: { data: { turbo_confirm: "Remove #{member.name}? They will be signed out and cannot sign in again." } } do %><%= icon "x" %>Remove<% end %>
         <% end %>
@@ -46,20 +50,26 @@
 <div class="section-heading page-section">
   <h2>Invitations</h2>
 </div>
-<p class="muted">An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>. Optionally add them straight to a project as a team member or client; a client invitation must name the project.</p>
+<p class="muted">An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>. Optionally add them straight to a project as a team member or client; a client invitation must name the project. With an email address, they can join with that address only.</p>
 
-<%= form_with url: invitations_path, class: "form form--inline", data: { controller: "role-choice" } do |form| %>
-  <div class="field">
-    <%= form.label :project_id, "Project (optional)" %>
-    <%= form.select :project_id,
-          options_from_collection_for_select(@projects, :id, :name),
-          { include_blank: "Workspace only" },
-          data: { role_choice_target: "project", action: "role-choice#projectChanged" } %>
-  </div>
-  <div data-role-choice-target="roleField">
-    <div class="field">
-      <%= form.label :role, "Role" %>
-      <%= form.select :role, [ [ "Team member", "member" ], [ "Client", "client" ] ], {}, data: { role_choice_target: "role" } %>
+<%= form_with url: invitations_path, class: "form invite-form", id: "invite-form", data: { controller: "role-choice" } do |form| %>
+  <div class="invite-form__fields">
+    <div class="field invite-form__field">
+      <%= form.label :project_id, "Project (optional)" %>
+      <%= form.select :project_id,
+            options_from_collection_for_select(@projects, :id, :name),
+            { include_blank: "Workspace only" },
+            data: { role_choice_target: "project", action: "role-choice#projectChanged" } %>
+    </div>
+    <div class="invite-form__field" data-role-choice-target="roleField">
+      <div class="field">
+        <%= form.label :role, "Role" %>
+        <%= form.select :role, [ [ "Team member", "member" ], [ "Client", "client" ] ], {}, data: { role_choice_target: "role" } %>
+      </div>
+    </div>
+    <div class="field invite-form__field">
+      <%= form.label :email_address, "Their email (optional)" %>
+      <%= form.email_field :email_address, autocomplete: "off", maxlength: 255 %>
     </div>
   </div>
   <%= form.submit "Make an invitation link", class: "button" %>
@@ -74,7 +84,7 @@
           <% when :open %>
             <code class="invite-link"><%= join_url(invitation.token) %></code>
             <span class="muted">
-              Open, expires <time datetime="<%= invitation.expires_at.iso8601 %>" data-controller="local-time"><%= l(invitation.expires_at, format: :cairn) %></time>
+              <% if invitation.email_address %>For <%= invitation.email_address %> · <% end %>Open, expires <time datetime="<%= invitation.expires_at.iso8601 %>" data-controller="local-time"><%= l(invitation.expires_at, format: :cairn) %></time>
               <% if invitation.project %>
                 · <%= invitation.project.name %> (<%= invitation.role %>)
               <% end %>

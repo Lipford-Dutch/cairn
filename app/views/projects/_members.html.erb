@@ -1,4 +1,5 @@
-<%# The People tab: who is on the project, and adding and removing them. %>
+<%# The People tab: who is on the project, and adding and removing them; then
+    the project's public links. %>
 <section class="section" id="project-members" aria-labelledby="project-members-heading">
   <%= section_header "People", id: "project-members-heading" %>
   <% if memberships.any? %>
@@ -58,3 +59,5 @@
     <% end %>
   <% end %>
 </section>
+
+<%= render "share_links/list", links: ShareLink.live(project.share_links), from: "people" %>
