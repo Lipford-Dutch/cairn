@@ -365,8 +365,11 @@ module Cairn
           @parsers[:span_html] = self.class.parser(:span_html)
         end
 
+        # Takes the "<" as plain text. It must move the scanner on: the caller
+        # counts a span parser as having handled the character whatever it
+        # answers, so standing still here loops for good.
         def parse_span_html
-          false
+          add_text(@src.getch)
         end
       end
 
