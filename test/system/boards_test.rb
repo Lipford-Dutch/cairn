@@ -338,8 +338,7 @@ class BoardsTest < ApplicationSystemTestCase
       check "Put on hold"
       assert_selector ".hold-form--on"
       select "Done", from: "Column"
-      click_on "Move"
-      assert_selector "#card-column", text: "Done"
+      assert_select "Column", selected: "Done"
     end
     # The board behind updates while the drawer is still open.
     assert_equal [ "Frame the walls" ], titles_in("Done")
