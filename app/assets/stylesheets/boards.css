@@ -953,7 +953,15 @@
 
 .card-drawer .detail-layout__rail {
   position: static;
+  display: contents;
+}
+
+.card-drawer .detail-rail-primary {
   order: -1;
+}
+
+.card-drawer .detail-rail-secondary {
+  order: 1;
 }
 
 .card-drawer .detail-rail__facts {

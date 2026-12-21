@@ -630,6 +630,17 @@ body.page--full-bleed .site-header__inner {
   gap: var(--space-4);
 }
 
+.detail-rail-primary,
+.detail-rail-secondary {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.detail-rail-secondary:empty {
+  display: none;
+}
+
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -1330,7 +1341,15 @@ fieldset.field {
 
   .detail-layout__rail {
     position: static;
+    display: contents;
+  }
+
+  .detail-rail-primary {
     order: -1;
+  }
+
+  .detail-rail-secondary {
+    order: 1;
   }
 
   .detail-layout__rail .detail-rail__facts,

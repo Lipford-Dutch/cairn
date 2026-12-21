@@ -74,7 +74,8 @@
       </div>
 
       <aside class="detail-layout__rail" aria-label="Card details">
-        <div class="detail-rail-card">
+        <div class="detail-rail-primary">
+          <div class="detail-rail-card">
           <dl class="detail-rail__facts">
             <div class="detail-rail__row">
               <dt>Column</dt>
@@ -99,7 +100,7 @@
                   <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, class: "rail-date-form", data: { controller: "date-auto-submit" } do |form| %>
                     <%= form.label :due_on, "Due date", class: "visually-hidden", for: "rail_card_due_on" %>
                     <%= form.date_field :due_on, id: "rail_card_due_on", class: "input rail-date-form__input",
-                          data: { date_auto_submit_target: "input", action: "blur->date-auto-submit#submit keydown.enter->date-auto-submit#submitOnEnter" } %>
+                          data: { date_auto_submit_target: "input", action: "change->date-auto-submit#schedule blur->date-auto-submit#submit keydown.enter->date-auto-submit#submitOnEnter" } %>
                   <% end %>
                 <% end %>
               </dd>
@@ -186,15 +187,21 @@
               </dd>
             </div>
           </dl>
+          </div>
+
+          <% if access.team_on?(@project) %>
+            <%= render "work_requests/work", item: @card %>
+          <% end %>
         </div>
 
         <% if access.team_on?(@project) %>
-          <%= render "github_links/card_section", card: @card, project: @project %>
-          <% if (sent_from = Link::ExternalLink.on_item(@card).to_a).any? %>
-            <%= render "link/item_records", project: @project, item: @card, links: sent_from, frame: false %>
-          <% end %>
-          <%= render "integrations/item_panel", item: @card, project: @project %>
-          <%= render "work_requests/work", item: @card %>
+          <div class="detail-rail-secondary">
+            <%= render "github_links/card_section", card: @card, project: @project %>
+            <% if (sent_from = Link::ExternalLink.on_item(@card).to_a).any? %>
+              <%= render "link/item_records", project: @project, item: @card, links: sent_from, frame: false %>
+            <% end %>
+            <%= render "integrations/item_panel", item: @card, project: @project %>
+          </div>
         <% end %>
       </aside>
     </div>

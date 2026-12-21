@@ -193,24 +193,37 @@ class TodoListsTest < ApplicationSystemTestCase
     end
   end
 
-  test "typing a due date in the to-do rail saves once on blur with the right year" do
+  test "to-do rail due date saves after typing with one Tab, on picker change, with one activity entry, and when cleared" do
     sign_in members(:person)
     todo = todos(:nails)
     todo.update!(due_on: nil)
     visit project_todo_path(@alpha, todo)
 
+    # (a) & (c) Type 12/24/2026 quickly and press Tab once (no blur click).
     before_events = Event.where(eventable: todo, action: "updated").count
     input = find("#rail_todo_due_on")
-    input.send_keys("12242026")
-    assert_equal "2026-12-24", input.value
-    assert_nil todo.reload.due_on
-
-    # First Tab moves to the native calendar-picker button inside <input type="date">;
-    # second Tab leaves the input and triggers blur.
-    input.send_keys(:tab, :tab)
+    input.send_keys("12242026", :tab)
     assert_text "2026-12-24", wait: 10
     assert_equal Date.new(2026, 12, 24), todo.reload.due_on
     assert_equal before_events + 1, Event.where(eventable: todo, action: "updated").count
+
+    # (b) Picker sets value and dispatches change without blurring.
+    execute_script(<<~JS)
+      const el = document.getElementById("rail_todo_due_on")
+      el.value = "2026-12-30"
+      el.dispatchEvent(new Event("change", { bubbles: true }))
+    JS
+    assert_text "2026-12-30", wait: 10
+    assert_equal Date.new(2026, 12, 30), todo.reload.due_on
+
+    # (d) Clearing the field saves the empty date.
+    execute_script(<<~JS)
+      const el = document.getElementById("rail_todo_due_on")
+      el.value = ""
+      el.dispatchEvent(new Event("change", { bubbles: true }))
+    JS
+    assert_no_text "2026-12-30", wait: 10
+    assert_nil todo.reload.due_on
   end
 
   test "to-do and list drag handles have no button chrome and do not overlap the checkbox at 390px" do
