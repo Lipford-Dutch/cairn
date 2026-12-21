@@ -51,11 +51,14 @@ module Cairn
 
       operation "create_todo_list", "Starts a to-do list in a project.",
         tool: TOOL, returns: :todo_list, covers: %w[ todo_lists#create ],
-        params: { project_id: id!("The project's id"), name: text!("The list's name") }, routes: [ [ "POST", "projects/:project_id/todo_lists" ] ]
+        params: { project_id: id!("The project's id"), name: text!("The list's name"),
+          milestone_id: id("Optional milestone id in this project") },
+        routes: [ [ "POST", "projects/:project_id/todo_lists" ] ]
 
-      operation "update_todo_list", "Renames a to-do list, or puts it at a place among the project's lists (0 is first).",
+      operation "update_todo_list", "Renames a to-do list, assigns it to a milestone, or puts it at a place among the project's lists (0 is first).",
         tool: TOOL, returns: :todo_list, covers: %w[ todo_lists#update todo_lists/positions#update ], versioned: [ "todo_list", :todo_list_id ], idempotent: true,
-        params: { todo_list_id: id!("The list's id"), name: text("Its new name"), position: whole("Its place, 0 for first", minimum: 0) },
+        params: { todo_list_id: id!("The list's id"), name: text("Its new name"), position: whole("Its place, 0 for first", minimum: 0),
+          milestone_id: { type: %w[ integer string null ], description: "Milestone id in this project, or null or empty string to clear" } },
         routes: [ [ "PATCH", "todo_lists/:todo_list_id" ] ]
 
       operation "archive_todo_list", "Archives a to-do list: read-only until restored.",

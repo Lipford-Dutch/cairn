@@ -5,7 +5,7 @@
 # one transaction, so a batch with one card the member may not change
 # changes nothing.
 class Card::Bulk
-  OPERATIONS = %w[ move assign unassign due undue priority label archive trash ].freeze
+  OPERATIONS = %w[ move assign unassign due undue priority label milestone archive trash ].freeze
 
   attr_reader :cards, :by
 
@@ -14,15 +14,18 @@ class Card::Bulk
   end
 
   # operation is one of OPERATIONS; column (move), assignee_id (assign and
-  # unassign), due_on (due, required), priority (blank clears it) and
-  # label_id (label) go with it. Returns how many changed.
-  # Raises NotAllowed, or ArgumentError for a request it cannot do.
-  def apply(operation, column: nil, assignee_id: nil, due_on: nil, priority: nil, label_id: nil)
+  # unassign), due_on (due, required), priority (blank clears it),
+  # label_id (label) and milestone_id (milestone; blank clears it) go with it.
+  # Returns how many changed. Raises NotAllowed, or ArgumentError for a request it cannot do.
+  def apply(operation, column: nil, assignee_id: nil, due_on: nil, priority: nil, label_id: nil, milestone_id: nil)
     operation = operation.to_s
     raise ArgumentError, "choose what to do with the cards" unless OPERATIONS.include?(operation)
     raise ArgumentError, "select at least one card" if cards.empty?
 
-    options = { column: column, assignee_id: assignee_id, due_on: due_on, priority: priority, label: find_label(operation, label_id) }
+    options = {
+      column: column, assignee_id: assignee_id, due_on: due_on, priority: priority,
+      label: find_label(operation, label_id), milestone: find_milestone(operation, milestone_id)
+    }
     check_options!(operation, options)
 
     access = Access.new(by)
@@ -54,7 +57,18 @@ class Card::Bulk
       projects.first.labels.find_by(id: label_id) or raise ArgumentError, "choose a label of this project"
     end
 
-    def apply_one(card, operation, column:, assignee_id:, due_on:, priority:, label:)
+    # A milestone of the cards' project, or nil when clearing or not needed.
+    def find_milestone(operation, milestone_id)
+      return unless operation == "milestone"
+      return if milestone_id.blank?
+
+      projects = cards.map(&:project).uniq
+      raise ArgumentError, "the cards must be in one project" unless projects.one?
+
+      projects.first.milestones.find_by(id: milestone_id) or raise ArgumentError, "choose a milestone of this project"
+    end
+
+    def apply_one(card, operation, column:, assignee_id:, due_on:, priority:, label:, milestone:)
       case operation
       when "move"
         card.move_to(column, position: column.active_cards.size, by: by) unless card.archived?
@@ -71,6 +85,8 @@ class Card::Bulk
       when "label"
         card_label = card.add_label(label, by: by)
         raise ArgumentError, card_label.errors.full_messages.to_sentence.downcase unless card_label.persisted?
+      when "milestone"
+        revise(card, milestone_id: milestone&.id)
       when "archive"
         card.archive!(by: by) unless card.archived?
       when "trash"

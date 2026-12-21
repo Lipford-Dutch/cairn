@@ -23,6 +23,7 @@ class BoardsController < ApplicationController
     @columns = @board.columns_for_display
     @card_indicators = Board::CardIndicators.for(@columns)
     @filter = filter_params
+    @milestones = @project.milestones.ordered.to_a
     set_archived_cards
     # Team only, as Card#assignable_members: a client cannot be given a card.
     @members = Member.active.where(id: @project.memberships.team.select(:member_id)).includes(:owned_by).by_name
@@ -58,7 +59,7 @@ class BoardsController < ApplicationController
   private
     def filter_params
       { q: params[:q].to_s.strip.first(200), assignee: params[:assignee].to_s, label: params[:label].to_s,
-        hold: params[:hold] == "1", overdue: params[:overdue] == "1" }
+        milestone: params[:milestone].to_s, hold: params[:hold] == "1", overdue: params[:overdue] == "1" }
     end
 
     def set_archived_cards

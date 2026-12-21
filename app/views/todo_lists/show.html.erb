@@ -27,6 +27,31 @@
 </div>
 
 <div class="page--reading">
+  <% milestones = access.team_on?(@project) ? @project.milestones.ordered.to_a : [] %>
+  <% if access.team_on?(@project) && (@todo_list.milestone || (changeable && milestones.any?)) %>
+    <div class="detail-rail-card todo-list-meta">
+      <dl class="detail-rail__facts">
+        <div class="detail-rail__row">
+          <dt>Milestone</dt>
+          <dd id="todo-list-milestone">
+            <% if @todo_list.milestone %>
+              <%= link_to @todo_list.milestone.name, project_milestone_path(@project, @todo_list.milestone), class: "item-title" %>
+            <% elsif !changeable %>
+              <span class="muted">None</span>
+            <% end %>
+            <% if changeable && milestones.any? %>
+              <%= form_with model: @todo_list, url: project_todo_list_path(@project, @todo_list), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
+                <%= form.label :milestone_id, "Milestone", class: "visually-hidden", for: "rail_todo_list_milestone_id" %>
+                <%= form.select :milestone_id, [ [ "None", "" ] ] + milestones.map { |m| [ m.name, m.id ] }, {}, id: "rail_todo_list_milestone_id", class: "input rail-date-form__input",
+                      data: { action: "change->auto-submit#submit" } %>
+                <noscript><%= form.submit "Set", class: "button button--secondary button--small" %></noscript>
+              <% end %>
+            <% end %>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  <% end %>
   <%= render "integrations/item_panel", item: @todo_list, project: @project, share: false %>
 </div>
 

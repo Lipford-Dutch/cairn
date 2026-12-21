@@ -8,6 +8,7 @@ module CalendarsHelper
     [ "all", "All" ],
     [ "mine", "Mine" ],
     [ "events", "Events" ],
+    [ "milestones", "Milestones" ],
     [ "cards", "Cards" ],
     [ "todos", "To-dos" ]
   ].freeze
@@ -27,6 +28,7 @@ module CalendarsHelper
   def calendar_item_path(item)
     case item.kind
     when :event then project_calendar_event_path(item.project, item.record)
+    when :milestone then project_milestone_path(item.project, item.record)
     when :card then project_card_path(item.project, item.record)
     when :step then project_card_path(item.project, item.record.card, anchor: dom_id(item.record))
     when :todo then project_todo_path(item.project, item.record)

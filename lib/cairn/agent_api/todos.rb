@@ -5,16 +5,22 @@ module Cairn
     module Todos
       CHANGES = Todo::Bulk::OPERATIONS
 
-      def create_todo_list(project_id:, name:)
-        list = TodoList.start(project: find("project", project_id), by: agent, name: Input.text("name", name, required: true))
+      def create_todo_list(project_id:, name:, milestone_id: nil)
+        list = TodoList.start(project: find("project", project_id), by: agent,
+          name: Input.text("name", name, required: true),
+          milestone_id: Input.id("milestone_id", milestone_id))
         invalid!(list) unless list.persisted?
         Shapes.todo_list_detail(list)
       end
 
-      def update_todo_list(todo_list_id:, name: nil, position: nil)
+      def update_todo_list(todo_list_id:, **changes)
+        unknown!(changes, %i[ name position milestone_id ])
         list = find("todo_list", todo_list_id)
-        name, position = Input.text("name", name), Input.position("position", position)
-        list.rename(by: agent, name: name) || invalid!(list) if name
+        details = {}
+        details[:name] = Input.text("name", changes[:name], required: true) if changes.key?(:name) && !changes[:name].nil?
+        details[:milestone_id] = Input.id("milestone_id", changes[:milestone_id]) if changes.key?(:milestone_id)
+        position = Input.position("position", changes[:position])
+        list.revise(by: agent, **details) || invalid!(list) if details.any?
         list.move_to(position, by: agent) if position
         Shapes.todo_list_detail(list.reload)
       end

@@ -2,7 +2,7 @@ module Cairn
   class AgentApi
     # The lists in a project, a page at a time (see Page).
     module Listing
-      TYPES = %w[ boards cards todo_lists todos messages notes folders files links calendar_events labels members
+      TYPES = %w[ boards cards todo_lists todos messages notes folders files links calendar_events labels milestones members
         addable_members trash ].freeze
       # Seen by a client only as what they are shown; the rest are the team's.
       CLIENT_TYPES = %w[ cards todo_lists todos messages notes files links ].freeze
@@ -25,6 +25,7 @@ module Cairn
         when "links" then Page.of(project.project_links.not_trashed, keep: seen, order: :desc, **page) { |link| Shapes.link_line(link) }
         when "calendar_events" then Page.of(project.calendar_events, **page) { |event| Shapes.calendar_event_line(event) }
         when "labels" then Page.of(project.labels, **page) { |label| Shapes.label(label) }
+        when "milestones" then Page.of(project.milestones, **page) { |milestone| Shapes.milestone(milestone) }
         when "members" then list_members(project, page)
         when "addable_members" then list_addable(project)
         when "trash" then list_trash(project)

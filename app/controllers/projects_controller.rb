@@ -17,8 +17,9 @@ class ProjectsController < ApplicationController
     @project_summary = Project::IndexSummary.for(@projects.select { |project| team_ids.include?(project.id) })
   end
 
-  HubData = Data.define(:boards, :todo_lists, :vault, :messages, :calendar, :check_ins, :hill_chart, :activity_events)
+  HubData = Data.define(:boards, :todo_lists, :milestones, :vault, :messages, :calendar, :check_ins, :hill_chart, :activity_events)
   BoardPreview = Data.define(:board, :open_count, :done_count, :total_count)
+  MilestonePreview = Data.define(:milestone, :progress)
   VaultPreview = Data.define(:notes_count, :folders_count, :files_count, :links_count, :drafts_count, :recent_items)
   MessagesPreview = Data.define(:total_count, :recent, :drafts_count)
   CalendarPreview = Data.define(:upcoming_count, :upcoming_items)
@@ -86,6 +87,7 @@ class ProjectsController < ApplicationController
       HubData.new(
         boards: @project.tool_enabled?(:boards) ? load_board_previews : [],
         todo_lists: @project.tool_enabled?(:todos) ? TodoList.where(project: @project).active.ordered.includes(:todos).to_a : [],
+        milestones: load_milestone_previews,
         vault: (@project.tool_enabled?(:vault) || @project.tool_enabled?(:notes)) ? load_vault_preview : nil,
         messages: @project.tool_enabled?(:messages) ? load_messages_preview : nil,
         calendar: @project.tool_enabled?(:calendar) ? load_calendar_preview : nil,
@@ -93,6 +95,14 @@ class ProjectsController < ApplicationController
         hill_chart: (@project.tool_enabled?(:boards) || @project.tool_enabled?(:todos)) ? HillChart.new(@project) : nil,
         activity_events: Activity.new(Current.member, project: @project).events(limit: 5)
       )
+    end
+
+    def load_milestone_previews
+      milestones = @project.milestones.ordered.to_a
+      return [] if milestones.empty?
+
+      progress = Milestone.progress_for(milestones)
+      milestones.map { |milestone| MilestonePreview.new(milestone: milestone, progress: progress[milestone.id] || Milestone::EMPTY_PROGRESS) }
     end
 
     def load_board_previews

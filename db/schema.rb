@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_190541) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -188,10 +188,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
     t.datetime "trashed_at"
     t.integer "trashed_by_id"
     t.integer "priority"
+    t.integer "milestone_id"
     t.index ["board_id"], name: "index_cards_on_board_id"
     t.index ["column_id", "position"], name: "index_cards_on_column_id_and_position", unique: true
     t.index ["column_id"], name: "index_cards_on_column_id"
     t.index ["created_by_id"], name: "index_cards_on_created_by_id"
+    t.index ["milestone_id"], name: "index_cards_on_milestone_id"
     t.index ["trashed_at"], name: "index_cards_on_trashed_at"
     t.index ["trashed_by_id"], name: "index_cards_on_trashed_by_id"
   end
@@ -609,6 +611,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
     t.index ["trashed_by_id"], name: "index_messages_on_trashed_by_id"
   end
 
+  create_table "milestones", force: :cascade do |t|
+    t.integer "project_id", null: false
+    t.integer "created_by_id", null: false
+    t.string "name", null: false
+    t.date "due_on"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_milestones_on_created_by_id"
+    t.index ["project_id", "due_on", "id"], name: "index_milestones_on_project_id_and_due_on_and_id"
+    t.index ["project_id"], name: "index_milestones_on_project_id"
+  end
+
   create_table "note_revisions", force: :cascade do |t|
     t.integer "note_id", null: false
     t.integer "editor_id"
@@ -871,7 +885,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.boolean "visible_to_clients", default: false, null: false
+    t.integer "milestone_id"
     t.index ["created_by_id"], name: "index_todo_lists_on_created_by_id"
+    t.index ["milestone_id"], name: "index_todo_lists_on_milestone_id"
     t.index ["project_id", "position"], name: "index_todo_lists_on_project_id_and_position", unique: true
     t.index ["project_id"], name: "index_todo_lists_on_project_id"
   end
@@ -1012,6 +1028,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
   add_foreign_key "cards", "columns"
   add_foreign_key "cards", "members", column: "created_by_id"
   add_foreign_key "cards", "members", column: "trashed_by_id"
+  add_foreign_key "cards", "milestones", on_delete: :nullify
   add_foreign_key "check_in_answers", "check_ins"
   add_foreign_key "check_in_answers", "members"
   add_foreign_key "check_in_participants", "check_ins"
@@ -1063,6 +1080,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
   add_foreign_key "messages", "members", column: "last_edited_by_id"
   add_foreign_key "messages", "members", column: "trashed_by_id"
   add_foreign_key "messages", "projects"
+  add_foreign_key "milestones", "members", column: "created_by_id"
+  add_foreign_key "milestones", "projects"
   add_foreign_key "note_revisions", "members", column: "editor_id"
   add_foreign_key "note_revisions", "notes"
   add_foreign_key "notes", "folders"
@@ -1101,6 +1120,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
   add_foreign_key "todo_assignments", "todos"
   add_foreign_key "todo_groups", "todo_lists"
   add_foreign_key "todo_lists", "members", column: "created_by_id"
+  add_foreign_key "todo_lists", "milestones", on_delete: :nullify
   add_foreign_key "todo_lists", "projects"
   add_foreign_key "todos", "members", column: "completed_by_id"
   add_foreign_key "todos", "members", column: "created_by_id"

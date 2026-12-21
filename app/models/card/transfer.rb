@@ -46,6 +46,7 @@ class Card::Transfer
         Card.write_order(Card.active.where(column_id: from_column).ordered.ids, column_id: from_column)
         card.reload
         unless same_project?
+          card.update_columns(milestone_id: nil) if card.milestone_id.present?
           members = card.assignable_members.ids
           card.card_assignments.where.not(member_id: members).destroy_all
           card.card_labels.destroy_all
@@ -69,7 +70,8 @@ class Card::Transfer
       refuse_trashed!
       description = same_project? ? card.formatted_text&.body&.to_html : Rehoming.copy_formatted_text(card.formatted_text, by: by)
       copy = Card.new(board: column.board, column: column, created_by: by, edited_by: by, title: card.title,
-        description: description, due_on: card.due_on, priority: card.priority, recurrence_rule: card.recurrence_rule)
+        description: description, due_on: card.due_on, priority: card.priority,
+        milestone_id: (card.milestone_id if same_project?), recurrence_rule: card.recurrence_rule)
       Card.transaction do
         copy.position = Card.next_position(column_id: column.id)
         copy.assignees = copy.assignable_members.where(id: card.assignees.ids).to_a if same_project?
