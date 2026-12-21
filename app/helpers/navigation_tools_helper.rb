@@ -15,9 +15,11 @@ module NavigationToolsHelper
     "bookmark_button_#{record.class.name.underscore}_#{record.id}"
   end
 
-  # The signed-in member's unread count, worked out once per page.
+  # The signed-in member's unread count, worked out once per request.
   def unread_inbox_count
-    @unread_inbox_count ||= Notification.unread_count(Current.member)
+    return @unread_inbox_count if defined?(@unread_inbox_count)
+
+    @unread_inbox_count = Notification.unread_count(Current.member, access: access)
   end
 
   def inbox_count_text(count)
@@ -29,7 +31,8 @@ module NavigationToolsHelper
   end
 
   def notification_kind_name(notification)
-    { "assigned" => "Assigned", "mentioned" => "Mention", "commented" => "Comment", "work" => "Agent work" }
+    { "assigned" => "Assigned", "mentioned" => "Mention", "posted" => "New message",
+      "commented" => "Comment", "work" => "Agent work", "check_in" => "Check-in" }
       .fetch(notification.kind, notification.kind.humanize)
   end
 end

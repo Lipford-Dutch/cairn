@@ -503,12 +503,32 @@ button.header-tools__toggle {
 
 .inbox-item__text {
   display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.inbox-item__heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .inbox-item__title {
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.inbox-item__count {
+  flex-shrink: 0;
+  padding: 0 0.4375rem;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--color-muted);
+  background: var(--color-surface-2);
+  border-radius: var(--radius-full);
+  font-variant-numeric: tabular-nums;
 }
 
 .inbox-item--unread .inbox-item__title {
@@ -520,8 +540,17 @@ button.header-tools__toggle {
   overflow-wrap: anywhere;
 }
 
+.inbox-item__project {
+  font-weight: 500;
+  color: var(--color-text);
+}
+
 .inbox-item__meta time {
   font-variant-numeric: tabular-nums;
+}
+
+.inbox-more {
+  margin-top: 0;
 }
 
 /* The scratchpad. */

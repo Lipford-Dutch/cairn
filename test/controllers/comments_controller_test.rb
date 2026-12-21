@@ -81,4 +81,12 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select ".flash--alert", /can't be blank/
   end
+
+  test "posting a comment to a trashed item returns 404 and saves nothing" do
+    card = cards(:frame_walls)
+    card.trash!(by: members(:person))
+    post project_card_comments_path(@alpha, card), params: { comment: { body: "<p>Nope</p>" } }
+    assert_response :not_found
+    assert_empty card.comments
+  end
 end

@@ -1,6 +1,6 @@
-# Where you were @mentioned, newest first.
+# Mentions live in the inbox under the Mentions filter.
 class MentionsController < ApplicationController
   def index
-    @mentions = Mention::Inbox.new(Current.member).mentions
+    redirect_to inbox_path(filter: "mentions"), status: :see_other
   end
 end

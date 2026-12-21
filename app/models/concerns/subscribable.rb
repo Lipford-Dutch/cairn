@@ -32,6 +32,8 @@ module Subscribable
     return true if respond_to?(:created_by_id) && created_by_id == member.id
     return true if respond_to?(:assignees) && assignees.any? { |assignee| assignee.id == member.id }
     return true if is_a?(Card) && steps.where(completed_at: nil, assignee_id: member.id).exists?
+    return true if respond_to?(:comments) && comments.where(author_id: member.id).exists?
+    return true if is_a?(Message) && Notification.where(member_id: member.id, subject: self, kind: "posted").exists?
 
     false
   end

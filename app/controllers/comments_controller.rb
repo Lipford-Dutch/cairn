@@ -45,14 +45,14 @@ class CommentsController < ApplicationController
 
     def items_of(kind)
       case kind
-      when :cards then Card.in_project(@project)
-      when :todos then Todo.in_project(@project)
-      when :messages then access.readable(@project.messages)
-      when :notes then access.readable(@project.notes)
+      when :cards then Card.in_project(@project).not_trashed
+      when :todos then Todo.in_project(@project).not_trashed
+      when :messages then access.readable(@project.messages).not_trashed
+      when :notes then access.readable(@project.notes).not_trashed
       when :calendar_events then @project.calendar_events
       when :check_in_answers then CheckInAnswer.in_project(@project)
-      when :project_files then @project.project_files
-      when :project_links then @project.project_links
+      when :project_files then @project.project_files.not_trashed
+      when :project_links then @project.project_links.not_trashed
       end
     end
 

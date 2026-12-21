@@ -29,12 +29,20 @@ class Comment < ApplicationRecord
     self.body = body
     self.edited_by = by
     self.edited_at = Time.current if self.body.body&.to_html != before
-    save.tap { |saved| commentable.announce_comments if saved }
+    save.tap do |saved|
+      if saved
+        update_comment_activity unless draft?
+        commentable.announce_comments
+      end
+    end
   end
 
   def remove(by:)
     check_change!(by)
-    destroy!
+    transaction do
+      clear_comment_activity unless draft?
+      destroy!
+    end
     commentable.announce_comments
   end
 
@@ -44,6 +52,8 @@ class Comment < ApplicationRecord
 
   private
     def check_change!(by)
+      raise NotAllowed, "you cannot comment on an item in the trash" if commentable.try(:trashed?)
+
       commentable.check_commenting!(by)
       Access.new(by).change!(self)
     end
