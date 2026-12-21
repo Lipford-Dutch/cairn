@@ -14,6 +14,7 @@
 #   access.client_on?(project)  # are they a client there?
 #   access.team_projects     # the projects they are on as a team member
 #   access.client_only?      # a client somewhere and on no team?
+#   access.client_view?(project)  # a team member looking at it as a client would
 #   access.create_folder?    # may they make a project folder?
 #   access.manage_folder?(folder)  # may they rename or delete it?
 #   access.folders           # the project folders shown to them
@@ -36,15 +37,27 @@
 # new Access per request or action; it caches roles and does not see
 # membership changes made after it looked.
 #
+# A team member may look at one project as a client would ("View as client"):
+# built with client_view: that project's id (by default the one switched on
+# for the signed-in person, Current.client_view_id), Access answers for it
+# exactly as for a client on it, and changes nothing there, not even a
+# comment. It is ignored unless they really are on the project's team (or
+# own Cairn).
+#
 # Only a Member is granted anything. A connected app (Link::Connection, Link
 # v1) is its own kind of principal, never a member: built for one, every
 # check here is false, so it can never see, change or start anything through
 # Access, and above all never start an agent (SPEC §2.5, §12.1). What a
 # connection may do is its scopes, checked on its own routes.
 class Access
-  def initialize(member)
+  # client_view defaults to the one switched on for the signed-in person in
+  # this request (Current.client_view_id), so every check made for them, in
+  # a controller or a model, answers alike.
+  def initialize(member, client_view: :current)
     @member = member
     @roles = {}
+    client_view = (Current.client_view_id if member.is_a?(Member) && Current.member&.id == member.id) if client_view == :current
+    @client_view_id = client_view.to_i if client_view.present?
   end
 
   def projects
@@ -66,9 +79,19 @@ class Access
     ids.empty? ? projects : projects.where.not(id: ids)
   end
 
-  # Is this member a client on project? Never the install's owner.
+  # Is this member a client on project? Never the install's owner, except
+  # in a client view of it.
   def client_on?(project)
-    active? && !@member.owner? && project.present? && role_on(project) == "client"
+    return false unless active? && project.present?
+
+    client_view?(project) || (!@member.owner? && role_on(project) == "client")
+  end
+
+  # Looking at project as a client would, in a client view of it.
+  def client_view?(project)
+    return false unless @client_view_id && project.present? && project.id == @client_view_id && active? && @member.person?
+
+    @member.owner? || role_on(project) == "member"
   end
 
   # On the project as a team member (or the install's owner).
@@ -84,13 +107,14 @@ class Access
 
     return false unless @member.owner? || role_on(project).present?
     return false if someone_elses_draft?(record)
+    return false if client_view?(project) && record.respond_to?(:draft?) && record.draft?
 
     client_on?(project) ? shown_to_clients?(record) : true
   end
 
   def change?(record)
     project = project_of(record)
-    return false unless see?(record) && !project.archived? && !@member.read_only?
+    return false unless see?(record) && !project.archived? && !read_only_on?(project)
     return false if archived_board?(record)
     return record.author_id == @member.id && commentable_by?(record.commentable, project) if comment?(record)
 
@@ -100,7 +124,7 @@ class Access
   # Commenting on an item: whoever may change it, and a client on what they see.
   def comment_on?(record)
     project = project_of(record)
-    return false unless see?(record) && !project.archived? && !@member.read_only?
+    return false unless see?(record) && !project.archived? && !read_only_on?(project)
     return false if archived_board?(record)
 
     commentable_by?(record, project)
@@ -137,7 +161,10 @@ class Access
     return scope if ids.empty?
 
     table = scope.arel_table
-    scope.where(table[:visible_to_clients].eq(true).or(table[:project_id].not_in(ids)))
+    shown = table[:visible_to_clients].eq(true)
+    # A client has no drafts, so a client view shows none of the viewer's.
+    shown = shown.and(table[:published_at].not_eq(nil).or(table[:project_id].not_eq(@client_view_id))) if ids.include?(@client_view_id)
+    scope.where(shown.or(table[:project_id].not_in(ids)))
   end
 
   def see!(record)
@@ -207,7 +234,7 @@ class Access
 
   # Archiving and restoring are the only changes to an archived project.
   def restore?(project)
-    see?(project) && project.archived? && writer?(project) && !@member.read_only?
+    see?(project) && project.archived? && writer?(project) && !read_only_on?(project)
   end
 
   private
@@ -246,9 +273,18 @@ class Access
     end
 
     def client_project_ids
-      return [] if !active? || @member.owner?
+      return [] unless active?
 
-      @client_project_ids ||= Membership.where(member: @member, role: "client").pluck(:project_id)
+      @client_project_ids ||= begin
+        ids = @member.owner? ? [] : Membership.where(member: @member, role: "client").pluck(:project_id)
+        ids << @client_view_id if @client_view_id && client_view?(Project.find_by(id: @client_view_id))
+        ids.uniq
+      end
+    end
+
+    # A read-only token changes nothing anywhere; a client view nothing in its project.
+    def read_only_on?(project)
+      @member.read_only? || client_view?(project)
     end
 
     def someone_elses_draft?(record)
@@ -273,6 +309,8 @@ class Access
 
     # A client sees what is shown to them but does not write.
     def writer?(project)
+      return false if client_view?(project)
+
       @member.owner? || role_on(project) == "member"
     end
 end

@@ -17,7 +17,7 @@ module Cairn
 
         "sessions#create" => SIGNING_IN, "sessions#destroy" => SIGNING_IN, "first_runs#create" => SIGNING_IN, "joins#create" => SIGNING_IN,
         "password_resets#create" => SIGNING_IN, "password_resets#update" => SIGNING_IN, "passwords#update" => SIGNING_IN,
-        "profiles#update" => SIGNING_IN, "profiles#remove_avatar" => SIGNING_IN,
+        "profiles#update" => SIGNING_IN, "profiles#remove_avatar" => SIGNING_IN, "profiles#email" => SIGNING_IN,
 
         "agents#create" => TOKENS, "agents#update" => TOKENS, "agents#destroy" => TOKENS, "agents#rotate" => TOKENS,
         "agents/starters#create" => TOKENS, "agents/starters#destroy" => TOKENS,
@@ -26,7 +26,7 @@ module Cairn
         "columns/automations#update" => "it starts agents whenever a card moves, so a person sets it up on the web",
         "columns/automations#destroy" => "set up, and so taken down, on the web",
 
-        "members#destroy" => OWNER, "members#restore" => OWNER, "invitations#create" => OWNER, "invitations#destroy" => OWNER,
+        "members#destroy" => OWNER, "members#restore" => OWNER, "members#update" => OWNER, "members#ownership" => OWNER, "invitations#create" => OWNER, "invitations#destroy" => OWNER,
         "admin/dashboards#backup" => OWNER, "admin/dashboards#search_rebuild" => OWNER, "admin/imports#create" => OWNER,
         "admin/connected_apps#pairing_code" => OWNER, "admin/connected_apps#connect" => OWNER, "admin/connected_apps#pause" => OWNER,
         "admin/connected_apps#resume" => OWNER, "admin/connected_apps#disconnect" => OWNER, "admin/connected_apps#forget" => OWNER,
@@ -34,7 +34,8 @@ module Cairn
 
         "bookmarks#create" => PERSONAL, "bookmarks#destroy" => PERSONAL, "inbox#read" => PERSONAL, "inbox#read_all" => PERSONAL,
         "personal_notes#create" => PERSONAL, "personal_notes#update" => PERSONAL, "personal_notes#destroy" => PERSONAL, "personal_notes#promote" => PERSONAL,
-        "projects/pins#create" => PERSONAL, "projects/pins#destroy" => PERSONAL, "subscriptions#update" => PERSONAL,
+        "projects/pins#create" => PERSONAL, "projects/pins#destroy" => PERSONAL,
+        "projects/client_views#create" => PERSONAL, "projects/client_views#destroy" => PERSONAL, "subscriptions#update" => PERSONAL,
         "notification_settings#update" => PERSONAL, "notification_tests#create" => PERSONAL,
         "push_subscriptions#create" => PERSONAL, "push_subscriptions#destroy" => PERSONAL,
         "calendar_feeds#create" => PERSONAL, "calendar_feeds#destroy" => PERSONAL,
