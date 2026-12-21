@@ -26,7 +26,8 @@
       </div>
     </div>
     <%# Times are typed in Cairn's own zone; the event page shows them in yours. %>
-    <p class="hint" id="calendar-form-zone">Times are in <%= Time.zone.name %> (<%= zone_label(calendar_event.starts_at || Time.current) %>).</p>
+    <% abbreviation = zone_label(calendar_event.starts_at || Time.current) %>
+    <p class="hint" id="calendar-form-zone">Times are in <%= Time.zone.name %><%= " (#{abbreviation})" unless abbreviation == Time.zone.name %>.</p>
   </div>
 
   <div class="calendar-form__row">

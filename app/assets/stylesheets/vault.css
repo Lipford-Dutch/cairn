@@ -331,7 +331,12 @@
   color: var(--color-muted);
 }
 
-/* A link: a compact strip with its mark and host, not a large block. */
+/* A link: a compact strip with its mark and host, not a large block, on a
+   card no taller than it needs. */
+.vault-item--link {
+  align-self: start;
+}
+
 .vault-item__thumb--link {
   aspect-ratio: auto;
   grid-auto-flow: column;
