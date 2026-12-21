@@ -4,6 +4,7 @@ module CalendarsHelper
 
   FILTER_OPTIONS = [
     [ "all", "All" ],
+    [ "mine", "Mine" ],
     [ "events", "Events" ],
     [ "cards", "Cards" ],
     [ "todos", "To-dos" ]
@@ -40,7 +41,9 @@ module CalendarsHelper
     date.strftime("%b %-d, %Y")
   end
 
-  # Human-readable schedule summary for a CalendarEvent detail page.
+  # Human-readable schedule summary for a CalendarEvent detail page. Times
+  # read in the reader's own zone (event_time_controller.js); without script
+  # they read in Cairn's zone, which is named.
   def calendar_event_schedule(event)
     if event.all_day?
       if event.multi_day?
@@ -49,17 +52,43 @@ module CalendarsHelper
         "#{l(event.starts_at.to_date, format: :cairn)} (all day)"
       end
     elsif event.multi_day?
-      "#{l(event.starts_at, format: :cairn)} to #{l(event.ends_at, format: :cairn)}"
+      safe_join([ event_time_tag(event.starts_at, "#{l(event.starts_at, format: :cairn)} #{zone_label(event.starts_at)}"), " to ",
+                  event_time_tag(event.ends_at, "#{l(event.ends_at, format: :cairn)} #{zone_label(event.ends_at)}") ])
     else
-      "#{l(event.starts_at, format: :cairn)} – #{event.ends_at.strftime("%H:%M")}"
+      event_time_tag(event.starts_at, "#{l(event.starts_at, format: :cairn)} to #{event.ends_at.strftime("%H:%M")} #{zone_label(event.ends_at)}",
+        format: "range", end_at: event.ends_at)
     end
   end
 
-  # Compact leading time string for timed events inside calendar cells.
+  # Compact leading time for a timed event inside a calendar cell, in the
+  # reader's own zone.
   def calendar_event_time_label(item)
     return if item.all_day || item.starts_at.nil?
 
-    item.starts_at.strftime("%H:%M")
+    event_time_tag(item.starts_at, item.starts_at.strftime("%H:%M"), format: "time", class: "calendar-entry__time")
+  end
+
+  # The zone Cairn's own times are in, as people read it: "EST", "UTC".
+  def zone_label(time = Time.current)
+    time.in_time_zone.strftime("%Z")
+  end
+
+  def event_time_tag(time, text, format: "datetime", end_at: nil, **options)
+    tag.time(text, datetime: time.iso8601, **options,
+      data: { local_time: "off", controller: "event-time", event_time_format_value: format,
+              event_time_end_value: end_at&.iso8601 }.compact)
+  end
+
+  # The start or end field of an event's form: a plain date for an all-day
+  # event, a date and time otherwise. all_day_controller.js switches it.
+  def calendar_event_bound_field(form, field, event)
+    time = event.public_send(field)
+    options = { required: true, data: { all_day_target: "field" } }
+    if event.all_day?
+      form.date_field field, value: time&.to_date&.iso8601, **options
+    else
+      form.datetime_local_field field, value: datetime_local_value(time), **options
+    end
   end
 
   # Formats a datetime for HTML datetime-local input.

@@ -22,7 +22,7 @@ class CheckInsController < ApplicationController
 
   def new
     access.change!(@project)
-    @check_in = @project.check_ins.new(frequency: "weekly", days_of_week: "1", ask_time: "09:00", timezone: "UTC")
+    @check_in = @project.check_ins.new(frequency: "weekly", days_of_week: "1", ask_time: "09:00", timezone: CheckIn.default_timezone)
     @project_members = eligible_members
     @selected_participant_ids = @project_members.map(&:id)
   end
@@ -79,7 +79,7 @@ class CheckInsController < ApplicationController
     end
 
     def check_in_params
-      params.expect(check_in: [ :question, :frequency, :ask_time, :timezone, { days_of_week: [], participant_ids: [] } ])
+      params.expect(check_in: [ :question, :frequency, :ask_time, :timezone, :day_of_month, { days_of_week: [], participant_ids: [] } ])
     end
 
     def check_in_attributes
@@ -90,7 +90,8 @@ class CheckInsController < ApplicationController
         frequency: permitted[:frequency],
         days_of_week: days.any? ? days.join(",") : "",
         ask_time: permitted[:ask_time],
-        timezone: permitted[:timezone]
+        timezone: permitted[:timezone],
+        day_of_month: permitted[:day_of_month]
       }
     end
 

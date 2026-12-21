@@ -91,4 +91,36 @@ class CalendarFeedTest < ActiveSupport::TestCase
       assert_operator line.bytesize, :<=, 75, "Line exceeded 75 octets: #{line.inspect}"
     end
   end
+
+  test "each entry links back to its page in Cairn, and an event lists its attendees" do
+    sam = members(:teammate)
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Site walk", url: "https://example.com/call",
+      starts_at: Time.zone.local(2026, 12, 10, 15, 0), ends_at: Time.zone.local(2026, 12, 10, 16, 0), attendee_ids: [ @pat.id, sam.id ])
+    board = boards(:alpha_board)
+    card = Card.create!(board: board, column: board.columns.first, created_by: @pat, title: "Due card", due_on: Date.new(2026, 12, 15), position: 97)
+
+    feed, _token = CalendarFeed.issue!(member: @pat)
+    ics = feed.to_ics(host: "https://cairn.example.org").gsub("\r\n ", "")
+
+    routes = Rails.application.routes.url_helpers
+    assert_includes ics, "URL;VALUE=URI:https://cairn.example.org#{routes.project_calendar_event_path(@alpha, event)}\r\n"
+    assert_includes ics, "URL;VALUE=URI:https://cairn.example.org#{routes.project_card_path(@alpha, card)}\r\n"
+    assert_includes ics, %(ATTENDEE;CN="#{sam.display_name}";CUTYPE=INDIVIDUAL;PARTSTAT=ACCEPTED:mailto:#{sam.email_address}\r\n)
+    assert_includes ics, "DESCRIPTION:https://example.com/call\r\n", "the event's own link moves into its text"
+    assert_not_includes ics, "URL:https://example.com/call"
+  end
+
+  test "a monthly event on the 29th to 31st repeats on the days Cairn shows" do
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Month end", all_day: true, recurrence_rule: "monthly",
+      starts_at: Time.zone.local(2027, 1, 31, 0, 0), ends_at: Time.zone.local(2027, 1, 31, 23, 59))
+    feed, _token = CalendarFeed.issue!(member: @pat)
+    assert_includes feed.to_ics, "RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1\r\n"
+    shown = event.occurrences_between(Date.new(2027, 1, 1), Date.new(2027, 4, 30)).map(&:start_date)
+    assert_equal [ Date.new(2027, 1, 31), Date.new(2027, 2, 28), Date.new(2027, 3, 31), Date.new(2027, 4, 30) ], shown
+
+    mid = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Mid month", all_day: true, recurrence_rule: "monthly",
+      starts_at: Time.zone.local(2027, 1, 15, 0, 0), ends_at: Time.zone.local(2027, 1, 15, 23, 59))
+    assert mid.persisted?
+    assert_includes feed.to_ics, "RRULE:FREQ=MONTHLY\r\n"
+  end
 end

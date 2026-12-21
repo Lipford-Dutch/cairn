@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_182702) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_183247) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -227,6 +227,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_182702) do
     t.date "next_ask_on"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "day_of_month"
     t.index ["created_by_id"], name: "index_check_ins_on_created_by_id"
     t.index ["paused", "next_ask_on"], name: "index_check_ins_on_paused_and_next_ask_on"
     t.index ["project_id"], name: "index_check_ins_on_project_id"

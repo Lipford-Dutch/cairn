@@ -68,6 +68,7 @@ module Cairn
           details[:days_of_week] = Input.text("days_of_week", given[:days_of_week]) if given[:days_of_week]
           details[:ask_time] = Input.text("ask_time", given[:ask_time]) if given[:ask_time]
           details[:timezone] = Input.text("timezone", given[:timezone]) if given[:timezone]
+          details[:day_of_month] = Input.integer("day_of_month", given[:day_of_month]) if given.key?(:day_of_month)
           details[:participant_ids] = Input.ids("participant_ids", given[:participant_ids]) if given.key?(:participant_ids)
           details
         end

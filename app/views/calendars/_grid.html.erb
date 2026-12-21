@@ -37,9 +37,7 @@
                     <%= render "calendars/item_marker", item: item %>
                     <span class="calendar-entry__body">
                       <span class="calendar-entry__line">
-                        <% if (time_label = calendar_event_time_label(item)) %>
-                          <span class="calendar-entry__time"><%= time_label %></span>
-                        <% end %>
+                        <%= calendar_event_time_label(item) %>
                         <span class="calendar-entry__title"><%= item.title %></span>
                       </span>
                       <% meta_parts = [ (item.project.name unless project), item.context ].compact_blank %>

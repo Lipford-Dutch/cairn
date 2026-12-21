@@ -14,7 +14,9 @@ module Cairn
       }.freeze
       SCHEDULE = {
         frequency: choice(CheckIn::FREQUENCIES, "How often to ask"), days_of_week: text("Which days, as 0 (Sunday) to 6, comma-separated"),
-        ask_time: text("When to ask, as HH:MM"), timezone: text("In which time zone"), participant_ids: ids("The members asked")
+        ask_time: text("When to ask, as HH:MM"), timezone: text("In which time zone (Cairn's own when not given)"),
+        day_of_month: { type: "integer", minimum: 1, maximum: 31, description: "For monthly: the day of the month (the month's last day when it is shorter)" },
+        participant_ids: ids("The members asked")
       }.freeze
 
       operation "create_calendar_event", "Adds an event to a project's calendar. Times are ISO 8601; one with no offset is in Cairn's time zone.",

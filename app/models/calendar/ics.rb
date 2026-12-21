@@ -1,6 +1,8 @@
 # Renders a CalendarFeed as an RFC 5545 VCALENDAR document (.ics) containing
 # VEVENTs for CalendarEvents (including RRULE) plus due-dated Cards, Steps, and
-# Todos within the feed's Access-filtered project scope.
+# Todos within the feed's Access-filtered project scope. Each entry links back
+# to its page in Cairn (URL, when the feed knows the address it was fetched
+# at), and an event lists its attendees.
 class Calendar::Ics
   CRLF = "\r\n".freeze
   MAX_OCTETS = 75
@@ -69,7 +71,7 @@ class Calendar::Ics
     end
 
     def append_events(lines)
-      events.includes(:project, :rich_text_description)
+      events.includes(:project, :rich_text_description, attendees: :owned_by)
         .chronological
         .find_each do |event|
           lines << "BEGIN:VEVENT"
@@ -86,10 +88,12 @@ class Calendar::Ics
             lines << "RRULE:#{rrule}"
           end
           lines << "SUMMARY:#{escape_text(event.title)}"
-          description = event.formatted_text&.to_plain_text.to_s.strip
+          # One URL per entry: Cairn's page. The event's own link goes in the text.
+          description = [ event.formatted_text&.to_plain_text.to_s.strip, event.url ].compact_blank.join("\n\n")
           lines << "DESCRIPTION:#{escape_text(description)}" if description.present?
           lines << "LOCATION:#{escape_text(event.location)}" if event.location.present?
-          lines << "URL:#{event.url}" if event.url.present?
+          append_url(lines, routes.project_calendar_event_path(event.project, event))
+          event.attendees.each { |member| lines << attendee(member) }
           lines << "END:VEVENT"
         end
     end
@@ -107,7 +111,8 @@ class Calendar::Ics
             stamp: card.updated_at,
             due_on: card.due_on,
             summary: "[Card] #{card.title}",
-            description: "#{card.project.name} · #{card.board.name} · #{card.column.name}"
+            description: "#{card.project.name} · #{card.board.name} · #{card.column.name}",
+            path: routes.project_card_path(card.project, card)
           )
         end
     end
@@ -126,7 +131,8 @@ class Calendar::Ics
             stamp: step.updated_at,
             due_on: step.due_on,
             summary: "[Step] #{step.title}",
-            description: "#{step.project.name} · #{step.card.title} · #{step.card.column.name}"
+            description: "#{step.project.name} · #{step.card.title} · #{step.card.column.name}",
+            path: routes.project_card_path(step.project, step.card, anchor: ActionView::RecordIdentifier.dom_id(step))
           )
         end
     end
@@ -144,12 +150,13 @@ class Calendar::Ics
             stamp: todo.updated_at,
             due_on: todo.due_on,
             summary: "[To-do] #{todo.title}",
-            description: "#{todo.project.name} · #{todo.todo_list.name}"
+            description: "#{todo.project.name} · #{todo.todo_list.name}",
+            path: routes.project_todo_path(todo.project, todo)
           )
         end
     end
 
-    def append_due_vevent(lines, uid:, stamp:, due_on:, summary:, description:)
+    def append_due_vevent(lines, uid:, stamp:, due_on:, summary:, description:, path:)
       lines << "BEGIN:VEVENT"
       lines << "UID:#{uid}"
       lines << "DTSTAMP:#{format_utc(stamp)}"
@@ -157,12 +164,39 @@ class Calendar::Ics
       lines << "DTEND;VALUE=DATE:#{format_date(due_on + 1.day)}"
       lines << "SUMMARY:#{escape_text(summary)}"
       lines << "DESCRIPTION:#{escape_text(description)}" if description.present?
+      append_url(lines, path)
       lines << "END:VEVENT"
+    end
+
+    def routes
+      Rails.application.routes.url_helpers
+    end
+
+    # The page in Cairn, as an absolute address; none when the feed was
+    # rendered without one (not through a request, and no CAIRN_URL).
+    def append_url(lines, path)
+      base = @host.presence || Cairn::Deployment.base_url
+      lines << "URL;VALUE=URI:#{base.to_s.chomp("/")}#{path}" if base.present?
+    end
+
+    # An attendee by name; a person by their address, an agent (which has
+    # none) by a name only Cairn uses.
+    def attendee(member)
+      name = escape_param(member.display_name)
+      address = member.person? && member.email_address.present? ? "mailto:#{member.email_address}" : "urn:cairn:member:#{member.id}"
+      "ATTENDEE;CN=#{name};CUTYPE=#{member.person? ? "INDIVIDUAL" : "UNKNOWN"};PARTSTAT=ACCEPTED:#{address}"
+    end
+
+    # A parameter value: quoted, with the characters RFC 6868 cannot carry dropped.
+    def escape_param(text)
+      %("#{text.to_s.delete("\"\r\n")}")
     end
 
     def build_rrule(event)
       base = RRULE_MAP[event.recurrence_rule]
       return nil unless base
+
+      base = "#{base};#{month_end_rule(event)}" if event.recurrence_rule == "monthly" && month_end_rule(event)
 
       if event.recurrence_until.present?
         until_part = event.all_day? ? format_date(event.recurrence_until) : format_utc(event.recurrence_until.in_time_zone.end_of_day)
@@ -170,6 +204,21 @@ class Calendar::Ics
       else
         base
       end
+    end
+
+    # Cairn repeats an event on the 29th to 31st on the month's last day when
+    # the month is shorter; plain FREQ=MONTHLY would skip those months. The
+    # latest of the 28th up to its day in each month is the same date.
+    def month_end_rule(event)
+      day = local_start(event).day
+      "BYMONTHDAY=#{(28..day).to_a.join(",")};BYSETPOS=-1" if day > 28
+    end
+
+    # The start as DTSTART writes it: a date, Cairn's local time, or UTC.
+    def local_start(event)
+      return event.starts_at.to_date if event.all_day?
+
+      event.recurring? && Calendar::IcsTimeZone.needed? ? event.starts_at.in_time_zone : event.starts_at.utc
     end
 
     # A time with the property's own punctuation: ":...Z" in UTC, or

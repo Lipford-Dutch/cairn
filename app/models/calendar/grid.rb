@@ -1,9 +1,11 @@
 # Projects a member's schedule across a 6-week (or N-week) calendar window:
 # single, multi-day, and recurring CalendarEvents, plus automatic due-date
 # projections for active Cards, open Steps on active cards, and open Todos on
-# active lists. Enforces Access#projects everywhere.
+# active lists. Enforces Access#projects everywhere. The "mine" filter keeps
+# what is the member's own: events they attend, and cards, steps and to-dos
+# assigned to them.
 class Calendar::Grid
-  FILTERS = %w[ all events cards todos ].freeze
+  FILTERS = %w[ all mine events cards todos ].freeze
   DEFAULT_WEEKS = 6
 
   Item = Data.define(:kind, :date, :title, :record, :project, :context, :starts_at, :ends_at, :all_day, :overdue) do
@@ -106,9 +108,9 @@ class Calendar::Grid
       grouped = Hash.new { |h, k| h[k] = [] }
       return grouped if visible_project_ids.empty?
 
-      project_events(grouped) if filter == :all || filter == :events
-      project_cards_and_steps(grouped) if filter == :all || filter == :cards
-      project_todos(grouped) if filter == :all || filter == :todos
+      project_events(grouped) if filter.in?(%i[ all mine events ])
+      project_cards_and_steps(grouped) if filter.in?(%i[ all mine cards ])
+      project_todos(grouped) if filter.in?(%i[ all mine todos ])
 
       grouped.each_value do |list|
         list.sort_by! { |item| sort_key(item) }
@@ -127,6 +129,7 @@ class Calendar::Grid
           window_start: window_start, window_end: window_end, start_date: start_date
         )
         .includes(:project)
+      events = events.where(id: CalendarEventAttendee.where(member: member).select(:calendar_event_id)) if mine?
 
       events.each do |event|
         event.occurrences_between(start_date, end_date).each do |occurrence|
@@ -154,6 +157,7 @@ class Calendar::Grid
 
       cards = Card.joins(:board).where(boards: { project_id: visible_project_ids })
       cards = cards.where(board_id: board.id) if board
+      cards = cards.where(id: CardAssignment.where(member: member).select(:card_id)) if mine?
       cards
         .where(archived_at: nil, trashed_at: nil, due_on: start_date..end_date)
         .includes(:column, board: :project)
@@ -174,6 +178,7 @@ class Calendar::Grid
 
       steps = Step.joins(card: :board).where(boards: { project_id: visible_project_ids })
       steps = steps.where(cards: { board_id: board.id }) if board
+      steps = steps.where(assignee: member) if mine?
       steps
         .where(cards: { archived_at: nil, trashed_at: nil })
         .where(completed_at: nil, due_on: start_date..end_date)
@@ -197,7 +202,9 @@ class Calendar::Grid
     def project_todos(grouped)
       today = Date.current
 
-      Todo.joins(:todo_list)
+      todos = Todo.joins(:todo_list)
+      todos = todos.joins(:assignments).where(todo_assignments: { member_id: member.id }) if mine?
+      todos
         .where(todo_lists: { project_id: visible_project_ids, archived_at: nil })
         .where(completed_at: nil, trashed_at: nil, due_on: start_date..end_date)
         .includes(todo_list: :project)
@@ -215,6 +222,10 @@ class Calendar::Grid
             overdue: todo.due_on < today
           )
         end
+    end
+
+    def mine?
+      filter == :mine
     end
 
     def sort_key(item)

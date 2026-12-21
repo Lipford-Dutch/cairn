@@ -6,23 +6,27 @@
     <%= form.text_field :title, required: true, maxlength: 200, autofocus: calendar_event.new_record? %>
   </div>
 
-  <div class="field">
-    <label class="calendar-form__checkbox">
-      <%= form.check_box :all_day %>
-      <span>All-day event</span>
-    </label>
-  </div>
-
-  <div class="calendar-form__row">
+  <div data-controller="all-day">
     <div class="field">
-      <%= form.label :starts_at, "Starts" %>
-      <%= form.datetime_local_field :starts_at, value: datetime_local_value(calendar_event.starts_at), required: true %>
+      <label class="calendar-form__checkbox">
+        <%= form.check_box :all_day, data: { all_day_target: "toggle", action: "all-day#switch" } %>
+        <span>All-day event</span>
+      </label>
     </div>
 
-    <div class="field">
-      <%= form.label :ends_at, "Ends" %>
-      <%= form.datetime_local_field :ends_at, value: datetime_local_value(calendar_event.ends_at), required: true %>
+    <div class="calendar-form__row">
+      <div class="field">
+        <%= form.label :starts_at, "Starts" %>
+        <%= calendar_event_bound_field form, :starts_at, calendar_event %>
+      </div>
+
+      <div class="field">
+        <%= form.label :ends_at, "Ends" %>
+        <%= calendar_event_bound_field form, :ends_at, calendar_event %>
+      </div>
     </div>
+    <%# Times are typed in Cairn's own zone; the event page shows them in yours. %>
+    <p class="hint" id="calendar-form-zone">Times are in <%= Time.zone.name %> (<%= zone_label(calendar_event.starts_at || Time.current) %>).</p>
   </div>
 
   <div class="calendar-form__row">
