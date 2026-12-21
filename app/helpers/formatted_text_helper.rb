@@ -68,7 +68,7 @@ module FormattedTextHelper
     tag.div class: "formatted-text", data: { controller: "formatted-text", formatted_text_limit_value: Upload.limit,
       action: "lexxy:file-accept->formatted-text#accept lexxy:upload-end->formatted-text#uploaded" } do
       safe_join([
-        form.rich_textarea(attribute, **options) { mention_prompt(project, mentions_for || form.object) },
+        form.rich_textarea(attribute, **options) { safe_join([ mention_prompt(project, mentions_for || form.object), link_prompt(project) ]) },
         tag.p(class: "field-note", role: "alert", hidden: true, data: { formatted_text_target: "note" })
       ])
     end
@@ -93,6 +93,18 @@ module FormattedTextHelper
         end
       end
       tag.lexxy_prompt(safe_join(items), trigger: "@", name: "mention", "empty-results": "No one on this project by that name")
+    end
+
+    def link_prompt(project)
+      tag.lexxy_prompt(
+        trigger: "[[",
+        name: "backlink",
+        src: project_link_suggestions_path(project),
+        "remote-filtering": "",
+        "insert-editable-text": "",
+        "supports-space-in-searches": "",
+        "empty-results": "No matching item in this project"
+      )
     end
 
     def collect_backlink_text_nodes(fragment)

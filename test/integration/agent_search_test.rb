@@ -55,4 +55,51 @@ class AgentSearchTest < ActionDispatch::IntegrationTest
     get "/api/search", params: { q: "basalt" }, headers: bearer(@token)
     assert_empty response.parsed_body["results"]
   end
+
+  test "the API and MCP search filter by open or done and page past fifty" do
+    pat = members(:person)
+    done_card = columns(:alpha_todo).add_card(by: pat, title: "Basalt finished")
+    done_card.move_to(columns(:alpha_done), position: 0, by: pat)
+
+    get "/api/search", params: { q: "basalt", status: "done" }, headers: bearer(@token)
+    assert_response :ok
+    assert_equal [ done_card.id ], response.parsed_body["results"].map { |r| r["id"] }
+    assert_equal 1, response.parsed_body["page"]
+    assert_equal false, response.parsed_body["has_more"]
+
+    get "/api/search", params: { q: "basalt", status: "open" }, headers: bearer(@token)
+    assert_response :ok
+    assert_not_includes response.parsed_body["results"].map { |r| r["id"] }, done_card.id
+
+    get "/api/search", params: { q: "basalt", status: "bogus" }, headers: bearer(@token)
+    assert_response :unprocessable_entity
+
+    post "/mcp", headers: bearer(@token).merge("Accept" => "application/json, text/event-stream"), as: :json,
+      params: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "search", arguments: { query: "basalt", status: "done" } } }
+    mcp_body = JSON.parse(response.parsed_body["result"]["content"].first["text"])
+    assert_equal [ done_card.id ], mcp_body["results"].map { |r| r["id"] }
+    assert_equal 1, mcp_body["page"]
+    assert_equal false, mcp_body["has_more"]
+
+    55.times { |i| columns(:alpha_todo).add_card(by: pat, title: "Quartzite tile #{i}") }
+
+    get "/api/search", params: { q: "quartzite", page: 1 }, headers: bearer(@token)
+    assert_response :ok
+    assert_equal Search::LIMIT, response.parsed_body["results"].size
+    assert_equal 1, response.parsed_body["page"]
+    assert_equal true, response.parsed_body["has_more"]
+
+    get "/api/search", params: { q: "quartzite", page: 2 }, headers: bearer(@token)
+    assert_response :ok
+    assert_equal 5, response.parsed_body["results"].size
+    assert_equal 2, response.parsed_body["page"]
+    assert_equal false, response.parsed_body["has_more"]
+
+    post "/mcp", headers: bearer(@token).merge("Accept" => "application/json, text/event-stream"), as: :json,
+      params: { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "search", arguments: { query: "quartzite", page: 2 } } }
+    mcp_page2 = JSON.parse(response.parsed_body["result"]["content"].first["text"])
+    assert_equal 5, mcp_page2["results"].size
+    assert_equal 2, mcp_page2["page"]
+    assert_equal false, mcp_page2["has_more"]
+  end
 end

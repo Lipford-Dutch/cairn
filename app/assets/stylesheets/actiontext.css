@@ -193,6 +193,7 @@ lexxy-toolbar .lexxy-editor__toolbar-button:focus-visible {
 .lexxy-prompt-menu {
   border-radius: var(--radius);
   min-inline-size: 14rem;
+  max-inline-size: min(24rem, calc(100vw - 2rem));
 }
 
 .lexxy-prompt-menu__item:hover {
@@ -202,6 +203,26 @@ lexxy-toolbar .lexxy-editor__toolbar-button:focus-visible {
 .lexxy-prompt-menu__item[aria-selected] {
   background: var(--color-accent-tint);
   color: var(--color-text);
+}
+
+.lexxy-prompt-menu__item:has(.link-prompt__title) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.link-prompt__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-prompt__kind {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
 }
 
 lexxy-editor input,

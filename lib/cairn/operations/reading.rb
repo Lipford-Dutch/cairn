@@ -53,7 +53,9 @@ module Cairn
         scope: "read", params: {
           query: text("The words to look for", required: true),
           project_id: id("Only this project, from list_projects"),
-          kind: choice(::Search::KINDS, "Only this kind of item")
+          kind: choice(::Search::KINDS, "Only this kind of item"),
+          status: choice(::Search::STATUSES, "Only open or done items"),
+          page: whole("Page of results, starting at 1", minimum: 1)
         },
         routes: [ [ "GET", "search" ] ], aliases: { query: :q } do |api, query: nil, **filters|
         api.search(query, **filters)
