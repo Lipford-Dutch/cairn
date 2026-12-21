@@ -1,6 +1,16 @@
 # Cairn — Build Plan
 
-Status: **active**; M0 to M12 (`v0.1.0`) and `v0.2.0`–`v0.4.1` built (including Lexxy, Docs & Files Vault, Schedule/Calendar, Automatic Check-ins, Agent Command Center, Hill Charts, `[[Backlinks]]`, client access, Basecamp importer, bottom dock shell, and Project Hub gallery). Written from the original brief,
+Status: **active**. M0 to M12 (`v0.1.0`) and `v0.2.0` to `v0.5.0` are
+released: Lexxy, Docs & Files, Calendar and `.ics` feeds, Check-ins, the
+Agent Command Center, Hill charts, `[[` backlinks, client access, the Basecamp
+importer, the bottom dock and Project Hub (to `v0.4.1`), then the desktop
+apps, personal access tokens and the whole API over HTTP, MCP and `bin/cairn`
+(`v0.5.0`). Unreleased on `main` as of 2026-12-21: the fixes from that day's
+review, milestones, card dependencies, the Agents page, View as client and the
+Public links lists, handing over ownership, nightly backups, and Connected apps
+(Link v1, row 25). `CHANGELOG.md` has each version.
+
+The plan was written from the original brief,
 the decisions made the same day (section 9) and the research in `docs/RESEARCH.md`,
 which says what was checked and what was not.
 
@@ -29,7 +39,7 @@ From `docs/RESEARCH.md`. Licences other than Fizzy's are unchecked.
 
 | Source | Take the idea | Skip |
 |---|---|---|
-| Basecamp | A project as a small set of tools; agents as real people in the account; one card with steps as a unit of work | Its name, look and wording; project and user caps; chat, schedule, check-ins in v1 |
+| Basecamp | A project as a small set of tools; agents as real people in the account; one card with steps as a unit of work | Its name, look and code; project and user caps; chat. (Some tool names, such as Docs & Files and Message Board, are common words Cairn uses too: section 9, 2026-12-21) |
 | Fizzy (37signals) | That a kanban board can be a small Rails and Hotwire app | **Its code.** Fizzy is under the O'Saasy licence, not MIT; nothing is copied from it |
 | Linear | Assign an issue to an agent and work starts | Running the agent in the vendor's cloud |
 | Kanboard, Vikunja, Kaneo | How small a useful tracker can be | Board-only or task-only; none treats an agent as a member |
@@ -46,30 +56,35 @@ a person.
 | # | Feature | Decision | Milestone | Notes |
 |---|---|---|---|---|
 | 1 | Sign-in with local accounts; first run creates the owner; people join by invite link | v1 | M1 | |
-| 2 | Projects: create, rename, archive; choose who is on each; a project home showing its boards, to-do lists and messages | v1 | M2 | No limit on projects or people |
-| 3 | Boards: columns and cards; drag a card between columns and reorder it; changes appear live for others | v1 | M3 | |
+| 2 | Projects: create, rename, archive; choose who is on each; a project home showing its boards, to-do lists and messages | v1 | M2 | No limit on projects or people. Since the 2026-12-21 review a new project starts with Boards, To-dos and Docs & Files on; every project page has one frame (breadcrumb, title, Tools menu) |
+| 3 | Boards: columns and cards; drag a card between columns and reorder it; changes appear live for others | v1 | M3 | Later: Board, Table and Calendar views, a filter kept in the address, select mode, a finishing column per board, and archiving a board |
 | 4 | Cards: title, formatted description, assignees, due date, and steps (a checklist inside the card) | v1 | M3 | Steps are how a milestone list fits on one card. Since v0.5 an optional priority (`urgent`, `high`, `normal`, `low`; unset shows nothing) on Board, Table, My assignments, the API and MCP (#66) |
 | 5 | To-do lists: lists of to-dos with assignees, due dates, notes and completion | v1 | M4 | |
-| 6 | Messages and notes: a message board for announcements and discussion, and notes for longer documents, both with formatted text | v1 | M5 | |
+| 6 | Messages and notes: a message board for announcements and discussion, and notes for longer documents, both with formatted text | v1 | M5 | Notes became docs in Docs & Files (row 18): one word, "doc", and no separate Notes tool; the model is still `Note` |
 | 7 | Comments on cards, to-dos, messages and notes; @mentions | v1 | M6 | |
 | 8 | Attachments: files and images on cards, to-dos, messages, notes and comments, stored on local disk | v1 | M6 | |
-| 9 | My assignments across every project; a per-project activity feed; a "what is next" view across projects | v1 | M7 | The cross-project view is the reason to leave a capped plan |
-| 10 | Agents as members: each person adds and revokes their own; an agent shows whose it is and is added to projects by its owner | v1 | M8 | |
+| 9 | My assignments across every project; a per-project activity feed; a "what is next" view across projects | v1 | M7 | The cross-project view is the reason to leave a capped plan. The dock holds Projects, Next, Mine, Calendar, Agents and Activity |
+| 10 | Agents as members: each person adds and revokes their own; an agent shows whose it is and is added to projects by its owner | v1 | M8 | Since the 2026-12-21 review all of it is on the Agents page (in the dock): presence, what each agent works on and has queued, settings, connectors and tokens |
 | 11 | HTTP API and MCP endpoint served by the app: read a project, comment, create and move cards, tick to-dos and steps | v1 | M8 | Streamable HTTP with the agent's token |
 | 12 | Work requests: assigning a card or to-do to an agent queues work for that agent's connector, with its state shown on the item | v1 | M9 | Same connector API as techat, so one connector serves both |
 | 13 | Notifications: phone push through an installed web app, and email through the owner's SMTP, for assignments, mentions and finished work | v1 | M10 | |
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
 | 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.kodade.com` |
 | 16 | Import from Basecamp through its JSON export | v0.4 | | `bin/cairn import basecamp` and `/admin/import` |
-| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, notes, files and links; client-only accounts cannot create projects or folders; enforced in `Access` |
+| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, notes, files and links; client-only accounts cannot create projects or folders; enforced in `Access`. Unreleased: View as client (read-only, `Access#client_view?`) and client invitations that must name a project |
 | 18 | Project templates; a schedule; recurring check-ins; Docs & Files Vault | v0.3–v0.4 | | Vault (`v0.3`), Schedule/Calendar + `.ics` (`v0.3`), Automatic Check-ins (`v0.3`), Project Templates & Hill Charts (`v0.4`) |
 | 19 | Posting Cairn events into techat rooms | Later | | |
 | 20 | A hosted or managed service | Later | | Not ruled out. The licence lets anyone offer one |
-| 21 | A native mobile or desktop app | Later | | Not ruled out. In v1 the installed web app is the client |
+| 21 | A native mobile or desktop app | v0.5 (desktop); Later (mobile) | | Desktop apps for macOS, Windows and Linux (Tauri v2, `desktop/`, `docs/DESKTOP.md`): a Local Workspace or a remote Cairn. On a phone the installed web app is the client |
 | 22 | Gantt charts, portfolios, time tracking, single sign-on | Later | | No need seen yet |
 | 23 | Chat | Drop | | That is techat |
 | 24 | Per-seat or per-project limits | Drop | | The reason Cairn exists |
-| 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, starting a project from a won deal, and a team chat's room links and Send to Cairn | v0.6 | | Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `3425444` (`rapport <-> cairn` and `cairn <-> techat` profiles); issue #64 |
+| 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, starting a project from a won deal, and a team chat's room links and Send to Cairn | v0.6 | | Built and unreleased. Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `3425444` (`rapport <-> cairn` and `cairn <-> techat` profiles); issue #64 |
+| 26 | Milestones: a name and target date, with cards and to-do lists in them; progress on the hub, on the calendar and in feeds; a board filter | Unreleased | | Optional, none until one is made; API and MCP (`manage_project`) |
+| 27 | Card dependencies: a card blocked by other cards in its project, a Blocked mark on Board and Table, no cycles | Unreleased | | `blocked_by_ids` in the API and MCP; `next_work` says whether the card is blocked |
+| 28 | Public links: read-only share links for a card, doc or message, listed per project (People) and for the install (Admin), with Revoke | v0.4; lists unreleased | | A link stops with its maker's removal and while a card's board is archived |
+| 29 | Accounts: invitations tied to an email, change an email, restore a removed person, hand over ownership, password reset by email | Unreleased (the reset is older) | | `bin/cairn user restore` and `user owner` do the same on the server |
+| 30 | Nightly backups in the data folder, keeping 14, shown on Admin, and a streamed Download backup | Unreleased | | `NightlyBackupJob`, `Cairn::Backup::KEEP_NIGHTLY` |
 
 ## 4. Architecture
 
@@ -266,14 +281,15 @@ Cairn's side of the bargain:
 
 - An agent is a `members` row of kind `agent` with `owned_by` (the person who
   added it), a name, no email and no password (`Member::Agency`). A person adds
-  their own on their profile, or `bin/cairn agent add --owner EMAIL --name NAME
+  their own on the Agents page (`/agents`), or `bin/cairn agent add --owner EMAIL --name NAME
   [--read-only]` on the server; the install's owner may add one for anyone.
   Its owner or the install's owner revokes it (it is removed, as a person is,
   and its tokens are revoked), and removing a person revokes their agents.
   Only its owner or the install's owner adds it to a project
   (`Project::Roster#add_member!`; the add form offers no one else's agents).
-- Wherever a member is shown, an agent shows as "Name (Owner's agent)"
-  (`Member#display_name`), in the web UI and in the API's JSON. It acts as
+- An agent shows as "Name · Owner" on Cairn's pages (`MembersHelper#member_label`)
+  and as "Name (Owner's agent)" in the API's JSON, MCP answers and
+  `bin/cairn` (`Member#display_name`). It acts as
   `by:` like anyone, so everything it does (comments, cards, completions, and
   M7's activity) is attributed to it, not its owner.
 - Tokens (`agent_tokens`, since v0.5 `access_tokens`): `cairn_` and 43 base58 characters from SecureRandom
@@ -302,7 +318,7 @@ Cairn's side of the bargain:
   class only.
 - `POST /mcp` follows the gem's Rails controller pattern: an `MCP::Server` per
   request with the agent's tools (`Cairn::Mcp`; a read-only token gets only the
-  five that read), a stateless transport and one JSON answer per request, so
+  ten that read), a stateless transport and one JSON answer per request, so
   nothing is kept between requests and any number of Puma workers can serve
   it. The gem's DNS-rebinding check is off: it guards servers that trust a
   browser on the same machine, and every Cairn request needs a bearer token,
@@ -327,8 +343,10 @@ Cairn's side of the bargain:
   request, so work its person already asked for goes on.
 - `members.create_project` lets an agent start and manage projects, off unless its
   owner turns it on. Its owner is on every project it starts.
-- MCP has 30 tools, not one per operation: the common ones alone, the rest
-  grouped with an `action`, so that a client's context is not filled by 80.
+- MCP has 34 tools, not one per operation (there are 88): the common ones
+  alone, the rest grouped with an `action`, so that a client's context is not
+  filled. An agent is offered 33 (never `start_work`, which needs a person's
+  `start_agents` scope) and a read-only token 10.
 - `lock_version` is the record's `updated_at` in microseconds, not a column:
   nothing had to be added to eleven tables.
 - The pull feed and `next_work` wait out of a pool of their own
@@ -349,8 +367,8 @@ Cairn's side of the bargain:
   it, when an assignment started nothing or to go again; one agent has at
   most one unfinished request per item that way.
 - `Access#start?(agent)` is who may start an agent: its owner, or an active
-  person on its allow-list (`agent_starters`, kept by its owner alone on their
-  profile; `Member::Work`). Never another agent, and the install's owner only
+  person on its allow-list (`agent_starters`, kept by its owner alone on the
+  Agents page; `Member::Work`). Never another agent, and the install's owner only
   if allowed. When the one assigning may not, the assignment stands, no
   request is made, and the item says "Assigned, not started" and who can
   start it (`AgentWork#agent_work`, which pairs each agent assignee with the
@@ -588,14 +606,14 @@ architecture decisions that affect views, controllers, CSS and tests:
   - Two-column detail layout for Cards and To-dos, with a sticky right metadata
     rail holding Column/Move, Due, Assignees and Agent work (removing the
     mid-page Move form).
-  - Centered reading column (`<= 65ch`) for Messages and Notes.
+  - Centered reading column (`<= 65ch`) for messages and docs.
   - Single-line Step rows with hover-revealed drag and edit controls.
   - Unified Lexxy composer surface for descriptions, notes, messages and comments.
   - Segmented `Kind` filter control on Search (backing `Search`'s `kind:` filter).
   - Centered Auth and first-run Setup surface.
 - **No decorative pill soup:** Plain typographic and avatar metadata for humans
-  and due dates; tinted badges are reserved strictly for Agents and live work
-  states (`queued`, `started`, `finished`, `failed`, `cancelled`).
+  and due dates. The chips and badges Cairn does use are listed in
+  `docs/DESIGN.md` section 6.
 - **Visual verification gate:** Every v2 UI pass is verified at desktop
   (`1440x900`) and mobile (`390x844`) viewports in both light and dark modes, and
   `docs/images/cairn-light.png`, `docs/images/cairn-dark.png`, and
@@ -952,6 +970,11 @@ only; pulling a peer's event feed is left for later. The `cairn <-> techat`
 profile (Phase 2 of #64) adds `items:write` for Send to Cairn: a card or to-do
 in a project linked to a chat room, never into a column with an automation,
 and never able to start an agent.
+
+Decided on 2026-12-21, after the whole-app review: the tool names stay as they
+are (Boards, To-dos, Docs & Files, Message Board, Calendar, Check-ins, Hill
+chart). They are plain names that other products use too; Cairn's look and
+code are its own. Notes are called docs everywhere a person reads them.
 
 Proposed in planning, open to challenge:
 

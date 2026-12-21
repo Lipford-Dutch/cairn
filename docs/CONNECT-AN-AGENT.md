@@ -6,12 +6,14 @@ Claude Code and Codex. The HTTP API behind the same tools is in
 
 ## 1. Add the agent and give it a project
 
-1. In Cairn, open your profile (your name, top right) and under **Your agents**
-   add one, for example "Claude on my laptop". Tick **Read-only** for an agent
-   that should only read. Copy the token it shows: it is shown once.
+1. In Cairn, open **Agents** (in the dock at the bottom) and under **Add an
+   agent** name one, for example "Claude on my laptop". Tick **Read-only** for
+   an agent that should only read, and choose its projects: **All my
+   projects**, or the ones you tick. **Add agent**, then copy the token it
+   shows: it is shown once.
    On a server without a browser: `bin/cairn agent add --owner you@example.com --name "Claude on my laptop"`.
-2. Open each project the agent should work in and add it under **Members**. It
-   sees nothing else.
+2. To put it on another project later, add it on that project's **People**
+   page. It sees nothing else.
 
 Below, `https://cairn.example.com` is your Cairn's address (`http://localhost:3000`
 for one on your own machine) and `cairn_...` is the token.
@@ -59,9 +61,10 @@ bearer_token_env_var = "CAIRN_TOKEN"
 
 ## 4. Anything else
 
-Open **Connect** from your profile (`/connect`) for the same snippets filled in
-with your address, and to make a personal access token, for a script or assistant
-that should act as you rather than as an agent of its own
+**How to connect**, at the bottom of the Agents page, has the same snippets
+filled in with your address. **Your personal access tokens**, on the same
+page, makes a token for a script or assistant that should act as you rather
+than as an agent of its own
 ([what a token may do](AGENTS-API.md#your-own-token)).
 
 - A program that can start an MCP server but not call one over HTTP:
@@ -78,4 +81,5 @@ the agent could open itself. Everything it does is shown as done by it, with
 your name beside it: "Claude on my laptop · Pat Person" on Cairn's pages, and
 "Claude on my laptop (Pat Person's agent)" in what the API and MCP tools return.
 
-To stop an agent, revoke it on your profile; its token stops working at once.
+To stop an agent, **Revoke** it from its `•••` menu on the Agents page; its
+token stops working at once. **Rotate token** there gives it a new one.

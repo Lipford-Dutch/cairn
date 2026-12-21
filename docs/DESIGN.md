@@ -5,9 +5,12 @@ direction, color and type tokens, spacing, motion, page archetypes, components,
 and pre-ship verification rules for `app/assets/stylesheets/application.css` and
 all views.
 
-Cairn is its own design. It does not imitate Basecamp's name, look, card grid,
-or wording. Every workspace screen opens directly into live work without
-marketing banners, decorative chrome, or nested card cages.
+Cairn is its own design and its own code. Its tools have plain names:
+**Boards**, **To-dos**, **Docs & Files**, **Message Board**, **Calendar**,
+**Check-ins** and **Hill chart**. Other products use some of the same names;
+Cairn keeps them because they say what each tool is (decided 2026-12-21,
+`docs/PLAN.md` section 9). Every workspace screen opens directly into live
+work without marketing banners, decorative chrome, or nested card cages.
 
 ## 1. Visual Direction & Brand Identity
 
@@ -37,9 +40,11 @@ agents.
   This matches `techat` so both apps speak the same visual language.
 - **Light, dark, and system theme.** Both themes are first-class, driven by
   `@media (prefers-color-scheme: dark)` and explicit `[data-theme="light"]` /
-  `[data-theme="dark"]` overrides switched from a `System | Light | Dark`
-  segmented control in the Account menu (restored before paint via a
-  CSP-nonced inline `<head>` script).
+  `[data-theme="dark"]` overrides. The theme is chosen in two places only: the
+  top bar's one-click toggle (System, then Dark, then Light) and the
+  `System | Light | Dark` segmented control in the account menu. It is kept in
+  `localStorage` and restored before paint by a CSP-nonced inline `<head>`
+  script. The profile has no theme setting.
 
 ### Brand Mark & Wordmark
 
@@ -200,60 +205,96 @@ interactive state.
 
 ## 5. Layout & Page Archetypes
 
-Cairn's interface is organized around six page archetypes. No top-level page
-wraps its whole body in an outer `.panel` box.
+Cairn's interface is organized around six page archetypes, inside one shell
+and, within a project, one page frame. No top-level page wraps its whole body
+in an outer `.panel` box.
 
 ### 1. App Shell (`layouts/application.html.erb`)
 
 - **Top bar:** Sticky `56px` bar (`position: sticky; top: 0; z-index: 20`) on
-  `--color-surface` with a `1px solid var(--color-border)` bottom hairline and
-  subtle scrolled separation: brand mark + `cairn` wordmark on the left, one
-  centered `Go, jump, or search…` command palette trigger (`⌘K` on Mac, `Ctrl K`
-  elsewhere), and compact utility controls (1-click theme cycle, bookmarks,
-  inbox) on the right.
-- **Persistent bottom dock:** Cross-project navigation (`Projects`, `Next`,
-  `Mine`, `Calendar`, `Mentions`, `Activity`, `My notes`), `?` keyboard
-  shortcuts trigger, and the upward account menu (`Profile`, `Members`, `Ops`,
-  `Sign out`) live in a persistent bottom dock across desktop and mobile, with
-  `44px` minimum touch targets on coarse pointers and zero horizontal overflow.
+  `--color-surface` with a `1px solid var(--color-border)` bottom hairline:
+  brand mark + `cairn` wordmark on the left, one centered
+  `Go, jump, or search…` command palette trigger (`⌘K` on Apple devices,
+  `Ctrl K` elsewhere; the key hint hides on a phone), and on the right the
+  page's bookmark ribbon (when the page can be bookmarked), the theme toggle
+  and the inbox bell with its unread count (`layouts/_header_tools`).
+- **Bottom dock (`layouts/_bottom_dock`):** one row on every width, holding
+  three things, each with one way in:
+  - **Left: the account menu**, the member's avatar, opening upward:
+    the name, **Profile**, **My notes**, **Bookmarks**, for the owner
+    **Members** and **Admin**, a rule, the **Theme** segmented control, a
+    rule, **Sign out**.
+  - **Middle: the places** (`ApplicationHelper#dock_places`): **Projects**,
+    **Next**, **Mine**, **Calendar**, **Agents**, **Activity**, each an icon
+    and a word. Above `64rem` the word sits beside the icon; from `48rem` to
+    `64rem` it stacks under the icon; under `48rem` the six share the row in
+    equal columns. A client-only account gets **Projects** alone.
+  - **Right: the keyboard shortcuts** button (also `?`) and the bookmarks
+    popover. Both hide under `48rem`.
+  - Mentions is not a place: it is a filter in the inbox. Touch targets are
+    `44px` on coarse pointers, and nothing overflows sideways.
 
-### 2. Project Hub (`projects/show.html.erb`)
+### 2. Project Page Frame and Project Hub
 
-- **Header block:** Breadcrumb (`--text-sm`, muted), title row (`h1` and muted
-  description on the left; `Pin` and `Edit` as secondary buttons plus `Archive`
-  in the `•••` menu on the right). Inner project pages replace tabs with a calm
-  breadcrumb + `Tools ▾` menu.
-- **Tool Card Gallery:** Visual gallery of enabled project tools: `Boards`
-  (1-click shortcut when a project has a single board), `To-dos`, unified
-  `Docs & Files` Vault (notes, folders, uploaded files, and external links),
-  `Message Board`, `Calendar`, `Check-ins`, and `Hill chart` (with mini SVG
-  preview), alongside `Activity` and `People` management. Clients see a dedicated
-  Client Overview listing only items marked `visible_to_clients` (cards, to-do
-  lists, messages, notes, files, and links).
+- **One frame for every page inside a project** (`page_header` with
+  `project_crumbs`, or `project_header` for a tool's own page): a breadcrumb
+  (`--text-sm`, muted: `Projects › project › …`), the title row with the
+  page's own `h1` (the project's name on the hub, the tool's name on a tool
+  page, the item's title on an item) and an optional muted description on the
+  left, the page's actions on the right, and last the **Tools ▾** menu, which
+  lists Overview, the project's enabled tools, Activity and People, without
+  counts. The header spans the page, so the Tools menu sits in the same place
+  on every project page, and content starts at the header's left edge. The
+  quick-peek drawer gets no Tools menu. There are no tabs.
+- **Hub header actions:** `Pin`/`Unpin` and `Edit` as secondary buttons, and a
+  `•••` menu with Save as template, Milestones, View as client (only when the
+  project has a client), Labels, Integrations, Trash and Archive.
+- **Tool card gallery:** one card per tool that has something in it: Boards,
+  To-dos, Milestones (only once one exists), Docs & Files, Message Board,
+  Calendar (the next 30 days), Check-ins, and Hill chart (only when something
+  is on the hill). Each card is only as tall as its content
+  (`align-items: start`). A tool with nothing in it yet is not a card: it is
+  a link in one quiet row ("Start with" on a new project, else "Nothing here
+  yet": New board, New to-do list, New doc, New message, New event, New
+  check-in). Below the gallery: recent activity and People. A new project
+  starts with Boards, To-dos and Docs & Files on (`Project::Tools::DEFAULT_TOOLS`).
+- **Client view:** a client sees the same frame, a Tools menu of Overview,
+  Messages and Docs & Files, and only items marked `visible_to_clients`.
+  **View as client** shows a team member that view, read-only, under a
+  `flash--notice` banner with **Back to team view**.
 
 ### 3. Full-Bleed Board (`boards/show.html.erb`)
 
 - **Full-bleed canvas:** Breaks out of `--content-width` to full viewport width
   with horizontal scroll padding (`--space-4`).
-- **Header, view switcher & filter bar:** Breadcrumb, board `h1`, `Board | Table | Calendar`
-  view switcher, a compact `?` keyboard-help trigger, and a client-side filter bar
-  (text search, assignee, label, `On hold`, and `Overdue` toggles) on both Board
-  and Table views.
+- **Header, view switcher & filter bar:** The project frame with the board's
+  `h1`, the `Board | Table | Calendar` view switcher, a compact `?` help
+  trigger, `Select` and `Board settings` (name, finishing column, archive),
+  then a filter bar (text, assignee, label, milestone, `On hold`, `Overdue`,
+  `Clear`) on Board and Table. The filter is kept in the address (`q`,
+  `assignee`, `label`, `milestone`, `hold`, `overdue`) and survives live
+  refreshes. `Select` adds a checkbox to each card and a bottom bar with
+  `Move`, `Assign` and `Set due date` in view and the rest under `More`,
+  opening upward.
 - **Columns:** Equal-height desktop columns (`height: calc(100dvh - 12rem)`) on
   `--color-surface-2` (`--radius-lg`, `18.5rem` wide) with internally scrolling
   `.card-list`. Each column header displays the title, card count
   (`tabular-nums`), a collapse toggle (collapsing to a slim `44px` vertical rail
-  persisted per board in `localStorage`), and a `•••` menu for rename, collapse,
-  reorder, and delete.
+  persisted per board in `localStorage`), and a `•••` menu for its name, column
+  automation, collapse, move left or right, and removal (its cards move to a
+  column you pick).
 - **Cards & Quick-Peek Drawer:** `--color-surface` with `1px solid var(--color-border)`
-  and `--radius`, mini step progress bar, quiet icons for description, comments,
-  and attachments, urgency due dates, assignee avatars, GitHub PR badges, and
-  agent work state. Hover/focus reveals the drag handle. Clicking a card on Board
+  and `--radius`: label chips, then one line of quiet indicators (Blocked,
+  priority, milestone, mini step progress bar, description, comments and
+  attachments), urgency due dates, assignee avatars, GitHub chips, and agent
+  work state. Hover/focus reveals the drag handle. Clicking a card on Board
   or Table view opens an accessible slide-over Quick-Peek Drawer
   (`role="dialog"`, `aria-modal="true"`, `<turbo-frame id="card_drawer">`,
   loading placeholder, focus move/restore, `?card=:id` URL sync, inline assignee
-  and due-date editing) with `"Open full page"` and `Escape`/backdrop close,
-  while `/projects/:project_id/cards/:id` works identically for direct visits.
+  and due-date editing, `j`/`k` or `↓`/`↑` to the next or previous card in the
+  column) with `"Open full page"` and `Escape`/backdrop close, while
+  `/projects/:project_id/cards/:id` works identically for direct visits. A live
+  refresh never closes the drawer or drops what is typed in it.
 - **Progressive creation:** `+ Add card` at the bottom of each column and a
   subtle dashed ghost `+ Add column` lane at the trailing edge expand inline on
   click. Open `<details>` menus and active inline inputs preserve their state
@@ -266,22 +307,28 @@ wraps its whole body in an outer `.panel` box.
   - **Steps checklist:** Single-line rows with a `18px` checkbox, step title,
     hover/focus drag handle on the left, and an inline edit or `•••` menu on the
     right. Never show permanent `▸ Edit` disclosures or `↑`/`↓` arrow buttons.
-- **Sticky metadata rail (`18rem`, stacking below `60rem`):**
-  - `Column` (on cards): clean inline `<select>` move control replacing the old
-    mid-page `Move` form and `"Place (1 is the top)"` field.
-  - `Due`: date picker / plain `tabular-nums` date.
-  - `Assigned to`: compact member rows (`20px` avatar + name; agent badge for
-    agents).
+- **Sticky metadata rail (`18rem`):** each row a label and one control that
+  saves on change (no separate Move or Save button):
+  - `Column` (on cards), `Due`, `Priority`, `Milestone`, `Assigned to`
+    (compact member rows: `20px` avatar + name; the agent badge for agents),
+    `Repeats`, `On hold`, `Labels`, `Blocked by` and `Blocking` (cards), and
+    for to-dos `Status`, `Due`, `Repeats`, `On hold`, `Assigned to`.
   - `Agent work`: active and recent work requests with state badges.
-  - Rare and destructive actions (`Archive`, `Delete`) anchored in a `•••` menu
-    or quiet footer section.
+  - `GitHub` and `Sharing` panels.
+  - Rare and destructive actions (`Archive`, `Move to trash`, `Move or
+    duplicate`, `Export .md`, `Decision vote`) in the title row's `•••` menu.
+- **Stacking:** below `60rem`, and always in the quick-peek drawer, the rail's
+  details come straight under the title in a compact two-column grid, and the
+  GitHub and Sharing panels move below the comments, so triage never scrolls
+  past the thread.
 
-### 5. Centered Reading View (Messages & Notes)
+### 5. Centered Reading View (Messages & Docs)
 
 - **Layout:** Centered `max-width: 44rem` reading column (`<= 65ch` prose
   measure) on `--color-bg`.
-- **Structure:** Breadcrumb, `h1` title, clean single-line byline (author
-  avatar, name, absolute timestamp, and `•••` actions menu), body prose on a
+- **Structure:** The project frame with the `h1` title, a clean single-line
+  byline (author avatar, name, local relative timestamp, and `•••` actions
+  menu), body prose on a
   single `--color-surface` sheet or directly on canvas with generous vertical
   rhythm, followed by `Comments` and the unified comment composer.
 
@@ -290,12 +337,14 @@ wraps its whole body in an outer `.panel` box.
 - **Search (`search/index.html.erb`):**
   - Single prominent search input at the top of the page (suppress duplicate
     header search focus clutter while on `/search`).
-  - Connected segmented control for `Kind`: `All | Cards | To-dos | Messages | Notes | Comments`
+  - Connected segmented control for `Kind`: `All | Cards | Steps | To-dos |
+    Messages | Docs | Comments | Events | Check-in answers | Files | Links`
     (non-button selection control inside one `--color-surface-2` track, active
-    segment on `--color-surface`).
-  - Clean `Project` `<select>` filter alongside the segmented control.
+    segment on `--color-surface`), a second one for `All | Open | Done`, and a
+    `Project` `<select>`.
   - Scannable result rows on one `--color-surface` list with item title, plain
-    type label, project name, matched snippet, and absolute date.
+    type label, project name (marked when archived), matched snippet, and a
+    local relative timestamp; 50 a page with `More results`.
 - **Auth, Setup & Invite (`sessions`, `setup`, `invites`):**
   - Centered single-surface card (`max-width: 26rem`, `--color-surface`,
     `--radius-lg`, `--space-5` padding) with the Cairn brand lockup centered at
@@ -314,6 +363,12 @@ wraps its whole body in an outer `.panel` box.
   - `.button--quiet`: transparent fill, no border, `--color-muted` (or
     `--color-text`) label, `--color-surface-2` on hover.
   - `.button--small`: height `30px`, `--text-sm` (`13px`), weight `600`.
+- **Words on buttons:** `Create …` on a page whose form makes a thing
+  (`Create board`, `Create list`, `Create project`, `Create doc`, `Create
+  event`, `Create check-in`, `Create milestone`, `Create folder`, `Create
+  link`); `Add …` for an inline row that adds to what is on screen (`Add card`,
+  `Add column`, `Add step`, `Add to-do`, `Add folder`, `Add agent`); `Post` for
+  messages, comments and check-in answers; `Save` for every edit.
 - **Overflow menus (`•••`):** Built with native `<details>` / `<summary>` (no
   JavaScript required). Floating menu surface uses `--color-surface`,
   `--color-border`, `--radius`, and the floating shadow. Destructive items
@@ -327,13 +382,28 @@ wraps its whole body in an outer `.panel` box.
   - Due dates render as plain `--color-muted` `tabular-nums` text with a small
     calendar icon, switching to `--color-danger` when overdue (or
     `--color-waiting` when due soon).
-- **Reserved badges (two uses only):**
+- **Badges and chips, as used.** A tinted fill means one of these and nothing
+  else:
   1. **Agent identity:** `Claude · Owner` in `--color-agent` on
      `--color-agent-tint`, `--radius-full`, `--text-sm`, weight `600`.
   2. **Live work request state:** `Queued` / `Started` (`--color-waiting` on
      `--color-waiting-tint`), `Finished` (`--color-done` on `--color-done-tint`),
      `Failed` (`--color-danger` on `--color-danger-tint`), `Cancelled`
      (`--color-muted` on `--color-surface-2`).
+  3. **Label chips** (`.card-label`): a `7px` dot and the name, `--text-sm`
+     weight `500`, `--radius-sm`, in one of the six label colors (stone, pine,
+     cobalt, amber, coral, plum), each with its own light and dark values.
+  4. **GitHub chips** (`.gh-chip`): a pull request or issue's state, open
+     (agent colors), merged (done colors), closed (muted), with failing or
+     pending checks in danger or waiting colors.
+  5. **Draft** (`.badge--draft`): waiting colors, on a draft in Docs & Files.
+  6. **Column counts on What is next** (`.next-column`): `--radius-sm` on
+     `--color-surface-2`, the in-progress stage on `--color-accent-tint`.
+- **Quiet marks, not chips.** These are an icon and a word in `--text-sm`
+  with no fill: priority (`flag` icon; `--color-danger` and weight `600` for
+  urgent, `--color-waiting` for high, muted otherwise; unset shows nothing),
+  **Blocked** (`link` icon, muted), the milestone (`flag` icon and its name),
+  repeating and on hold.
 
 ### To-do Rows, Checkboxes & Progress
 
@@ -359,7 +429,7 @@ wraps its whole body in an outer `.panel` box.
   `--radius-lg`).
 - Separate toolbar, body, and footer with `1px solid var(--color-border)`
   hairline dividers.
-- Place the primary submit button (`Post comment`, `Publish`, `Save draft`) in
+- Place the primary submit button (`Post`, `Publish`, `Create doc`, `Save`) in
   the bottom-right of the composer footer. Focus on the editor highlights the
   outer container border in `--color-accent`.
 
@@ -370,9 +440,13 @@ wraps its whole body in an outer `.panel` box.
   text for agents. Sizes: `30px` in the header, `24px` in activity feeds and the
   People rail, `20px` for inline assignees.
 - **Activity row:** `24px` avatar, `**Keith** added the card *title*` (item
-  title in `--color-link`), with the absolute timestamp on the next line in
-  `--text-sm` muted `tabular-nums`.
-- **Forms:** Labels in `--text-body` weight `600`. Text inputs `38px` tall on
+  title in `--color-link`), with the local relative timestamp on the next line
+  in `--text-sm` muted `tabular-nums`.
+- **Forms:** One column, `44rem` at most (`.page--narrow` and `.page--reading`
+  are the same width), never inside a bordered card. The actions end the form
+  (`form_actions`): the one primary button, then **Cancel** as a secondary
+  button that goes back where the person came from. Labels in `--text-body`
+  weight `600`. Text inputs `38px` tall on
   `--color-surface` with `1px solid var(--color-border-input)` and `--radius`,
   shifting border to `--color-accent` on focus. Keep `:focus-visible` visible
   everywhere (`2px solid var(--color-focus); outline-offset: 2px;`).
@@ -382,8 +456,11 @@ wraps its whole body in an outer `.panel` box.
 - **Product name:** `Cairn` in prose and UI; lowercase `cairn` in the header
   wordmark.
 - **Domain vocabulary:** `project`, `board`, `column`, `card`, `step`,
-  `to-do list`, `to-do`, `message`, `note`, `comment`, `member`, `agent`,
-  `owner`, `work request`.
+  `to-do list`, `to-do`, `message`, `doc`, `file`, `link`, `folder`, `event`,
+  `check-in`, `milestone`, `comment`, `member`, `client`, `agent`, `owner`,
+  `work request`. A written page in Docs & Files is a **doc**, never a note
+  (the model is still `Note`); **My notes** are a person's private notes, a
+  different thing.
 - **Work request states:** `Queued`, `Started`, `Finished`, `Failed`,
   `Cancelled`.
 - **Local relative timestamps:** Wrap timestamps in `<time datetime="<%= ts.iso8601 %>">`
@@ -551,36 +628,51 @@ both viewports and both color schemes:
   (`390x844`) in both Light and Dark modes across all six page archetypes.
 - [ ] **Zero horizontal overflow:** No unintended horizontal page scrolling on
   desktop or mobile (only the full-bleed board lane track scrolls horizontally).
-- [ ] **Header & navigation:** Single-line desktop navigation, stronger brand
-  lockup weight than nav links, and clean sticky header separation when
-  scrolled.
+- [ ] **Shell & frame:** The top bar and the dock as in section 5.1 at each
+  width (places beside, under, or sharing the row), a stronger brand lockup
+  than anything near it, and every project page in the one frame (breadcrumb,
+  `h1`, actions, Tools menu at the right).
 - [ ] **Typography discipline:** Figtree loaded from local assets, strict 3-size
   body scale (`--text-heading`, `--text-body`, `--text-sm`), zero `< 13px`
   (`0.8125rem`) text above the fold, `tabular-nums` on all dates and counts,
   sentence case everywhere.
 - [ ] **Zero pill soup & clutter:** Human assignees and due dates render as
-  plain metadata (not pills); badges appear only for agents and work request
-  states; at most one primary CTA per view; no nested card-in-card boxes; no
+  plain metadata (not pills); tinted badges and chips appear only for the uses
+  in section 6; at most one primary CTA per view; forms in one column with
+  Cancel and the right word (Create, Add, Post, Save); no nested card-in-card boxes; no
   permanent board tutorial paragraph or permanently open add-card forms.
 - [ ] **Transitions & accessibility:** Explicit CSS transition properties only
   (zero `transition: all`, zero `ease-in`), `@media (prefers-reduced-motion: reduce)`
   honored, visible `:focus-visible` rings, WCAG AA contrast verified.
-- [ ] **Copy hygiene:** Absolute dates (`%Y-%m-%d %H:%M` and `%Y-%m-%d`),
-  direct empty states, zero em-dashes in UI copy.
+- [ ] **Copy hygiene:** Local relative timestamps through `local_time_tag`
+  (absolute `%Y-%m-%d %H:%M` only as the server fallback and the tooltip),
+  due dates as `%Y-%m-%d`, direct empty states, zero em-dashes in UI copy, and
+  "doc", not "note", for docs.
 
-### Docs Screenshots to Regenerate After Implementation
+### Docs Screenshots
 
-Regenerate all documentation screenshots from the updated UI before closing the
-v2 implementation work:
+The documentation's screenshots are taken from the running app at `1440px`
+wide with invented sample data, and regenerated when the screens they show
+change: `docs/images/cairn-light.png` and `docs/images/cairn-dark.png` (the
+docs home), `docs/images/board.png` (the README), and every image under
+`docs/images/guide/` that a guide page shows. Keep each under 400 KB.
 
-- `docs/images/cairn-light.png`
-- `docs/images/cairn-dark.png`
-- `docs/images/board.png`
-- `docs/images/guide/project.png`
-- `docs/images/guide/board.png`
-- `docs/images/guide/card.png`
-- `docs/images/guide/todos.png`
-- `docs/images/guide/message.png`
-- `docs/images/guide/comments.png`
-- `docs/images/guide/agent-work.png`
-- `docs/images/guide/search.png`
+## 9. Known differences
+
+Places where the app, as of 2026-12-21, still breaks a rule above. They are
+listed here for whoever changes those screens next; this document describes
+the rule, not the exception.
+
+- **An em-dash in UI copy:** the share panel's label "New link — copy it now,
+  it is not shown again" (`app/views/integrations/_item_panel.html.erb`).
+- **"Note" where a person reads "doc":** the hub activity line "published the
+  note" (`ActivityHelper`), the History page's empty state "Each time the
+  note's title or text changes" (`note_revisions/index`), the client hub's
+  "Messages and notes" heading (`projects/sections/_messages`), and the
+  Basecamp import page's list of what it creates.
+- **One way in, except bookmarks:** the shell gives each thing one way in
+  (section 5.1), but bookmarks still have three: the top bar's ribbon for the
+  page, the dock's popover and the account menu's entry.
+- **"Tab" where there are no tabs:** Edit project says "Turn off what this
+  project does not use. Its tab goes away; nothing is deleted." Projects have
+  had a Tools menu, not tabs, since the page frame (section 5.2).

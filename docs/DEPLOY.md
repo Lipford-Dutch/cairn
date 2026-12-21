@@ -417,21 +417,21 @@ Once the tunnel works, the owner (you) does this in the browser at
 `https://cairn.example.org`:
 
 1. **Sign in** with the email and password from step 5.
-2. **Invite the second person.** Open **Members** in the top bar and choose
-   **Make an invitation link**. Send them the link; it works once. They open
+2. **Invite the second person.** Open **Members** from the account menu (your
+   picture, bottom left) and choose **Make an invitation link**. Send them the link; it works once. They open
    it, choose a password and **Join**. (Or make them from the terminal:
    `docker compose exec cairn bin/cairn user add --name "Their Name" --email them@example.org`,
    and tell them the password.)
-3. **Each person adds their agent.** Each person opens their profile (their
-   name in the top bar) and under **Your agents** chooses **Add agent**, then
-   copies the token it shows once. [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md)
+3. **Each person adds their agent.** Each person opens **Agents** (in the dock
+   at the bottom), names one under **Add an agent** and chooses **Add agent**,
+   then copies the token it shows once. [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md)
    connects Claude Code or Codex with it, using `https://cairn.example.org` as
    the address.
 4. **Start the first real project.** **Projects**, **Start a project**, name
-   it, **Start the project**. Under **Members** on the project page, add the
-   second person and both agents (**Add to project**). Then **New board**,
-   name it, **Start the board**: it begins with three columns.
-5. **Point each person's connector at Cairn.** Each person, on their profile
+   it, **Create project**. On the project's **People** page (from its Tools
+   menu), add the second person and both agents (**Add to project**). Then
+   **New board**, name it, **Create board**: it begins with three columns.
+5. **Point each person's connector at Cairn.** Each person, on the Agents page
    under **Your connectors**, makes a connector token named for their machine
    and adds Cairn to their connector's config with `https://cairn.example.org` and
    that token, as [STARTING-AGENT-WORK.md](STARTING-AGENT-WORK.md) says.

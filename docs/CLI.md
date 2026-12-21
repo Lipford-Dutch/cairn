@@ -1,16 +1,43 @@
 # The cairn command
 
-`bin/cairn` does two jobs. On the server it looks after that Cairn: `user`,
-`agent`, `search`, `backup`, `restore`, `import` and `calendar`
-([Deploying](DEPLOY.md)). From anywhere else it works in a Cairn over its
-[API](AGENTS-API.md), as a person or an agent. This page is about the second.
+`bin/cairn` does two jobs. On the server it looks after that Cairn: people,
+agents, the search index, backups, imports and the calendar. From anywhere
+else it works in a Cairn over its [API](AGENTS-API.md), as a person or an
+agent, and needs Ruby and nothing else: no gems, no database. Clone the source
+and run `bin/cairn`, or put a link to it on your path.
 
-It needs Ruby and nothing else: no gems, no database. Clone the source and run
-`bin/cairn`, or put a link to it on your path.
+`bin/cairn help` lists everything; `bin/cairn version` prints the version.
+
+## On the server
+
+These load Cairn itself, so run them where Cairn runs (in Docker, prefix them
+with `docker compose exec cairn`; see [Deploying](DEPLOY.md)).
+
+```bash
+bin/cairn user add --name NAME --email EMAIL      # add a person (the first is the owner); asks for a password
+bin/cairn user list                               # list members
+bin/cairn user passwd --email EMAIL               # set a person's password
+bin/cairn user restore --email EMAIL              # let a removed person sign in again
+bin/cairn user owner --email EMAIL                # make this person the owner; the owner becomes a member
+bin/cairn agent add --owner EMAIL --name NAME [--read-only]   # add an agent; prints its token once
+bin/cairn agent list                              # list agents and whose they are
+bin/cairn agent rotate ID                         # a new token for an agent, printed once
+bin/cairn agent revoke ID                         # revoke an agent; its token stops working
+bin/cairn search rebuild                          # drop and refill the search index
+bin/cairn backup FILE                             # databases, files and push keys in one .tar.gz (- for stdout)
+bin/cairn restore FILE [--replace] [--keep-connections]   # restore one (- for stdin); a safety copy is kept
+bin/cairn import basecamp FILE --owner EMAIL      # import a Basecamp JSON export as a new project
+bin/cairn calendar rezone --from ZONE [--apply]   # after changing CAIRN_TIME_ZONE, keep events at their clock time
+```
+
+A restore pauses connected apps and webhooks unless `--keep-connections` is
+given, in case the install is a copy. `calendar rezone` only shows what it
+would move until `--apply`; ZONE is the old zone (UTC if it was never set).
 
 ## Sign in
 
-Make a token at `https://cairn.example.com/connect`, then:
+Make a token on the **Agents** page (under **Your personal access tokens**, or
+use an agent's token), then:
 
 ```bash
 bin/cairn login --url https://cairn.example.com    # asks for the token
@@ -25,6 +52,8 @@ A saved token is sent only to the address it was saved with, and a redirect is
 never followed.
 
 ## Use it
+
+From any machine, once signed in:
 
 ```bash
 bin/cairn projects
