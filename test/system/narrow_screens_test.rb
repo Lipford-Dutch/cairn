@@ -33,7 +33,7 @@ class NarrowScreensTest < ApplicationSystemTestCase
       activity_path, project_path(@project), project_activity_path(@project), project_people_path(@project),
       project_todo_lists_path(@project), project_todo_list_path(@project, @list), project_messages_path(@project),
       project_notes_path(@project), project_boards_path(@project), project_board_path(@project, boards(:alpha_board)),
-      search_path(q: "Supercalifragilisticexpialidocious"), profile_path ].each { |path| assert_fits path }
+      search_path(q: "Supercalifragilisticexpialidocious"), profile_path, agents_path ].each { |path| assert_fits path }
   end
 
   test "the members page fits a phone with a long name and address" do

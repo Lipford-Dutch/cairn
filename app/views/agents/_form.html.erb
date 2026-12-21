@@ -1,0 +1,35 @@
+<%# Adding an agent, on the Agents page. "All my projects" adds it to every
+    project you are on as a team member today; the list picks some. %>
+<section id="new-agent" aria-labelledby="new-agent-heading">
+  <h2 id="new-agent-heading" class="page-section">Add an agent</h2>
+  <%= form_with url: agents_path, scope: :agent, class: "form surface agents-page__form", id: "agent-form" do |form| %>
+    <div class="field">
+      <%= form.label :name, "Agent name" %>
+      <%= form.text_field :name, required: true, maxlength: 100, placeholder: "e.g. Claude on my laptop" %>
+    </div>
+    <div class="field field--check">
+      <%= form.check_box :read_only %>
+      <%= form.label :read_only, "Read-only: it can read but change nothing" %>
+    </div>
+    <div class="field field--check">
+      <%= form.check_box :create_project %>
+      <%= form.label :create_project, "Let it start and manage projects" %>
+    </div>
+    <% if projects.any? %>
+      <fieldset class="field" id="agent-projects">
+        <legend>Add to projects</legend>
+        <div class="field--check">
+          <%= form.check_box :all_projects %>
+          <%= form.label :all_projects, "All my projects (#{projects.size})" %>
+        </div>
+        <% projects.each do |project| %>
+          <div class="field--check">
+            <%= check_box_tag "agent[project_ids][]", project.id, false, id: "agent_project_ids_#{project.id}" %>
+            <%= label_tag "agent_project_ids_#{project.id}", project.name %>
+          </div>
+        <% end %>
+      </fieldset>
+    <% end %>
+    <%= form.submit "Add agent", class: "button" %>
+  <% end %>
+</section>

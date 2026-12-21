@@ -9,7 +9,7 @@ class AccessTokensController < ApplicationController
     @access_token, @token = AccessToken.issue_personal!(Current.member, name: attributes[:name], scopes: attributes[:scopes], by: Current.member)
     show_once :created
   rescue ActiveRecord::RecordInvalid => error
-    redirect_to connect_path, alert: error.record.errors.full_messages.to_sentence, status: :see_other
+    redirect_to agents_path(anchor: "access-tokens"), alert: error.record.errors.full_messages.to_sentence, status: :see_other
   end
 
   def rotate
@@ -20,7 +20,7 @@ class AccessTokensController < ApplicationController
 
   def destroy
     @access_token.revoke!(by: Current.member)
-    redirect_to connect_path, notice: "The token #{@access_token.name} is revoked.", status: :see_other
+    redirect_to agents_path(anchor: "access-tokens"), notice: "The token #{@access_token.name} is revoked.", status: :see_other
   end
 
   private

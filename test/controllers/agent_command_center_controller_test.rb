@@ -73,13 +73,13 @@ class AgentCommandCenterControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "profile shows connector online presence and MCP setup snippet without leaking tokens" do
+  test "the Agents page shows connector online presence and MCP setup snippet without leaking tokens" do
     token_record, plain_token = ConnectorToken.issue!(@pat, name: "Laptop", by: @pat)
     token_record.record_presence!(machine_name: "omarchy")
     agent_token = AgentToken.issue!(@agent)
 
     sign_in_as @pat
-    get profile_path
+    get agents_path
     assert_response :ok
     assert_match(/Online · omarchy/, response.body)
     assert_match(/MCP setup snippet/, response.body)

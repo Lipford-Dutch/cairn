@@ -74,7 +74,7 @@ module Cairn
 
           unless agent.create_project?
             raise NotAllowed, "your owner, #{agent.owned_by.name}, has not let you start or manage projects; " \
-              "they can turn that on under Your agents on their profile (Let it start projects)"
+              "they can allow it on their Agents page (Let it start projects)"
           end
           raise NotAllowed, "your owner, #{agent.owned_by.name}, cannot start projects themselves, so neither can you"
         end

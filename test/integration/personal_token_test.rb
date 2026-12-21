@@ -131,7 +131,7 @@ class PersonalTokenTest < ActionDispatch::IntegrationTest
 
   test "it opens no web page" do
     token = personal_token(@pat, "manage")
-    [ connect_path, profile_path, project_path(projects(:alpha)) ].each do |path|
+    [ agents_path, profile_path, project_path(projects(:alpha)) ].each do |path|
       get path, headers: bearer(token)
       assert_redirected_to new_session_path
     end

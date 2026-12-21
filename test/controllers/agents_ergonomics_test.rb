@@ -10,7 +10,7 @@ class AgentsErgonomicsTest < ActionDispatch::IntegrationTest
 
   test "adding an agent with project checklist grants memberships and renders pre-filled snippets" do
     sign_in_as @pat
-    get profile_path
+    get agents_path
     assert_response :ok
     assert_select "#agent-projects input[type=checkbox][value='#{@alpha.id}']"
     assert_select "#agent-projects input[type=checkbox][value='#{@beta.id}']", 0

@@ -42,10 +42,10 @@ class AgentCommandCenterSystemTest < ApplicationSystemTestCase
     assert_selector "#agent-work .work-status", text: "Queued", wait: 10
     assert_text "Please also add tests", wait: 10
 
-    # Profile shows connector presence and collapsible MCP setup snippet
-    visit profile_path
+    # The Agents page shows connector presence, and the MCP setup snippet under the agent's settings
+    visit agents_path
     assert_selector "#connectors .connector-presence--online", text: "Online · omarchy"
-    find("#mcp_setup_member_#{@agent.id} summary").click
+    find("#settings_member_#{@agent.id} summary").click
     assert_selector "#mcp_setup_member_#{@agent.id} pre", text: "<YOUR_AGENT_TOKEN>"
   end
 end
