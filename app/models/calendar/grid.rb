@@ -5,7 +5,7 @@
 # what is the member's own: events they attend, and cards, steps and to-dos
 # assigned to them.
 class Calendar::Grid
-  FILTERS = %w[ all mine events cards todos ].freeze
+  FILTERS = %w[ all mine events cards todos milestones ].freeze
   DEFAULT_WEEKS = 6
 
   Item = Data.define(:kind, :date, :title, :record, :project, :context, :starts_at, :ends_at, :all_day, :overdue) do
@@ -23,6 +23,10 @@ class Calendar::Grid
 
     def todo?
       kind == :todo
+    end
+
+    def milestone?
+      kind == :milestone
     end
   end
 
@@ -109,6 +113,7 @@ class Calendar::Grid
       return grouped if visible_project_ids.empty?
 
       project_events(grouped) if filter.in?(%i[ all mine events ])
+      project_milestones(grouped) if !board && filter.in?(%i[ all milestones ])
       project_cards_and_steps(grouped) if filter.in?(%i[ all mine cards ])
       project_todos(grouped) if filter.in?(%i[ all mine todos ])
 
@@ -228,13 +233,38 @@ class Calendar::Grid
       filter == :mine
     end
 
+    def project_milestones(grouped)
+      today = Date.current
+      milestones = Milestone.where(project_id: visible_project_ids, due_on: start_date..end_date).includes(:project).to_a
+      return if milestones.empty?
+
+      progress_map = Milestone.progress_for(milestones)
+      milestones.each do |milestone|
+        progress = progress_map[milestone.id] || Milestone::EMPTY_PROGRESS
+        context = progress.total.positive? ? "#{progress.done} of #{progress.total} done" : "Milestone"
+        grouped[milestone.due_on] << Item.new(
+          kind: :milestone,
+          date: milestone.due_on,
+          title: milestone.name,
+          record: milestone,
+          project: milestone.project,
+          context: context,
+          starts_at: nil,
+          ends_at: nil,
+          all_day: true,
+          overdue: milestone.due_on < today && !progress.complete?
+        )
+      end
+    end
+
     def sort_key(item)
       kind_rank = case item.kind
-      when :event then item.all_day ? 0 : 1
-      when :card then 2
-      when :step then 3
-      when :todo then 4
-      else 5
+      when :milestone then 0
+      when :event then item.all_day ? 1 : 2
+      when :card then 3
+      when :step then 4
+      when :todo then 5
+      else 6
       end
       [ kind_rank, item.starts_at&.to_i || 0, item.title.downcase, item.record.id ]
     end

@@ -13,7 +13,7 @@ module Cairn
 
     # What comments are taken on, and what read_item reads.
     ITEM_TYPES = %w[ card todo message note project_file project_link calendar_event check_in_answer ].freeze
-    READ_TYPES = %w[ card todo message note todo_list project_file project_link calendar_event check_in_answer board check_in work_request ].freeze
+    READ_TYPES = %w[ card todo message note todo_list milestone project_file project_link calendar_event check_in_answer board check_in work_request ].freeze
     MARKDOWN_TYPES = %w[ card todo message note ].freeze
 
     include Finding, Listing, Projects, Boards, Cards, Todos, Writings, Docs, Calendar, Conversation, Trash, Feed, Work
@@ -73,6 +73,7 @@ module Cairn
       record = find(type, id)
       case type
       when "todo_list" then Shapes.todo_list_detail(record)
+      when "milestone" then Shapes.milestone_detail(record)
       when "board" then Shapes.board_detail(record)
       when "check_in" then Shapes.check_in(record, for_member: agent)
       when "message", "note" then Shapes.writing(record)
@@ -83,10 +84,11 @@ module Cairn
 
     # Adds a card at the bottom of a column (the board's first by default).
     def create_card(board_id:, title:, **fields)
-      unknown!(fields, %i[ description column_id due_on priority ])
+      unknown!(fields, %i[ description column_id due_on priority milestone_id ])
       title = Input.text("title", title, required: true)
       details = { description: html(Input.text("description", fields[:description])),
-        due_on: Input.date("due_on", fields[:due_on]), priority: Input.choice("priority", fields[:priority], Card::Priority::NAMES) }.compact
+        due_on: Input.date("due_on", fields[:due_on]), priority: Input.choice("priority", fields[:priority], Card::Priority::NAMES),
+        milestone_id: Input.id("milestone_id", fields[:milestone_id]) }.compact
       column_id = Input.id("column_id", fields[:column_id])
 
       board = Board.where(project_id: project_ids).find(Input.id("board_id", board_id, required: true))
@@ -101,12 +103,13 @@ module Cairn
     # Edits a card's details and moves it; give only what changes. A null or
     # empty due_on clears the date, and a null or empty priority clears it.
     def update_card(id, **changes)
-      unknown!(changes, %i[ title description due_on priority assignee_ids column_id position recurrence_rule on_hold on_hold_reason ])
+      unknown!(changes, %i[ title description due_on priority milestone_id assignee_ids column_id position recurrence_rule on_hold on_hold_reason ])
       details = repeat_and_hold(changes)
       details[:title] = Input.text("title", changes[:title], required: true) if changes.key?(:title)
       details[:description] = html(Input.text("description", changes[:description]).to_s) if changes.key?(:description)
       details[:due_on] = Input.date("due_on", changes[:due_on]) if changes.key?(:due_on)
       details[:priority] = Input.choice("priority", changes[:priority], Card::Priority::NAMES) if changes.key?(:priority)
+      details[:milestone_id] = Input.id("milestone_id", changes[:milestone_id]) if changes.key?(:milestone_id)
       details[:assignee_ids] = Input.ids("assignee_ids", changes[:assignee_ids]) if changes.key?(:assignee_ids)
       column_id = Input.id("column_id", changes[:column_id])
       position = Input.position("position", changes[:position])

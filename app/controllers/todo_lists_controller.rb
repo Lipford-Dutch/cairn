@@ -42,8 +42,8 @@ class TodoListsController < ApplicationController
   end
 
   def update
-    if @todo_list.rename(by: Current.member, name: todo_list_params[:name])
-      redirect_to project_todo_list_path(@project, @todo_list), notice: "List renamed.", status: :see_other
+    if @todo_list.revise(by: Current.member, **todo_list_params)
+      redirect_to project_todo_list_path(@project, @todo_list), notice: "List saved.", status: :see_other
     else
       render :edit, status: :unprocessable_entity
     end
@@ -56,6 +56,6 @@ class TodoListsController < ApplicationController
     end
 
     def todo_list_params
-      params.expect(todo_list: [ :name ])
+      params.expect(todo_list: [ :name, :milestone_id ]).to_h.symbolize_keys
     end
 end

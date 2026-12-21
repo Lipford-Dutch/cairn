@@ -2,6 +2,8 @@
   <% case item.kind %>
   <% when :event %>
     <span class="calendar-entry__dot"></span>
+  <% when :milestone %>
+    <%= icon "flag", class: "calendar-entry__icon" %>
   <% when :card, :step %>
     <%= icon "file-text", class: "calendar-entry__icon" %>
   <% when :todo %>

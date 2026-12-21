@@ -67,6 +67,7 @@ module AgentTestHelper
       files: [ Rack::Test::UploadedFile.new(StringIO.new("walk"), "text/plain", original_filename: "walk.txt") ]).first
     { "projects" => project, "boards" => board, "columns" => board.columns.first, "cards" => card,
       "steps" => card.add_step(by: by, title: "Walk step"), "labels" => Label.create_for(project: project, by: by, name: "Walk"),
+      "milestones" => Milestone.start(project: project, by: by, name: "Walk milestone"),
       "todo_lists" => list, "todo_groups" => TodoGroup.start(todo_list: list, by: by, name: "Walk group"),
       "todos" => list.add_todo(by: by, title: "Walk to-do"),
       "messages" => Message.write(project: project, by: by, title: "Walk message", body: "<p>x</p>"),

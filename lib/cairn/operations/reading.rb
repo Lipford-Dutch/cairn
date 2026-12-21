@@ -22,11 +22,11 @@ module Cairn
       end
 
       operation "list_items", "Lists one kind of thing in a project, a page at a time: its boards, cards, to-do lists, to-dos, messages, " \
-          "notes, folders, files, links, calendar events, labels, members, people you could add, or what is in its trash.",
+          "notes, folders, files, links, calendar events, labels, milestones, members, people you could add, or what is in its trash.",
         scope: "read", params: { type: choice(AgentApi::Listing::TYPES, "What to list", required: true), project_id: id!("The project's id"), **PAGING },
         routes: AgentApi::Listing::TYPES.map { |type| [ "GET", "projects/:project_id/#{type}", { type: type } ] }, returns: :page
 
-      operation "read_item", "Reads one card, to-do, todo_list, message, note, project_file, project_link, calendar_event, " \
+      operation "read_item", "Reads one card, to-do, todo_list, milestone, message, note, project_file, project_link, calendar_event, " \
           "check_in_answer, board, check_in or work_request in full: its description or body, steps, assignees, comments and attached " \
           "files. Read a card before working on it or changing it; a card also lists its board's columns, which move_card needs, " \
           "and a card or to-do its agents' work, so you can see what is already running.",
@@ -35,7 +35,7 @@ module Cairn
           id: id!("The item's id"),
           format: choice(%w[ json markdown ], "markdown gives a card, to-do, message or note as one Markdown text")
         },
-        routes: { "cards" => "card", "todos" => "todo", "todo_lists" => "todo_list", "messages" => "message", "notes" => "note",
+        routes: { "cards" => "card", "todos" => "todo", "todo_lists" => "todo_list", "milestones" => "milestone", "messages" => "message", "notes" => "note",
           "files" => "project_file", "links" => "project_link", "calendar_events" => "calendar_event",
           "check_in_answers" => "check_in_answer", "boards" => "board", "check_ins" => "check_in" }
           .map { |path, type| [ "GET", "#{path}/:id", { type: type } ] },

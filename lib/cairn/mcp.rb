@@ -7,7 +7,7 @@ module Cairn
     # What each tool made of several operations is for; the operations
     # themselves are listed under it.
     GROUPS = {
-      "manage_project" => "Starts, edits, archives and staffs projects.",
+      "manage_project" => "Starts, edits, archives and staffs projects, and manages their milestones.",
       "manage_board" => "Makes and changes boards, their columns, a project's labels and its hill chart.",
       "manage_cards" => "Archives, labels, copies and bulk-changes cards, and links them to GitHub. To create, edit or move one, use create_card, update_card and move_card.",
       "manage_todos" => "Makes and changes to-do lists and their groups, and copies or bulk-changes to-dos. For one to-do, use create_todo and update_todo.",

@@ -17,7 +17,8 @@ module Cairn
           description: text("What the card is about, in Markdown or plain text"),
           column_id: id("The column to add it to; the first column if left out"),
           due_on: date("A due date"),
-          priority: choice(Card::Priority::NAMES, "Optional priority; leave it out unless the card needs to stand out")
+          priority: choice(Card::Priority::NAMES, "Optional priority; leave it out unless the card needs to stand out"),
+          milestone_id: id("Optional milestone id in this project")
         }, routes: [ [ "POST", "boards/:board_id/cards" ] ]
 
       operation "update_card", "Edits a card's title, description, due date, priority, assignees, column, or position. " \
@@ -29,6 +30,7 @@ module Cairn
           description: text("New description, in Markdown or plain text"),
           due_on: { type: "string", description: "Due date as YYYY-MM-DD, or empty string to clear" },
           priority: { type: %w[ string null ], enum: [ *Card::Priority::NAMES, "", nil ], description: "urgent, high, normal or low; null or empty string clears it" },
+          milestone_id: { type: %w[ integer string null ], description: "Milestone id in this project, or null or empty string to clear" },
           assignee_ids: ids("Member ids assigned to this card"),
           column_id: id("Column id to move the card into"),
           position: whole("0-based position in the column"),
@@ -108,7 +110,8 @@ module Cairn
           column_id: id("For move: the column"), assignee_id: id("For assign and unassign: the member"),
           due_on: date("For due: the date (required)"),
           priority: choice(Card::Priority::NAMES, "For priority: the level; leave it out to clear it"),
-          label_id: id("For label: one of the project's labels") },
+          label_id: id("For label: one of the project's labels"),
+          milestone_id: { type: %w[ integer string null ], description: "For milestone: one of the project's milestones, or leave it out to clear" } },
         routes: [ [ "POST", "boards/:board_id/cards/bulk" ] ]
 
       operation "link_github", "Links a card to a GitHub pull request or issue, so it shows its state and a merge can finish the card.",

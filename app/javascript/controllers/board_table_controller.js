@@ -5,7 +5,7 @@ import { Controller } from "@hotwired/stimulus"
 // The filter lives in the address as on the Board view (?q=, assignee=,
 // label=, hold=1, overdue=1), and is re-applied after a live refresh.
 export default class extends Controller {
-  static targets = [ "query", "assignee", "label", "onHold", "overdue", "clear", "body", "row", "header", "count", "none" ]
+  static targets = [ "query", "assignee", "label", "milestone", "onHold", "overdue", "clear", "body", "row", "header", "count", "none" ]
 
   connect() {
     this.reapply = () => this.filter()
@@ -51,17 +51,19 @@ export default class extends Controller {
     const query = (this.hasQueryTarget ? this.queryTarget.value : "").trim()
     const assignee = this.hasAssigneeTarget ? this.assigneeTarget.value : ""
     const label = this.hasLabelTarget ? this.labelTarget.value : ""
+    const milestone = this.hasMilestoneTarget ? this.milestoneTarget.value : ""
     const onlyOnHold = this.hasOnHoldTarget && this.onHoldTarget.getAttribute("aria-pressed") === "true"
     const onlyOverdue = this.hasOverdueTarget && this.overdueTarget.getAttribute("aria-pressed") === "true"
-    const active = query !== "" || assignee !== "" || label !== "" || onlyOnHold || onlyOverdue
+    const active = query !== "" || assignee !== "" || label !== "" || milestone !== "" || onlyOnHold || onlyOverdue
 
     if (this.hasClearTarget) this.clearTarget.hidden = !active
-    this.writeAddress({ q: query, assignee, label, hold: onlyOnHold, overdue: onlyOverdue })
+    this.writeAddress({ q: query, assignee, label, milestone, hold: onlyOnHold, overdue: onlyOverdue })
 
     let shown = 0
     this.rowTargets.forEach((row) => {
       const assignees = (row.dataset.cardAssignees || "").split(",").filter(Boolean)
       const labels = (row.dataset.cardLabels || "").split(",").filter(Boolean)
+      const cardMilestone = row.dataset.cardMilestone || ""
       const onHold = row.dataset.cardOnHold === "true"
       const overdue = row.dataset.cardOverdue === "true"
 
@@ -75,10 +77,14 @@ export default class extends Controller {
         label === "" ||
         (label === "unlabeled" && labels.length === 0) ||
         labels.includes(label)
+      const milestoneMatch =
+        milestone === "" ||
+        (milestone === "none" && cardMilestone === "") ||
+        cardMilestone === milestone
       const holdMatch = !onlyOnHold || onHold
       const overdueMatch = !onlyOverdue || overdue
 
-      const match = textMatch && assigneeMatch && labelMatch && holdMatch && overdueMatch
+      const match = textMatch && assigneeMatch && labelMatch && milestoneMatch && holdMatch && overdueMatch
       row.hidden = !match
       if (match) shown += 1
     })
@@ -90,6 +96,7 @@ export default class extends Controller {
     if (this.hasQueryTarget) this.queryTarget.value = ""
     if (this.hasAssigneeTarget) this.assigneeTarget.value = ""
     if (this.hasLabelTarget) this.labelTarget.value = ""
+    if (this.hasMilestoneTarget) this.milestoneTarget.value = ""
     if (this.hasOnHoldTarget) this.setButtonState(this.onHoldTarget, false)
     if (this.hasOverdueTarget) this.setButtonState(this.overdueTarget, false)
     this.filter()
@@ -97,12 +104,13 @@ export default class extends Controller {
 
   // Replaces the address without a visit, keeping Turbo's history state and
   // every other parameter (view, card).
-  writeAddress({ q, assignee, label, hold, overdue }) {
+  writeAddress({ q, assignee, label, milestone, hold, overdue }) {
     const url = new URL(window.location.href)
     const set = (name, value) => value ? url.searchParams.set(name, value) : url.searchParams.delete(name)
     set("q", q)
     set("assignee", assignee)
     set("label", label)
+    set("milestone", milestone)
     set("hold", hold ? "1" : "")
     set("overdue", overdue ? "1" : "")
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url)

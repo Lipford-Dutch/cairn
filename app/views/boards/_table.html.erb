@@ -3,9 +3,10 @@
 <% cards = columns.flat_map { |column| column.active_cards.map { |card| [ card, column ] } } %>
 <% members = local_assigns[:members] || [] %>
 <% labels = local_assigns[:labels] || project.labels.by_name.to_a %>
+<% milestones = local_assigns[:milestones] || project.milestones.ordered.to_a %>
 <div class="board-table" data-controller="board-table">
   <% filter = local_assigns[:filter] || {} %>
-  <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:hold] || filter[:overdue] %>
+  <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:milestone].present? || filter[:hold] || filter[:overdue] %>
   <div class="board-filter" role="search" aria-label="Filter cards">
     <div class="board-filter__search">
       <%= icon "search" %>
@@ -20,6 +21,12 @@
             data-board-table-target="label" data-action="change->board-table#filter">
       <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
     </select>
+    <% if milestones.any? || filter[:milestone].present? %>
+      <select class="input board-filter__select" aria-label="Filter by milestone"
+              data-board-table-target="milestone" data-action="change->board-table#filter">
+        <%= options_for_select([ [ "All milestones", "" ], [ "No milestone", "none" ] ] + milestones.map { |milestone| [ milestone.name, milestone.id.to_s ] }, filter[:milestone]) %>
+      </select>
+    <% end %>
     <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:hold] %>"
             aria-pressed="<%= filter[:hold] ? "true" : "false" %>" data-board-table-target="onHold" data-action="board-table#toggleOnHold">On hold</button>
     <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:overdue] %>"
@@ -49,9 +56,10 @@
             <% done, total = card.progress %>
             <tr id="<%= dom_id(card, :row) %>" data-board-table-target="row"
                 data-card-id="<%= card.id %>"
-                data-card-search="<%= [ card.title, column.name, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" "), card.priority_label ].compact_blank.join(" ") %>"
+                data-card-search="<%= [ card.title, column.name, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" "), card.milestone&.name, card.priority_label ].compact_blank.join(" ") %>"
                 data-card-assignees="<%= card.assignees.map(&:id).join(",") %>"
                 data-card-labels="<%= card.labels.map(&:id).join(",") %>"
+                data-card-milestone="<%= card.milestone_id %>"
                 data-card-on-hold="<%= card.on_hold? %>"
                 data-card-priority="<%= card.priority %>"
                 data-card-overdue="<%= card.due_on.present? && card.due_on < Date.current %>">

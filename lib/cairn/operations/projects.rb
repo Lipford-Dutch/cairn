@@ -38,6 +38,29 @@ module Cairn
         scope: "manage", tool: TOOL, covers: %w[ projects/memberships#destroy ], destructive: true,
         params: { project_id: id!("The project's id"), member_id: id!("Who to take off") },
         routes: [ [ "DELETE", "projects/:project_id/members/:member_id" ] ]
+
+      operation "create_milestone", "Creates an optional milestone in a project, with a name and optional target date.",
+        tool: TOOL, returns: :milestone, covers: %w[ milestones#create ],
+        params: {
+          project_id: id!("The project's id"),
+          name: text!("The milestone's name, up to 100 characters"),
+          due_on: { type: %w[ string null ], description: "Optional target date as YYYY-MM-DD" }
+        },
+        routes: [ [ "POST", "projects/:project_id/milestones" ] ]
+
+      operation "update_milestone", "Renames a milestone or changes its target date (pass null or empty string for due_on to clear it).",
+        tool: TOOL, returns: :milestone, covers: %w[ milestones#update ], versioned: [ "milestone", :milestone_id ], idempotent: true,
+        params: {
+          milestone_id: id!("The milestone's id"),
+          name: text("Its new name, up to 100 characters"),
+          due_on: { type: %w[ string null ], description: "Target date as YYYY-MM-DD, or empty string or null to clear" }
+        },
+        routes: [ [ "PATCH", "milestones/:milestone_id" ] ]
+
+      operation "delete_milestone", "Deletes a milestone; its cards and to-do lists stay in the project unassigned.",
+        tool: TOOL, covers: %w[ milestones#destroy ], destructive: true,
+        params: { milestone_id: id!("The milestone's id") },
+        routes: [ [ "DELETE", "milestones/:milestone_id" ] ]
     end
   end
 end

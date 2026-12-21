@@ -37,12 +37,12 @@
 
   <% labels = @project.labels.by_name.to_a %>
   <% if @view == "table" %>
-    <%= render "boards/table", project: @project, board: @board, columns: @columns, members: @members, labels: labels, can_change: can_change, filter: @filter %>
+    <%= render "boards/table", project: @project, board: @board, columns: @columns, members: @members, labels: labels, milestones: @milestones, can_change: can_change, filter: @filter %>
   <% elsif @view == "calendar" %>
     <%= render "boards/calendar", project: @project, board: @board, grid: @grid %>
   <% else %>
     <% filter = @filter %>
-    <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:hold] || filter[:overdue] %>
+    <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:milestone].present? || filter[:hold] || filter[:overdue] %>
     <div class="board-filter" role="search" aria-label="Filter board">
       <div class="board-filter__search">
         <%= icon "search" %>
@@ -57,6 +57,12 @@
               data-board-filter-target="label" data-action="change->board-filter#filter">
         <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
       </select>
+      <% if @milestones.any? || filter[:milestone].present? %>
+        <select class="input board-filter__select" aria-label="Filter by milestone"
+                data-board-filter-target="milestone" data-action="change->board-filter#filter">
+          <%= options_for_select([ [ "All milestones", "" ], [ "No milestone", "none" ] ] + @milestones.map { |milestone| [ milestone.name, milestone.id.to_s ] }, filter[:milestone]) %>
+        </select>
+      <% end %>
       <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:hold] %>"
               aria-pressed="<%= filter[:hold] %>" data-board-filter-target="onHold" data-action="board-filter#toggleOnHold">On hold</button>
       <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:overdue] %>"
@@ -147,6 +153,13 @@
             <%= form.label :label_id, "Label", class: "visually-hidden" %>
             <%= form.select :label_id, labels.map { |label| [ label.name, label.id ] }, {}, class: "input bulk-bar__input" %>
             <%= form.button "Add label", name: "operation", value: "label", class: "button button--secondary button--small" %>
+          </span>
+        <% end %>
+        <% if @milestones.any? %>
+          <span class="bulk-bar__group">
+            <%= form.label :milestone_id, "Milestone", class: "visually-hidden" %>
+            <%= form.select :milestone_id, [ [ "No milestone", "" ] ] + @milestones.map { |milestone| [ milestone.name, milestone.id ] }, {}, class: "input bulk-bar__input" %>
+            <%= form.button "Set milestone", name: "operation", value: "milestone", class: "button button--secondary button--small" %>
           </span>
         <% end %>
         <%= form.button "Archive", name: "operation", value: "archive", class: "button button--secondary button--small button--danger",

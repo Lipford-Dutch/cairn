@@ -9,12 +9,14 @@ class TodoList < ApplicationRecord
 
   belongs_to :project
   belongs_to :created_by, class_name: "Member"
+  belongs_to :milestone, optional: true
   has_many :todos, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :todo_list
   has_many :todo_groups, -> { order(:position, :id) }, dependent: :destroy, inverse_of: :todo_list
 
   normalizes :name, with: ->(name) { name.squish }
 
   validates :name, presence: true, length: { maximum: 100 }
+  validate :milestone_in_same_project
 
   # Whether a client may find its to-dos is kept in the search index.
   after_save { SearchEntry.refresh_dependents(self) if saved_change_to_visible_to_clients? }
@@ -26,9 +28,9 @@ class TodoList < ApplicationRecord
 
   # Starts a list at the end of the project's lists. Returns the list, unsaved
   # with errors when the name is invalid.
-  def self.start(project:, by:, name:)
+  def self.start(project:, by:, name:, milestone_id: nil)
     Access.new(by).change!(project)
-    list = new(project: project, created_by: by, name: name)
+    list = new(project: project, created_by: by, name: name, milestone_id: milestone_id.presence)
     transaction do
       list.position = next_position(project_id: project.id)
       list.save
@@ -37,9 +39,16 @@ class TodoList < ApplicationRecord
     list
   end
 
-  def rename(by:, name:)
+  def revise(by:, name: :keep, milestone_id: :keep)
     check_change!(by)
-    update(name: name).tap { |saved| announce_change if saved }
+    attrs = {}
+    attrs[:name] = name unless name == :keep
+    attrs[:milestone_id] = milestone_id.presence unless milestone_id == :keep
+    update(attrs).tap { |saved| announce_change if saved }
+  end
+
+  def rename(by:, name:)
+    revise(by: by, name: name)
   end
 
   # Puts the list at a place (0 is first) among the project's active lists.
@@ -110,4 +119,12 @@ class TodoList < ApplicationRecord
       Turbo::StreamsChannel.broadcast_refresh_to(*stream)
     end
   end
+
+  private
+    def milestone_in_same_project
+      return if milestone_id.blank?
+      return if milestone && milestone.project_id == project_id
+
+      errors.add(:milestone, "must belong to this project")
+    end
 end
