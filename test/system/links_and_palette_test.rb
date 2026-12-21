@@ -23,7 +23,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
       end
       type_in editor, :enter
       assert_no_selector ".lexxy-prompt-menu--visible"
-      click_on "Post comment"
+      click_on "Post"
     end
 
     assert_selector ".comment__body a.backlink-chip[href='#{project_note_path(@project, target_doc)}']", text: "Timber truss spec"
