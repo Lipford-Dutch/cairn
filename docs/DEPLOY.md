@@ -90,7 +90,7 @@ ls -l .env
 
 | Setting | Meaning |
 |---|---|
-| `SECRET_KEY_BASE` | Signs sign-in cookies. Required, at least 64 characters. Changing it signs everyone out. There is no `master.key` and no credentials file. |
+| `SECRET_KEY_BASE` | Signs sign-in cookies and the references to files placed in formatted text, and locks the keys of connected apps (`docs/LINK.md`). Required, at least 64 characters. Changing it signs everyone out, makes files placed in notes, comments and descriptions show as missing, and stops every connected app until it is paired again. Keep a copy somewhere safe, apart from the backups: a backup does not hold it. There is no `master.key` and no credentials file. |
 | `CAIRN_URL` | The address people use, `https://` and the name. Required. (An `http://` address turns secure cookies and https redirects off; it is only for trying Cairn on `localhost`.) Cairn answers only to this name (and any in `CAIRN_HOSTS`), and uses it in email links and as the push contact. |
 | `CAIRN_PORT` | The port on `127.0.0.1` of this machine. Default 3000. |
 | `CAIRN_TIME_ZONE` | Where you are, as an IANA name such as `America/New_York` or `Europe/London`: when "today" ends, when a due date is overdue, and what the times in the calendar and its `.ics` feeds mean. One zone for the whole install. Unset, it is `TZ`, else the machine's zone, which in the container is UTC. A name that is not a zone stops Cairn from starting, with a line in the log saying so. Changing it on an install that has events: see "Setting the time zone later" below. |
@@ -367,8 +367,8 @@ docker compose up -d --wait
 (Use the name of the backup you are restoring.) It prints where it kept the
 safety copy and when the backup was made. It also pauses every connected app
 and outbound webhook, so a restored copy cannot post as the live install:
-resume them on **Admin → Connected apps** and each project's Integrations page
-once you know this is the live install, or add `--keep-connections` to keep
+resume them all from **Admin** ("Paused by a restore", **Resume all**) once
+you know this is the live install, or add `--keep-connections` to keep
 them as they were (`docs/LINK.md`). Cairn brings an older backup's
 database up to date as it starts. Everyone stays signed in as they were when
 the backup was made.
@@ -389,6 +389,18 @@ On the new machine, follow steps 1 to 4, then restore the old machine's latest
 backup *instead of* step 5 (no `--replace` is needed on an empty install),
 then do step 6. Do the restore before the tunnel is up, for the reason given
 in step 5.
+
+In step 3, carry the old machine's `SECRET_KEY_BASE` over instead of making a
+new one: copy its line from the old `.env` into the new one. A backup does not
+hold it, and the restored data depends on it. With a new one everyone is
+signed out, files placed in notes, comments and descriptions show as missing,
+and every connected app stops: its keys can no longer be read, and
+**Admin → Connected apps** says "Pair again" on each. If the old secret is
+lost, forget each connected app there and pair it again.
+
+The restore pauses connected apps and webhooks as on any restore. On the new
+machine, once it is the live install, **Admin** lists them under "Paused by a
+restore": **Resume all** switches them back on.
 
 ## 9. First use
 
