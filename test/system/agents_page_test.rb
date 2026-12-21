@@ -2,7 +2,7 @@ require "application_system_test_case"
 
 # The Agents page in a browser: reached from the account menu, it shows an
 # agent's work, its settings change it, and adding one to all projects works.
-class AgentsPageTest < ApplicationSystemTestCase
+class AgentsPageSystemTest < ApplicationSystemTestCase
   include ActionView::RecordIdentifier
 
   setup do
@@ -20,7 +20,8 @@ class AgentsPageTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Agents"
     within("##{dom_id(@agent)}") do
       assert_text "Can read and change"
-      assert_text "Connector offline"
+      assert_text "No connector"
+      assert_no_text "Connector offline"
       assert_link cards(:frame_walls).title
       assert_text "Queued, waiting for a connector"
       assert_link @alpha.name
@@ -62,7 +63,10 @@ class AgentsPageTest < ApplicationSystemTestCase
     visit agents_path
     within("#agent-form") do
       fill_in "Agent name", with: "Everywhere Bot"
+      assert_selector "details#agent-projects-choose:not([open])"
+      assert_no_field @alpha.name
       check "All my projects (1)"
+      assert_no_selector "summary", text: "Choose projects"
       click_button "Add agent"
     end
     assert_selector "h1", text: "Everywhere Bot is ready"

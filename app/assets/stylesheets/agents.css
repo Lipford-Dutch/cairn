@@ -165,3 +165,19 @@
   display: grid;
   gap: var(--space-2);
 }
+
+#agent-projects {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.agent-projects__list {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+/* Every project is chosen already, so there is no list to open. */
+#agent-projects:has(#agent_all_projects:checked) .agent-projects__choose {
+  display: none;
+}

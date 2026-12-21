@@ -25,7 +25,7 @@ class AgentsPageTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(@agent)}" do
       assert_select "h3", text: "Builder Bot"
       assert_select ".agent-card__facts", text: /Read-only/
-      assert_select ".connector-presence", text: "Connector offline"
+      assert_select ".connector-presence--none", text: /No connector/
       assert_select "dd ##{dom_id(started, :agents)} a[href='#{started.path}']", text: started.title
       assert_select "##{dom_id(started, :agents)}", text: /Started/
       assert_select "dd ##{dom_id(queued, :agents)} a[href='#{queued.path}']", text: queued.title
@@ -34,11 +34,36 @@ class AgentsPageTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an agent whose owner has no connector says No connector and when it was last active, not offline" do
+    sign_in_as @pat
+    get agents_path
+    assert_select "##{dom_id(@agent)} .connector-presence--none", text: "No connector · Never used"
+    assert_select "##{dom_id(@agent)} .connector-presence__dot", count: 0
+    assert_select "##{dom_id(@agent)}", text: /Connector offline/, count: 0
+
+    used = 1.hour.ago.change(usec: 0)
+    @agent.agent_tokens.active.update_all(last_used_at: used)
+    get agents_path
+    assert_select "##{dom_id(@agent)} .connector-presence--none", text: /No connector/ do
+      assert_select "span", text: /Last active/
+      assert_select "time[datetime='#{used.iso8601}']"
+    end
+  end
+
+  test "an agent whose owner has a connector that is not connected reads Connector offline" do
+    ConnectorToken.issue!(@pat, name: "Laptop", by: @pat)
+    sign_in_as @pat
+    get agents_path
+    assert_select "##{dom_id(@agent)} .connector-presence--offline", text: "Connector offline"
+    assert_select "##{dom_id(@agent)} .connector-presence--none", count: 0
+  end
+
   test "an agent that pulls its own work is shown pulling, not offline" do
     @agent.update!(work_asked_at: 2.minutes.ago)
     sign_in_as @pat
     get agents_path
     assert_select "##{dom_id(@agent)} .connector-presence--online", text: /Pulling, asked/
+    assert_select "##{dom_id(@agent)} .connector-presence--none", count: 0
   end
 
   test "a person sees only their own agents; the install's owner sees everyone's, by owner" do
@@ -97,6 +122,11 @@ class AgentsPageTest < ActionDispatch::IntegrationTest
     sign_in_as @pat
     get agents_path
     assert_select "#agent-form input[type=checkbox][name='agent[all_projects]']"
+    # The project list is behind a closed "Choose projects" at first.
+    assert_select "#agent-projects details#agent-projects-choose:not([open])" do
+      assert_select "summary", text: "Choose projects"
+      assert_select "input[name='agent[project_ids][]'][value='#{@alpha.id}']"
+    end
 
     post agents_path, params: { agent: { name: "Everywhere Bot", all_projects: "1" } }
     assert_response :created

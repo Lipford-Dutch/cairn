@@ -19,7 +19,9 @@
 
   <p class="agent-card__facts">
     <span><%= read_only ? "Read-only" : "Can read and change" %><%= ", and start projects" if agent.create_project? %></span>
-    <span><% if last_used %>Token last used <%= local_time_tag(last_used) %><% else %>Token never used<% end %></span>
+    <% unless without_connector?(agent) %>
+      <span><% if last_used %>Token last used <%= local_time_tag(last_used) %><% else %>Token never used<% end %></span>
+    <% end %>
   </p>
 
   <dl class="agent-card__details">

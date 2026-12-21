@@ -1,5 +1,5 @@
 <%# Adding an agent, on the Agents page. "All my projects" adds it to every
-    project you are on as a team member today; the list picks some. %>
+    project you are on as a team member today; "Choose projects" picks some. %>
 <section id="new-agent" aria-labelledby="new-agent-heading">
   <h2 id="new-agent-heading" class="page-section">Add an agent</h2>
   <%= form_with url: agents_path, scope: :agent, class: "form surface agents-page__form", id: "agent-form" do |form| %>
@@ -22,12 +22,19 @@
           <%= form.check_box :all_projects %>
           <%= form.label :all_projects, "All my projects (#{projects.size})" %>
         </div>
-        <% projects.each do |project| %>
-          <div class="field--check">
-            <%= check_box_tag "agent[project_ids][]", project.id, false, id: "agent_project_ids_#{project.id}" %>
-            <%= label_tag "agent_project_ids_#{project.id}", project.name %>
+        <%# Closed at first, so a long list does not push the rest of the page
+            down; hidden while "All my projects" is ticked (agents.css). %>
+        <details class="agent-projects__choose" id="agent-projects-choose">
+          <summary class="agent-card__toggle">Choose projects</summary>
+          <div class="agent-projects__list">
+            <% projects.each do |project| %>
+              <div class="field--check">
+                <%= check_box_tag "agent[project_ids][]", project.id, false, id: "agent_project_ids_#{project.id}" %>
+                <%= label_tag "agent_project_ids_#{project.id}", project.name %>
+              </div>
+            <% end %>
           </div>
-        <% end %>
+        </details>
       </fieldset>
     <% end %>
     <%= form.submit "Add agent", class: "button" %>
