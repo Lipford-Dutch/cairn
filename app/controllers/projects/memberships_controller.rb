@@ -10,7 +10,11 @@ class Projects::MembershipsController < ApplicationController
 
   def create
     attributes = params.expect(membership: [ :member_id, :role ])
-    member = Member.active.find(attributes[:member_id])
+    access.change!(@project)
+    # Only someone the add list offers (Project#addable_members) or already
+    # on the project: a hand-made id finds no one else, and names no one.
+    id = attributes[:member_id].to_i
+    member = @project.addable_members(by: Current.member).find { |candidate| candidate.id == id } || @project.members.active.find(id)
     role = Membership::ROLES.include?(attributes[:role]) ? attributes[:role] : "member"
     @project.add_member!(member, by: Current.member, role: role)
     notice = role == "client" ? "#{member.name} is on the project as a client." : "#{member.name} is on the project."

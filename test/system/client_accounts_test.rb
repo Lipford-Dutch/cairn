@@ -123,4 +123,18 @@ class ClientAccountsBrowserTest < ApplicationSystemTestCase
     assert_not find_field("Cut the studs", disabled: true).checked?
     assert_no_match(/sgid=/, page.html)
   end
+
+  test "a client invitation whose project was deleted shows Project gone and offers no link" do
+    invitation = Invitation.issue!(by: members(:owner), project: projects(:beta), role: "client")
+    invitation.update_column(:project_id, nil)
+
+    sign_in members(:owner)
+    visit members_path
+    within("##{ActionView::RecordIdentifier.dom_id(invitation)}") do
+      assert_text "Project gone"
+      assert_no_button "Copy link"
+    end
+    visit join_path(invitation.token)
+    assert_selector "h1", text: "This invitation's project is gone"
+  end
 end

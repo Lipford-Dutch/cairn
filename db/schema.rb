@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_172504) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -547,6 +547,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_172504) do
     t.string "location", limit: 100
     t.string "status", limit: 140
     t.boolean "create_project", default: false, null: false
+    t.boolean "client_account", default: false, null: false
     t.index ["email_address"], name: "index_members_on_email_address", unique: true
     t.index ["kind"], name: "index_members_on_kind"
     t.index ["owned_by_id"], name: "index_members_on_owned_by_id"

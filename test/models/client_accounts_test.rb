@@ -127,4 +127,52 @@ class ClientAccountsTest < ActiveSupport::TestCase
     rory.restore!(by: members(:owner))
     assert rory.reload.active?
   end
+
+  test "a client account stays one after leaving every project, until the owner puts them on a team" do
+    @beta.remove_member!(@clara, by: members(:other))
+    assert_empty @clara.memberships.reload
+    access = Access.new(@clara.reload)
+    assert access.client_only?
+    assert_not access.create_project?
+    assert_not access.create_folder?
+    assert @alpha.client_only_member?(@clara)
+    assert_raises(Project::Roster::ClientElsewhere) { @alpha.add_member!(@clara, by: members(:person), role: "member") }
+
+    @alpha.add_member!(@clara, by: members(:owner), role: "member")
+    assert_not @clara.reload.client_account?
+    assert Access.new(@clara).create_project?
+  end
+
+  test "joining through a client invitation makes a client account" do
+    invitation = Invitation.issue!(by: members(:owner), project: @alpha, role: "client")
+    joiner = invitation.accept!(name: "New Client", email_address: "new-client@example.com", password: "joinerpass", password_confirmation: "joinerpass")
+    assert joiner.reload.client_account?
+
+    team = Invitation.issue!(by: members(:owner), project: @alpha, role: "member")
+      .accept!(name: "New Team", email_address: "new-team@example.com", password: "joinerpass", password_confirmation: "joinerpass")
+    assert_not team.reload.client_account?
+  end
+
+  test "a person on a team who is also a client elsewhere is not a client account" do
+    @alpha.add_member!(members(:other), by: members(:person), role: "client")
+    assert_not members(:other).reload.client_account?
+    assert_not Access.new(members(:other)).client_only?
+  end
+
+  test "the migration marks people who are client-only today, and nobody else" do
+    quinn_as_client = Member.create!(name: "Two Hats", email_address: "two@example.com", password: "password123")
+    @alpha.memberships.create!(member: quinn_as_client, role: "client")
+    @beta.memberships.create!(member: quinn_as_client)
+    Member.update_all(client_account: false)
+
+    load Rails.root.join(Dir["db/migrate/*_add_client_account_to_members.rb"].sole).to_s
+    ActiveRecord::Migration.suppress_messages do
+      migration = AddClientAccountToMembers.new
+      migration.down
+      migration.up
+    end
+    Member.reset_column_information
+
+    assert_equal [ @clara.id ], Member.where(client_account: true).pluck(:id)
+  end
 end

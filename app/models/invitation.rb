@@ -30,10 +30,11 @@ class Invitation < ApplicationRecord
     create!(created_by: by, project: project, role: role.to_s.presence || "member")
   end
 
-  # :open, :used, :revoked or :expired.
+  # :open, :used, :revoked, :project_gone or :expired.
   def status
     if used_at then :used
     elsif revoked_at then :revoked
+    elsif project_gone? then :project_gone
     elsif expires_at <= Time.current then :expired
     else :open
     end
@@ -60,8 +61,8 @@ class Invitation < ApplicationRecord
   def accept!(name:, email_address:, password:, password_confirmation:)
     transaction do
       lock!
+      raise ProjectGone if status == :project_gone
       raise Unusable unless usable?
-      raise ProjectGone if project_gone?
 
       member = Member.new(name: name, email_address: email_address,
         password: password, password_confirmation: password_confirmation)

@@ -90,10 +90,12 @@ class InvitationTest < ActiveSupport::TestCase
     invitation.update_column(:project_id, nil)
 
     assert invitation.reload.project_gone?
+    assert_equal :project_gone, invitation.status
+    assert_not invitation.usable?
     assert_no_difference("Member.count") do
       assert_raises(Invitation::ProjectGone) { invitation.accept!(**details("orphan@example.com")) }
     end
-    assert invitation.reload.usable?
+    assert_nil invitation.reload.used_at
   end
 
   test "joining with a removed person's email says to ask the owner to restore it" do

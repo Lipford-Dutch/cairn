@@ -192,14 +192,15 @@ class Access
     active? && @member.person? && !@member.read_only? && @member.starts_agents? && agent&.agent? && agent.active? && agent.startable_by?(@member)
   end
 
-  # A client-only account: a person who is a client somewhere and on no
-  # project's team. They start nothing, and pages built from team projects
-  # hold nothing for them.
+  # A client-only account (Member#client_account): a person who became a
+  # client while on no team, until the install's owner puts them on one, even
+  # after they leave every project. They start nothing, and pages built from
+  # team projects hold nothing for them.
   def client_only?
     return false if !active? || @member.owner? || !@member.person?
     return @client_only if defined?(@client_only)
 
-    @client_only = client_project_ids.any? && !Membership.team.exists?(member: @member)
+    @client_only = Member.where(id: @member.id).pick(:client_account) == true
   end
 
   # Archiving and restoring are the only changes to an archived project.

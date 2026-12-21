@@ -25,10 +25,10 @@ class JoinsController < ApplicationController
   private
     def set_invitation
       @invitation = Invitation.find_by(token: params[:token].to_s)
-      if !@invitation&.usable?
-        render :unusable, status: :gone
-      elsif @invitation.project_gone?
+      if @invitation&.status == :project_gone
         render :project_gone, status: :gone
+      elsif !@invitation&.usable?
+        render :unusable, status: :gone
       end
     end
 

@@ -88,6 +88,8 @@
             </span>
           <% when :revoked %>
             <span class="muted">Revoked</span>
+          <% when :project_gone %>
+            <span class="muted">Project gone · a client invitation whose project was deleted</span>
           <% when :expired %>
             <span class="muted">Expired</span>
           <% end %>

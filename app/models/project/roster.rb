@@ -34,12 +34,14 @@ module Project::Roster
   end
 
   # Who can be @mentioned in the project's formatted text. On an item that
-  # is not shown to clients (or a new one), the team only: a client could
-  # not see it and would never be told.
+  # is not shown to clients (or a new one, or a comment whose item is not
+  # known), the team only: a client could not see it and would never be told.
   def mentionable_members(on: nil)
-    item = on.is_a?(Comment) ? on.commentable : on
     scope = members.active.by_name
-    return scope if item.nil? || item_shown_to_clients?(item)
+    return scope if on.nil?
+
+    item = on.is_a?(Comment) ? on.commentable : on
+    return scope if item && item_shown_to_clients?(item)
 
     scope.where(id: memberships.team.select(:member_id))
   end

@@ -67,7 +67,8 @@ class AgentsControllerTest < ActionDispatch::IntegrationTest
     get project_people_path(alpha)
     assert_select "#project-members select option", text: /Builder Bot/, count: 0
     post project_memberships_path(alpha), params: { membership: { member_id: members(:pats_agent).id } }
-    assert_response :forbidden
+    assert_response :not_found
+    assert_not alpha.memberships.exists?(member: members(:pats_agent))
 
     sign_in_as @pat
     get project_people_path(alpha)

@@ -77,17 +77,39 @@ class ClientAccountsPagesTest < ActionDispatch::IntegrationTest
     assert_select "select[name='membership[member_id]'] option[value='#{members(:person).id}'][data-role='member']", text: "Pat Person"
   end
 
-  test "a team member does not see another project's client, and cannot put one on the team" do
+  test "a team member does not see another project's client, and a hand-made add finds no one" do
     beta = projects(:beta)
-    sign_in_as members(:other)
-    get project_people_path(beta)
+    @alpha.memberships.find_by(member: @clara).destroy!
+    beta.memberships.create!(member: @clara, role: "client")
+    pat = members(:person)
+    sign_in_as pat
+    get project_people_path(@alpha)
     assert_select "select[name='membership[member_id]'] option", text: /Clara Client/, count: 0
 
-    post project_memberships_path(beta), params: { membership: { member_id: @clara.id, role: "member" } }
-    assert_redirected_to project_people_path(beta)
+    %w[ member client ].each do |role|
+      post project_memberships_path(@alpha), params: { membership: { member_id: @clara.id, role: role } }
+      assert_response :not_found, role
+      # Not found, as for anyone else: no flash names her (the debug page in
+      # tests quotes source, so the body itself is not checked).
+      assert_nil flash[:alert]
+      assert_nil flash[:notice]
+    end
+    assert_not @alpha.memberships.exists?(member: @clara)
+  end
+
+  test "a team member who shares a project with a client may add them only as a client" do
+    gamma = Project.create!(name: "Gamma", created_by: members(:person))
+    gamma.memberships.create!(member: members(:person))
+    sign_in_as members(:person)
+
+    post project_memberships_path(gamma), params: { membership: { member_id: @clara.id, role: "member" } }
+    assert_redirected_to project_people_path(gamma)
     follow_redirect!
     assert_select ".flash", text: /Clara Client is a client elsewhere; only the owner of Cairn can put them on a team/
-    assert_not beta.memberships.exists?(member: @clara)
+    assert_not gamma.memberships.exists?(member: @clara)
+
+    post project_memberships_path(gamma), params: { membership: { member_id: @clara.id, role: "client" } }
+    assert gamma.memberships.find_by(member: @clara).client?
   end
 
   test "removing someone from a project and making them a client both ask first" do
@@ -132,5 +154,28 @@ class ClientAccountsPagesTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name='check_in[participant_ids][]'][value='#{members(:teammate).id}']"
     assert_select "input[name='check_in[participant_ids][]'][value='#{@clara.id}']", count: 0
+  end
+
+  test "a check-in answer's comment form offers the team only in its @ menu" do
+    check_in = CheckIn.start(project: @alpha, by: members(:person), question: "What moved?")
+    answer = check_in.answer(by: members(:teammate), body: "<p>Walls framed</p>")
+    assert answer.persisted?
+
+    sign_in_as members(:person)
+    get project_check_in_path(@alpha, check_in)
+    assert_response :success
+    assert_select "##{dom_id(answer, :new_comment)} lexxy-prompt-item[search='Sam Teammate']"
+    assert_select "lexxy-prompt-item[search='Clara Client']", count: 0
+  end
+
+  test "a client removed from their only project keeps the client dock and profile and starts nothing" do
+    @alpha.remove_member!(@clara, by: members(:person))
+    sign_in_as @clara
+    get projects_path
+    assert_select ".dock__nav a.dock__place", count: 1
+    get profile_path
+    assert_no_match "Connect a program", response.body
+    assert_no_difference("Project.count") { post projects_path, params: { project: { name: "Mine now" } } }
+    assert_response :forbidden
   end
 end

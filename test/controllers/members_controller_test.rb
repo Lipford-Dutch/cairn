@@ -115,4 +115,15 @@ class MembersControllerTest < ActionDispatch::IntegrationTest
     get share_path(token: token)
     assert_response :not_found
   end
+
+  test "a client invitation whose project was deleted says Project gone, with no link to copy" do
+    invitation = Invitation.issue!(by: members(:owner), project: projects(:beta), role: "client")
+    invitation.update_column(:project_id, nil)
+
+    sign_in_as members(:owner)
+    get members_path
+    assert_select "##{dom_id(invitation)}", text: /Project gone/
+    assert_select "##{dom_id(invitation)} code.invite-link", count: 0
+    assert_select "##{dom_id(invitation)} button[data-controller='clipboard']", count: 0
+  end
 end
