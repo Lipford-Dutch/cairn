@@ -35,7 +35,7 @@ class ShareLinksController < ApplicationController
   def destroy
     link = @project.share_links.find(params[:id])
     link.revoke!(by: Current.member)
-    redirect_to polymorphic_path([ @project, link.shareable ], anchor: "share-links"), notice: "Share link revoked.", status: :see_other
+    redirect_to after_revoke_path(link), notice: "Share link revoked.", status: :see_other
   end
 
   private
@@ -59,6 +59,16 @@ class ShareLinksController < ApplicationController
         node.remove_attribute("sgid")
       end
       fragment.to_html.html_safe # rubocop:disable Rails/OutputSafety -- sanitized Action Text HTML, rewritten by Nokogiri
+    end
+
+    # Back to the list Revoke was pressed in: Admin's or the People page's
+    # Public links (share_links/_list), else the item.
+    def after_revoke_path(link)
+      case params[:from]
+      when "admin" then admin_path(anchor: "public-links")
+      when "people" then project_people_path(@project, anchor: "public-links")
+      else polymorphic_path([ @project, link.shareable ], anchor: "share-links")
+      end
     end
 
     def expiry

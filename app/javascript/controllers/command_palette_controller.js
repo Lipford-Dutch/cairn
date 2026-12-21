@@ -6,14 +6,15 @@ import { Turbo } from "@hotwired/turbo-rails"
 // editor, opens the <dialog>; anything marked
 // data-command-palette-open (the top bar's trigger) opens it too. Typing
 // loads matches into the results frame from /jump; the arrow keys move
-// through them, Enter opens one, ⌘Enter searches everything and Escape
-// closes the palette.
+// through them, Enter opens one (or advances a quick-create step), ⌘Enter
+// searches everything and Escape closes the palette.
 export default class extends Controller {
   static targets = [ "dialog", "input", "frame", "option", "key", "modKey" ]
   static values = { url: String }
 
   connect() {
     this.index = 0
+    this.stepUrl = null
     this.shortcut = this.shortcut.bind(this)
     this.openFromLink = this.openFromLink.bind(this)
     // The capture phase, so "/" is taken before the header search sees it.
@@ -21,7 +22,7 @@ export default class extends Controller {
     document.addEventListener("click", this.openFromLink)
     if (!/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
       if (this.hasKeyTarget) this.keyTarget.textContent = "Ctrl K"
-      this.modKeyTargets.forEach((key) => { key.textContent = "Ctrl" })
+      this.modKeyTargets.forEach((el) => { el.textContent = "Ctrl" })
     }
   }
 
@@ -53,6 +54,7 @@ export default class extends Controller {
   }
 
   open() {
+    this.stepUrl = null
     if (!this.dialogTarget.open) this.dialogTarget.showModal()
     this.inputTarget.focus()
     this.inputTarget.select()
@@ -65,6 +67,7 @@ export default class extends Controller {
 
   closed() {
     clearTimeout(this.timer)
+    this.stepUrl = null
   }
 
   // A click on the backdrop (the dialog itself, outside its content) closes it.
@@ -78,18 +81,28 @@ export default class extends Controller {
   }
 
   load() {
-    const url = new URL(this.urlValue, window.location.origin)
+    const url = new URL(this.stepUrl || this.urlValue, window.location.origin)
     const query = this.inputTarget.value.trim()
-    if (query) url.searchParams.set("q", query)
+    if (query) {
+      url.searchParams.set("q", query)
+    } else {
+      url.searchParams.delete("q")
+    }
 
-    if (this.frameTarget.getAttribute("src") === url.pathname + url.search) {
+    const nextSrc = url.pathname + url.search
+    if (this.frameTarget.getAttribute("src") === nextSrc) {
       if (!this.frameTarget.innerHTML.trim()) this.frameTarget.reload()
     } else {
-      this.frameTarget.src = url.pathname + url.search
+      this.frameTarget.src = nextSrc
     }
   }
 
   loaded() {
+    const autofocus = this.frameTarget.querySelector("[data-command-palette-autofocus]")
+    if (autofocus) {
+      autofocus.focus()
+      return
+    }
     this.index = 0
     this.highlight()
   }
@@ -102,6 +115,39 @@ export default class extends Controller {
     }
   }
 
+  choose(event) {
+    const option = event.currentTarget
+    if (option.dataset.paletteStep === "true") {
+      event.preventDefault()
+      this.enterStep(option.getAttribute("href"))
+    } else {
+      this.close()
+    }
+  }
+
+  back(event) {
+    event.preventDefault()
+    clearTimeout(this.timer)
+    const link = event.currentTarget
+    this.stepUrl = link.dataset.paletteRoot === "true" ? null : link.getAttribute("href")
+    this.inputTarget.value = ""
+    this.load()
+    this.inputTarget.focus()
+  }
+
+  setFormAction(event) {
+    const select = event.currentTarget
+    if (select.form && select.value) select.form.action = select.value
+  }
+
+  enterStep(href) {
+    clearTimeout(this.timer)
+    this.stepUrl = href
+    this.inputTarget.value = ""
+    this.load()
+    this.inputTarget.focus()
+  }
+
   navigate(event) {
     switch (event.key) {
       case "ArrowDown":
@@ -111,6 +157,15 @@ export default class extends Controller {
       case "ArrowUp":
         event.preventDefault()
         this.move(-1)
+        break
+      case "Backspace":
+        if (this.stepUrl && !this.inputTarget.value) {
+          const backLink = this.frameTarget.querySelector(".command-palette__back")
+          if (backLink) {
+            event.preventDefault()
+            backLink.click()
+          }
+        }
         break
       case "Enter":
         event.preventDefault()
@@ -135,6 +190,11 @@ export default class extends Controller {
 
   go() {
     const option = this.optionTargets[this.index]
+    if (option && option.dataset.paletteStep === "true") {
+      this.enterStep(option.getAttribute("href"))
+      return
+    }
+
     const query = this.inputTarget.value.trim()
     const href = option ? option.getAttribute("href") : (query ? `/search?q=${encodeURIComponent(query)}` : null)
     if (!href) return

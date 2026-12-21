@@ -13,6 +13,8 @@ class Member < ApplicationRecord
   has_secure_password
   # After has_secure_password, whose password check it lifts for agents.
   include Member::Agency
+  # After has_secure_password too, whose password reset token it redefines.
+  include Member::Account
   include Member::Work
   has_many :sessions, dependent: :destroy
   has_many :memberships, dependent: :destroy

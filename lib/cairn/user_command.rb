@@ -1,6 +1,6 @@
 require "io/console"
 
-# `bin/cairn user add|list|passwd|restore`: accounts on a headless install. The first
+# `bin/cairn user add|list|passwd|restore|owner`: accounts on a headless install. The first
 # person added is the owner, as on the first web visit. Passwords are read from
 # the terminal without echo, or as one line from stdin when it is not a terminal,
 # so they never appear in the process list or shell history.
@@ -12,6 +12,7 @@ module Cairn
         bin/cairn user list                            List members
         bin/cairn user passwd --email EMAIL            Set a person's password
         bin/cairn user restore --email EMAIL           Let a removed person sign in again
+        bin/cairn user owner --email EMAIL             Make this person the owner (the owner now becomes a member)
     TEXT
 
     def initialize(argv, stdin: $stdin, stdout: $stdout, stderr: $stderr)
@@ -25,10 +26,13 @@ module Cairn
       when "list" then list
       when "passwd" then passwd
       when "restore" then restore
+      when "owner" then owner
       else usage_error
       end
     rescue ActiveRecord::RecordInvalid => e
       fail e.record.errors.full_messages.to_sentence
+    rescue NotAllowed => e
+      fail e.message
     end
 
     private
@@ -79,6 +83,24 @@ module Cairn
 
         member.restore!(by: owner)
         @stdout.puts "Restored #{member.name} <#{member.email_address}>; they can sign in again"
+        0
+      end
+
+      # Hands ownership over, as the owner does on the Members page. No
+      # password is asked: whoever runs this already holds the server.
+      def owner
+        email = option("--email")
+        return usage_error unless email
+
+        member = Member.person.find_by(email_address: email.strip.downcase)
+        return fail("no person with email #{email}") unless member
+        return fail("#{member.email_address} is already the owner") if member.owner?
+
+        owner = Member.find_by(owner: true)
+        return fail("Cairn has no owner yet; add one with bin/cairn user add") unless owner
+
+        Member.hand_over_ownership!(from: owner, to: member)
+        @stdout.puts "#{member.name} <#{member.email_address}> is now the owner; #{owner.name} is a member"
         0
       end
 

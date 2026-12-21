@@ -22,6 +22,9 @@
           <%= button_to project_template_path(project), class: "menu__item" do %><%= icon "copy" %>Save as template<% end %>
         <% end %>
         <%= link_to project_milestones_path(project), class: "menu__item" do %><%= icon "flag" %>Milestones<% end %>
+        <% if Current.member.person? && project.memberships.client.exists? %>
+          <%= button_to project_client_view_path(project), class: "menu__item" do %><%= icon "eye" %>View as client<% end %>
+        <% end %>
         <%= link_to project_labels_path(project), class: "menu__item" do %><%= icon "bookmark" %>Labels<% end %>
         <%= link_to project_webhooks_path(project), class: "menu__item" do %><%= icon "plug" %>Integrations<% end %>
         <% trash_count = TrashBin.new(project, Current.member).count %>

@@ -47,6 +47,16 @@ class SearchEntry < ApplicationRecord
       item.comments.each { |comment| refresh(comment) } if item.respond_to?(:comments)
     end
 
+    # Rewrites the rows of cards whose column gained or lost finishing status.
+    def refresh_cards_in_columns(column_ids)
+      ids = Array(column_ids).compact.uniq
+      return if ids.empty?
+
+      Card.not_trashed.where(column_id: ids).includes(:column, :rich_text_description, board: :columns).find_each do |card|
+        refresh(card)
+      end
+    end
+
     def remove(record)
       execute_sql("DELETE FROM search_entries WHERE searchable_type = ? AND searchable_id = ?",
         record.class.name, record.id)

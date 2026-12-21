@@ -18,12 +18,33 @@ class CommandPaletteControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "with nothing typed it offers the quick actions" do
+  test "with nothing typed it offers the quick actions and create actions" do
     get command_palette_path
     assert_response :success
-    %w[ Start\ a\ project What\ is\ next My\ assignments My\ bookmarks My\ notes Notifications ].each do |title|
+    [ "New card", "New to-do", "New doc", "New message", "Start a project", "What is next",
+      "My assignments", "Calendar", "My bookmarks", "My notes", "Notifications" ].each do |title|
       assert_select "a[role=option]", text: /#{title}/
     end
+  end
+
+  test "quick-create steps render project pickers, board/list pickers and inline forms" do
+    alpha = projects(:alpha)
+    get command_palette_path(create: "doc", project_id: alpha.id), headers: { "Turbo-Frame" => "command_palette_results" }
+    assert_response :success
+    assert_select ".command-palette__step-title", text: "New doc · Choose a project"
+    assert_select "a[role=option][href=?]", new_project_note_path(alpha), text: /Alpha Build/
+
+    get command_palette_path(create: "card", project_id: alpha.id, target_project_id: alpha.id, board_id: boards(:alpha_board).id),
+      headers: { "Turbo-Frame" => "command_palette_results" }
+    assert_response :success
+    assert_select "form[action=?]", project_column_cards_path(alpha, columns(:alpha_todo))
+    assert_select "input[name='card[title]']"
+
+    get command_palette_path(create: "todo", project_id: alpha.id, target_project_id: alpha.id, todo_list_id: todo_lists(:punch).id),
+      headers: { "Turbo-Frame" => "command_palette_results" }
+    assert_response :success
+    assert_select "form[action=?]", project_todo_list_todos_path(alpha, todo_lists(:punch))
+    assert_select "input[name='todo[title]']"
   end
 
   test "every page signed in has the palette, its trigger, the theme toggle and the dock" do

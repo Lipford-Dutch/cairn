@@ -178,3 +178,22 @@
     opacity: 1;
   }
 }
+
+/* The invitation form on Members: project, role (once a project is chosen)
+   and email side by side, each at least 10rem, wrapping to their own rows on
+   a narrow screen; the button below them. */
+.invite-form__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.invite-form__field {
+  flex: 1 1 14rem;
+  min-width: 10rem;
+}
+
+.invite-form__field[hidden] {
+  display: none;
+}
