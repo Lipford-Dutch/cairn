@@ -49,6 +49,199 @@ change what an earlier one did.
   where it points; their own page in Cairn is `web_url`. With `CAIRN_URL`
   unset, answers are as before.
 
+The fixes and additions below came out of a review of the whole app on
+2026-12-21 (#100).
+
+- **Docs live in Docs & Files.** The separate Notes tool and page are gone:
+  old Notes links open your docs, and moving a doc no longer reorders Docs &
+  Files. Earlier versions of a doc keep their images and files, and restoring
+  a version brings them back. Link tiles are compact, doc previews are easier
+  to read, a draft started in a folder shows there, marked Draft, and files
+  and links have one delete, **Move to trash**.
+- **One top for every page in a project.** Each page has a small trail back to
+  Projects and the project, its own title, and a Tools menu at the right. A
+  project's home page no longer shows empty cards: tools with nothing in them
+  yet are one row of "New board, New to-do list…" links, and each card is only
+  as tall as what is in it. New projects start with Boards, To-dos and Docs &
+  Files; turn others on from Edit project. Existing projects are unchanged.
+  The projects list leaves out counts that are zero and shows when each
+  project was last active.
+- **The dock, the theme switch and forms.** The bottom dock is Projects, Next,
+  Mine, Calendar, Agents and Activity. Mentions is a filter in your inbox
+  (`/mentions` goes there), and My notes and Bookmarks are in the account
+  menu. The theme switch is in the top bar and the account menu, no longer on
+  your profile. Forms have one width, a Cancel button beside the main one, and
+  buttons that say Create, Post or Save. Signing in with a wrong password
+  keeps the email address you typed, opening the sign-in page while signed in
+  takes you home, and "Not allowed" is a proper page with a way back.
+- **Boards.** The filter now hides the cards that do not match and is kept in
+  the address, so a filtered board can be shared as a link and survives live
+  updates. The board fits the window: columns scroll inside themselves and
+  nothing sits under the bottom bar. Someone else's change no longer closes
+  the card you have open, loses what you typed, re-opens collapsed columns or
+  drops your filter, and a change made in a card's quick peek shows on the
+  board straight away. With a card open in quick peek, `j` and `k` (or the
+  arrows) go to the next and previous card in its column. Select mode can also
+  unassign, set priority, add a label, clear the due date (it asks first) and
+  move cards to trash; its bar keeps Move, Assign and Set due date in view and
+  puts the rest under More. Table view's text filter matches only a card's own
+  words and its empty cells are blank. Archived cards shows how many there
+  are, pages past 50 and has Restore on each card. The assignee filter and
+  Assign list only the team, not clients. The board's Rename button is now
+  Board settings.
+- **Archive a board, and choose its finishing column.** A board can be
+  archived and restored from its settings, the API and MCP; an archived board
+  is read-only and listed under "Archived boards". Each board can name its
+  finishing column, or leave the automatic rule (the first column named Done,
+  Complete, Completed or Finished, else the last). Mine, What is next, the
+  project's home page, repeating cards, Done dividers and merged pull requests
+  all use it.
+- **Blocked by and blocking.** A card can be marked as blocked by other cards
+  in the same project. Its details list what it is blocked by and what it is
+  blocking, and you add a blocker by typing part of its title. A card waiting
+  on an unfinished card shows a quiet "Blocked" mark on the board and in Table
+  view, which goes once the blocker is finished, archived or trashed. A card
+  cannot block itself and blockers cannot loop. Moving a card to another
+  project removes these links and says so. Agents and the API read and set
+  them as `blocked_by_ids`, and card answers and `next_work` say whether a
+  card is blocked.
+- **Milestones.** A project can have milestones, each a name and a target
+  date, started from the project's `•••` menu and hidden until the first one
+  exists. Cards and to-do lists are put on a milestone from their details or
+  in bulk on a board. Milestones show on the project's home page with
+  progress, on the Calendar and in `.ics` feeds on their date, and as a filter
+  (`?milestone=`) on Board and Table views. The HTTP API and MCP list, read,
+  create, update, delete and assign them.
+- **Cards and to-dos.** Typing or picking a due date saves once, after a
+  complete four-digit year or on Enter or leaving the field, and a newly
+  entered date has to fall between 2000 and 2100; an item saved earlier with a
+  wrong year can still be edited. In quick peek and on a narrow screen the
+  details (and agent work, if any) sit under the title in two columns, with
+  GitHub and Sharing below the comments. Moving a card from its details is one
+  Column menu, with no separate Move button. An archived card's steps and
+  labels are read-only. Drag handles on to-dos no longer show grey boxes or
+  overlap the checkboxes on a phone. A to-do list page shows the 20 most
+  recently completed to-dos with "Show all". Bulk "Set due date" on to-dos
+  needs a date, and "Clear due date" asks first. Duplicating a card or to-do
+  with files into another project copies the files, and skips assignees who
+  are only clients there.
+- **`[[` links and plain addresses.** Typing `[[` in any formatted text box
+  lists the cards, docs, messages and to-dos of the same project as you type
+  and inserts a `[[Title]]` link. `[[Title]]` links now work in comments, and
+  a bare `http://` or `https://` address becomes a link.
+- **What is next, the hill chart and Trash.** What is next counts every
+  overdue and on-hold card in all open columns, names the overdue ones with
+  links, links the count to the board filtered by `?overdue=1`, and shows the
+  top waiting card for a project with nothing in progress. A project with
+  Boards or To-dos turned off no longer shows them in What is next, on the
+  hill chart or as a place to move to. A board or to-do list can be taken off
+  the hill chart and put back where it was. Trash says where each card and
+  to-do came from and notes when its list or board is archived; a trashed
+  to-do can no longer be moved, completed or reopened. Things in the trash are
+  left out of bookmarks, the command palette and the inbox, take no new
+  comments, and show in Activity without a link, marked "(in trash)".
+- **Inbox and notifications.** Opening a card, to-do, message, doc, event,
+  check-in, file or link clears your unread notifications for it. The inbox
+  says which project each notification belongs to, groups several about one
+  item into one row with a count, and has "More" past the first 100. A new
+  message has its own "New message" notification and settings row (on by
+  default) instead of counting as a mention. Commenting on an item, or being
+  told of a new message, subscribes you to its replies; muting still silences
+  it. On the message form, "Notify when published" sits above Post with
+  Everyone and No one and a count of who will be told. Editing a comment
+  updates it in Activity, and deleting one removes its words there. The unread
+  badge no longer slows pages as notifications build up.
+- **Search and the command palette.** Search puts cards, docs and messages
+  first, marks archived projects, pages with "More results", filters Open or
+  Done, and finds check-in answers by kind. The palette (`Ctrl K`, `Cmd K` on
+  a Mac, or `/`) makes a **New card**, **New to-do**, **New doc** or **New
+  message** from anywhere, starting with the project you are in, and lists
+  **Calendar** and **Agents**. Inside the editor `Ctrl K` makes a link. The
+  API and MCP `search` take `status` (`open` or `done`) and `page`, and
+  renaming or reordering columns keeps Open and Done right.
+- **Calendar and check-ins.** Event times show in your own time zone, and
+  ticking All-day turns the times into dates. A monthly event on the 29th to
+  31st falls on the same days in Cairn and in a subscribed calendar.
+  Subscribed entries link back to Cairn and list who is attending, people are
+  told when they are added to an event, and the calendar has a Mine filter.
+  New check-ins use your install's time zone, and a monthly check-in has a day
+  of the month and stays on it. Check-ins show the last eight rounds with
+  "Earlier", and the messages list pages. On a phone, weekday names and dates
+  no longer break mid-word.
+- **Clients.** **View as client** on a project's `•••` menu shows the project
+  as a client on it sees it, read-only, with a banner and a way back. Clients
+  can open Docs & Files and see what is shared with them, their search finds
+  what is shared with them however much else matches, and they can use Export
+  .md on items shown to them. Clients no longer see decision votes: no
+  ballots, voters, notes or outcome. "Notify when published", the `@` menu on
+  items clients cannot see, new check-in participants and a vote's default
+  quorum offer only the team, and "Notified N people" counts only the people
+  told. Team members no longer see the names of clients on projects they are
+  not on. A client-only account's dock shows just Projects, and its profile
+  offers no agents or tokens. A client stays a client account after leaving
+  every project, until the owner puts them on a team; on a project's People
+  tab such people are marked "(client elsewhere)" and are added as clients
+  unless the owner says otherwise.
+- **People, invitations and accounts.** The owner can hand ownership to
+  another person (it asks for the owner's password; `bin/cairn user owner
+  --email` does the same on the server), and the old owner stays on every
+  project as a team member. You can change the email you sign in with on your
+  profile, and the owner can change anyone's from Members; doing so signs out
+  other sessions and stops password-reset links sent to the old address. A
+  client invitation has to name a project, and an invitation can be made for
+  one email address, fixed on the join form. An invitation to a project since
+  deleted says so instead of creating an account, and shows as "Project gone"
+  on Members. The owner can restore a removed person from a "Removed" list on
+  Members or with `bin/cairn user restore --email`. Removing someone from a
+  project asks first.
+- **Public links.** Admin and each project's People page list the public
+  links, with who shared each, when it expires, and Revoke. Removing a person
+  turns off the links they made. A link to a card on an archived board stops
+  working while the board is archived. A doc's public link no longer serves
+  files that only an earlier version of the doc had. Public pages say who
+  shared them, show mentions as plain names and steps as checkboxes.
+- **An Agents page.** In the account menu, the dock and the command palette.
+  It shows each of your agents: whether it is online or pulling, what it is
+  working on and what is queued for it, whether it is read-only, and its
+  projects; the owner of Cairn sees everyone's, grouped by owner. Rename an
+  agent or make it read-only without changing its token, and "All my projects"
+  puts a new agent on every project you are on. Connectors, personal access
+  tokens and "How to connect" are here now, so your profile keeps just you. An
+  agent that works only through MCP or the API shows "No connector" and when
+  it was last active, and one that takes its own work shows "Pulling", never
+  "Connector offline".
+- **Agents over MCP, the API and the command line.** New MCP tools
+  `read_work`, `me`, `cancel_work` and, for a person's token that may start
+  agents, `start_work`; reading a card or to-do also shows the agent work on
+  it. An agent reporting on cancelled work is told who cancelled it and why,
+  and one that may not start projects is told its owner can allow it. Markdown
+  that takes too long to read is refused with a clear error instead of tying
+  up the server. `bin/cairn … list` takes `--cursor` and `--all`, and
+  `bin/cairn work report` takes `--exit-status`. Agent work times show in your
+  own time zone.
+- **Connected apps (Link v1).** A link another app makes to a Cairn project
+  now waits on the project's page until someone on the team accepts it, and
+  until then that app sees nothing of the project. Pairing grants nothing
+  until you choose: "A CRM" and "A team chat" tick what each needs, and
+  **Change permissions** changes it afterwards. A CRM starts at most one
+  project per won deal. A card or to-do sent from a chat keeps its "Sent from"
+  link when moved to another project, shows "via" the chat in Activity, and
+  never lands in a to-do list shown to clients. A connection whose keys can no
+  longer be read, after moving Cairn with a new `SECRET_KEY_BASE`, says "Pair
+  again". After a restore, paused webhooks say "Paused by a restore" and
+  **Admin** lists everything the restore paused, with **Resume all**.
+- **Backups, the desktop app and the installed web app.** Nightly backups now
+  run on their own, in Docker and the desktop app: archives go to `backups/`
+  in the data folder, the last 14 are kept, and **Admin** shows the last run
+  and its size. **Download backup** streams the archive as it is written. The
+  desktop app's local workspace keeps one port across launches, notices when
+  its server stops and offers Restart with the log's path, trims `desktop.log`
+  to 5 MB, stops the server cleanly on quit, and adds **Workspace → Reset
+  local owner password…**. The installed web app shows a plain "You're
+  offline" page when a page cannot be fetched.
+- **Kept out of the server log.** Share links, calendar feeds, invitations and
+  password reset links no longer appear in the server's request log.
+
 ## 0.5.0 (2026-12-15)
 
 Signed desktop apps, full AI-forward HTTP/MCP/CLI connectivity, card priority, and Mine workload views.
