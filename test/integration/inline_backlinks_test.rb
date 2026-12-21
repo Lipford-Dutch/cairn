@@ -114,4 +114,32 @@ class InlineBacklinksTest < ActionDispatch::IntegrationTest
     get project_card_path(@alpha, @card)
     assert_select "a[href=?]", project_note_path(@alpha, note), count: 0
   end
+
+  test "comments render [[Title]] backlinks and bare http(s) URLs are autolinked safely" do
+    note = Note.write(project: @alpha, by: @pat, title: "Release checklist", body: "<p>Steps.</p>")
+    @card.comment(by: @pat, body: "<p>See [[Release checklist]] and https://example.com/docs/v1. Also (http://example.org/foo_(bar)).</p>")
+    @card.comment(by: @pat, body: %(<p>Skip <code>https://code.example.com</code>, <a href="https://linked.example.com">https://linked.example.com</a>, ftp://files.example.com and javascript:alert(1).</p><pre>https://pre.example.com</pre>))
+
+    sign_in_as @teammate
+    get project_card_path(@alpha, @card)
+    assert_response :success
+
+    assert_select ".comment__body a.backlink-chip[href=?]", project_note_path(@alpha, note), text: note.title
+    assert_select ".comment__body a[href='https://example.com/docs/v1'][rel='noopener noreferrer']", text: "https://example.com/docs/v1"
+    assert_select ".comment__body a[href='http://example.org/foo_(bar)']", text: "http://example.org/foo_(bar)"
+    assert_select ".comment__body code a", count: 0
+    assert_select ".comment__body pre a", count: 0
+    assert_select ".comment__body a[href='https://linked.example.com']", count: 1
+    assert_select ".comment__body a[href^='ftp:']", count: 0
+    assert_select ".comment__body a[href^='javascript:']", count: 0
+  end
+
+  test "bare http(s) URLs in descriptions written via plain text are autolinked" do
+    @card.update!(description: Cairn::AgentApi::Shapes.html("Check https://example.com/api-ref, thanks!"))
+
+    sign_in_as @teammate
+    get project_card_path(@alpha, @card)
+    assert_response :success
+    assert_select ".card-description a[href='https://example.com/api-ref']", text: "https://example.com/api-ref"
+  end
 end

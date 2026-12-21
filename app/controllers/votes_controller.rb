@@ -1,8 +1,9 @@
 # Opening, closing, and reopening a partnership vote on a card or message.
+# A vote is the team's: a client finds nothing here, whatever they can see.
 class VotesController < ApplicationController
   include ProjectScoped
 
-  before_action :set_votable
+  before_action :require_team, :set_votable
 
   def create
     @vote = @votable.start_vote(by: Current.member, quorum: params.dig(:vote, :quorum).presence)
@@ -29,6 +30,10 @@ class VotesController < ApplicationController
   end
 
   private
+    def require_team
+      raise ActiveRecord::RecordNotFound unless access.team_on?(@project)
+    end
+
     def set_votable
       @votable = if params.key?(:card_id)
         Card.in_project(@project).find(params[:card_id])

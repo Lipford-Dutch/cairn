@@ -23,7 +23,7 @@
 
 <div class="todo-lists page--reading">
   <%= render "todo_lists/todo_list", todo_list: @todo_list, project: @project, heading: false, manage_groups: true,
-        bulk_form: (changeable ? "todos-bulk-form" : nil) %>
+        bulk_form: (changeable ? "todos-bulk-form" : nil), indicators: @indicators, show_all_completed: @show_all_completed %>
 </div>
 
 <div class="page--reading">
@@ -51,6 +51,8 @@
       <%= form.label :due_on, "Due date", class: "visually-hidden" %>
       <%= form.date_field :due_on, class: "input bulk-bar__input" %>
       <%= form.button "Set due date", name: "operation", value: "due", class: "button button--secondary button--small" %>
+      <%= form.button "Clear due date", name: "operation", value: "clear_due", class: "button button--quiet button--small",
+            data: { turbo_confirm: "Clear the due date on the selected to-dos?" } %>
     </span>
     <%= form.button "Mark done", name: "operation", value: "complete", class: "button button--small" %>
     <button type="button" class="button button--quiet button--small" data-action="bulk-select#clear">Clear</button>

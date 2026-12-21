@@ -15,6 +15,6 @@
     <main class="share-sheet">
       <%= yield %>
     </main>
-    <p class="share-footer">Shared read-only from Cairn</p>
+    <p class="share-footer">Shared read-only from Cairn by <%= @share_link.created_by.name %></p>
   </body>
 </html>

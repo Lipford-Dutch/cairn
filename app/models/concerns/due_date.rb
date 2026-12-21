@@ -5,6 +5,8 @@
 module DueDate
   extend ActiveSupport::Concern
 
+  YEAR_RANGE = 2000..2100
+
   included do
     validate :due_on_readable
   end
@@ -16,6 +18,10 @@ module DueDate
   private
     def due_on_readable
       raw = due_on_before_type_cast
-      errors.add(:due_on, "must be a date as YYYY-MM-DD") if raw.present? && !due_on.is_a?(Date)
+      if raw.present? && !due_on.is_a?(Date)
+        errors.add(:due_on, "must be a date as YYYY-MM-DD")
+      elsif due_on.is_a?(Date) && !YEAR_RANGE.cover?(due_on.year)
+        errors.add(:due_on, "must have a year between #{YEAR_RANGE.begin} and #{YEAR_RANGE.end}")
+      end
     end
 end

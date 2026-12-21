@@ -128,6 +128,29 @@
   font-variant-numeric: tabular-nums;
 }
 
+.next-card__waiting {
+  font-size: var(--text-sm);
+}
+
+.next-row__overdue-link,
+.next-board__overdue {
+  text-decoration: none;
+}
+
+.next-row__overdue-link:hover,
+.next-board__overdue:hover {
+  text-decoration: underline;
+}
+
+.next-overdue {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-left: 2px solid var(--color-danger);
+  background: var(--color-danger-tint);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
 @media (max-width: 40rem) {
   .next-row {
     grid-template-columns: 1fr;

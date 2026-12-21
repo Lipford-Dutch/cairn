@@ -106,16 +106,19 @@ class Assignments
 
     def cards
       list = Card.active.joins(:board, :card_assignments)
-        .where(card_assignments: { member_id: @member.id }, boards: { project_id: projects })
+        .where(card_assignments: { member_id: @member.id }, boards: { project_id: projects, archived_at: nil })
         .includes(:column, board: :project).to_a
-      last = Column.where(board_id: list.map(&:board_id).uniq).group(:board_id).maximum(:position)
-      list.reject { |card| Board::Stage.of(card.column.position, last.fetch(card.board_id)) == :finished }
-        .map { |card| Item.new(:card, card, card.project, card.title, card.due_on, "#{card.board.name} · #{card.column.name}") }
+      columns_by_board = Column.where(board_id: list.map(&:board_id).uniq).ordered.to_a.group_by(&:board_id)
+      list.reject do |card|
+        board_columns = columns_by_board.fetch(card.board_id, [])
+        finishing = card.board.finishing_column(board_columns)
+        Board::Stage.for(card.column, columns: board_columns, finishing_column: finishing) == :finished
+      end.map { |card| Item.new(:card, card, card.project, card.title, card.due_on, "#{card.board.name} · #{card.column.name}") }
     end
 
     def steps
       Step.joins(card: :board).where(assignee_id: @member.id, completed_at: nil)
-        .where(cards: { archived_at: nil, trashed_at: nil }, boards: { project_id: projects })
+        .where(cards: { archived_at: nil, trashed_at: nil }, boards: { project_id: projects, archived_at: nil })
         .includes(card: { board: :project })
         .map { |step| Item.new(:step, step, step.project, step.title, step.due_on, "Step on #{step.card.title}") }
     end

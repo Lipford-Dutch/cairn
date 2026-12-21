@@ -1,11 +1,19 @@
 # A project's hill chart: where each to-do list and board sits between
 # figuring it out and making it happen. Anyone on the project sees it; those
-# who may change the project move the points.
+# who may change the project move entries, take them off the chart, or put
+# them back.
 class HillChartsController < ApplicationController
   include ProjectScoped
 
   def show
     @hill_chart = HillChart.new(@project)
+  end
+
+  def create
+    chart = HillChart.new(@project)
+    trackable = chart.find_trackable(params[:trackable])
+    chart.show(trackable, by: Current.member)
+    redirect_to project_hill_chart_path(@project), notice: "#{trackable.name} put back on the hill.", status: :see_other
   end
 
   def update
@@ -22,5 +30,12 @@ class HillChartsController < ApplicationController
         format.json { render json: { errors: point.errors.full_messages }, status: :unprocessable_entity }
       end
     end
+  end
+
+  def destroy
+    chart = HillChart.new(@project)
+    trackable = chart.find_trackable(params[:trackable])
+    chart.hide(trackable, by: Current.member)
+    redirect_to project_hill_chart_path(@project), notice: "#{trackable.name} taken off the hill.", status: :see_other
   end
 end

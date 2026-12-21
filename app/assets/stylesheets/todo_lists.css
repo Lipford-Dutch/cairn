@@ -215,17 +215,23 @@ h1.todo--done {
   display: grid;
   place-items: center;
   width: 1rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: inherit;
   color: transparent;
   cursor: grab;
   user-select: none;
   touch-action: none;
+  appearance: none;
   transition: color var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
 }
 
 .todo .drag-handle,
 .todo-list__header .drag-handle {
-  left: -0.125rem;
+  left: 0;
   top: 50%;
   transform: translateY(-50%);
 }
@@ -240,6 +246,16 @@ h1.todo--done {
 @media (pointer: coarse) {
   .drag-handle {
     color: var(--color-muted);
+  }
+
+  .todo .drag-handle,
+  .todo-list__header .drag-handle {
+    position: static;
+    transform: none;
+    flex: none;
+    width: auto;
+    min-width: 1.5rem;
+    margin-left: -0.25rem;
   }
 }
 
@@ -343,6 +359,11 @@ h1.todo--done {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
+.todos-completed__more {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
 .todo-notes {
   margin-bottom: var(--space-4);
 }
@@ -379,6 +400,7 @@ h1.todo--done {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
+  min-width: 0;
   margin: 0;
   font-size: var(--text-body);
   font-variant-numeric: tabular-nums;

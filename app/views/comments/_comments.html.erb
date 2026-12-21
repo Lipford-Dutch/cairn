@@ -22,7 +22,7 @@
       <div class="field">
         <%= form.label :body, "Add a comment" %>
         <div class="composer">
-          <%= formatted_text_field form, :body, project: project %>
+          <%= formatted_text_field form, :body, project: project, mentions_for: commentable %>
           <div class="composer__footer">
             <%= form.submit "Post comment", class: "button" %>
           </div>

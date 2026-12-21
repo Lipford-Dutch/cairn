@@ -5,7 +5,7 @@
     <time datetime="<%= comment.created_at.iso8601 %>"><%= l(comment.created_at, format: :cairn) %></time>
     <% if comment.edited? %><span class="muted">· edited</span><% end %>
   </p>
-  <div class="comment__body"><%= comment.body %></div>
+  <div class="comment__body"><%= render_formatted_text(comment.body, project: project, source: comment.commentable) %></div>
   <%= render "reactions/bar", reactable: comment, project: project %>
   <% if can_comment && access.change?(comment) %>
     <%= render layout: "shared/menu", locals: { label: "More actions for this comment", small: true, class: "comment__menu" } do %>

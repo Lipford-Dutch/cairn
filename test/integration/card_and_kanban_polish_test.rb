@@ -17,7 +17,27 @@ class CardAndKanbanPolishTest < ActionDispatch::IntegrationTest
     assert_select "section.vote-panel", count: 0
     assert_select "##{ActionView::RecordIdentifier.dom_id(@card, :vote_panel)}[hidden]"
     assert_select ".menu__vote summary", text: /Decision vote/
-    assert_select ".reactions-picker__trigger .reactions-picker__label", text: "+ React"
+    assert_select ".reactions-picker__trigger[aria-label='Add reaction']"
+    assert_select ".reactions-picker__label", count: 0
+  end
+
+  test "archived card steps and labels are read-only" do
+    @card.add_step(by: @pat, title: "Measure twice")
+    label = Label.create!(project: @alpha, name: "Blocked", color: "coral")
+    @card.labels << label
+    @card.archive!(by: @pat)
+
+    sign_in_as @pat
+    get project_card_path(@alpha, @card)
+    assert_response :success
+
+    assert_select "#steps .step__title", text: /Measure twice/
+    assert_select "#steps .step__handle", count: 0
+    assert_select "#steps button.todo__check", count: 0
+    assert_select "#steps .step__edit", count: 0
+    assert_select "#steps form.step-add", count: 0
+    assert_select ".card-label", text: /Blocked/
+    assert_select ".detail-layout__rail .label-picker:not(.assignee-picker)", count: 0
   end
 
   test "linked GitHub PR badge renders on Kanban card tile and in the card drawer header" do

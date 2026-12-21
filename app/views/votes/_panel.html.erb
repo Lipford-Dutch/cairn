@@ -1,7 +1,8 @@
 <%# Partnership vote panel for a card or message. Shows quorum progress,
     each member's choice and optional note, and inline Approve / Discuss / Block
-    controls for human members who can change the item. %>
-<% vote = votable.vote %>
+    controls for human members who can change the item. A vote is the
+    team's: a client sees nothing of it, not even the outcome. %>
+<% vote = (votable.vote if access.team_on?(project)) %>
 <% can_change = access.change?(votable) && Current.member&.person? %>
 <% vote_path = votable.is_a?(Card) ? project_card_vote_path(project, votable) : project_message_vote_path(project, votable) %>
 <% ballot_path = votable.is_a?(Card) ? project_card_vote_ballot_path(project, votable) : project_message_vote_ballot_path(project, votable) %>

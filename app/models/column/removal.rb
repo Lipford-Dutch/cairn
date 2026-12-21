@@ -4,7 +4,7 @@ module Column::Removal
   extend ActiveSupport::Concern
 
   def remove(by:, cards_to: nil)
-    Access.new(by).change!(self)
+    board.check_change!(by)
     if cards.exists?
       raise ArgumentError, "say which column takes the cards" unless cards_to
       raise ArgumentError, "the cards must go to another column on this board" if cards_to == self || cards_to.board_id != board_id
@@ -12,6 +12,7 @@ module Column::Removal
 
     transaction do
       hand_over_cards_to(cards_to) if cards_to
+      board.update_columns(finishing_column_id: nil) if board.finishing_column_id == id
       destroy!
       Column.write_order(Column.where(board_id: board_id).ordered.ids, board_id: board_id)
     end

@@ -2,8 +2,8 @@
 # who is not on Cairn. The plaintext token is returned once, when the link is
 # made, and never stored: only its SHA-256 digest is, and a token is looked up
 # by digest and compared in constant time. A link stops working when revoked,
-# when it expires, when its item is a draft, archived or in the trash, or when
-# its project is archived.
+# when it expires, when its item is a draft, archived or in the trash, when
+# its project is archived, or when the person who made it is removed.
 class ShareLink < ApplicationRecord
   PREFIX = "cairnshare_".freeze
   SHAREABLE_TYPES = %w[ Card Note Message ].freeze
@@ -51,11 +51,12 @@ class ShareLink < ApplicationRecord
     OpenSSL::Digest::SHA256.hexdigest(token.to_s)
   end
 
-  # Does it still show its item? Not revoked, not expired, the item there,
-  # published, not archived or in the trash, and its project not archived.
+  # Does it still show its item? Not revoked, not expired, its maker still
+  # in Cairn, the item there, published, not archived or in the trash, and its
+  # project not archived.
   def open?
     item = shareable
-    !revoked? && !expired? && item.present? && !project.archived? && item.project.id == project_id &&
+    !revoked? && !expired? && created_by.present? && created_by.active? && item.present? && !project.archived? && item.project.id == project_id &&
       !(item.respond_to?(:draft?) && item.draft?) && !(item.respond_to?(:archived?) && item.archived?) &&
       !(item.respond_to?(:trashed?) && item.trashed?)
   end

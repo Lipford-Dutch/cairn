@@ -32,8 +32,9 @@ class Vote < ApplicationRecord
     vote
   end
 
+  # Two approvals once the team has two people; clients do not vote.
   def self.default_quorum(project)
-    people = project.members.active.person.count
+    people = Member.active.person.where(id: project.memberships.team.select(:member_id)).count
     people >= 2 ? 2 : 1
   end
 

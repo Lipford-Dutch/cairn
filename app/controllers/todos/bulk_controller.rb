@@ -6,7 +6,7 @@ class Todos::BulkController < ApplicationController
   def create
     todo_list = find_todo_list(params[:todo_list_id])
     ids = Array(params[:todo_ids]).compact_blank
-    todos = todo_list.todos.where(id: ids).to_a
+    todos = todo_list.todos.not_trashed.where(id: ids).to_a
     raise ActiveRecord::RecordNotFound if todos.size != ids.uniq.size
 
     to = find_todo_list(params[:to_todo_list_id]) if params[:operation] == "move" && params[:to_todo_list_id].present?

@@ -59,4 +59,22 @@ class JoinsControllerTest < ActionDispatch::IntegrationTest
     assert Access.new(joiner).client_on?(projects(:alpha))
     assert_not Access.new(joiner).create_project?
   end
+
+  test "a client invitation whose project is gone says so and makes no team account" do
+    invitation = Invitation.issue!(by: members(:owner), project: projects(:beta), role: "client")
+    invitation.update_column(:project_id, nil)
+
+    get join_path(invitation.token)
+    assert_response :gone
+    assert_select "h1", text: "This invitation's project is gone"
+    assert_no_difference("Member.count") { post join_path(invitation.token), params: join_params }
+    assert_response :gone
+  end
+
+  test "a removed person's email is pointed to the owner, not told it is taken" do
+    post join_path(invitations(:open).token), params: join_params(members(:removed).email_address)
+    assert_response :unprocessable_entity
+    assert_match "Ask the owner to restore your account.", response.body
+    assert_no_match(/already been taken/, response.body)
+  end
 end

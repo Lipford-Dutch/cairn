@@ -11,3 +11,22 @@
   <% end %>
   <%= render "boards/list", project: @project, boards: @boards %>
 </section>
+
+<% if @archived_boards.any? %>
+  <section class="section page--reading" id="archived-boards" aria-labelledby="archived-boards-heading">
+    <%= section_header "Archived boards", id: "archived-boards-heading" %>
+    <ul class="list board-list">
+      <% @archived_boards.each do |board| %>
+        <li class="list__item board-list__item" id="archived_<%= dom_id(board) %>">
+          <div class="board-list__main">
+            <%= link_to board.name, project_board_path(@project, board), class: "item-title" %>
+            <span class="list__meta">Archived <time class="tabular-nums" datetime="<%= board.archived_at.iso8601 %>"><%= l(board.archived_at, format: :cairn) %></time></span>
+          </div>
+          <% if access.change?(@project) %>
+            <%= button_to "Restore", project_board_archive_path(@project, board), method: :delete, class: "button button--secondary button--small" %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>

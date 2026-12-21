@@ -1,11 +1,16 @@
 module ApplicationHelper
   # The bottom dock's places, in order. Projects is current on the list
   # itself and marked for every page inside a project. The wide ones give way
-  # on a phone, where the account menu holds them.
+  # on a phone, where the account menu holds them. A client-only account
+  # gets Projects alone: the other places gather from team projects, so they
+  # would always be empty (the inbox bell stays in the header).
   def dock_places
+    projects = { label: "Projects", path: projects_path, icon: "folder",
+      current: current_page?(projects_path) ? "page" : ("true" if request.path.start_with?("/projects/")) }
+    return [ projects ] if access.client_only?
+
     [
-      { label: "Projects", path: projects_path, icon: "folder",
-        current: current_page?(projects_path) ? "page" : ("true" if request.path.start_with?("/projects/")) },
+      projects,
       { label: "Next", path: overview_path, icon: "compass" },
       { label: "Mine", path: assignments_path, icon: "user" },
       { label: "Calendar", path: calendar_path, icon: "calendar" },

@@ -13,6 +13,7 @@
 #   access.comment_on?(record)  # may they comment on it? (a client may, on what they see)
 #   access.client_on?(project)  # are they a client there?
 #   access.team_projects     # the projects they are on as a team member
+#   access.client_only?      # a client somewhere and on no team?
 #   access.create_folder?    # may they make a project folder?
 #   access.manage_folder?(folder)  # may they rename or delete it?
 #   access.folders           # the project folders shown to them
@@ -90,6 +91,7 @@ class Access
   def change?(record)
     project = project_of(record)
     return false unless see?(record) && !project.archived? && !@member.read_only?
+    return false if archived_board?(record)
     return record.author_id == @member.id && commentable_by?(record.commentable, project) if comment?(record)
 
     writer?(project)
@@ -99,6 +101,7 @@ class Access
   def comment_on?(record)
     project = project_of(record)
     return false unless see?(record) && !project.archived? && !@member.read_only?
+    return false if archived_board?(record)
 
     commentable_by?(record, project)
   end
@@ -191,6 +194,17 @@ class Access
     active? && @member.person? && !@member.read_only? && @member.starts_agents? && agent&.agent? && agent.active? && agent.startable_by?(@member)
   end
 
+  # A client-only account (Member#client_account): a person who became a
+  # client while on no team, until the install's owner puts them on one, even
+  # after they leave every project. They start nothing, and pages built from
+  # team projects hold nothing for them.
+  def client_only?
+    return false if !active? || @member.owner? || !@member.person?
+    return @client_only if defined?(@client_only)
+
+    @client_only = Member.where(id: @member.id).pick(:client_account) == true
+  end
+
   # Archiving and restoring are the only changes to an archived project.
   def restore?(project)
     see?(project) && project.archived? && writer?(project) && !@member.read_only?
@@ -203,6 +217,12 @@ class Access
 
     def project_of(record)
       record.is_a?(Project) ? record : record&.project
+    end
+
+    def archived_board?(record)
+      target = comment?(record) ? record.commentable : record
+      board = target.is_a?(Board) ? target : target.try(:board)
+      board.is_a?(Board) && board.archived?
     end
 
     def comment?(record)
@@ -229,13 +249,6 @@ class Access
       return [] if !active? || @member.owner?
 
       @client_project_ids ||= Membership.where(member: @member, role: "client").pluck(:project_id)
-    end
-
-    def client_only?
-      return false if !active? || @member.owner? || !@member.person?
-      return @client_only if defined?(@client_only)
-
-      @client_only = client_project_ids.any? && !Membership.team.exists?(member: @member)
     end
 
     def someone_elses_draft?(record)

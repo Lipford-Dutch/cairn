@@ -23,7 +23,7 @@ module Cairn
       # lists, and its latest messages and notes the agent can see.
       def project_detail(project, access)
         client = access.client_on?(project)
-        boards = Board.where(project: project).by_name.includes(columns: { active_cards: [ { assignees: :owned_by }, :steps, :labels ] })
+        boards = Board.active.where(project: project).by_name.includes(columns: { active_cards: [ { assignees: :owned_by }, :steps, :labels ] })
         lists = TodoList.active.where(project: project).ordered.includes(:todos)
         lists = lists.where(visible_to_clients: true) if client
         messages = access.readable(project.messages).published.newest_first.includes(:author).limit(20)
@@ -43,7 +43,7 @@ module Cairn
 
       def board(board, client: false)
         {
-          id: board.id, name: board.name,
+          id: board.id, name: board.name, archived: board.archived?, finishing_column_id: board.finishing_column&.id,
           columns: board.columns.map do |column|
             cards = client ? column.active_cards.select(&:visible_to_clients?) : column.active_cards
             { id: column.id, name: column.name, position: column.position,
@@ -53,7 +53,8 @@ module Cairn
       end
 
       def board_line(board)
-        { type: "board", id: board.id, name: board.name, project: project(board.project), lock_version: lock_version(board),
+        { type: "board", id: board.id, name: board.name, project: project(board.project), archived: board.archived?,
+          finishing_column_id: board.finishing_column&.id, lock_version: lock_version(board),
           **at(url_helpers.project_board_path(board.project, board)) }
       end
 

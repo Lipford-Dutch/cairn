@@ -103,10 +103,118 @@ class BoardsTest < ApplicationSystemTestCase
   test "move a card from its page, without dragging" do
     sign_in members(:person)
     visit project_card_path(@project, cards(:frame_walls))
+    within(".card-move") do
+      assert_no_button "Move"
+    end
+    assert_no_selector ".detail-rail__row .detail-rail__value"
     select "Done", from: "Column"
-    click_on "Move"
     assert_text "Card moved."
-    assert_selector "#card-column", text: "Done"
+    assert_select "Column", selected: "Done"
+    assert_equal columns(:alpha_done), cards(:frame_walls).reload.column
+  end
+
+  test "card rail due date saves after typing with one Tab, on picker change, with one activity entry, and when cleared" do
+    sign_in members(:person)
+    card = cards(:frame_walls)
+    visit project_card_path(@project, card)
+
+    # (a) & (c) Type 12/24/2026 quickly and press Tab once (focus stays inside the date input's calendar button).
+    before_events = Event.where(eventable: card, action: "updated").count
+    input = find("#rail_card_due_on")
+    input.send_keys("12242026", :tab)
+    assert_text "2026-12-24", wait: 10
+    assert_equal Date.new(2026, 12, 24), card.reload.due_on
+    assert_equal before_events + 1, Event.where(eventable: card, action: "updated").count
+
+    # (b) Picker sets value and dispatches change without blurring.
+    execute_script(<<~JS)
+      const el = document.getElementById("rail_card_due_on")
+      el.value = "2026-12-30"
+      el.dispatchEvent(new Event("change", { bubbles: true }))
+    JS
+    assert_text "2026-12-30", wait: 10
+    assert_equal Date.new(2026, 12, 30), card.reload.due_on
+
+    # (d) Clearing the field saves the empty date.
+    execute_script(<<~JS)
+      const el = document.getElementById("rail_card_due_on")
+      el.value = ""
+      el.dispatchEvent(new Event("change", { bubbles: true }))
+    JS
+    assert_no_text "2026-12-30", wait: 10
+    assert_nil card.reload.due_on
+  end
+
+  test "details rail stacks directly under the title as a two-column grid in the drawer and on narrow screens" do
+    sign_in members(:person)
+    card = cards(:frame_walls)
+    card.update!(description: "<p>Frame the exterior walls before the roof trusses arrive.</p>")
+
+    # Wide desktop: rail sits to the right of main content.
+    page.driver.browser.manage.window.resize_to(1440, 900)
+    visit project_card_path(@project, card)
+    wide = evaluate_script(<<~JS)
+      (() => {
+        const main = document.querySelector(".detail-layout__main").getBoundingClientRect()
+        const rail = document.querySelector(".detail-layout__rail").getBoundingClientRect()
+        return { mainRight: main.right, railLeft: rail.left }
+      })()
+    JS
+    assert_operator wide["railLeft"], :>=, wide["mainRight"] - 1
+
+    # Quick-peek drawer: details grid above description, GitHub & Sharing after comments.
+    visit project_board_path(@project, @board)
+    click_on card.title
+    assert_selector "turbo-frame#card_drawer .detail-rail-primary"
+    drawer = evaluate_script(<<~JS)
+      (() => {
+        const frame = document.querySelector("turbo-frame#card_drawer")
+        const h1 = frame.querySelector("h1").getBoundingClientRect()
+        const primary = frame.querySelector(".detail-rail-primary").getBoundingClientRect()
+        const desc = frame.querySelector(".card-description").getBoundingClientRect()
+        const main = frame.querySelector(".detail-layout__main").getBoundingClientRect()
+        const github = frame.querySelector("#github-links").getBoundingClientRect()
+        const cols = getComputedStyle(frame.querySelector(".detail-rail__facts")).gridTemplateColumns.trim().split(/\\s+/).length
+        return {
+          h1Bottom: h1.bottom, primaryTop: primary.top, primaryBottom: primary.bottom,
+          descTop: desc.top, descBottom: desc.bottom, mainBottom: main.bottom,
+          githubTop: github.top, cols
+        }
+      })()
+    JS
+    assert_operator drawer["primaryTop"], :>=, drawer["h1Bottom"] - 1
+    assert_operator drawer["primaryBottom"], :<=, drawer["descTop"] + 1
+    assert_operator drawer["descBottom"], :<=, drawer["githubTop"] + 1
+    assert_operator drawer["mainBottom"], :<=, drawer["githubTop"] + 1
+    assert_equal 2, drawer["cols"]
+
+    # Narrow viewport (390px): details grid above description, GitHub after comments, no overflow.
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit project_card_path(@project, card)
+    narrow = evaluate_script(<<~JS)
+      (() => {
+        const h1 = document.querySelector("h1").getBoundingClientRect()
+        const primary = document.querySelector(".detail-rail-primary").getBoundingClientRect()
+        const desc = document.querySelector(".card-description").getBoundingClientRect()
+        const main = document.querySelector(".detail-layout__main").getBoundingClientRect()
+        const github = document.querySelector("#github-links").getBoundingClientRect()
+        const cols = getComputedStyle(document.querySelector(".detail-rail__facts")).gridTemplateColumns.trim().split(/\\s+/).length
+        return {
+          h1Bottom: h1.bottom, primaryTop: primary.top, primaryBottom: primary.bottom,
+          descTop: desc.top, descBottom: desc.bottom, mainBottom: main.bottom,
+          githubTop: github.top, cols,
+          overflow: document.documentElement.scrollWidth - window.innerWidth
+        }
+      })()
+    JS
+    assert_operator narrow["primaryTop"], :>=, narrow["h1Bottom"] - 1
+    assert_operator narrow["primaryBottom"], :<=, narrow["descTop"] + 1
+    assert_operator narrow["descBottom"], :<=, narrow["githubTop"] + 1
+    assert_operator narrow["mainBottom"], :<=, narrow["githubTop"] + 1
+    assert_equal 2, narrow["cols"]
+    assert_operator narrow["overflow"], :<=, 1
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "remove a column, choosing where its cards go" do
@@ -230,8 +338,7 @@ class BoardsTest < ApplicationSystemTestCase
       check "Put on hold"
       assert_selector ".hold-form--on"
       select "Done", from: "Column"
-      click_on "Move"
-      assert_selector "#card-column", text: "Done"
+      assert_select "Column", selected: "Done"
     end
     # The board behind updates while the drawer is still open.
     assert_equal [ "Frame the walls" ], titles_in("Done")

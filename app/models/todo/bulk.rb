@@ -4,7 +4,7 @@
 # one transaction, so a batch with one the member may not change changes
 # nothing.
 class Todo::Bulk
-  OPERATIONS = %w[ move assign due complete ].freeze
+  OPERATIONS = %w[ move assign due clear_due complete ].freeze
 
   attr_reader :todos, :by
 
@@ -37,7 +37,10 @@ class Todo::Bulk
         ids = (todo.assignees.ids + [ assignee_id ]).compact.map(&:to_i).uniq
         todo.revise(by: by, assignee_ids: ids) or raise ArgumentError, todo.errors.full_messages.to_sentence.downcase
       when "due"
-        todo.revise(by: by, due_on: due_on.presence) or raise ArgumentError, todo.errors.full_messages.to_sentence.downcase
+        raise ArgumentError, "choose a due date" if due_on.blank?
+        todo.revise(by: by, due_on: due_on) or raise ArgumentError, todo.errors.full_messages.to_sentence.downcase
+      when "clear_due"
+        todo.revise(by: by, due_on: nil) or raise ArgumentError, todo.errors.full_messages.to_sentence.downcase
       when "complete"
         todo.complete!(by: by)
       end

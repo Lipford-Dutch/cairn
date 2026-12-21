@@ -605,6 +605,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
@@ -952,6 +953,27 @@
 
 .card-drawer .detail-layout__rail {
   position: static;
+  display: contents;
+}
+
+.card-drawer .detail-rail-primary {
+  order: -1;
+}
+
+.card-drawer .detail-rail-secondary {
+  order: 1;
+}
+
+.card-drawer .detail-rail__facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.card-drawer .detail-rail__row {
+  padding-top: 0;
+  border-top: 0;
+  align-content: start;
+  min-width: 0;
 }
 
 .card-drawer__loading {

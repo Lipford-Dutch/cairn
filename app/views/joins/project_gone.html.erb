@@ -1,0 +1,8 @@
+<% content_for :title, "Invitation not valid" %>
+
+<div class="auth-card page--entry">
+  <%= brand_logo %>
+  <%= page_header "This invitation's project is gone",
+        description: "It was an invitation to a project as a client, and that project no longer exists. Ask the owner for a new invitation." %>
+  <p><%= link_to "Sign in", new_session_path %> if you already have an account.</p>
+</div>

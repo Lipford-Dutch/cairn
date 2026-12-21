@@ -1,6 +1,7 @@
 <%# Moving a card to another column from its detail rail. %>
-<%= form_with scope: :placement, url: project_card_placement_path(project, card), method: :patch, class: "card-move" do |form| %>
-  <%= form.label :column_id, "Column", class: "visually-hidden" %>
-  <%= form.select :column_id, card.board.columns.map { |column| [ column.name, column.id ] }, { selected: card.column_id }, class: "input card-move__select" %>
-  <%= form.submit "Move", class: "button button--secondary button--small" %>
+<%= form_with scope: :placement, url: project_card_placement_path(project, card), method: :patch, class: "card-move", data: { controller: "auto-submit" } do |form| %>
+  <%= form.label :column_id, "Column", class: "visually-hidden", for: "rail_card_column_id" %>
+  <%= form.select :column_id, card.board.columns.map { |column| [ column.name, column.id ] }, { selected: card.column_id },
+        id: "rail_card_column_id", class: "input card-move__select", data: { action: "change->auto-submit#submit" } %>
+  <noscript><%= form.submit "Move", class: "button button--secondary button--small" %></noscript>
 <% end %>

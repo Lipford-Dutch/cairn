@@ -17,7 +17,7 @@
               id: dom_id(answer, :new_comment), class: "form check-in-answer__comment-form",
               data: { turbo_permanent: true, controller: "comment-form", action: "turbo:submit-end->comment-form#reset" } do |form| %>
           <div class="composer">
-            <%= formatted_text_field form, :body, project: project %>
+            <%= formatted_text_field form, :body, project: project, mentions_for: answer %>
             <div class="composer__footer">
               <%= form.submit "Post comment", class: "button button--small" %>
             </div>

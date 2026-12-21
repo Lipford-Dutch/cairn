@@ -90,7 +90,7 @@ class CheckInsController < ApplicationController
     end
 
     def eligible_members
-      @project.members.active.includes(:owned_by).by_name.select { |member| Access.new(member).see?(@project) }
+      CheckIn.eligible_members(@project)
     end
 
     def check_in_params

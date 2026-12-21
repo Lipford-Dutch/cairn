@@ -7,10 +7,20 @@ class TodoListsController < ApplicationController
   before_action :set_todo_list, only: %i[ show edit update ]
 
   def index
-    @todo_lists = project_todo_lists.active.ordered.includes(:todo_groups, todos: :assignees)
+    @todo_lists = project_todo_lists.active.ordered.includes(
+      :todo_groups,
+      todos: [ { assignees: :owned_by }, { completed_by: :owned_by } ]
+    )
+    @indicators = TodoList::TodoIndicators.for(@todo_lists)
   end
 
   def show
+    ActiveRecord::Associations::Preloader.new(
+      records: [ @todo_list ],
+      associations: [ :todo_groups, { todos: [ { assignees: :owned_by }, { completed_by: :owned_by } ] } ]
+    ).call
+    @show_all_completed = params[:completed] == "all"
+    @indicators = TodoList::TodoIndicators.for([ @todo_list ])
   end
 
   def new
