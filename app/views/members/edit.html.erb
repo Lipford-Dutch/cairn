@@ -1,0 +1,36 @@
+<% content_for :title, @member.name %>
+<% saved = Member.find(@member.id) %>
+
+<div class="page page--narrow">
+  <%= page_header saved.name, crumbs: [ [ "Members", members_path ] ], description: "Signs in with #{saved.email_address}." %>
+
+  <h2 class="page-section">Email address</h2>
+  <%= form_with model: @member, url: member_path(@member), method: :patch, class: "form", id: "member-email-form" do |form| %>
+    <%= render "shared/errors", record: @member, only: [ :email_address ] %>
+    <div class="field">
+      <%= form.label :email_address, "Email address" %>
+      <%= form.email_field :email_address, required: true, autocomplete: "off", maxlength: 255 %>
+      <p class="hint">They sign in with this from now on. Their password stays the same.</p>
+    </div>
+    <%= form.submit "Save email", class: "button" %>
+  <% end %>
+
+  <% if @member.can_take_ownership? %>
+    <h2 class="page-section">Hand over ownership</h2>
+    <%= form_with url: ownership_member_path(@member), method: :patch, class: "form", id: "ownership-form" do |form| %>
+      <% if @ownership_error %>
+        <div class="form-errors" role="alert"><p><%= @ownership_error %></p></div>
+      <% end %>
+      <p class="muted">Cairn has one owner. Make <%= saved.name %> the owner and you become a member, on every project as a team member. Only the owner can invite people, open Admin and hand ownership back.</p>
+      <div class="field">
+        <%= form.label :current_password, "Your current password" %>
+        <%= form.password_field :current_password, required: true, autocomplete: "current-password", maxlength: 72 %>
+      </div>
+      <%= form.submit "Make #{saved.name} the owner", class: "button button--secondary button--danger",
+            data: { turbo_confirm: "Make #{saved.name} the owner of Cairn? You become a member." } %>
+    <% end %>
+  <% elsif saved.client_account? %>
+    <h2 class="page-section">Hand over ownership</h2>
+    <p class="muted"><%= saved.name %> is a client. Put them on a project's team before making them the owner.</p>
+  <% end %>
+</div>

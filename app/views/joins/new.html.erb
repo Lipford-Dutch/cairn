@@ -11,7 +11,7 @@
 
   <%= form_with model: @member, url: join_path(@invitation.token), class: "form" do |form| %>
     <%= render "shared/errors", record: @member %>
-    <%= render "shared/new_member_fields", form: form %>
+    <%= render "shared/new_member_fields", form: form, email_locked: @invitation.email_address %>
     <%= form.submit "Join", class: "button" %>
   <% end %>
 </div>

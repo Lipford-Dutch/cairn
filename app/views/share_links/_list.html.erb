@@ -1,0 +1,31 @@
+<%# The public links that still open their item (ShareLink.live): what is
+    public right now, with who made each and when, and Revoke. On Admin for
+    every project (with_project) and on each project's People page.
+    from: where Revoke comes back to, "admin" or "people". %>
+<section class="section page-section" id="public-links" aria-labelledby="public-links-heading">
+  <%= section_header "Public links", id: "public-links-heading" %>
+  <% if links.any? %>
+    <p class="muted">Anyone holding one of these addresses can read its item without signing in.</p>
+    <ul class="list">
+      <% links.each do |link| %>
+        <li class="list__item" id="<%= dom_id(link, :public) %>">
+          <span>
+            <%= link_to link.shareable.title, polymorphic_path([ link.project, link.shareable ], anchor: "share-links"), class: "item-title" %>
+            <span class="list__meta">
+              <%= link.shareable.model_name.human %><%= " in #{link.project.name}" if local_assigns[:with_project] %> ·
+              shared by <%= member_label(link.created_by) %> · <%= local_time_tag(link.created_at) %> ·
+              <% if link.expires_at %>expires <%= local_time_tag(link.expires_at) %><% else %>never expires<% end %>
+            </span>
+          </span>
+          <% if access.change?(link.shareable) %>
+            <%= button_to "Revoke", project_share_link_path(link.project, link, from: from), method: :delete, class: "button button--secondary button--small",
+                  aria: { label: "Revoke the public link to #{link.shareable.title}" },
+                  form: { data: { turbo_confirm: "Revoke this link? Anyone holding it loses the page." } } %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p class="muted">Nothing <%= local_assigns[:with_project] ? "in Cairn" : "in this project" %> has a public link.</p>
+  <% end %>
+</section>

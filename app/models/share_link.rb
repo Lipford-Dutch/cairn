@@ -47,6 +47,12 @@ class ShareLink < ApplicationRecord
     link if link.open?
   end
 
+  # The links that still open their item, newest first, from scope (every
+  # link, or one project's): what is public right now.
+  def self.live(scope = all)
+    scope.active.newest_first.includes(:project, :shareable, :created_by).select(&:open?)
+  end
+
   def self.digest_of(token)
     OpenSSL::Digest::SHA256.hexdigest(token.to_s)
   end

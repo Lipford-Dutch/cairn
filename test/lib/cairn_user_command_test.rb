@@ -78,4 +78,22 @@ class CairnUserCommandTest < ActiveSupport::TestCase
     assert_equal 2, status
     assert_match(/user restore --email/, err)
   end
+  test "user owner hands ownership over from the server; the old owner stays a member on every project" do
+    status, out, _ = run_user("owner", "--email", "PAT@example.com")
+    assert_equal 0, status
+    assert_match(/Pat Person <pat@example.com> is now the owner; Olive Owner is a member/, out)
+    assert members(:person).reload.owner?
+    assert_not members(:owner).reload.owner?
+    assert Access.new(members(:owner)).team_on?(projects(:beta))
+  end
+
+  test "user owner refuses the owner, a stranger, a removed person and leaves things as they were" do
+    assert_equal 1, run_user("owner", "--email", "owner@example.com")[0]
+    assert_equal 1, run_user("owner", "--email", "nobody@example.com")[0]
+    status, _, err = run_user("owner", "--email", "rory@example.com")
+    assert_equal 1, status
+    assert_match(/cannot be the owner/, err)
+    assert_equal 2, run_user("owner")[0]
+    assert members(:owner).reload.owner?
+  end
 end
