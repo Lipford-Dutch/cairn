@@ -15,6 +15,9 @@ permissions:
   contents: write
 
 env:
+  # Homebrew/homebrew-portable-ruby was deprecated after 3.4.5 (3.4.6 pre-release)
+  # and Homebrew's replacement portable-ruby formula moved to Ruby 4.0.
+  # Windows already matches .ruby-version (3.4.13) via rubyinstaller2.
   PORTABLE_RUBY_VERSION: "3.4.5"
   WINDOWS_RUBY_VERSION: "3.4.13-1"
 

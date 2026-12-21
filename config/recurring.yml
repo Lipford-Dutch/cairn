@@ -54,3 +54,8 @@ production:
   prune_link_records:
     command: "Link::Event.prune!"
     schedule: every day at 4:41am
+
+  # Nightly backup written to CAIRN_DATA/backups/, keeping the last 14.
+  nightly_backup:
+    class: NightlyBackupJob
+    schedule: every day at 3:17am
