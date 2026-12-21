@@ -91,12 +91,20 @@ class RecurringTest < ActiveSupport::TestCase
     end
   end
 
-  test "a column named Done is finishing even when it is not last" do
+  test "a column named Done is finishing even when it is not last, and a custom finishing column overrides it" do
     board = boards(:alpha_board)
-    board.add_column(by: @pat, name: "Billed")
-    assert columns(:alpha_done).reload.terminal?
-    assert_not columns(:alpha_doing).terminal?
-    assert board.columns.reload.last.terminal?
+    billed = board.add_column(by: @pat, name: "Billed")
+    assert columns(:alpha_done).reload.finishing?
+    assert columns(:alpha_done).terminal?
+    assert_not columns(:alpha_doing).finishing?
+    assert_not billed.finishing?
+
+    assert board.revise(by: @pat, finishing_column_id: billed.id)
+    assert billed.reload.finishing?
+    assert_not columns(:alpha_done).reload.finishing?
+
+    assert board.revise(by: @pat, finishing_column_id: nil)
+    assert columns(:alpha_done).reload.finishing?
   end
 
   test "labels read as words" do

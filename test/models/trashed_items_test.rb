@@ -1,5 +1,6 @@
 require "test_helper"
 require Rails.root.join("db/migrate/20261209090001_clear_positions_of_trashed_cards_and_todos")
+require Rails.root.join("db/migrate/20261221180730_clear_position_on_trashed_todos")
 
 # A trashed item is out of reach until it is restored: it does not move, take
 # a place in a column, or show in the calendar, feeds or "Referenced by".
@@ -82,6 +83,36 @@ class TrashedItemsTest < ActiveSupport::TestCase
     ActiveRecord::Migration.suppress_messages { ClearPositionsOfTrashedCardsAndTodos.new.up }
     assert_equal [ nil, nil ], [ @card.reload.position, todos(:nails).reload.position ]
     assert_equal kept, [ cards(:hang_doors).reload.position, todos(:paint).reload.position ]
+  end
+
+  test "a trashed to-do cannot be moved, completed, reopened or transferred" do
+    todo = todos(:nails)
+    stale = Todo.find(todo.id)
+    todo.trash!(by: @pat)
+
+    [ todo, stale ].each do |record|
+      assert_raises(ArgumentError) { record.move(by: @pat, to: todo_lists(:later)) }
+      assert_raises(ArgumentError) { record.complete!(by: @pat) }
+      assert_raises(ArgumentError) { record.reopen!(by: @pat) }
+      assert_raises(ArgumentError) { Todo::Transfer.new(todo: record, todo_list: todo_lists(:later), by: @pat, mode: "move").call }
+      assert_raises(ArgumentError) { Todo::Transfer.new(todo: record, todo_list: todo_lists(:later), by: @pat, mode: "duplicate").call }
+    end
+
+    assert_nil todo.reload.position
+    assert_equal todo_lists(:punch), todo.todo_list
+    # The list still saves orders without colliding on a trashed to-do's position.
+    todos(:trim).move(by: @pat, to: todo_lists(:punch), position: 0)
+    assert_equal 0, todos(:trim).reload.position
+  end
+
+  test "ClearPositionOnTrashedTodos clears positions of trashed to-dos only" do
+    todos(:nails).trash!(by: @pat)
+    todos(:nails).update_columns(position: 99)
+    kept = todos(:paint).reload.position
+
+    ActiveRecord::Migration.suppress_messages { ClearPositionOnTrashedTodos.new.up }
+    assert_nil todos(:nails).reload.position
+    assert_equal kept, todos(:paint).reload.position
   end
 
   private

@@ -2,15 +2,19 @@
 # decided by Access through its project. Every change to a board, its columns,
 # cards or steps is announced to people viewing it once it is saved.
 class Board < ApplicationRecord
+  include Board::Archiving
+
   DEFAULT_COLUMNS = [ "To do", "Doing", "Done" ].freeze
 
   belongs_to :project
   belongs_to :created_by, class_name: "Member"
+  belongs_to :finishing_column_setting, class_name: "Column", foreign_key: :finishing_column_id, optional: true
   has_many :columns, -> { ordered }, dependent: :destroy
   has_many :cards, dependent: :destroy
 
   normalizes :name, with: ->(name) { name.squish }
   validates :name, presence: true, length: { maximum: 100 }
+  validate :finishing_column_on_this_board
 
   scope :by_name, -> { order(Arel.sql("lower(boards.name)"), :id) }
 
@@ -27,16 +31,32 @@ class Board < ApplicationRecord
     board
   end
 
+  def revise(by:, name: :keep, finishing_column_id: :keep)
+    check_change!(by)
+    attrs = {}
+    attrs[:name] = name unless name == :keep
+    attrs[:finishing_column_id] = finishing_column_id.presence unless finishing_column_id == :keep
+    update(attrs).tap { |saved| announce_change if saved }
+  end
+
   def rename(by:, name:)
-    Access.new(by).change!(self)
-    update(name: name).tap { |saved| announce_change if saved }
+    revise(by: by, name: name)
   end
 
   def add_column(by:, name:)
-    Access.new(by).change!(self)
+    check_change!(by)
     transaction do
       columns.create(name: name, position: Column.next_position(board_id: id))
     end.tap { |column| announce_change if column.persisted? }
+  end
+
+  def changeable?(access)
+    !archived? && access.change?(self)
+  end
+
+  def check_change!(by)
+    Access.new(by).change!(project)
+    raise NotAllowed, "this board is archived" if archived?
   end
 
   # The columns with their cards, assignees and steps, in a fixed number of
@@ -45,18 +65,37 @@ class Board < ApplicationRecord
     columns.includes(automation: :auto_assign_agent, active_cards: [ { assignees: :owned_by }, :steps, :labels, { vote: :ballots }, :github_links ])
   end
 
-  # Tells everyone viewing the board to refresh, after the current
-  # transaction commits, so what they fetch is already saved.
-  # Where finished work goes (v0.4, a merged pull request): the first column
-  # named Done, Complete or the like, otherwise the last one.
-  def finishing_column
-    list = columns.to_a
+  # The automatic finishing column when none is named on the board: the first
+  # column named Done, Complete, Completed or Finished, else the last column.
+  def default_finishing_column(loaded_columns = nil)
+    list = loaded_columns || columns.to_a
     list.find { |column| Column::TERMINAL_NAMES.include?(column.name.to_s.downcase) } || list.last
   end
 
+  # The one rule for which column means finished on this board: the column
+  # named on the board if set, else default_finishing_column.
+  def finishing_column(loaded_columns = nil)
+    list = loaded_columns || columns.to_a
+    if finishing_column_id.present?
+      chosen = list.find { |column| column.id == finishing_column_id }
+      return chosen if chosen
+    end
+    default_finishing_column(list)
+  end
+
+  # Tells everyone viewing the board to refresh, after the current
+  # transaction commits, so what they fetch is already saved.
   def announce_change
     ActiveRecord.after_all_transactions_commit do
       Turbo::StreamsChannel.broadcast_refresh_to(self)
     end
   end
+
+  private
+    def finishing_column_on_this_board
+      return if finishing_column_id.blank?
+      return if columns.exists?(id: finishing_column_id)
+
+      errors.add(:finishing_column_id, "must be a column on this board")
+    end
 end

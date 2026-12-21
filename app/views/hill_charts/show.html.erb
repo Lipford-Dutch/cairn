@@ -1,6 +1,7 @@
 <% content_for :title, "Hill chart · #{@project.name}" %>
 <% can_move = access.change?(@project) %>
 <% entries = @hill_chart.entries %>
+<% hidden_entries = @hill_chart.hidden_entries %>
 
 <%= render "projects/header", project: @project, current: nil %>
 
@@ -12,7 +13,7 @@
   <p class="hint hill-chart__intro">Uphill is figuring out what to do; downhill is getting it done. A faint dot shows where each one was before its last move.</p>
 
   <% if entries.empty? %>
-    <p class="surface empty">No to-do lists or boards to place yet.</p>
+    <p class="surface empty"><%= hidden_entries.any? ? "Everything is off the hill chart." : "No to-do lists or boards to place yet." %></p>
   <% else %>
     <div class="surface hill-chart__canvas">
       <svg class="hill-chart__svg" viewBox="0 0 <%= HillChart::WIDTH %> <%= HillChart::HEIGHT %>" role="img"
@@ -74,8 +75,31 @@
               <noscript><button type="submit" class="button button--secondary button--small">Save</button></noscript>
             <% end %>
           <% end %>
+          <% if can_move %>
+            <%= button_to "Remove", project_hill_chart_path(@project, trackable: entry.key), method: :delete,
+                  class: "button button--quiet button--small hill-chart__remove",
+                  aria: { label: "Remove #{entry.label} from hill chart" } %>
+          <% end %>
         </li>
       <% end %>
     </ul>
+  <% end %>
+
+  <% if hidden_entries.any? && can_move %>
+    <section class="hill-chart__hidden" id="hill-chart-hidden" aria-labelledby="hill-chart-hidden-heading">
+      <h2 id="hill-chart-hidden-heading">Off the hill</h2>
+      <ul class="surface list">
+        <% hidden_entries.each do |entry| %>
+          <li class="list__item hill-chart__hidden-row" id="hill-hidden-<%= entry.key %>">
+            <div class="hill-chart__name">
+              <span class="item-title"><%= entry.label %></span>
+              <span class="meta"><%= entry.kind %></span>
+            </div>
+            <%= button_to "Put back", project_hill_chart_path(@project, trackable: entry.key), method: :post,
+                  class: "button button--secondary button--small" %>
+          </li>
+        <% end %>
+      </ul>
+    </section>
   <% end %>
 </section>

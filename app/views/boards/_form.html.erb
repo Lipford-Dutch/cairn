@@ -5,5 +5,14 @@
     <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
     <% unless board.persisted? %><p class="hint">It starts with To do, Doing and Done columns; change them on the board.</p><% end %>
   </div>
+  <% if board.persisted? && board.columns.any? %>
+    <div class="field">
+      <%= form.label :finishing_column_id, "Finishing column" %>
+      <%= form.select :finishing_column_id,
+            board.columns.map { |column| [ column.name, column.id ] },
+            { include_blank: "Automatic (#{board.default_finishing_column&.name || "last column"})" } %>
+      <p class="hint">Cards in this column count as finished across Mine, What is next, the Project Hub, repeating cards and merged pull requests.</p>
+    </div>
+  <% end %>
   <%= form.submit submit, class: "button" %>
 <% end %>

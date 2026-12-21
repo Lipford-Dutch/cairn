@@ -16,20 +16,20 @@ class Column < ApplicationRecord
 
   TERMINAL_NAMES = %w[ done complete completed finished ].freeze
 
-  # Where finished work goes: the board's last column, or one named Done or
-  # Complete. A repeating card moved here starts its next one.
-  def terminal?
-    TERMINAL_NAMES.include?(name.to_s.downcase) || board.columns.last == self
+  # Where finished work goes: the board's one finishing column rule.
+  def finishing?
+    board.finishing_column == self
   end
+  alias_method :terminal?, :finishing?
 
   def rename(by:, name:)
-    Access.new(by).change!(self)
+    board.check_change!(by)
     update(name: name).tap { |saved| board.announce_change if saved }
   end
 
   # Moves the column to this place on its board (0 is first).
   def move_to(position, by:)
-    Access.new(by).change!(self)
+    board.check_change!(by)
     transaction do
       ids = Column.where(board_id: board_id).where.not(id: id).ordered.ids
       ids.insert(position.to_i.clamp(0, ids.size), id)
@@ -41,7 +41,7 @@ class Column < ApplicationRecord
   # Adds a card at the bottom of the column. Returns it, unsaved with errors
   # when invalid.
   def add_card(by:, title:)
-    Access.new(by).change!(self)
+    board.check_change!(by)
     transaction do
       cards.create(board: board, created_by: by, title: title, position: Card.next_position(column_id: id))
     end.tap { |card| board.announce_change if card.persisted? }

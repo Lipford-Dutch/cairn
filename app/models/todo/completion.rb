@@ -20,10 +20,10 @@ module Todo::Completion
   # completing it at once complete it, and record it, once.
   def complete!(by:)
     todo_list.check_change!(by)
-    return if completed?
 
     changed = transaction do
       lock!
+      raise ArgumentError, "a to-do in the trash cannot be completed" if trashed?
       next false if completed?
 
       update!(completed_at: Time.current, completed_by: by, position: nil)
@@ -38,10 +38,10 @@ module Todo::Completion
 
   def reopen!(by:)
     todo_list.check_change!(by)
-    return unless completed?
 
     changed = transaction do
       lock!
+      raise ArgumentError, "a to-do in the trash cannot be reopened" if trashed?
       next false unless completed?
 
       update!(completed_at: nil, completed_by: nil, position: Todo.next_position(todo_list_id: todo_list_id))

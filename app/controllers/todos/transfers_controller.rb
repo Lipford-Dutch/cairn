@@ -8,7 +8,7 @@ class Todos::TransfersController < ApplicationController
 
   def new
     @todo.todo_list.check_change!(Current.member)
-    projects = access.projects.where(archived_at: nil).by_name.select { |project| access.change?(project) }
+    projects = access.projects.where(archived_at: nil).by_name.select { |project| access.change?(project) && project.tool_enabled?(:todos) }
     @destinations = TodoList.active.where(project: projects).includes(:project).sort_by { |list| [ list.project.name.downcase, list.position.to_i ] }
   end
 
