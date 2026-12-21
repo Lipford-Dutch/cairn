@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_184809) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -295,6 +295,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
     t.integer "work_request_id"
     t.integer "token_id"
     t.integer "comment_id"
+    t.integer "link_connection_id"
     t.index ["actor_id"], name: "index_events_on_actor_id"
     t.index ["assignee_id"], name: "index_events_on_assignee_id"
     t.index ["comment_id"], name: "index_events_on_comment_id"
@@ -483,6 +484,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "todo_id"
+    t.boolean "pending", default: false, null: false
     t.index ["card_id"], name: "index_link_external_links_on_card_id"
     t.index ["link_connection_id", "project_id", "card_id", "todo_id", "remote_type", "remote_id"], name: "index_link_external_links_uniqueness", unique: true
     t.index ["link_connection_id"], name: "index_link_external_links_on_link_connection_id"
@@ -942,6 +944,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
     t.string "last_error"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "paused_by_restore_at"
     t.index ["created_by_id"], name: "index_webhooks_on_created_by_id"
     t.index ["project_id"], name: "index_webhooks_on_project_id"
   end

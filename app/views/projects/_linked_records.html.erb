@@ -3,14 +3,42 @@
     a linked chat room an "Open project chat" chip. Shown to the project's team
     only, never to a client. Deal value and message bodies are never part of a
     preview. A team member who may change the project links a chat room here
-    when a chat is connected. %>
+    when a chat is connected. A link the connected app made from its side
+    waits here, doing nothing, until such a team member accepts it. A paused
+    or disconnected app's links are plain addresses. %>
 <% can_link = access.change?(project) %>
+<% links = links.reject(&:pending?) %>
+<% waiting = Link::ExternalLink.awaiting(project).reject { |link| link.connection.revoked? } %>
 <%= turbo_frame_tag dom_id(project, :linked_records), src: (project_linked_records_path(project) unless frame), loading: :lazy do %>
+  <% if waiting.any? %>
+    <ul class="linked-records linked-records--waiting" aria-label="Links waiting for the team">
+      <% waiting.each do |link| %>
+        <% item = link.card || link.todo %>
+        <li class="linked-record linked-record--waiting" id="<%= dom_id(link) %>">
+          <%= icon "link" %>
+          <span><%= link.connection.name %> linked its <%= link.remote_type.humanize.downcase %>
+            <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
+            to <%= item ? "“#{item.title}”" : "this project" %>.</span>
+          <% if can_link %>
+            <span class="linked-record__meta">It sees nothing here until you accept.</span>
+            <span class="linked-record__choices">
+              <%= button_to "Accept", project_linked_record_acceptance_path(project, link), class: "button button--secondary button--small",
+                    form: { data: { turbo_frame: "_top" } } %>
+              <%= button_to "Decline", project_linked_record_acceptance_path(project, link), method: :delete, class: "button button--quiet button--small",
+                    form: { data: { turbo_frame: "_top", turbo_confirm: "Decline this link? #{link.connection.name} is told." } } %>
+            </span>
+          <% else %>
+            <span class="linked-record__meta">Waiting for someone who may change the project to accept it.</span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
   <ul class="linked-records" aria-label="Linked records">
     <% links.each do |link| %>
       <li class="linked-record<%= " linked-record--chat" if link.chat_room? %>" id="<%= dom_id(link) %>">
         <%= icon(link.chat_room? ? "message-square" : "link") %>
-        <% if link.connection.revoked? %>
+        <% if !link.connection.active? %>
           <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
         <% elsif link.chat_room? %>
           <%= link_to "Open project chat", link.remote_url, rel: "noopener noreferrer", target: "_blank", class: "linked-record__chat" %>
@@ -39,7 +67,7 @@
             <% end %>
           <% end %>
         <% end %>
-        <% if link.chat_room? && can_link %>
+        <% if link.chat_room? && can_link && link.connection.active? %>
           <%= button_to "Unlink", project_linked_record_path(project, link), method: :delete, class: "button button--quiet button--small",
                 form: { class: "linked-record__unlink", data: { turbo_frame: "_top", turbo_confirm: "Unlink this chat room from the project?" } } %>
         <% end %>

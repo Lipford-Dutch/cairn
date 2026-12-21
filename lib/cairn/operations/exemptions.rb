@@ -30,7 +30,7 @@ module Cairn
         "admin/dashboards#backup" => OWNER, "admin/dashboards#search_rebuild" => OWNER, "admin/imports#create" => OWNER,
         "admin/connected_apps#pairing_code" => OWNER, "admin/connected_apps#connect" => OWNER, "admin/connected_apps#pause" => OWNER,
         "admin/connected_apps#resume" => OWNER, "admin/connected_apps#disconnect" => OWNER, "admin/connected_apps#forget" => OWNER,
-        "admin/connected_apps#destroy" => OWNER,
+        "admin/connected_apps#destroy" => OWNER, "admin/connected_apps#update" => OWNER, "admin/connected_apps#resume_restored" => OWNER,
 
         "bookmarks#create" => PERSONAL, "bookmarks#destroy" => PERSONAL, "inbox#read" => PERSONAL, "inbox#read_all" => PERSONAL,
         "personal_notes#create" => PERSONAL, "personal_notes#update" => PERSONAL, "personal_notes#destroy" => PERSONAL, "personal_notes#promote" => PERSONAL,
@@ -45,6 +45,7 @@ module Cairn
         "webhook_deliveries#replay" => OUTSIDE, "github_settings#update" => OUTSIDE, "github_settings#rotate" => OUTSIDE,
         "webhooks/github#create" => "GitHub calls it, with its own signature",
         "projects/linked_records#create" => OUTSIDE, "projects/linked_records#destroy" => OUTSIDE,
+        "link/acceptances#create" => OUTSIDE, "link/acceptances#destroy" => OUTSIDE,
 
         "uploads#create" => "the formatted-text editor's own; the API uploads with upload_files",
         "vault#reorder" => "ordering docs by hand, by dragging; update_note places a note",

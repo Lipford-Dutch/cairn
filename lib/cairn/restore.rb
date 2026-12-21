@@ -155,12 +155,20 @@ module Cairn
       end
 
       # Pauses what would post to other apps: Link v1 connections (status
-      # paused, reason restore) and outbound webhooks. Tables an older backup
+      # paused, reason restore) and outbound webhooks (paused_by_restore_at),
+      # so each says why and /admin can resume them all. Tables an older backup
       # does not have yet hold nothing to pause.
       def pause_outbound
         connection = ActiveRecord::Base.connection
         connections = connection.table_exists?(:link_connections) ? Link::Connection.pause_all_for_restore!(now: @now) : 0
-        webhooks = connection.table_exists?(:webhooks) ? Webhook.active.update_all(active: false, updated_at: @now) : 0
+        webhooks = if connection.table_exists?(:webhooks)
+          paused = { active: false, updated_at: @now }
+          # A backup from before the column paused webhooks without saying why.
+          paused[:paused_by_restore_at] = @now if connection.column_exists?(:webhooks, :paused_by_restore_at)
+          Webhook.active.update_all(paused)
+        else
+          0
+        end
         { connections: connections, webhooks: webhooks }
       end
 

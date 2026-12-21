@@ -199,7 +199,10 @@ class Link::TechatTest < ActiveSupport::TestCase
 
     [ created, on_todo ].each { |envelope| receive(envelope) }
     room = Link::ExternalLink.linked_to(@alpha).sole
-    assert_equal [ "techat", "room", "14", false ], room.values_at(:remote_app, :remote_type, :remote_id, :visible_to_clients)
+    assert_equal [ "techat", "room", "14", false, true ], room.values_at(:remote_app, :remote_type, :remote_id, :visible_to_clients, :pending)
+    assert_equal 2, Link::ExternalLink.awaiting(@alpha).count, "both wait for the team"
+    assert_empty Link::ExternalLink.on_item(todo)
+    Link::ExternalLink.awaiting(@alpha).each { |link| link.accept!(by: @pat) }
     assert_equal [ todo ], Link::ExternalLink.on_item(todo).map(&:todo)
 
     deleted = link_fixture("valid/cairn-techat-events/techat-link-deleted.json")
@@ -208,6 +211,55 @@ class Link::TechatTest < ActiveSupport::TestCase
     receive(deleted)
     assert_empty Link::ExternalLink.linked_to(@alpha)
     assert_equal 1, Link::ExternalLink.on_item(todo).count
+  end
+
+  test "a room the chat links to a project waits: no previews, events or items until a team member accepts it" do
+    @room.destroy!
+    created = link_fixture("valid/cairn-techat-events/techat-link-created.json")
+    created["source"]["instance_id"] = TECHAT_INSTANCE
+    created["links"] = [ created["links"].first.merge("id" => @alpha.id.to_s, "url" => "#{CAIRN_ORIGIN}/projects/#{@alpha.id}") ]
+    receive(created)
+    link = Link::ExternalLink.awaiting(@alpha).sole
+
+    previews = Link::Previews.new(@connection, origin: CAIRN_ORIGIN)
+    assert_nil previews.answer([ { "type" => "project", "id" => @alpha.id.to_s } ])[:previews].sole[:preview], "no previews"
+    cards(:frame_walls).move_to(columns(:alpha_doing), position: 0, by: @pat)
+    assert_empty events_of("card.moved"), "no events"
+    body = link_fixture("valid/cairn-techat-item-create-request/card-from-message.json").merge("project_id" => @alpha.id.to_s, "target_id" => nil)
+    error = assert_raises(Link::Error) { Link::ItemCreate.new(@connection).call(@alpha.id.to_s, body) }
+    assert_equal "not_found", error.code, "no items"
+
+    client = Member.create!(name: "Cleo Client", email_address: "cleo@example.com", password: "client-pass-1")
+    @alpha.memberships.create!(member: client, role: "client")
+    assert_raises(ActiveRecord::RecordNotFound) { link.accept!(by: client) }
+    assert_raises(ActiveRecord::RecordNotFound) { link.accept!(by: members(:other)) }
+    assert link.reload.pending?
+
+    link.accept!(by: @pat)
+    assert_equal "project", previews.answer([ { "type" => "project", "id" => @alpha.id.to_s } ])[:previews].sole.dig(:preview, :type)
+    cards(:frame_walls).move_to(columns(:alpha_done), position: 0, by: @pat)
+    assert_equal 1, events_of("card.moved").size
+    assert_equal true, Link::ItemCreate.new(@connection).call(@alpha.id.to_s, body)[:created]
+  end
+
+  test "declining a waiting room takes it away and tells the chat; linking it here accepts it" do
+    @room.destroy!
+    created = link_fixture("valid/cairn-techat-events/techat-link-created.json")
+    created["source"]["instance_id"] = TECHAT_INSTANCE
+    created["links"] = [ created["links"].first.merge("id" => @alpha.id.to_s, "url" => "#{CAIRN_ORIGIN}/projects/#{@alpha.id}") ]
+    receive(created)
+    Link::ExternalLink.awaiting(@alpha).sole.decline!(by: @pat)
+    assert_empty Link::ExternalLink.linked_to(@alpha)
+    deleted = events_of("link.deleted").sole
+    assert Link::Schema.valid?("cairn-techat-events", deleted), deleted.to_json
+
+    receive(created.merge("id" => "evt_01JF91A00000000000000AGAIN"))
+    waiting = Link::ExternalLink.awaiting(@alpha).sole
+    url = waiting.remote_url
+    with_fake_peer(->(sent) { [ 200, techat_room_preview(JSON.parse(sent[:body]).dig("refs", 0, "url"), id: waiting.remote_id) ] }) do
+      assert_equal waiting, Link::RoomLink.new(@alpha, by: @pat).link!(url)
+    end
+    assert_not waiting.reload.pending?
   end
 
   test "a chat event outside the profile is refused" do

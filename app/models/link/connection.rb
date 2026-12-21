@@ -18,6 +18,7 @@ class Link::Connection < ApplicationRecord
   has_many :received_events, class_name: "Link::ReceivedEvent", foreign_key: :link_connection_id, dependent: :delete_all
   has_many :idempotency_keys, class_name: "Link::IdempotencyKey", foreign_key: :link_connection_id, dependent: :delete_all
   has_many :external_links, class_name: "Link::ExternalLink", foreign_key: :link_connection_id, dependent: :delete_all, inverse_of: :connection
+  has_many :sent_events, class_name: "Event", foreign_key: :link_connection_id, dependent: :nullify
 
   serialize :scopes_granted_to_peer, coder: JSON, type: Array
   serialize :scopes_granted_by_peer, coder: JSON, type: Array
@@ -59,6 +60,23 @@ class Link::Connection < ApplicationRecord
 
   def outgoing_signing_secret
     Link::Credentials.decrypt(outgoing_signing_secret_ciphertext)
+  end
+
+  # Are some of its stored credentials no longer readable here? They are
+  # encrypted with a key from SECRET_KEY_BASE, so after a move to a machine
+  # with another secret nothing is pushed and no pushed event checks out.
+  def credentials_unreadable?
+    return false if revoked?
+
+    [ incoming_signing_secret_ciphertext, outgoing_token_ciphertext, outgoing_signing_secret_ciphertext ]
+      .compact_blank.any? { |ciphertext| Link::Credentials.decrypt(ciphertext).nil? }
+  end
+
+  # Why it is paused or revoked, in words for the owner.
+  def status_words
+    reason = { "restore" => "by a restore", "owner" => "by you", "delivery_failures" => "after failed deliveries",
+      "peer_revoked" => "by #{name}" }[status_reason]
+    [ status.capitalize, reason ].compact.join(" ")
   end
 
   def granted_to_peer?(scope)
@@ -105,6 +123,17 @@ class Link::Connection < ApplicationRecord
       paused_at: (paused_at.utc.iso8601 if paused? && paused_at),
       revoked_at: (revoked_at.utc.iso8601 if revoked? && revoked_at)
     }.compact.merge(status_reason: (status_reason unless active?))
+  end
+
+  # The owner changes what the other app may do here, and which templates it
+  # may start projects from, after pairing. The other app reads the new
+  # scopes from GET /connection; nothing else changes.
+  def revise!(by:, scopes:, template_ids:)
+    check_owner!(by)
+    raise NotAllowed, "a disconnected app cannot be changed" if revoked?
+
+    update!(scopes_granted_to_peer: Array(scopes).map(&:to_s) & Link::SCOPES,
+      allowed_template_ids: Project.templates.where(id: Array(template_ids).compact_blank).pluck(:id))
   end
 
   # The owner pauses: nothing is sent or accepted until resumed.

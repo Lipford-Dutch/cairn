@@ -3,7 +3,8 @@
 # Cairn asks the chat for its preview of that address, which says it is a
 # room and gives its id and name, keeps the room as a team-only link and
 # tells the chat with link.created, so it mirrors it. Linking a room already
-# linked does nothing. Unlinking tells the chat with link.deleted.
+# linked does nothing, except accept it when the chat linked it first.
+# Unlinking tells the chat with link.deleted.
 #
 # A client never links, unlinks or sees a room: Access#team_on? and
 # Access#change? are both asked here, not only on the page.
@@ -37,7 +38,8 @@ class Link::RoomLink
     preview = room_preview(connection, url)
 
     existing = connection.external_links.chat_rooms.for_project_level.find_by(project: @project, remote_id: preview["id"])
-    return existing if existing
+    # The chat linked it first and it waits: linking it here accepts it.
+    return existing.tap { existing.update!(pending: false) } if existing
 
     Link::ExternalLink.transaction do
       link = connection.external_links.create!(project: @project, remote_app: "techat", remote_type: "room",

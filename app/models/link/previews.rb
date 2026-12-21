@@ -1,7 +1,7 @@
 # Answers a peer's batch of preview refs (SPEC §7, §12.5): for each, in
 # order, a plain-text badge (title, status, progress, canonical URL, time) or
 # null. A connection sees only projects linked to it (a project started from
-# one of its records, or one a person linked), and the cards, to-do lists and
+# one of its records, or one a person linked and Cairn's team accepted), and the cards, to-do lists and
 # to-dos in them, as its profile names them (a chat sees projects, cards and
 # to-dos); anything else, and anything that does not exist, is null alike.
 class Link::Previews
@@ -55,7 +55,7 @@ class Link::Previews
     end
 
     def linked?(project)
-      !project.template? && @connection.external_links.exists?(project: project)
+      !project.template? && @connection.external_links.accepted.exists?(project: project)
     end
 
     def badge(record)

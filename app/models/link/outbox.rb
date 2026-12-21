@@ -13,12 +13,12 @@ module Link::Outbox
   # Emits type about project to every connection linked to it whose profile
   # has the event, with data as the profile names it.
   def emit(project, type, subject:, data:, actor: nil, cause: nil, only: nil)
-    connections = Link::Connection.not_revoked.where(id: Link::ExternalLink.where(project: project).select(:link_connection_id))
+    connections = Link::Connection.not_revoked.where(id: Link::ExternalLink.accepted.where(project: project).select(:link_connection_id))
     connections = connections.where(id: only.id) if only
     connections.find_each do |connection|
       next unless Link::Profile.emits?(connection.peer_app, type)
 
-      links = connection.external_links.where(project: project, remote_app: connection.peer_app)
+      links = connection.external_links.accepted.where(project: project, remote_app: connection.peer_app)
       types = Link::Profile.activity_link_types(connection.peer_app)
       links = links.for_project_level.where(remote_type: types) if types
       links = links.order(:id).map(&:record_ref)

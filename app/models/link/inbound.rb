@@ -7,7 +7,8 @@
 # What a peer's event does here is small on purpose: a rapport deal event
 # refreshes the cached chip of the projects linked to that deal, and
 # link.created / link.deleted mirror a link a person made in the other app
-# (a deal to a project, or a chat room to a project, card or to-do). No event
+# (a deal to a project, or a chat room to a project, card or to-do), which
+# waits for Cairn's team to accept it. No event
 # ever makes a card, starts an agent or carries CRM or chat content into
 # Cairn's own records.
 class Link::Inbound
@@ -68,13 +69,16 @@ class Link::Inbound
     end
 
     # The peer linked one of its records (a deal, a company, a chat room) to a
-    # Cairn project, card or to-do. Kept team-only, as every link is.
+    # Cairn project, card or to-do. Kept team-only, as every link is, and
+    # pending: nothing of the project reaches the peer until a team member
+    # who may change it accepts the link (Link::ExternalLink#accept!).
     def mirror_link(envelope)
       subject = envelope["subject"]
       target = cairn_target(envelope["links"].first) or return
       project, card, todo = target
       link = @connection.external_links.find_or_initialize_by(project: project, card: card, todo: todo,
         remote_type: subject["type"], remote_id: subject["id"])
+      link.pending = true if link.new_record?
       link.update!(remote_app: subject["app"], remote_url: subject["url"], title: subject["title"].presence || link.title || subject["type"].titleize)
     rescue ActiveRecord::RecordInvalid => error
       Rails.logger.warn("Link: ignored link.created: #{error.message}")

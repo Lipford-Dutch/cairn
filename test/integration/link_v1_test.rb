@@ -341,6 +341,51 @@ class LinkV1Test < ActionDispatch::IntegrationTest
       .merge("template_id" => template_id, "member_emails" => member_emails)
   end
 
+  def start_headers(token, key = "rapport:deal:#{SecureRandom.hex(4)}:won")
+    link_bearer(token).merge("Idempotency-Key" => key)
+  end
+
+  test "a deal starts one project: no Idempotency-Key is refused, and a new key for the same deal answers with its project" do
+    connection, token = link_connection
+    post_json "/api/projects", start_request, link_bearer(token)
+    assert_link_error "invalid_request", :bad_request
+    assert_match "Idempotency-Key", response.parsed_body.dig("error", "message")
+
+    assert_difference -> { Project.count } => 1, -> { connection.events.count } => 1 do
+      post_json "/api/projects", start_request, start_headers(token, "a")
+    end
+    assert_response :created
+    first = response.parsed_body
+
+    assert_no_difference -> { Project.count + connection.external_links.count + connection.events.count } do
+      post_json "/api/projects", start_request, start_headers(token, "b")
+      assert_response :ok
+      post_json "/api/projects", start_request.merge("name" => "Another name"), start_headers(token, "c")
+      assert_response :ok
+    end
+    answer = response.parsed_body
+    assert Link::Schema.valid?("rapport-cairn-project-create-response", answer), response.body
+    assert_equal [ false, first["project"], [] ], answer.values_at("created", "project", "skipped_member_emails")
+
+    other, other_token = link_connection(peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J00")
+    assert_difference -> { Project.count } => 1 do
+      post_json "/api/projects", start_request, start_headers(other_token, "a")
+    end
+    assert_response :created, "another CRM's deal 42 is its own"
+    assert_equal 1, other.external_links.count
+  end
+
+  test "a deal the CRM linked from its side and Cairn's team has not accepted starts a project of its own" do
+    connection, token, secret = link_connection
+    created = link_fixture("valid/rapport-cairn-events/rapport-link-created.json")
+    created["links"] = [ { "app" => "cairn", "type" => "project", "id" => projects(:alpha).id.to_s, "url" => "#{CAIRN_ORIGIN}/projects/#{projects(:alpha).id}" } ]
+    push(token, secret, created)
+    deal = start_request["external_ref"].merge("id" => created.dig("subject", "id"))
+    post_json "/api/projects", start_request.merge("external_ref" => deal), start_headers(token)
+    assert_response :created
+    assert_not_equal projects(:alpha).id.to_s, response.parsed_body.dig("project", "id"), "the waiting link is not shown to the CRM"
+  end
+
   test "a won deal starts a project once per Idempotency-Key, with the deal as a team-only link" do
     connection, token = link_connection
     template = projects(:alpha).tap { |project| project.update!(template: true) }
@@ -381,15 +426,15 @@ class LinkV1Test < ActionDispatch::IntegrationTest
 
   test "starting a project needs projects:write, an allowed template and a closed body" do
     connection, token = link_connection(scopes: %w[ previews:read ])
-    post_json "/api/projects", start_request, link_bearer(token)
+    post_json "/api/projects", start_request, start_headers(token)
     assert_link_error "scope_missing", :forbidden
 
     connection.update!(scopes_granted_to_peer: Link::SCOPES)
-    post_json "/api/projects", start_request(template_id: projects(:beta).id.to_s), link_bearer(token)
+    post_json "/api/projects", start_request(template_id: projects(:beta).id.to_s), start_headers(token)
     assert_link_error "forbidden", :forbidden
-    post_json "/api/projects", start_request.merge("description" => "CRM notes", "value" => "12000"), link_bearer(token)
+    post_json "/api/projects", start_request.merge("description" => "CRM notes", "value" => "12000"), start_headers(token)
     assert_link_error "invalid_request", :bad_request
-    post_json "/api/projects", start_request.merge("trigger" => "import"), link_bearer(token)
+    post_json "/api/projects", start_request.merge("trigger" => "import"), start_headers(token)
     assert_link_error "invalid_request", :bad_request
   end
 
@@ -397,7 +442,7 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     _connection, token = link_connection
     client = Member.create!(name: "Cleo Client", email_address: "cleo@example.com", password: "client-pass-1")
     projects(:beta).memberships.create!(member: client, role: "client")
-    post_json "/api/projects", start_request(member_emails: [ client.email_address, members(:removed).email_address ]), link_bearer(token)
+    post_json "/api/projects", start_request(member_emails: [ client.email_address, members(:removed).email_address ]), start_headers(token)
     assert_response :created
     assert_equal [ client.email_address, members(:removed).email_address ], response.parsed_body["skipped_member_emails"]
     assert_not_includes Project.last.members, client

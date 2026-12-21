@@ -27,11 +27,14 @@ class Link::RemotePreviews
     links.zip(document["previews"]).each do |link, result|
       preview = result && result["preview"]
       if preview.nil? || preview["url"] != link.remote_url
-        link.update!(preview_missing: true, preview_fetched_at: Time.current)
+        link.assign_attributes(preview_missing: true, preview_fetched_at: Time.current)
       else
-        link.update!(title: preview["title"], subtitle: preview["subtitle"], status: preview["status"],
+        link.assign_attributes(title: preview["title"], subtitle: preview["subtitle"], status: preview["status"],
           preview_missing: false, preview_fetched_at: Time.current)
       end
+      # Only the cached preview changes, so a row that no longer passes its
+      # own checks never stops the chips around it from showing.
+      link.save(validate: false)
     end
   rescue Link::Client::Failed => error
     Rails.logger.info("Link: previews from #{@connection.peer_origin} failed: #{error.message}")

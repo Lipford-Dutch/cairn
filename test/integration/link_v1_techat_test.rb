@@ -237,4 +237,106 @@ class LinkV1TechatTest < ActionDispatch::IntegrationTest
     assert_select ".linked-records", count: 0
     assert_not_includes response.body, "chat room"
   end
+
+  # --- What the chat sent, after the fact ---
+
+  test "a card or to-do sent from the chat says via the chat in the activity" do
+    send_item item_request
+    card = Card.find(response.parsed_body.dig("item", "id"))
+    event = Event.find_by!(eventable: card, action: "created")
+    assert_equal [ members(:owner), "Techat" ], [ event.actor, event.via ]
+
+    send_item item_request(kind: "todo"), key: "techat:thread:thr_201:cairn:todo"
+    todo = Todo.find(response.parsed_body.dig("item", "id"))
+    assert_equal "Techat", Event.find_by!(eventable: todo, action: "created").via
+
+    sign_in_as members(:person)
+    get project_activity_path(@alpha)
+    assert_select ".event__via", text: "via Techat", minimum: 2
+  end
+
+  test "a to-do from the chat never goes into a list shown to clients" do
+    todo_lists(:punch).update!(visible_to_clients: true)
+    send_item item_request(kind: "todo"), key: "techat:thread:thr_201:cairn:todo"
+    assert_response :created
+    assert_equal todo_lists(:later), Todo.find(response.parsed_body.dig("item", "id")).todo_list
+
+    send_item item_request(kind: "todo", target_id: todo_lists(:punch).id.to_s), key: "techat:thread:thr_201:cairn:todo:punch"
+    assert_link_error "forbidden", :forbidden
+
+    todo_lists(:later).update!(visible_to_clients: true)
+    assert_no_difference -> { Todo.count } do
+      send_item item_request(kind: "todo"), key: "techat:thread:thr_201:cairn:todo:none"
+    end
+    assert_link_error "invalid_request", :bad_request
+  end
+
+  test "a card or to-do moved to another project keeps its Sent from chip, and a bad row never breaks the chip" do
+    owner = members(:owner)
+    beta = projects(:beta)
+    send_item item_request
+    card = Card.find(response.parsed_body.dig("item", "id"))
+    send_item item_request(kind: "todo"), key: "techat:thread:thr_201:cairn:todo"
+    todo = Todo.find(response.parsed_body.dig("item", "id"))
+
+    Card::Transfer.new(card: card, column: columns(:beta_todo), by: owner).call
+    Todo::Transfer.new(todo: todo, todo_list: todo_lists(:secret), by: owner).call
+    assert_equal [ beta.id ], Link::ExternalLink.on_item(card).map(&:project_id)
+    assert_equal [ beta.id ], Link::ExternalLink.on_item(todo).map(&:project_id)
+    assert Link::ExternalLink.on_item(todo).sole.valid?
+
+    sign_in_as owner
+    thread = "#{TECHAT_ORIGIN}/rooms/14/threads/thr_201"
+    with_fake_peer(->(_sent) { [ 200, techat_room_preview(thread, type: "thread", id: "thr_201", title: "Launch thread, renamed") ] }) do
+      get project_linked_records_path(beta, todo_id: todo.id)
+    end
+    assert_response :ok
+    assert_includes response.body, "Launch thread, renamed"
+
+    stale = Link::ExternalLink.on_item(todo).sole
+    stale.update_columns(project_id: @alpha.id, preview_fetched_at: nil)
+    with_fake_peer(->(_sent) { [ 200, techat_room_preview(thread, type: "thread", id: "thr_201", title: "Renamed again") ] }) do
+      get project_linked_records_path(beta, todo_id: todo.id)
+    end
+    assert_response :ok, "a row that no longer passes its checks still shows"
+    assert_equal "Renamed again", stale.reload.title
+  end
+
+  test "a room the chat linked waits on the project page until the team accepts it; a client cannot" do
+    @room.update!(pending: true)
+    sign_in_as members(:person)
+    get project_path(@alpha)
+    assert_select ".linked-record--waiting", text: /Techat linked its room/
+    assert_select ".linked-record--chat", count: 0
+    assert_select "form[action=?]", project_linked_record_acceptance_path(@alpha, @room)
+
+    client = client_on(@alpha)
+    sign_in_as client
+    post project_linked_record_acceptance_path(@alpha, @room)
+    assert_response :not_found
+    assert @room.reload.pending?
+
+    sign_in_as members(:person)
+    post project_linked_record_acceptance_path(@alpha, @room)
+    assert_redirected_to project_path(@alpha)
+    assert_not @room.reload.pending?
+    post project_linked_record_acceptance_path(@alpha, @room)
+    assert_response :not_found, "only a waiting link is accepted"
+
+    @room.update!(pending: true)
+    delete project_linked_record_acceptance_path(@alpha, @room)
+    assert_redirected_to project_path(@alpha)
+    assert_not Link::ExternalLink.exists?(@room.id)
+    assert_equal [ "link.deleted" ], @connection.events.pluck(:event_type)
+  end
+
+  test "a paused chat shows no Open project chat and no Unlink, only the room's address" do
+    @room.update!(preview_fetched_at: Time.current, status: "Active")
+    @connection.pause!(by: members(:owner))
+    sign_in_as members(:person)
+    get project_path(@alpha)
+    assert_not_includes response.body, "Open project chat"
+    assert_select "form[action=?]", project_linked_record_path(@alpha, @room), count: 0
+    assert_select ".linked-record a[href=?]", "#{TECHAT_ORIGIN}/rooms/14"
+  end
 end

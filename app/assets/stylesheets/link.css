@@ -108,3 +108,48 @@
 .linked-records__add .form--inline {
   margin-top: var(--space-2);
 }
+
+/* A link the connected app made, waiting for the team to accept it. */
+.linked-records--waiting .linked-record {
+  flex-wrap: wrap;
+  border-style: dashed;
+}
+
+/* "Tick what a kind of app needs: A CRM · A team chat" above the scopes. */
+.link-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+
+/* A connection that cannot work until it is paired again. */
+.link-connection__problem {
+  color: var(--color-text);
+}
+
+/* /admin: connected apps and webhooks a restore paused, to resume at once. */
+.restore-pauses {
+  margin-bottom: var(--space-4);
+}
+
+.restore-pauses__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.linked-record__choices {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+
+.linked-record__choices form {
+  display: inline;
+  margin: 0;
+}
