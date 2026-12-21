@@ -103,10 +103,10 @@ class BoardsTest < ApplicationSystemTestCase
   test "move a card from its page, without dragging" do
     sign_in members(:person)
     visit project_card_path(@project, cards(:frame_walls))
-    within("#card-column") do
+    within(".card-move") do
       assert_no_button "Move"
-      assert_no_selector ".detail-rail__value"
     end
+    assert_no_selector ".detail-rail__row .detail-rail__value"
     select "Done", from: "Column"
     assert_text "Card moved."
     assert_select "Column", selected: "Done"

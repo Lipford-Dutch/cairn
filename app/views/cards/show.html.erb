@@ -78,11 +78,12 @@
           <dl class="detail-rail__facts">
             <div class="detail-rail__row">
               <dt>Column</dt>
-              <dd id="card-column">
+              <dd>
                 <% if can_change && !@card.archived? %>
+                  <span class="visually-hidden" aria-hidden="true" id="card-column"><%= @card.column.name %></span>
                   <%= render "cards/move", card: @card, project: @project %>
                 <% else %>
-                  <span class="detail-rail__value"><%= @card.column.name %></span>
+                  <span class="detail-rail__value" id="card-column"><%= @card.column.name %></span>
                 <% end %>
               </dd>
             </div>
