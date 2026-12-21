@@ -37,17 +37,39 @@ class OpsAndTrashTest < ApplicationSystemTestCase
     assert_current_path calendar_path
   end
 
-  test "owner accesses Admin dashboard from Account menu" do
-    sign_in members(:owner)
-    visit projects_path
+  test "owner accesses Admin dashboard from Account menu and sees nightly backup status" do
+    Dir.mktmpdir("cairn-sys-nightly") do |data|
+      old_data = ENV["CAIRN_DATA"]
+      ENV["CAIRN_DATA"] = data
+      begin
+        sign_in members(:owner)
+        visit projects_path
 
-    open_menu "Account"
-    click_on "Admin"
-    assert_current_path admin_path
-    assert_selector "h1", text: "Admin"
-    assert_text "System and storage"
-    assert_text "Search index (FTS5)"
-    assert_text "Download backup"
+        open_menu "Account"
+        click_on "Admin"
+        assert_current_path admin_path
+        assert_selector "h1", text: "Admin"
+        assert_text "System and storage"
+        assert_text "Search index (FTS5)"
+        assert_text "Last nightly backup"
+        assert_text "Not run yet"
+        assert_text "Download backup"
+
+        NightlyBackupJob.perform_now
+        visit admin_path
+        assert_no_text "Not run yet"
+        assert_text "1 backup (keeps last 14)"
+      ensure
+        ENV["CAIRN_DATA"] = old_data
+      end
+    end
+  end
+
+  test "installed web app offline page renders cleanly" do
+    visit "/offline.html"
+    assert_selector "h1", text: "You're offline"
+    assert_text "Cairn could not reach the server"
+    assert_link "Try again"
   end
 
   test "member moves a card to trash and restores it from the Trash Bin" do

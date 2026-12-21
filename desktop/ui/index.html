@@ -312,6 +312,17 @@
       color: #fca5a5;
       line-height: 1.4;
     }
+    .form-success {
+      margin: 8px 0 10px;
+      padding: 10px 12px;
+      background: rgba(92, 224, 142, 0.12);
+      border: 1px solid rgba(92, 224, 142, 0.35);
+      border-radius: 8px;
+      font-size: 13px;
+      color: var(--accent);
+      line-height: 1.45;
+      text-align: left;
+    }
     .footnote {
       margin-top: 14px;
       font-size: 11.5px;
@@ -408,8 +419,35 @@
       </form>
 
       <p class="footnote">
-        Remote profiles accept origin-only <strong>https://</strong> URLs (or <strong>http://localhost</strong> / <strong>http://127.0.0.1</strong> for local dev). Passwords are never stored by the desktop app — sign in normally on your server.
+        Remote profiles accept origin-only <strong>https://</strong> URLs (or <strong>http://localhost</strong> / <strong>http://127.0.0.1</strong> for local dev). Passwords are never stored by the desktop app. Sign in normally on your server.
       </p>
+    </section>
+
+    <!-- Reset Local Owner Password View -->
+    <section id="view-reset-password" class="hidden">
+      <h1>Reset local owner password</h1>
+      <p class="subtitle">Set a new password for a Local Workspace account using the bundled Cairn CLI.</p>
+
+      <form id="reset-password-form" class="form-box" novalidate>
+        <div class="field">
+          <label for="reset-email">Account email</label>
+          <input id="reset-email" type="email" placeholder="owner@example.com" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="reset-password">New password</label>
+          <input id="reset-password" type="password" autocomplete="new-password" required />
+        </div>
+        <div class="field">
+          <label for="reset-password-confirm">Confirm new password</label>
+          <input id="reset-password-confirm" type="password" autocomplete="new-password" required />
+        </div>
+        <div id="reset-error" class="form-error hidden"></div>
+        <div id="reset-success" class="form-success hidden"></div>
+        <div class="actions left">
+          <button id="btn-reset-submit" class="primary" type="submit">Reset password</button>
+          <button id="btn-reset-cancel" class="ghost" type="button">Cancel</button>
+        </div>
+      </form>
     </section>
   </div>
 
@@ -430,14 +468,24 @@
       var viewConnecting = document.getElementById("view-connecting");
       var viewError = document.getElementById("view-error");
       var viewSwitcher = document.getElementById("view-switcher");
+      var viewResetPassword = document.getElementById("view-reset-password");
 
       var connectingTarget = document.getElementById("connecting-target");
       var statusEl = document.getElementById("status");
       var errorTarget = document.getElementById("error-target");
       var errorHeading = document.getElementById("error-heading");
       var errorEl = document.getElementById("error");
+      var btnRetry = document.getElementById("btn-retry");
       var btnFallbackLocal = document.getElementById("btn-fallback-local");
       var btnReturn = document.getElementById("btn-return");
+
+      var resetForm = document.getElementById("reset-password-form");
+      var resetEmail = document.getElementById("reset-email");
+      var resetPassword = document.getElementById("reset-password");
+      var resetPasswordConfirm = document.getElementById("reset-password-confirm");
+      var resetError = document.getElementById("reset-error");
+      var resetSuccess = document.getElementById("reset-success");
+      var btnResetSubmit = document.getElementById("btn-reset-submit");
 
       var profileListEl = document.getElementById("profile-list");
       var addTriggerRow = document.getElementById("add-trigger-row");
@@ -454,9 +502,10 @@
         viewConnecting.classList.toggle("hidden", view !== "connecting");
         viewError.classList.toggle("hidden", view !== "error");
         viewSwitcher.classList.toggle("hidden", view !== "switcher");
-        cardEl.classList.toggle("compact", view !== "switcher");
+        viewResetPassword.classList.toggle("hidden", view !== "reset-password");
+        cardEl.classList.toggle("compact", view !== "switcher" && view !== "reset-password");
 
-        var canReturn = Boolean(view === "switcher" && state && state.active_origin);
+        var canReturn = Boolean((view === "switcher" || view === "reset-password") && state && state.active_origin);
         btnReturn.classList.toggle("hidden", !canReturn);
         if (canReturn && state && state.active_profile) {
           btnReturn.textContent = "Return to " + state.active_profile.name;
@@ -480,14 +529,24 @@
         }
       }
 
-      function renderError(msg) {
+      function renderError(msg, isStopped) {
         var profile = state && state.active_profile;
         errorTarget.textContent = describeProfile(profile);
         var isRemote = profile && profile.mode === "remote";
-        errorHeading.textContent = isRemote
-          ? "Could not reach remote server"
-          : "Cairn could not start";
-        errorEl.textContent = msg || "An unknown error occurred.";
+        var stopped = Boolean(isStopped || (state && state.local_stopped));
+        if (stopped) {
+          errorHeading.textContent = "The local server stopped.";
+          btnRetry.textContent = "Restart";
+        } else {
+          errorHeading.textContent = isRemote
+            ? "Could not reach remote server"
+            : "Cairn could not start";
+          btnRetry.textContent = "Retry";
+        }
+        var fallbackMsg = stopped && state && state.log_path
+          ? "The local server stopped unexpectedly. Log: " + state.log_path
+          : "An unknown error occurred.";
+        errorEl.textContent = msg || fallbackMsg;
         btnFallbackLocal.classList.toggle("hidden", !isRemote);
         setView("error");
       }
@@ -731,6 +790,65 @@
         }
       });
 
+      document.getElementById("btn-reset-cancel").addEventListener("click", async function () {
+        if (invoke && state && state.active_origin) {
+          try {
+            await invoke("return_to_active");
+            return;
+          } catch (err) {
+            renderError(String(err));
+            return;
+          }
+        }
+        renderProfiles();
+        setView("switcher");
+      });
+
+      resetForm.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (!invoke) return;
+        resetError.classList.add("hidden");
+        resetSuccess.classList.add("hidden");
+
+        var email = resetEmail.value.trim();
+        var password = resetPassword.value;
+        var confirm = resetPasswordConfirm.value;
+        if (!email) {
+          resetError.textContent = "Enter the owner's email address.";
+          resetError.classList.remove("hidden");
+          return;
+        }
+        if (!password) {
+          resetError.textContent = "Enter a new password.";
+          resetError.classList.remove("hidden");
+          return;
+        }
+        if (password !== confirm) {
+          resetError.textContent = "Passwords do not match.";
+          resetError.classList.remove("hidden");
+          return;
+        }
+
+        btnResetSubmit.disabled = true;
+        btnResetSubmit.textContent = "Resetting…";
+        try {
+          var msg = await invoke("reset_local_owner_password", {
+            email: email,
+            password: password
+          });
+          resetPassword.value = "";
+          resetPasswordConfirm.value = "";
+          resetSuccess.textContent = String(msg);
+          resetSuccess.classList.remove("hidden");
+        } catch (err) {
+          resetError.textContent = String(err);
+          resetError.classList.remove("hidden");
+        } finally {
+          btnResetSubmit.disabled = false;
+          btnResetSubmit.textContent = "Reset password";
+        }
+      });
+
       document.getElementById("btn-show-add-form").addEventListener("click", openFormForAdd);
       document.getElementById("btn-form-cancel").addEventListener("click", closeForm);
       btnFormSaveOnly.addEventListener("click", function () {
@@ -758,8 +876,13 @@
         await refreshState();
         if (requestedView === "switcher") {
           setView("switcher");
+        } else if (requestedView === "reset-password") {
+          setView("reset-password");
+          resetEmail.focus();
+        } else if (requestedView === "stopped" || (state && state.local_stopped)) {
+          renderError(state && state.last_error, true);
         } else if (state && state.last_error) {
-          renderError(state.last_error);
+          renderError(state.last_error, false);
         } else {
           setView("connecting");
         }

@@ -323,31 +323,40 @@ image's layers.
 
 ## 8. Backups
 
-`bin/cairn backup` writes one `.tar.gz` holding the main database (a consistent
-copy, taken while Cairn runs), every stored file, and the push keys. Taken
-through `docker compose exec`, it streams out of the container straight into a
-file on the Mac:
+Cairn writes a nightly backup automatically into `backups/` inside its data
+folder (`/data/backups/` in Docker, or `data/backups/` in the desktop app) and
+keeps the last 14 archives. Open **Admin** (`/admin`) to see when the last
+nightly backup ran, its size, and how many are saved on disk, or click
+**Download backup** to stream a fresh `.tar.gz` archive right away.
+
+The backup holds everything in Cairn (the main SQLite database via a consistent
+`VACUUM INTO` snapshot, every stored file, and the push keys), so keep it as
+private as `.env`. Because the nightly backups live inside the same data
+volume as the database, copy the `backups/` folder off the machine regularly:
 
 ```zsh
 mkdir -p ~/cairn-backups && chmod 700 ~/cairn-backups
 cd ~/cairn
-docker compose exec -T cairn bin/cairn backup - > ~/cairn-backups/cairn-$(date +%Y%m%d-%H%M).tar.gz
+docker compose cp cairn:/data/backups/. ~/cairn-backups/
 ls -lh ~/cairn-backups
 ```
 
-The backup holds everything in Cairn, so keep it as private as `.env`. Copy the
-folder off the machine as you do with other backups.
-
-To take one every night at 3:17 and keep 30 days of them, add a cron job (this
-adds to whatever cron jobs you already have):
+You can also sync `~/cairn-backups` to another machine or cloud storage with
+`rsync`, `rclone`, or your usual host backup tool, or take an on-demand backup
+straight to a file on the host with `bin/cairn backup`:
 
 ```zsh
-(crontab -l 2>/dev/null; echo '17 3 * * * cd $HOME/cairn && PATH=/opt/homebrew/bin:$PATH docker compose exec -T cairn bin/cairn backup - > $HOME/cairn-backups/cairn-$(date +\%Y\%m\%d).tar.gz 2>> $HOME/cairn-backups/backup.log && find $HOME/cairn-backups -name "cairn-*.tar.gz" -mtime +30 -delete') | crontab -
-crontab -l
+cd ~/cairn
+docker compose exec -T cairn bin/cairn backup - > ~/cairn-backups/cairn-$(date +%Y%m%d-%H%M).tar.gz
 ```
 
-Check the next morning that a new file is in `~/cairn-backups` and
-`backup.log` says `Backed up the database and N files`.
+If you prefer a host cron job to copy the latest nightly backups out of the
+container every morning at 3:45 (after Cairn's 3:17 nightly backup job):
+
+```zsh
+(crontab -l 2>/dev/null; echo '45 3 * * * cd $HOME/cairn && PATH=/opt/homebrew/bin:$PATH docker compose cp cairn:/data/backups/. $HOME/cairn-backups/ && find $HOME/cairn-backups -name "cairn-backup-*.tar.gz" -mtime +30 -delete') | crontab -
+crontab -l
+```
 
 ### Restore
 

@@ -94,51 +94,69 @@ class AdminDashboardsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the backup is streamed from disk, and nothing of it is left behind" do
+  test "the backup is streamed while writing, and nothing of it is left behind" do
     sign_in_as members(:owner)
     Dir.mktmpdir do |data|
       with_env("CAIRN_DATA" => data) do
-        original = File.method(:binread)
+        original_binread = File.method(:binread)
         File.define_singleton_method(:binread) do |path, *args|
           raise "read the whole backup into memory" if path.to_s.end_with?(".tar.gz")
-          original.call(path, *args)
+          original_binread.call(path, *args)
         end
         post admin_backup_path
       ensure
-        File.define_singleton_method(:binread, original)
+        File.define_singleton_method(:binread, original_binread)
       end
       assert_response :success
       assert_not response.body.empty?
-      assert_equal response.body.bytesize.to_s, response.headers["Content-Length"]
+      assert_equal "no-store", response.headers["Cache-Control"]
+      assert_equal "no", response.headers["X-Accel-Buffering"]
       assert_equal "application/gzip", response.media_type
       assert_match(/\Aattachment; filename="cairn-backup-.*\.tar\.gz"/, response.headers["Content-Disposition"])
       assert_empty Dir.children(data)
     end
   end
 
-  test "a backup's body is read in chunks, never whole" do
-    Tempfile.create("backup") do |file|
-      file.write("x" * (Admin::DashboardsController::CHUNK * 2 + 5))
-      file.flush
-      opened = File.open(file.path, "rb")
-      chunks = Admin::DashboardsController.new.send(:chunks_of, opened)
-      assert_equal [ Admin::DashboardsController::CHUNK ] * 2 + [ 5 ], chunks.map(&:bytesize)
-      assert opened.closed?
+  test "a backup's body is emitted in fixed chunks, never held whole" do
+    chunks = []
+    yielder = Object.new
+    yielder.define_singleton_method(:<<) { |chunk| chunks << chunk }
 
-      opened = File.open(file.path, "rb")
-      Admin::DashboardsController.new.send(:chunks_of, opened).each { break }
-      assert opened.closed?, "closed when whoever is downloading hangs up"
-    end
+    writer = Cairn::Backup::ChunkWriter.new(yielder, 16)
+    writer.write("a" * 37)
+    assert_equal [ 16, 16 ], chunks.map(&:bytesize)
+    writer.flush
+    assert_equal [ 16, 16, 5 ], chunks.map(&:bytesize)
+    assert_equal "a" * 37, chunks.join
   end
 
   test "a backup that fails says so" do
     sign_in_as members(:owner)
-    original = Cairn::Backup.method(:write)
-    Cairn::Backup.define_singleton_method(:write) { |*| raise Cairn::Backup::Failed, "the disk is full" }
+    original = Cairn::Backup.method(:open_stream)
+    Cairn::Backup.define_singleton_method(:open_stream) { |**| raise Cairn::Backup::Failed, "the disk is full" }
     post admin_backup_path
     assert_redirected_to admin_path
     assert_equal "Backup failed: the disk is full", flash[:alert]
   ensure
-    Cairn::Backup.define_singleton_method(:write, original) if original
+    Cairn::Backup.define_singleton_method(:open_stream, original) if original
+  end
+
+  test "admin dashboard shows when the last nightly backup ran and its size" do
+    sign_in_as members(:owner)
+    Dir.mktmpdir do |data|
+      with_env("CAIRN_DATA" => data) do
+        get admin_path
+        assert_response :success
+        assert_match "Last nightly backup", response.body
+        assert_match "Not run yet", response.body
+
+        Cairn::Backup.write_nightly(now: Time.utc(2026, 12, 21, 3, 17, 0))
+
+        get admin_path
+        assert_response :success
+        assert_no_match "Not run yet", response.body
+        assert_match "1 backup (keeps last 14)", response.body
+      end
+    end
   end
 end

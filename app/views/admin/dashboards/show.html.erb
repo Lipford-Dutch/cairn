@@ -134,8 +134,26 @@
       <div class="ops-card__head">
         <h2 id="ops-backups-heading">Backups</h2>
       </div>
+      <dl class="ops-facts">
+        <div class="ops-facts__row">
+          <dt>Last nightly backup</dt>
+          <dd class="tabular-nums">
+            <% if @nightly_backup %>
+              <%= l(@nightly_backup.ran_at, format: :cairn) %> · <%= number_to_human_size(@nightly_backup.bytes) %>
+            <% else %>
+              <span class="muted">Not run yet</span>
+            <% end %>
+          </dd>
+        </div>
+        <% if @nightly_backup %>
+          <div class="ops-facts__row">
+            <dt>Saved on disk</dt>
+            <dd class="tabular-nums"><%= pluralize(@nightly_backup.count, "backup") %> (keeps last <%= Cairn::Backup::KEEP_NIGHTLY %>)</dd>
+          </div>
+        <% end %>
+      </dl>
       <p class="ops-card__note muted">
-        Generates a fresh <code>.tar.gz</code> archive containing a consistent SQLite snapshot, stored files and push keys.
+        Nightly backups are saved to <code>backups/</code> in the data folder. You can also download a fresh <code>.tar.gz</code> archive now.
       </p>
       <div class="ops-card__actions">
         <%= button_to "Download backup", admin_backup_path, method: :post, class: "button button--secondary button--small", data: { turbo: false } %>

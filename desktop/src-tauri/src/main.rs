@@ -28,6 +28,11 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 const MENU_SWITCH_SERVER: &str = "switch_server";
 const MENU_RELOAD_VIEW: &str = "reload_view";
+const MENU_RESET_OWNER_PASSWORD: &str = "reset_local_owner_password";
+const MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
+const LOCAL_PORT_FILE: &str = "local-port";
+const GRACEFUL_STOP_TIMEOUT: Duration = Duration::from_secs(10);
+const WATCHER_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 struct RuntimeState {
     store: ProfileStore,
@@ -37,6 +42,8 @@ struct RuntimeState {
     generation: u64,
     status_message: String,
     last_error: Option<String>,
+    local_stopped: bool,
+    log_path: Option<String>,
     bundled_ui_base: String,
 }
 
@@ -58,6 +65,8 @@ struct DesktopStateSnapshot {
     local_running: bool,
     status_message: String,
     last_error: Option<String>,
+    local_stopped: bool,
+    log_path: Option<String>,
 }
 
 impl AppState {
@@ -72,6 +81,8 @@ impl AppState {
             local_running: rt.local_port.is_some(),
             status_message: rt.status_message.clone(),
             last_error: rt.last_error.clone(),
+            local_stopped: rt.local_stopped,
+            log_path: rt.log_path.clone(),
         }
     }
 
@@ -105,6 +116,12 @@ fn default_bundled_ui_base() -> &'static str {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PortChoice {
+    port: u16,
+    changed_from: Option<u16>,
+}
+
 fn pick_free_port() -> Result<u16, String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| format!("bind failed: {e}"))?;
     let port = listener
@@ -112,6 +129,51 @@ fn pick_free_port() -> Result<u16, String> {
         .map_err(|e| format!("local_addr failed: {e}"))?
         .port();
     Ok(port)
+}
+
+fn choose_local_port(app_data_dir: &Path) -> Result<PortChoice, String> {
+    let port_path = app_data_dir.join(LOCAL_PORT_FILE);
+    let saved = fs::read_to_string(&port_path)
+        .ok()
+        .and_then(|s| s.trim().parse::<u16>().ok())
+        .filter(|&p| p > 0);
+
+    if let Some(saved_port) = saved {
+        if TcpListener::bind(("127.0.0.1", saved_port)).is_ok() {
+            return Ok(PortChoice {
+                port: saved_port,
+                changed_from: None,
+            });
+        }
+    }
+
+    let port = pick_free_port()?;
+    let _ = fs::create_dir_all(app_data_dir);
+    fs::write(&port_path, format!("{port}\n"))
+        .map_err(|e| format!("failed saving local port: {e}"))?;
+    Ok(PortChoice {
+        port,
+        changed_from: saved,
+    })
+}
+
+fn trim_log_file(path: &Path, max_bytes: u64) -> std::io::Result<()> {
+    let Ok(meta) = fs::metadata(path) else {
+        return Ok(());
+    };
+    let len = meta.len();
+    if len <= max_bytes {
+        return Ok(());
+    }
+    use std::io::{Seek, SeekFrom};
+    let mut file = fs::File::open(path)?;
+    file.seek(SeekFrom::Start(len - max_bytes))?;
+    let mut tail = Vec::with_capacity(max_bytes as usize);
+    file.read_to_end(&mut tail)?;
+    let tmp = path.with_extension("log.tmp");
+    fs::write(&tmp, &tail)?;
+    fs::rename(&tmp, path)?;
+    Ok(())
 }
 
 fn load_or_create_secret(app_data_dir: &Path) -> Result<String, String> {
@@ -193,6 +255,7 @@ fn configure_rails_cmd(
         .env("SOLID_QUEUE_IN_PUMA", "1")
         .env("RAILS_SERVE_STATIC_FILES", "true")
         .env("RAILS_LOG_TO_STDOUT", "true")
+        .env("RAILS_LOG_LEVEL", "warn")
         .env("PORT", port.to_string())
         .env("BUNDLE_GEMFILE", app_dir.join("Gemfile"))
         .env("BUNDLE_PATH", app_dir.join("vendor").join("bundle"))
@@ -383,12 +446,178 @@ fn navigate_webview(handle: &AppHandle, url: &Url) {
     }
 }
 
+fn stop_child_gracefully(child: &mut Child, timeout: Duration) {
+    #[cfg(unix)]
+    {
+        let _ = Command::new("kill")
+            .args(["-TERM", &child.id().to_string()])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            match child.try_wait() {
+                Ok(Some(_)) => return,
+                Ok(None) => thread::sleep(Duration::from_millis(50)),
+                Err(_) => break,
+            }
+        }
+    }
+
+    #[cfg(not(unix))]
+    let _ = timeout;
+
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 fn stop_server(child_slot: &Arc<Mutex<Option<Child>>>) {
     if let Ok(mut guard) = child_slot.lock() {
         if let Some(mut child) = guard.take() {
-            let _ = child.kill();
-            let _ = child.wait();
+            stop_child_gracefully(&mut child, GRACEFUL_STOP_TIMEOUT);
         }
+    }
+}
+
+fn poll_child_exit(child_slot: &Arc<Mutex<Option<Child>>>) -> Option<Option<i32>> {
+    let mut guard = child_slot.lock().ok()?;
+    let child = guard.as_mut()?;
+    match child.try_wait() {
+        Ok(Some(status)) => {
+            let code = status.code();
+            *guard = None;
+            Some(code)
+        }
+        Ok(None) => None,
+        Err(_) => {
+            *guard = None;
+            Some(None)
+        }
+    }
+}
+
+fn spawn_server_watcher(
+    handle: AppHandle,
+    state: AppState,
+    generation: u64,
+    log_path: PathBuf,
+) {
+    thread::spawn(move || loop {
+        thread::sleep(WATCHER_POLL_INTERVAL);
+        if !state.is_current_generation(generation) {
+            return;
+        }
+        let has_child = state
+            .child_slot
+            .lock()
+            .map(|g| g.is_some())
+            .unwrap_or(false);
+        if !has_child {
+            return;
+        }
+        if let Some(exit_code) = poll_child_exit(&state.child_slot) {
+            if !state.is_current_generation(generation) {
+                return;
+            }
+            let detail = match exit_code {
+                Some(code) => format!(
+                    "The local server stopped (exit {code}). Log: {}",
+                    log_path.display()
+                ),
+                None => format!(
+                    "The local server stopped unexpectedly. Log: {}",
+                    log_path.display()
+                ),
+            };
+            if let Ok(mut rt) = state.runtime.lock() {
+                if rt.generation == generation {
+                    rt.local_port = None;
+                    rt.active_origin = None;
+                    rt.local_stopped = true;
+                    rt.log_path = Some(log_path.display().to_string());
+                    rt.last_error = Some(detail);
+                }
+            }
+            let stopped_url = state.bundled_ui_url(Some("view=stopped"));
+            navigate_webview(&handle, &stopped_url);
+            return;
+        }
+    });
+}
+
+fn run_local_password_reset(
+    ruby_bin: &Path,
+    app_dir: &Path,
+    data_dir: &Path,
+    tmp_dir: &Path,
+    secret_key_base: &str,
+    port: u16,
+    email: &str,
+    password: &str,
+) -> Result<String, String> {
+    let email = email.trim();
+    if email.is_empty() {
+        return Err("Enter the owner's email address.".to_string());
+    }
+    if password.is_empty() {
+        return Err("Enter a new password.".to_string());
+    }
+
+    let mut cmd = Command::new(ruby_bin);
+    cmd.arg("bin/cairn")
+        .arg("user")
+        .arg("passwd")
+        .arg("--email")
+        .arg(email)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    configure_rails_cmd(
+        &mut cmd,
+        ruby_bin,
+        app_dir,
+        data_dir,
+        tmp_dir,
+        secret_key_base,
+        port,
+    );
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Failed launching bundled Ruby: {e}"))?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(format!("{password}\n").as_bytes())
+            .map_err(|e| format!("Failed sending password: {e}"))?;
+    }
+
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("Failed waiting for password reset: {e}"))?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+
+    if output.status.success() {
+        Ok(if stdout.is_empty() {
+            format!("Password set for {email}.")
+        } else {
+            stdout
+        })
+    } else {
+        let msg = if !stderr.is_empty() {
+            stderr.lines().last().unwrap_or(&stderr).to_string()
+        } else if !stdout.is_empty() {
+            stdout
+        } else {
+            format!(
+                "Password reset failed (exit {}).",
+                output.status.code().unwrap_or(-1)
+            )
+        };
+        Err(msg)
     }
 }
 
@@ -400,6 +629,7 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
         rt.generation = rt.generation.wrapping_add(1);
         let gen = rt.generation;
         rt.last_error = None;
+        rt.local_stopped = false;
 
         let local_healthy = rt.local_port.map(check_health).unwrap_or(false);
         if !local_healthy {
@@ -518,9 +748,15 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     return;
                 }
                 let log_path = log_dir.join("desktop.log");
+                let _ = trim_log_file(&log_path, MAX_LOG_BYTES);
+                if let Ok(mut rt) = state.runtime.lock() {
+                    if rt.generation == generation {
+                        rt.log_path = Some(log_path.display().to_string());
+                    }
+                }
 
-                let port = match pick_free_port() {
-                    Ok(p) => p,
+                let port_choice = match choose_local_port(&state.app_data_dir) {
+                    Ok(c) => c,
                     Err(e) => {
                         if state.is_current_generation(generation) {
                             show_ui_error(&handle, &state, &e);
@@ -528,6 +764,18 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                         return;
                     }
                 };
+                let port = port_choice.port;
+                if let Some(old_port) = port_choice.changed_from {
+                    if state.is_current_generation(generation) {
+                        show_ui_status(
+                            &handle,
+                            &state,
+                            &format!(
+                                "Port {old_port} was in use; using port {port} for Local Workspace."
+                            ),
+                        );
+                    }
+                }
                 let secret = match load_or_create_secret(&state.app_data_dir) {
                     Ok(s) => s,
                     Err(e) => {
@@ -667,12 +915,19 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                             rt.local_port = Some(port);
                             rt.allowed_origin = Some(local_origin.clone());
                             rt.active_origin = Some(local_origin.clone());
-                            rt.status_message = "Connected to Local Workspace.".to_string();
+                            rt.local_stopped = false;
+                            rt.status_message = match port_choice.changed_from {
+                                Some(old_port) => format!(
+                                    "Connected to Local Workspace (port changed from {old_port} to {port})."
+                                ),
+                                None => "Connected to Local Workspace.".to_string(),
+                            };
                             rt.last_error = None;
                         }
                         if let Ok(url) = Url::parse(&format!("{local_origin}/")) {
                             navigate_webview(&handle, &url);
                         }
+                        spawn_server_watcher(handle, state, generation, log_path);
                         return;
                     }
                     thread::sleep(Duration::from_millis(250));
@@ -707,6 +962,11 @@ fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let reload_item = MenuItemBuilder::with_id(MENU_RELOAD_VIEW, "Reload")
         .accelerator("CmdOrCtrl+R")
         .build(handle)?;
+    let reset_password_item = MenuItemBuilder::with_id(
+        MENU_RESET_OWNER_PASSWORD,
+        "Reset local owner password…",
+    )
+    .build(handle)?;
 
     let edit_menu = SubmenuBuilder::new(handle, "Edit")
         .undo()
@@ -736,6 +996,8 @@ fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             .item(&switch_item)
             .item(&reload_item)
             .separator()
+            .item(&reset_password_item)
+            .separator()
             .close_window()
             .build()?;
 
@@ -757,6 +1019,8 @@ fn build_menu(handle: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         let workspace_menu = SubmenuBuilder::new(handle, "Workspace")
             .item(&switch_item)
             .item(&reload_item)
+            .separator()
+            .item(&reset_password_item)
             .separator()
             .item(&tauri::menu::PredefinedMenuItem::quit(handle, None)?)
             .build()?;
@@ -855,6 +1119,44 @@ fn remove_remote_profile(
 }
 
 #[tauri::command]
+fn reset_local_owner_password(
+    state: State<'_, AppState>,
+    email: String,
+    password: String,
+) -> Result<String, String> {
+    let data_dir = state.app_data_dir.join("data");
+    let tmp_dir = state.app_data_dir.join("tmp");
+    fs::create_dir_all(&data_dir)
+        .and_then(|_| fs::create_dir_all(&tmp_dir))
+        .map_err(|e| format!("Failed preparing data dirs: {e}"))?;
+
+    let secret = load_or_create_secret(&state.app_data_dir)?;
+    let (ruby_bin, app_dir) = resolve_ruby_and_app(&state.resource_dir)?;
+    let port = state
+        .runtime
+        .lock()
+        .ok()
+        .and_then(|rt| rt.local_port)
+        .or_else(|| {
+            fs::read_to_string(state.app_data_dir.join(LOCAL_PORT_FILE))
+                .ok()
+                .and_then(|s| s.trim().parse::<u16>().ok())
+        })
+        .unwrap_or(3000);
+
+    run_local_password_reset(
+        &ruby_bin,
+        &app_dir,
+        &data_dir,
+        &tmp_dir,
+        &secret,
+        port,
+        &email,
+        &password,
+    )
+}
+
+#[tauri::command]
 fn return_to_active(handle: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let (origin, profile) = {
         let rt = state.runtime.lock().expect("runtime mutex poisoned");
@@ -885,6 +1187,7 @@ fn main() {
             update_remote_profile,
             remove_remote_profile,
             return_to_active,
+            reset_local_owner_password,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -914,6 +1217,14 @@ fn main() {
                 generation: 0,
                 status_message: "Starting Cairn…".to_string(),
                 last_error: None,
+                local_stopped: false,
+                log_path: Some(
+                    app_data_dir
+                        .join("logs")
+                        .join("desktop.log")
+                        .display()
+                        .to_string(),
+                ),
                 bundled_ui_base: default_bundled_ui_base().to_string(),
             }));
 
@@ -981,6 +1292,10 @@ fn main() {
                         let _ = win.eval("window.location.reload();");
                     }
                 }
+                MENU_RESET_OWNER_PASSWORD => {
+                    let reset_url = state_for_menu.bundled_ui_url(Some("view=reset-password"));
+                    navigate_webview(app_handle, &reset_url);
+                }
                 _ => {}
             });
 
@@ -1021,5 +1336,178 @@ mod tests {
         let closed_port = pick_free_port().unwrap();
         let closed_origin = format!("http://127.0.0.1:{closed_port}");
         assert!(probe_remote_origin(&closed_origin).is_err());
+    }
+
+    fn temp_test_dir(label: &str) -> PathBuf {
+        let mut bytes = [0u8; 6];
+        rand::thread_rng().fill_bytes(&mut bytes);
+        let mut suffix = String::new();
+        for b in bytes {
+            use std::fmt::Write as _;
+            let _ = write!(&mut suffix, "{b:02x}");
+        }
+        let dir = std::env::temp_dir().join(format!("cairn-main-test-{label}-{suffix}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn choose_local_port_saves_reuses_and_switches_when_busy() {
+        let dir = temp_test_dir("port");
+
+        let first = choose_local_port(&dir).unwrap();
+        assert_eq!(first.changed_from, None);
+        assert!(first.port > 0);
+        assert_eq!(
+            fs::read_to_string(dir.join(LOCAL_PORT_FILE))
+                .unwrap()
+                .trim(),
+            first.port.to_string()
+        );
+
+        let second = choose_local_port(&dir).unwrap();
+        assert_eq!(second.port, first.port);
+        assert_eq!(second.changed_from, None);
+
+        // Hold the saved port open so choose_local_port must pick a new one.
+        let _occupier = TcpListener::bind(("127.0.0.1", first.port)).unwrap();
+        let third = choose_local_port(&dir).unwrap();
+        assert_ne!(third.port, first.port);
+        assert_eq!(third.changed_from, Some(first.port));
+        assert_eq!(
+            fs::read_to_string(dir.join(LOCAL_PORT_FILE))
+                .unwrap()
+                .trim(),
+            third.port.to_string()
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn trim_log_file_keeps_last_max_bytes_and_leaves_small_files_alone() {
+        let dir = temp_test_dir("log-trim");
+        let log = dir.join("desktop.log");
+
+        // Small file is untouched.
+        fs::write(&log, b"short log\n").unwrap();
+        trim_log_file(&log, 64).unwrap();
+        assert_eq!(fs::read(&log).unwrap(), b"short log\n");
+
+        // Large file is trimmed to the last max_bytes.
+        let mut big = Vec::new();
+        big.extend_from_slice(&vec![b'a'; 200]);
+        big.extend_from_slice(&vec![b'b'; 50]);
+        fs::write(&log, &big).unwrap();
+        trim_log_file(&log, 50).unwrap();
+        assert_eq!(fs::read(&log).unwrap(), vec![b'b'; 50]);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn configure_rails_cmd_sets_warn_log_level() {
+        let dir = temp_test_dir("rails-env");
+        let ruby = dir.join("ruby");
+        let app = dir.join("app");
+        let data = dir.join("data");
+        let tmp = dir.join("tmp");
+        let mut cmd = Command::new(&ruby);
+        configure_rails_cmd(&mut cmd, &ruby, &app, &data, &tmp, "secret", 41234);
+
+        let envs: std::collections::HashMap<_, _> = cmd
+            .get_envs()
+            .filter_map(|(k, v)| Some((k.to_string_lossy().into_owned(), v?.to_string_lossy().into_owned())))
+            .collect();
+        assert_eq!(envs.get("RAILS_LOG_LEVEL").map(String::as_str), Some("warn"));
+        assert_eq!(
+            envs.get("CAIRN_URL").map(String::as_str),
+            Some("http://127.0.0.1:41234")
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stop_child_gracefully_sends_sigterm_before_sigkill() {
+        // Process that traps SIGTERM and exits with status 0.
+        let mut polite = Command::new("sh")
+            .args(["-c", "trap 'exit 0' TERM; while true; do sleep 0.1; done"])
+            .spawn()
+            .unwrap();
+        thread::sleep(Duration::from_millis(50));
+        stop_child_gracefully(&mut polite, Duration::from_secs(3));
+        assert!(polite.try_wait().unwrap().is_some());
+
+        // Process that ignores SIGTERM is killed after timeout.
+        let mut stubborn = Command::new("sh")
+            .args(["-c", "trap '' TERM; sleep 30"])
+            .spawn()
+            .unwrap();
+        thread::sleep(Duration::from_millis(50));
+        let started = Instant::now();
+        stop_child_gracefully(&mut stubborn, Duration::from_millis(200));
+        assert!(started.elapsed() >= Duration::from_millis(180));
+        assert!(stubborn.try_wait().unwrap().is_some());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn poll_child_exit_detects_stopped_process() {
+        let child = Command::new("sh").args(["-c", "exit 7"]).spawn().unwrap();
+        let slot = Arc::new(Mutex::new(Some(child)));
+
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let mut observed = None;
+        while Instant::now() < deadline {
+            if let Some(code) = poll_child_exit(&slot) {
+                observed = Some(code);
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert_eq!(observed, Some(Some(7)));
+        assert!(slot.lock().unwrap().is_none());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn run_local_password_reset_invokes_cairn_user_passwd_with_stdin() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = temp_test_dir("passwd");
+        let app = dir.join("app");
+        let data = dir.join("data");
+        let tmp = dir.join("tmp");
+        fs::create_dir_all(&app).unwrap();
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir_all(&tmp).unwrap();
+
+        let fake_ruby = dir.join("fake-ruby");
+        let script = r#"#!/bin/sh
+read -r pw
+echo "args=$* pw=$pw env=$CAIRN_DATA"
+"#;
+        fs::write(&fake_ruby, script).unwrap();
+        fs::set_permissions(&fake_ruby, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let out = run_local_password_reset(
+            &fake_ruby,
+            &app,
+            &data,
+            &tmp,
+            "secret-key",
+            41234,
+            "owner@example.com",
+            "new-secret-pass",
+        )
+        .unwrap();
+
+        assert!(out.contains("args=bin/cairn user passwd --email owner@example.com"));
+        assert!(out.contains("pw=new-secret-pass"));
+        assert!(out.contains(&format!("env={}", data.display())));
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }
