@@ -1,12 +1,6 @@
 <% excerpt = plain_excerpt(note.body, length: 120) if note.body.present? %>
 <% comments_count = note.comments.size %>
-<li class="list__item writing-item<%= " writing-item--movable" if local_assigns[:movable] %>" id="<%= dom_id(note) %>"
-    <% if local_assigns[:movable] %>data-sortable-url="<%= project_note_position_path(note.project, note) %>"<% end %>>
-  <% if local_assigns[:movable] %>
-    <button type="button" class="drag-handle writing-item__handle" data-note-handle
-            data-action="keydown->todo-sortable#moveWithKeys"
-            aria-label="Move <%= note.title %>" title="Move <%= note.title %>"><%= icon "grip-vertical" %></button>
-  <% end %>
+<li class="list__item writing-item" id="<%= dom_id(note) %>">
   <span class="writing-item__body">
     <%= link_to note.title, project_note_path(note.project, note), class: "item-title writing-item__title" %>
     <% if excerpt.present? %>
@@ -14,7 +8,7 @@
     <% end %>
     <span class="list__meta writing-item__meta">
       <% note_time = note.edited_at || note.published_at || note.created_at %>
-      <%= "Note · " if local_assigns[:kind] %><%= member_label(note.author) %> · <time datetime="<%= note_time.iso8601 %>"><%= l(note_time, format: :cairn) %></time>
+      <%= "Doc · " if local_assigns[:kind] %><%= member_label(note.author) %> · <time datetime="<%= note_time.iso8601 %>"><%= l(note_time, format: :cairn) %></time>
       <% if comments_count.positive? %>
         · <span class="writing-item__comments"><%= icon "message-square" %><%= comments_count %></span>
       <% end %>

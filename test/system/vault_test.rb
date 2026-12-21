@@ -87,12 +87,12 @@ class VaultTest < ApplicationSystemTestCase
     Folder.make(project: project, by: members(:person), name: "Archive")
     sign_in members(:person)
     visit project_vault_path(project)
-    assert_equal [ "Spec", "Decisions", "How-to" ], item_titles
+    assert_equal [ "Spec", "Decisions", "How-to", "Pat draft note" ], item_titles
 
     find_button("Move How-to").send_keys(:arrow_up)
     assert_selector "#vault-items li:nth-child(2) .vault-item__title", text: "How-to"
     visit current_path
-    assert_equal [ "Spec", "How-to", "Decisions" ], item_titles
+    assert_equal [ "Spec", "How-to", "Decisions", "Pat draft note" ], item_titles
 
     find("#vault-items .vault-item", text: "Spec").hover
     open_menu "Actions for Spec"
@@ -110,8 +110,8 @@ class VaultTest < ApplicationSystemTestCase
     visit new_project_note_path(projects(:alpha))
     fill_in "Title", with: "Slab spec"
     fill_in_rich_textarea "Body", with: "Four inch slab."
-    click_on "Save note"
-    assert_text "Note saved."
+    click_on "Save doc"
+    assert_text "Doc saved."
 
     click_on "Edit"
     fill_in_rich_textarea "Body", with: "Six inch slab."

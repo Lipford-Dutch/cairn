@@ -3,7 +3,7 @@
 
 <div class="page page--reading note-history">
   <%= page_header "History", description: @note.title,
-        crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ], [ @note.title, project_note_path(@project, @note) ]) %>
+        crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ], [ @note.title, project_note_path(@project, @note) ]) %>
 
   <ol class="list note-history__versions" id="note-versions">
     <li class="list__item note-history__version note-history__version--current">

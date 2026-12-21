@@ -131,8 +131,10 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
       assert_select "nav.project-nav a.project-nav__back[href=?]", project_path(project)
     end
 
-    # Legacy /notes route still works and highlights Docs & Files in the unified Tools menu.
+    # The old /notes address lands on the docs in Docs & Files.
     get project_notes_path(project)
+    assert_redirected_to project_vault_path(project, type: "docs")
+    follow_redirect!
     assert_response :success
     assert_select "nav.project-nav a[aria-current=page]", /Docs & Files/
   end

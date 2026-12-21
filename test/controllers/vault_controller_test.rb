@@ -46,7 +46,7 @@ class VaultControllerTest < ActionDispatch::IntegrationTest
     assert_select "nav.segmented a.segmented__option--active", "Files"
 
     get project_vault_path(@project, type: "docs", sort: "title")
-    assert_equal [ "Decisions", "How-to", "Spec" ], css_select("#vault-items .vault-item__title").map(&:text)
+    assert_equal [ "Decisions", "How-to", "Pat draft note", "Spec" ], css_select("#vault-items .vault-item__title").map(&:text)
     assert_select "#vault-items .vault-item__handle", 0
   end
 
@@ -231,7 +231,7 @@ class VaultControllerTest < ActionDispatch::IntegrationTest
     patch project_vault_order_path(@project), params: { keys: keys }, as: :json
     assert_response :no_content
     get project_vault_path(@project)
-    assert_equal [ "notes", "How-to", "Spec", "Decisions" ], css_select("#vault-items .vault-item__title").map(&:text)
+    assert_equal [ "notes", "How-to", "Spec", "Decisions", "Pat draft note" ], css_select("#vault-items .vault-item__title").map(&:text)
 
     sign_in_as members(:other)
     patch project_vault_order_path(@project), params: { keys: keys.reverse }, as: :json
