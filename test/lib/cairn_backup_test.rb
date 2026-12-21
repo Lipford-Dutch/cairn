@@ -55,6 +55,8 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal "restore", seen["link_after_restore"]["status_reason"]
     assert seen["link_after_restore"]["paused_at"].present?
     assert_equal false, seen["webhook_after_restore"], "and its webhooks are paused too"
+    assert seen["webhook_paused_by_restore"], "saying a restore paused them"
+    assert_equal [ true, true ], seen["listed_after_restore"], "both are listed to resume from /admin"
     assert_nil seen["kept_paused"]
     assert_equal "active", seen["link_after_keep"], "--keep-connections leaves them as they were"
   end

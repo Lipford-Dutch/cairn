@@ -2,7 +2,7 @@
     was sent from (Link v1, SPEC §12.3, §12.5): the chat message or thread, as
     plain text, with a thread's last preview. The team only, never a client:
     the caller renders it for the team, and the frame's route is not found
-    for a client. %>
+    for a client. A paused or disconnected app's link is a plain address. %>
 <% src = (project_linked_records_path(project, (item.is_a?(Card) ? :card_id : :todo_id) => item.id) unless frame) %>
 <%= turbo_frame_tag dom_id(item, :linked_records), src: src, loading: :lazy do %>
   <section class="integration-panel" aria-labelledby="<%= dom_id(item, :linked_records_heading) %>">
@@ -10,11 +10,11 @@
     <ul class="linked-records">
       <% links.each do |link| %>
         <li class="linked-record" id="<%= dom_id(link) %>">
-          <% unless link.connection.revoked? %>
+          <% if link.connection.active? %>
             <span class="linked-record__meta"><%= link.connection.name %> <%= link.remote_type.humanize.downcase %>:</span>
           <% end %>
           <%= link_to link.title.presence || link.remote_url, link.remote_url, rel: "noopener noreferrer", target: "_blank" %>
-          <% unless link.connection.revoked? %>
+          <% if link.connection.active? %>
             <% if link.preview_missing %>
               <span class="linked-record__meta">· No longer available</span>
             <% else %>

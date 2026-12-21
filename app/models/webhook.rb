@@ -30,6 +30,10 @@ class Webhook < ApplicationRecord
   validate :events_are_known
 
   scope :active, -> { where(active: true) }
+  scope :paused_by_restore, -> { where(active: false).where.not(paused_by_restore_at: nil) }
+
+  # Switching it back on, by anyone, ends a pause a restore made.
+  before_save { self.paused_by_restore_at = nil if active? }
 
   # Adds a webhook to project. Returns [ webhook, secret ]; the webhook is
   # unsaved with errors (and the secret nil) when invalid.

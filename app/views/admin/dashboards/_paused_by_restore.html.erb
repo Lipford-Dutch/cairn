@@ -1,0 +1,24 @@
+<%# What a restore paused (Link::RestorePauses): connected apps and webhooks,
+    so a restored copy never posts as the live install. On the live install
+    the owner resumes them all here. Nothing shows when nothing is paused. %>
+<% connections, webhooks = Link::RestorePauses.connections.to_a, Link::RestorePauses.webhooks.to_a %>
+<% if connections.any? || webhooks.any? %>
+  <section class="ops-card restore-pauses" id="restore-pauses" aria-labelledby="restore-pauses-heading">
+    <div class="ops-card__head">
+      <h2 id="restore-pauses-heading">Paused by a restore</h2>
+    </div>
+    <p class="ops-card__note">A backup was restored, so these stopped sending, in case this install is a copy. If it is the live one, resume them. If it is a copy, leave them paused.</p>
+    <ul class="restore-pauses__list">
+      <% connections.each do |connection| %>
+        <li><%= link_to connection.name, connected_apps_path(anchor: dom_id(connection)) %> <span class="muted">connected app, <%= connection.peer_origin %></span></li>
+      <% end %>
+      <% webhooks.each do |webhook| %>
+        <li><%= link_to webhook.project.name, project_webhooks_path(webhook.project, anchor: dom_id(webhook)) %> <span class="muted">webhook to <%= webhook.url %></span></li>
+      <% end %>
+    </ul>
+    <div class="ops-card__actions">
+      <%= button_to "Resume all", resume_restored_connected_apps_path, class: "button button--secondary button--small",
+            form: { data: { turbo_confirm: "Resume everything the restore paused? Only do this on the live install." } } %>
+    </div>
+  </section>
+<% end %>

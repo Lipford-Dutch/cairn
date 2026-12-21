@@ -25,6 +25,8 @@ class Event < ApplicationRecord
   belongs_to :assignee, class_name: "Member", optional: true
   # The token the actor acted through on the API or MCP, if one.
   belongs_to :token, class_name: "AccessToken", optional: true
+  # The connected app (Link v1) a person there sent the item from, if one.
+  belongs_to :link_connection, class_name: "Link::Connection", optional: true
 
   validates :action, inclusion: { in: ACTIONS }
 
@@ -39,10 +41,11 @@ class Event < ApplicationRecord
       detail: detail.to_s.squish.truncate(160).presence, token: token_of(by))
   end
 
-  # The name of the personal token a person acted through, shown beside them
-  # ("via n8n"); nil when they acted themselves, or an agent did.
+  # The name of the personal token a person acted through, or of the
+  # connected chat an item was sent from, shown beside them ("via n8n",
+  # "via Techat"); nil when they acted themselves, or an agent did.
   def via
-    token.name if token&.personal?
+    token&.personal? ? token.name : link_connection&.name
   end
 
   def self.token_of(by)

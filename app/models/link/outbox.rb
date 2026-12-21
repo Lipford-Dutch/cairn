@@ -13,14 +13,15 @@ module Link::Outbox
   # Emits type about project to every connection linked to it whose profile
   # has the event, with data as the profile names it.
   def emit(project, type, subject:, data:, actor: nil, cause: nil, only: nil)
-    connections = Link::Connection.not_revoked.where(id: Link::ExternalLink.where(project: project).select(:link_connection_id))
+    linked = Link::ExternalLink.accepted.for_project_level.where(project: project)
+    connections = Link::Connection.not_revoked.where(id: linked.select(:link_connection_id))
     connections = connections.where(id: only.id) if only
     connections.find_each do |connection|
       next unless Link::Profile.emits?(connection.peer_app, type)
 
-      links = connection.external_links.where(project: project, remote_app: connection.peer_app)
+      links = connection.external_links.accepted.for_project_level.where(project: project, remote_app: connection.peer_app)
       types = Link::Profile.activity_link_types(connection.peer_app)
-      links = links.for_project_level.where(remote_type: types) if types
+      links = links.where(remote_type: types) if types
       links = links.order(:id).map(&:record_ref)
       next if links.empty?
 
@@ -149,10 +150,11 @@ module Link::Outbox
   # A person here linked a project (or a card or to-do) to a record in the
   # connected app, or took the link away: link.created or link.deleted, with
   # empty data, so the peer mirrors it (SPEC §11.3, §12.2).
-  def link_changed(link, type, by:)
+  # untitled: true leaves the record's title out (a declined link).
+  def link_changed(link, type, by:, untitled: false)
     record = link.card || link.todo || link.project
     kind = { Card => "card", Todo => "todo", Project => "project" }.fetch(record.class)
-    title = record.is_a?(Project) ? record.name : record.title
+    title = record.is_a?(Project) ? record.name : record.title unless untitled
     connection = link.connection
     return unless Link::Profile.emits?(connection.peer_app, type)
 

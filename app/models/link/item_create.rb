@@ -9,7 +9,9 @@
 # starts an agent, or opens a vote, when a card arrives is refused, and the
 # default skips them); nobody is assigned; and the chat's text is a title,
 # never a prompt. The item is made in the name of the person who paired the
-# app (as Link::ProjectStart does), so Access checks it as theirs.
+# app (as Link::ProjectStart does), so Access checks it as theirs, and its
+# activity says it came via the chat. A to-do never goes into a list shown
+# to clients.
 class Link::ItemCreate
   def initialize(connection)
     @connection = connection
@@ -35,6 +37,8 @@ class Link::ItemCreate
       item = body["kind"] == "card" ? add_card(project, body, by) : add_todo(project, body, by)
       raise ActiveRecord::RecordInvalid, item unless item.persisted?
 
+      Event.where(eventable: item, action: "created").update_all(link_connection_id: @connection.id)
+
       @connection.external_links.create!(project: project, (item.is_a?(Card) ? :card : :todo) => item,
         remote_app: source["app"], remote_type: source["type"], remote_id: source["id"], remote_url: source["url"],
         title: source["title"], visible_to_clients: false)
@@ -57,7 +61,7 @@ class Link::ItemCreate
     def linked_project(id)
       project = Project.find_by(id: id) if id.to_s.match?(/\A\d{1,19}\z/)
       linked = project && !project.template? &&
-        @connection.external_links.chat_rooms.for_project_level.exists?(project: project)
+        @connection.external_links.accepted.chat_rooms.for_project_level.exists?(project: project)
       linked ? project : raise(error("not_found", "No project linked to this connection has that id.", 404))
     end
 
@@ -80,13 +84,16 @@ class Link::ItemCreate
       columns.first or raise error("forbidden", "Every column in that project runs an automation; add one without, or choose a to-do.", 403)
     end
 
+    # Never into a list shown to clients: what was written in chat is the team's.
     def add_todo(project, body, by)
       lists = TodoList.where(project: project).active
       list = if body["target_id"]
         lists.find_by(id: body["target_id"]) or raise error("invalid_request", "target_id is not an open to-do list in that project.", 400)
       else
-        lists.ordered.first or raise error("invalid_request", "That project has no open to-do list.", 400)
+        lists.where(visible_to_clients: false).ordered.first or raise error("invalid_request", "That project has no open to-do list kept from clients.", 400)
       end
+      raise error("forbidden", "That list is shown to clients; send to a list kept for the team.", 403) if list.visible_to_clients?
+
       list.add_todo(by: by, title: body["title"])
     end
 

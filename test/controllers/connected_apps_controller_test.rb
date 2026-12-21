@@ -65,8 +65,11 @@ class ConnectedAppsControllerTest < ActionDispatch::IntegrationTest
     post forget_connected_app_path(connection)
     assert connection.reload.revoked?
     assert_no_enqueued_jobs(only: Link::DisconnectJob)
+    sent = Event.record(:created, item: cards(:frame_walls), by: members(:owner))
+    sent.update!(link_connection: connection)
     delete connected_app_path(connection)
     assert_not Link::Connection.exists?(connection.id)
+    assert_nil sent.reload.via, "the activity line stays, naming no app"
   end
 
   test "connecting to an app that cannot be reached says why" do
