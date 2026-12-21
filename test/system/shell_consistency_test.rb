@@ -29,6 +29,34 @@ class ShellConsistencyTest < ApplicationSystemTestCase
     end
   end
 
+  test "D13: on the home list the text takes the row and the avatars end it" do
+    page.current_window.resize_to(1440, 900)
+    @project.update!(description: "Single-player bank-shot challenges on a frontier saloon circuit. Track games, wagers and rivals across every town on the line.")
+    sign_in @pat
+    row = find("#project_#{@project.id}")
+    description = row.find(".project-item__desc").rect
+    avatars = row.find(".project-avatars").rect
+    assert_operator description.width, :>=, 30 * 16, "the description has room"
+    assert_operator (row.rect.x + row.rect.width) - (avatars.x + avatars.width), :<=, 2 * 16, "the avatars end the row"
+
+    page.current_window.resize_to(390, 844)
+    row = find("#project_#{@project.id}")
+    assert_operator row.find(".project-avatars").rect.y, :>, row.find(".project-item__desc").rect.y, "on a phone the avatars go under the text"
+  end
+
+  test "People rows keep each person's avatar beside their name" do
+    sign_in @pat
+    [ [ 1440, 900 ], [ 390, 844 ] ].each do |size|
+      page.current_window.resize_to(*size)
+      visit project_people_path(@project)
+      row = find("#project-members .member-row", text: "Pat Person")
+      avatar = row.find(".avatar").rect
+      name = row.find(".member-row__name").rect
+      assert_operator avatar.x + avatar.width, :<=, name.x + 1, "the avatar sits left of the name at #{size.first}px"
+      assert_operator name.y, :<, avatar.y + avatar.height, "and on the same line at #{size.first}px"
+    end
+  end
+
   test "B39: a label chip keeps its dot beside its name" do
     @project.labels.create!(name: "Blocked", color: Label::COLORS.first)
     sign_in @pat

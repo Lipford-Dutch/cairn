@@ -1209,8 +1209,9 @@ fieldset.field {
   border-top: 0;
 }
 
-/* A label chip keeps its dot beside its name (B39). */
-.list__item > span:not(.card-label) {
+/* A label chip keeps its dot beside its name (B39). :where keeps this rule
+   as weak as it was, so rows that set their own display (.member-row) win. */
+.list__item > span:not(:where(.card-label)) {
   display: grid;
   min-width: 0;
 }
@@ -1439,12 +1440,13 @@ fieldset.field {
   background: var(--color-surface-2);
 }
 
-/* The text keeps a reading width and the avatars follow it, so no wide
-   empty band sits between them (D13); Pin and Move stay at the end. */
+/* The text takes the row's width up to a reading measure; the avatars, Move
+   and Pin sit at the row's right-hand end (D13). */
 .project-item__main {
   display: grid;
   gap: 0.25rem;
-  flex: 0 1 26rem;
+  flex: 1 1 16rem;
+  max-width: 44rem;
   min-width: 0;
 }
 
@@ -1492,15 +1494,24 @@ fieldset.field {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  flex: 1 1 auto;
+  flex: none;
+  margin-left: auto;
 }
 
+/* The avatars end the row; Move and Pin come before them. */
 .project-item__side .project-avatars {
-  margin-right: auto;
+  order: 1;
 }
 
 [data-projects-view="grid"] .project-item__side {
-  flex: none;
+  margin-left: 0;
+}
+
+/* On a phone the avatars wrap under the text, at its left edge. */
+@media (max-width: 40rem) {
+  .project-item__side {
+    margin-left: 0;
+  }
 }
 
 .project-avatars {
