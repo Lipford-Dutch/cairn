@@ -1,8 +1,7 @@
-<%# Unified Docs & Files tool card on the project hub: combines Notes, Folders,
-    Uploaded Files, and External Links into one calm surface. %>
-<% vault_enabled = project.tool_enabled?(:vault) %>
-<% primary_path = vault_enabled ? project_vault_path(project) : project_notes_path(project) %>
-<% title = vault_enabled ? "Docs & Files" : "Notes" %>
+<%# Docs & Files tool card on the project hub: docs, folders, uploaded files
+    and links in one calm surface. %>
+<% primary_path = project_vault_path(project) %>
+<% title = "Docs & Files" %>
 <% total_count = vault.notes_count + vault.folders_count + vault.files_count + vault.links_count %>
 <% summary_parts = [
      (pluralize(vault.notes_count, "doc") if vault.notes_count.positive?),
@@ -13,7 +12,7 @@
 
 <article class="hub-card" id="project-vault" aria-labelledby="project-vault-heading">
   <div class="hub-card__header">
-    <span class="hub-card__icon" aria-hidden="true"><%= icon vault_enabled ? "folder" : "file-text" %></span>
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "folder" %></span>
     <h2 class="hub-card__title" id="project-vault-heading">
       <%= link_to title, primary_path, class: "hub-card__title-link" %>
     </h2>
@@ -65,10 +64,8 @@
 
   <div class="hub-card__footer">
     <% if access.change?(project) %>
-      <%= link_to "New note", new_project_note_path(project), class: "hub-card__action" %>
+      <%= link_to "New doc", new_project_note_path(project), class: "hub-card__action" %>
     <% end %>
-    <% if vault_enabled %>
-      <%= link_to "All notes", project_notes_path(project), class: "hub-card__action" %>
-    <% end %>
+    <%= link_to "All docs", project_vault_path(project, type: "docs"), class: "hub-card__action" %>
   </div>
 </article>

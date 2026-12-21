@@ -8,7 +8,7 @@
   <% client_tabs = [
        [ :overview, "Overview", project_path(project) ],
        [ :messages, "Messages", project_messages_path(project) ],
-       [ :notes, "Notes", project_notes_path(project) ]
+       [ :vault, "Docs", project_vault_path(project) ]
      ].select { |key, *| !Project::TOOLS.include?(key.to_s) || project.tool_enabled?(key) } %>
   <nav class="project-nav project-nav--client" aria-label="Project">
     <div class="project-nav__client-links">

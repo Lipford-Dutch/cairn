@@ -53,13 +53,15 @@ module Upload
   end
 
   # The items a file is on: cards, to-dos, messages, notes or comments
-  # through their formatted text, or a ProjectFile it is the bytes of.
+  # through their formatted text, or a ProjectFile it is the bytes of. A file
+  # an earlier version of a note names is on that note (NoteRevision).
   def self.items(blob)
     blob.attachments.includes(:record).filter_map do |attachment|
       record = attachment.record
       record = record.record if record.is_a?(ActionText::RichText)
+      record = record.note if record.is_a?(NoteRevision)
       record if record.respond_to?(:project)
-    end
+    end.uniq
   end
 
   def self.uploader_id(blob)

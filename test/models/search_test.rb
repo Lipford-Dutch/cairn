@@ -1,4 +1,5 @@
 require "test_helper"
+require Rails.root.join("db/migrate/20261221182702_add_client_visible_and_done_to_search_entries")
 
 # Search over the FTS5 index: what is found, by whom, and that the index
 # follows every create, edit and delete. Fixtures are inserted without
@@ -142,9 +143,78 @@ class SearchTest < ActiveSupport::TestCase
     SearchEntry.refresh(old_card)
 
     assert_equal [ card ], found(@pat, "gutter", kind: "card", project_id: projects(:alpha).id)
+    assert_equal [ card ], found(@pat, "gutter", kind: "card", project_id: projects(:alpha).id.to_s)
     assert_equal [ todo ], found(@pat, "gutter", kind: "todo")
     assert_includes found(@pat, "gutter", project_id: projects(:archived).id), old_card
     assert_equal 3, found(@pat, "gutter", kind: "nonsense").size, "an unknown kind does not narrow"
+  end
+
+  test "a client finds what is shown to them, however many hidden items match better" do
+    client = Member.create!(name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    Membership.create!(project: projects(:alpha), member: client, role: "client")
+    60.times { |i| columns(:alpha_todo).add_card(by: @pat, title: "Deploy deploy #{i}") }
+    shown = columns(:alpha_todo).add_card(by: @pat, title: "Deploy plan for the client")
+    shown.update!(visible_to_clients: true)
+    step = shown.add_step(by: @pat, title: "Deploy step")
+
+    assert_equal [ shown, step ], found(client, "deploy")
+    assert_equal [ shown ], found(client, "deploy", kind: "card")
+    assert_equal Search::LIMIT, found(@sam, "deploy").size
+
+    shown.update!(visible_to_clients: false)
+    assert_empty found(client, "deploy"), "hiding a card hides its steps too"
+
+    list = todo_lists(:punch)
+    todo = list.add_todo(by: @pat, title: "Deploy the wainscot")
+    assert_empty found(client, "wainscot")
+    list.update!(visible_to_clients: true)
+    assert_equal [ todo ], found(client, "wainscot")
+  end
+
+  test "cards, docs and messages come before to-dos, and those before steps and comments" do
+    card = columns(:alpha_todo).add_card(by: @pat, title: "Stucco")
+    steps = Array.new(3) { |i| card.add_step(by: @pat, title: "Stucco stucco stucco #{i}") }
+    comment = card.comment(by: @pat, body: "<p>Stucco stucco stucco</p>")
+    todo = todo_lists(:punch).add_todo(by: @pat, title: "Stucco stucco touch-up")
+    note = Note.write(project: projects(:alpha), by: @pat, title: "Notes", body: "<p>About stucco and many other things besides</p>")
+
+    results = found(@pat, "stucco")
+    assert_equal [ card, note ].to_set, results.first(2).to_set
+    assert_equal todo, results.third
+    assert_equal (steps + [ comment ]).to_set, results.drop(3).to_set
+  end
+
+  test "pages past the first fifty" do
+    55.times { |i| columns(:alpha_todo).add_card(by: @pat, title: "Shim #{i}") }
+    first = Search.new(@pat, "shim")
+    assert_equal Search::LIMIT, first.results.size
+    assert first.more?
+    second = Search.new(@pat, "shim", page: "2")
+    assert_equal 5, second.results.size
+    assert_not second.more?
+    assert_empty first.results.map(&:record) & second.results.map(&:record)
+    assert_equal 1, Search.new(@pat, "shim", page: "nonsense").page
+  end
+
+  test "narrows to open or done work" do
+    card = columns(:alpha_todo).add_card(by: @pat, title: "Grout card")
+    done_card = columns(:alpha_todo).add_card(by: @pat, title: "Grout finished")
+    done_card.move_to(columns(:alpha_done), position: 0, by: @pat)
+    todo = todo_lists(:punch).add_todo(by: @pat, title: "Grout todo")
+    finished = todo_lists(:punch).add_todo(by: @pat, title: "Grout done todo")
+    finished.complete!(by: @pat)
+    message = Message.write(project: projects(:alpha), by: @pat, title: "Grout colour")
+
+    assert_equal [ card, todo, message ].to_set, found(@pat, "grout", status: "open").to_set
+    assert_equal [ done_card, finished ].to_set, found(@pat, "grout", status: "done").to_set
+    assert_equal 5, found(@pat, "grout", status: "bogus").size
+  end
+
+  test "check-in answers are a kind of their own" do
+    check_in = CheckIn.start(project: projects(:alpha), by: @pat, question: "What is blocking you?")
+    answer = check_in.answer(by: @pat, body: "<p>Waiting on the joist hangers</p>")
+    assert_includes Search::KINDS, "check_in_answer"
+    assert_equal [ answer ], found(@pat, "hangers", kind: "check_in_answer")
   end
 
   test "nothing typed is read as search syntax" do
@@ -171,6 +241,22 @@ class SearchTest < ActiveSupport::TestCase
     after = searches.map { |member, query| Search.new(member, query).results.map { |r| [ r.record, r.title, r.excerpt ] } }
     assert_equal before, after
     assert_equal 6, before.first.size
+  end
+
+  test "the migration brings an existing index over and fills it again" do
+    client = Member.create!(name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    Membership.create!(project: projects(:alpha), member: client, role: "client")
+    shown = columns(:alpha_todo).add_card(by: @pat, title: "Soffit plan")
+    shown.update!(visible_to_clients: true)
+    connection = SearchEntry.connection
+    connection.drop_table :search_entries
+    connection.create_virtual_table :search_entries, :fts5, SearchEntry::COLUMNS - [ "client_visible UNINDEXED", "done UNINDEXED" ]
+    connection.execute("INSERT INTO search_entries (title, body) VALUES ('old', 'row')")
+
+    ActiveRecord::Migration.suppress_messages { AddClientVisibleAndDoneToSearchEntries.new.up }
+    assert_equal [ "fts5", SearchEntry::COLUMNS.join(", ") ], connection.virtual_tables.to_h.fetch("search_entries")
+    assert_equal [ shown ], found(client, "soffit")
+    assert_equal [ shown ], found(@pat, "soffit")
   end
 
   test "the rebuilt index has the table the migration made" do

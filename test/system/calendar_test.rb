@@ -60,4 +60,57 @@ class CalendarTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Calendar"
     assert_text "Architecture review"
   end
+
+  test "an event's times read in the reader's own zone, and All day turns the fields into dates" do
+    event = CalendarEvent.schedule(project: @project, by: @pat, title: "Tokyo call",
+      starts_at: Time.utc(2026, 12, 10, 9, 0), ends_at: Time.utc(2026, 12, 10, 10, 0))
+    sign_in @pat
+    page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: "Asia/Tokyo")
+    visit project_calendar_event_path(@project, event)
+    assert_selector ".calendar-event-meta time[data-controller='event-time']", text: /6:00\D+7:00\s?PM/
+    assert_no_selector ".calendar-event-meta time", text: "09:00"
+
+    visit new_project_calendar_event_path(@project, date: "2026-12-12")
+    assert_text "Times are in"
+    assert_equal "datetime-local", find("#calendar_event_starts_at")[:type]
+    check "All-day event"
+    assert_equal "date", find("#calendar_event_starts_at")[:type]
+    assert_equal "2026-12-12", find("#calendar_event_starts_at").value
+    find("#calendar_event_ends_at").execute_script("this.value = '2026-12-13'")
+    fill_in "Title", with: "Site closed"
+    click_on "Create event"
+    assert_selector "h1", text: "Site closed"
+    assert_text "2026-12-12 to 2026-12-13 (all day)"
+  ensure
+    page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: "")
+  end
+
+  test "an attendee finds the event under Mine" do
+    sam = members(:teammate)
+    CalendarEvent.schedule(project: @project, by: @pat, title: "Walkthrough with Sam", attendee_ids: [ sam.id ],
+      starts_at: Time.zone.now.change(hour: 9), ends_at: Time.zone.now.change(hour: 10))
+    CalendarEvent.schedule(project: @project, by: @pat, title: "Pat alone",
+      starts_at: Time.zone.now.change(hour: 11), ends_at: Time.zone.now.change(hour: 12))
+    sign_in sam
+    visit project_calendar_path(@project)
+    within("[aria-label='Filter items']") { click_on "Mine" }
+    assert_text "Walkthrough with Sam"
+    assert_no_text "Pat alone"
+  end
+
+  test "on a phone the board's calendar shows short weekday names and the month on one line" do
+    page.current_window.resize_to(390, 844)
+    sign_in @pat
+    visit project_board_path(@project, boards(:alpha_board), view: "calendar", start: "2027-01-01")
+    headers = all(".calendar-grid__weekday")
+    assert_equal %w[ Su Mo Tu We Th Fr Sa ], headers.map(&:text)
+    # Taller than two font sizes is two lines.
+    lines = page.evaluate_script(<<~JS)
+      [ ...document.querySelectorAll(".calendar-grid__weekday-short, .calendar-cell__ribbon") ].filter((e) => e.offsetParent)
+        .map((e) => e.getBoundingClientRect().height < parseFloat(getComputedStyle(e).fontSize) * 2 ? 1 : 2)
+    JS
+    assert_operator lines.size, :>=, 8
+    assert lines.all?(1), "a weekday or month name broke onto a second line: #{lines.inspect}"
+    assert_selector ".calendar-cell__ribbon", text: /\AJan 1\z/
+  end
 end

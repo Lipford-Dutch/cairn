@@ -59,7 +59,8 @@ class DraftsTest < ActionDispatch::IntegrationTest
   test "drafts are in no list or page another member sees" do
     [ members(:teammate), members(:owner) ].each do |member|
       sign_in_as member
-      [ project_path(projects(:alpha)), project_messages_path(projects(:alpha)), project_notes_path(projects(:alpha)) ].each do |path|
+      [ project_path(projects(:alpha)), project_messages_path(projects(:alpha)), project_vault_path(projects(:alpha)),
+        project_vault_path(projects(:alpha), type: "docs") ].each do |path|
         get path
         assert_response :success
         assert_no_match(/Pat draft|Secret (draft|note) words|draft only you can see/, response.body, "#{member.name} at #{path}")

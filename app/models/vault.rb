@@ -1,7 +1,13 @@
 # One folder of a project's Docs & Files (v0.3), or its top, as one member
-# sees it: the folders inside, then the docs (published notes), files and
-# links, filtered and sorted. The web page asks this; access is checked
-# through the records' own rules (Access#readable for docs).
+# sees it: the folders inside, then the docs (published notes, and the
+# member's own drafts), files and links, filtered and sorted. The web page
+# asks this; access is checked through the records' own rules
+# (Access#readable for docs). Docs & Files is the one place docs live and
+# the one place they are ordered.
+#
+# At the top, a type other than "all" ("All docs") lists that type from every
+# folder. A client sees no folders: only what is shown to them, from every
+# folder, as one list.
 #
 #   vault = Vault.new(project, member, folder: nil)
 #   vault.folders                       # the folders inside, in their order
@@ -23,7 +29,12 @@ class Vault
   end
 
   def folders
-    @folders ||= @type == "all" ? @project.folders.where(parent: @folder).ordered.includes(:children).to_a : []
+    @folders ||= @type == "all" && !client? ? @project.folders.where(parent: @folder).ordered.includes(:children).to_a : []
+  end
+
+  # Lists items from every folder: a client's view, or one type at the top.
+  def everywhere?
+    client? || (@folder.nil? && @type != "all")
   end
 
   def items
@@ -37,20 +48,20 @@ class Vault
   def docs
     return [] unless @type.in?(%w[ all docs ])
 
-    @access.readable(@project.notes).published.where(folder: @folder)
+    in_place(@access.readable(@project.notes).not_trashed)
       .includes({ author: :owned_by }, :rich_text_body, :comments).to_a
   end
 
   def files
     return [] unless @type.in?(%w[ all files ])
 
-    @project.project_files.not_trashed.where(folder: @folder).includes({ uploaded_by: :owned_by }, :comments, file_attachment: :blob).to_a
+    in_place(shown(@project.project_files.not_trashed)).includes({ uploaded_by: :owned_by }, :comments, file_attachment: :blob).to_a
   end
 
   def links
     return [] unless @type.in?(%w[ all links ])
 
-    @project.project_links.not_trashed.where(folder: @folder).includes({ created_by: :owned_by }, :comments).to_a
+    in_place(shown(@project.project_links.not_trashed)).includes({ created_by: :owned_by }, :comments).to_a
   end
 
   # The folders from the top down to this one.
@@ -106,11 +117,25 @@ class Vault
   end
 
   private
+    def client?
+      @access.client_on?(@project)
+    end
+
+    def in_place(scope)
+      everywhere? ? scope : scope.where(folder: @folder)
+    end
+
+    # Files and links a client may see; everything for the team.
+    def shown(scope)
+      client? ? scope.where(visible_to_clients: true) : scope
+    end
+
+    # A draft has no place in the order yet: it comes after everything else.
     def sorted(list)
       case @sort
       when "newest" then list.sort_by { |item| [ -item.created_at.to_f, item.id ] }
       when "title" then list.sort_by { |item| [ item.title.downcase, item.id ] }
-      else list.sort_by { |item| [ item.position, item.created_at.to_f, item.id ] }
+      else list.sort_by { |item| [ item.try(:draft?) ? 1 : 0, item.position || 0, item.created_at.to_f, item.id ] }
       end
     end
 end

@@ -1,8 +1,8 @@
 <% today = Date.current %>
 <div class="calendar-grid" id="calendar-grid" role="region" aria-label="6-week calendar">
   <div class="calendar-grid__header" aria-hidden="true">
-    <% CalendarsHelper::DAY_NAMES.each do |day_name| %>
-      <div class="calendar-grid__weekday"><%= day_name %></div>
+    <% CalendarsHelper::DAY_NAMES.each_index do |index| %>
+      <div class="calendar-grid__weekday"><%= calendar_weekday_name(index) %></div>
     <% end %>
   </div>
 
@@ -37,9 +37,7 @@
                     <%= render "calendars/item_marker", item: item %>
                     <span class="calendar-entry__body">
                       <span class="calendar-entry__line">
-                        <% if (time_label = calendar_event_time_label(item)) %>
-                          <span class="calendar-entry__time"><%= time_label %></span>
-                        <% end %>
+                        <%= calendar_event_time_label(item) %>
                         <span class="calendar-entry__title"><%= item.title %></span>
                       </span>
                       <% meta_parts = [ (item.project.name unless project), item.context ].compact_blank %>

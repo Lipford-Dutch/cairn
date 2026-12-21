@@ -1,5 +1,7 @@
 # Computes when a CheckIn is next due and whether its scheduled date/time has
-# arrived in its configured timezone.
+# arrived in its configured timezone. A monthly check-in asks on its day of
+# the month, or the month's last day when the month is shorter, and goes back
+# to its day the month after (the 31st: Jan 31, Feb 28, Mar 31).
 class CheckIn::Scheduler
   WEEKDAYS = (1..5).freeze
 
@@ -48,7 +50,8 @@ class CheckIn::Scheduler
       start = local_now.strftime("%H:%M") < check_in.ask_time ? local_now.to_date : local_now.to_date + 1.day
 
       case check_in.frequency
-      when "daily", "monthly" then start
+      when "daily" then start
+      when "monthly" then monthly_on_or_after(start, check_in.day_of_month || start.day)
       when "weekdays" then next_matching_wday(start, WEEKDAYS)
       when "weekly", "biweekly" then next_matching_wday(start, days)
       end
@@ -60,8 +63,19 @@ class CheckIn::Scheduler
       when "weekdays" then next_matching_wday(date + 1.day, WEEKDAYS)
       when "weekly" then next_matching_wday(date + 1.day, days)
       when "biweekly" then advance_biweekly(date)
-      when "monthly" then date.next_month
+      when "monthly" then monthly_on_or_after(date + 1.day, check_in.day_of_month || date.day)
       end
+    end
+
+    # The first date on or after date that falls on day, or on the last day
+    # of a month shorter than that.
+    def monthly_on_or_after(date, day)
+      candidate = day_in_month(date, day)
+      candidate >= date ? candidate : day_in_month(date.next_month.beginning_of_month, day)
+    end
+
+    def day_in_month(date, day)
+      Date.new(date.year, date.month, [ day, Time.days_in_month(date.month, date.year) ].min)
     end
 
     def advance_biweekly(date)
