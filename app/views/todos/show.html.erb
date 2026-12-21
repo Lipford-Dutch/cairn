@@ -3,41 +3,43 @@
 <% changeable = @todo.todo_list.changeable?(access) %>
 <% other_lists = changeable ? TodoList.where(project: @project).active.ordered.where.not(id: @todo.todo_list_id) : TodoList.none %>
 
-<div class="detail-layout todo-page" id="<%= dom_id(@todo) %>">
-  <div class="detail-layout__main">
-    <%= page_header @todo.title, title_options: { class: ("todo--done" if @todo.completed?) },
-          crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ]) do %>
-      <%= render "subscriptions/toggle", subscribable: @todo, project: @project %>
+<div class="page todo-page" id="<%= dom_id(@todo) %>">
+  <%= page_header @todo.title, title_options: { class: ("todo--done" if @todo.completed?) },
+        crumbs: project_crumbs(@project, [ @todo.todo_list.name, project_todo_list_path(@project, @todo.todo_list) ]) do %>
+    <%= render "subscriptions/toggle", subscribable: @todo, project: @project %>
+    <% if changeable %>
+      <% if @todo.completed? %>
+        <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
+      <% else %>
+        <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
+      <% end %>
+      <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
+    <% end %>
+    <%= render layout: "shared/menu" do %>
+      <%= link_to markdown_export_path(@project, @todo), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
       <% if changeable %>
-        <% if @todo.completed? %>
-          <%= button_to "Reopen", project_todo_completion_path(@project, @todo), method: :delete, class: "button button--secondary" %>
-        <% else %>
-          <%= button_to "Mark done", project_todo_completion_path(@project, @todo), class: "button" %>
-        <% end %>
-        <%= link_to "Edit", edit_project_todo_path(@project, @todo), class: "button button--secondary" %>
-      <% end %>
-      <%= render layout: "shared/menu" do %>
-        <%= link_to markdown_export_path(@project, @todo), class: "menu__item", data: { turbo: false } do %><%= icon "download" %>Export .md<% end %>
-        <% if changeable %>
-          <%= link_to new_project_todo_transfer_path(@project, @todo), class: "menu__item" do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
-          <div class="menu__rule" role="separator"></div>
-          <%= button_to project_trash_item_path(@project, "todo", @todo), class: "menu__item menu__item--danger",
-                form: { data: { turbo_confirm: "Move this to-do to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
-        <% end %>
+        <%= link_to new_project_todo_transfer_path(@project, @todo), class: "menu__item" do %><%= icon "arrow-right-left" %>Move or duplicate<% end %>
+        <div class="menu__rule" role="separator"></div>
+        <%= button_to project_trash_item_path(@project, "todo", @todo), class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Move this to-do to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
       <% end %>
     <% end %>
+  <% end %>
 
-    <% if @todo.notes.present? %>
-      <div class="todo-notes"><%= render_formatted_text(@todo.notes, project: @project, source: @todo) %></div>
-    <% end %>
+  <div class="detail-layout">
+    <div class="detail-layout__main">
+      <% if @todo.notes.present? %>
+        <div class="todo-notes"><%= render_formatted_text(@todo.notes, project: @project, source: @todo) %></div>
+      <% end %>
 
-    <%= render "backlinks/list", item: @todo, project: @project %>
+      <%= render "backlinks/list", item: @todo, project: @project %>
 
-    <%= render "comments/comments", commentable: @todo, project: @project %>
-  </div>
+      <%= render "comments/comments", commentable: @todo, project: @project %>
+    </div>
 
   <aside class="detail-layout__rail" aria-label="To-do details">
-    <div class="surface todo-rail__card">
+    <div class="detail-rail-primary">
+      <div class="surface todo-rail__card">
       <dl class="todo-rail__facts">
         <div class="todo-rail__fact">
           <dt>Status</dt>
@@ -58,9 +60,10 @@
               <span class="muted">No due date</span>
             <% end %>
             <% if changeable %>
-              <%= form_with model: @todo, url: project_todo_path(@project, @todo), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
+              <%= form_with model: @todo, url: project_todo_path(@project, @todo), method: :patch, class: "rail-date-form", data: { controller: "date-auto-submit" } do |form| %>
                 <%= form.label :due_on, "Due date", class: "visually-hidden", for: "rail_todo_due_on" %>
-                <%= form.date_field :due_on, id: "rail_todo_due_on", class: "input rail-date-form__input", data: { action: "change->auto-submit#submit" } %>
+                <%= form.date_field :due_on, id: "rail_todo_due_on", class: "input rail-date-form__input",
+                      data: { date_auto_submit_target: "input", action: "change->date-auto-submit#schedule blur->date-auto-submit#submit keydown.enter->date-auto-submit#submitOnEnter" } %>
               <% end %>
             <% end %>
           </dd>
@@ -134,12 +137,17 @@
           <%= form.submit "Move", class: "button button--secondary button--small" %>
         <% end %>
       <% end %>
+      </div>
+
+      <%= render "work_requests/work", item: @todo unless access.client_on?(@project) %>
     </div>
 
-    <%= render "work_requests/work", item: @todo unless access.client_on?(@project) %>
     <%# The chat message or thread it was sent from (Link v1): the team only, never a client. %>
     <% if access.team_on?(@project) && (sent_from = Link::ExternalLink.on_item(@todo).to_a).any? %>
-      <%= render "link/item_records", project: @project, item: @todo, links: sent_from, frame: false %>
+      <div class="detail-rail-secondary">
+        <%= render "link/item_records", project: @project, item: @todo, links: sent_from, frame: false %>
+      </div>
     <% end %>
   </aside>
+  </div>
 </div>

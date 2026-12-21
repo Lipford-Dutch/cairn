@@ -1,6 +1,7 @@
 <%# One to-do row: the hover-only drag handle, the checkbox, the title, then
     its chips and meta on the right (docs/DESIGN.md section 8). %>
 <% bulk_form = local_assigns[:bulk_form] %>
+<% indicators = local_assigns[:indicators] %>
 <li class="todo<%= " todo--done" if todo.completed? %><%= " todo--on-hold" if todo.on_hold? %>" id="<%= dom_id(todo) %>"
     <% if changeable && !todo.completed? %>data-sortable-url="<%= project_todo_position_path(project, todo) %>"<% end %>>
   <% if changeable && !todo.completed? %>
@@ -28,10 +29,15 @@
     <% else %>
       <%= on_hold_note(todo) %>
       <%= recurrence_note(todo) %>
-      <% if todo.notes.present? %><span class="todo__notes">Has notes</span><% end %>
+      <% has_notes = indicators ? indicators.notes?(todo) : todo.notes.present? %>
+      <% if has_notes %><span class="todo__notes">Has notes</span><% end %>
       <% todo.assignees.each do |member| %><%= member_chip(member) %><% end %>
-      <% todo.agent_work.each do |_agent, requests| %>
-        <% if (request = requests.last) %><%= work_chip(request) %><% end %>
+      <% if indicators %>
+        <% indicators.work_requests(todo).each do |request| %><%= work_chip(request) %><% end %>
+      <% else %>
+        <% todo.agent_work.each do |_agent, requests| %>
+          <% if (request = requests.last) %><%= work_chip(request) %><% end %>
+        <% end %>
       <% end %>
       <%= due_chip(todo.due_on) %>
     <% end %>

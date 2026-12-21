@@ -1,10 +1,11 @@
 <%# One list with its to-dos, as one surface. Open ones can be dragged within
-    and between lists. Completed ones fold away below, or with inline_completed
-    (the project overview) stay in their place, struck through. heading: false
-    leaves the name to the page's own title. %>
+    and between lists. Completed ones fold away below (the last 20, with "Show
+    all" when more exist). heading: false leaves the name to the page's own
+    title. %>
 <% changeable = todo_list.changeable?(access) %>
-<% inline_completed = local_assigns[:inline_completed] %>
 <% heading = local_assigns.fetch(:heading, :h2) %>
+<% indicators = local_assigns[:indicators] %>
+<% show_all_completed = local_assigns[:show_all_completed] %>
 <article class="todo-list" id="<%= dom_id(todo_list) %>" <%= tag.attributes(aria: { labelledby: (dom_id(todo_list, :heading) if heading), label: (todo_list.name unless heading) }) %>
          data-sortable-url="<%= project_todo_list_position_path(project, todo_list) %>">
   <header class="todo-list__header">
@@ -22,11 +23,11 @@
 
   <% bulk_form = local_assigns[:bulk_form] %>
   <% sortable = changeable ? { controller: "todo-sortable", todo_sortable_group_value: "todos", todo_sortable_handle_value: "[data-todo-handle]" } : {} %>
-  <% ungrouped, groups = inline_completed ? [ todo_list.todos.to_a, [] ] : todo_list.open_todos_by_group %>
+  <% ungrouped, groups = todo_list.open_todos_by_group %>
   <%= tag.ul class: "todos", id: dom_id(todo_list, :todos), data: { todo_list_id: todo_list.id, todo_group_id: "", **sortable } do %>
-    <%= render partial: "todos/todo", collection: ungrouped, locals: { project: project, changeable: changeable, bulk_form: bulk_form } %>
+    <%= render partial: "todos/todo", collection: ungrouped, locals: { project: project, changeable: changeable, bulk_form: bulk_form, indicators: indicators } %>
   <% end %>
-  <% if todo_list.open_todos.none? && !inline_completed %>
+  <% if todo_list.open_todos.none? %>
     <p class="muted todo-list__empty">Nothing left to do.</p>
   <% end %>
 
@@ -55,7 +56,7 @@
         <% end %>
       </header>
       <%= tag.ul class: "todos", id: dom_id(group, :todos), data: { todo_list_id: todo_list.id, todo_group_id: group.id, **sortable } do %>
-        <%= render partial: "todos/todo", collection: todos, locals: { project: project, changeable: changeable, bulk_form: bulk_form } %>
+        <%= render partial: "todos/todo", collection: todos, locals: { project: project, changeable: changeable, bulk_form: bulk_form, indicators: indicators } %>
       <% end %>
       <% if changeable %>
         <%= render "todo_lists/add_todo", todo_list: todo_list, project: project, group: group %>
@@ -75,12 +76,18 @@
     </details>
   <% end %>
 
-  <% if !inline_completed && (completed = todo_list.completed_todos).any? %>
-    <details class="todos-completed" id="<%= dom_id(todo_list, :completed) %>">
+  <% if (completed = todo_list.completed_todos).any? %>
+    <% visible_completed = show_all_completed ? completed : completed.first(20) %>
+    <details class="todos-completed" id="<%= dom_id(todo_list, :completed) %>"<%= " open" if show_all_completed %>>
       <summary><%= pluralize(completed.size, "completed to-do") %></summary>
       <ul class="todos">
-        <%= render partial: "todos/todo", collection: completed, locals: { project: project, changeable: changeable } %>
+        <%= render partial: "todos/todo", collection: visible_completed, locals: { project: project, changeable: changeable, indicators: indicators } %>
       </ul>
+      <% if !show_all_completed && completed.size > 20 %>
+        <div class="todos-completed__more">
+          <%= link_to "Show all #{completed.size} completed", project_todo_list_path(project, todo_list, completed: "all", anchor: dom_id(todo_list, :completed)), class: "button button--quiet button--small" %>
+        </div>
+      <% end %>
     </details>
   <% end %>
 </article>

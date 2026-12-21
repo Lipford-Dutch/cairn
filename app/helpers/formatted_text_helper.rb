@@ -1,6 +1,8 @@
 module FormattedTextHelper
   MENTION_TYPE = "application/vnd.cairn.mention".freeze
   SKIP_BACKLINK_TAGS = %w[ code pre a script style ].to_set.freeze
+  BARE_URL = %r{\bhttps?://[^\s<>"'\x60]+}i
+  TRAILING_URL_PUNCTUATION = %w[ . , ; : ! ? ' " ].to_set.freeze
 
   # Renders Action Text rich text with [[Title]] backlink references in plain
   # text nodes turned into clickable .backlink-chip links when the target exists
@@ -18,7 +20,8 @@ module FormattedTextHelper
     html = rich_text.to_s
     needs_backlinks = html.include?("[[") && (strip_backlinks || project.present?)
     needs_share_urls = share_token.present? && html.include?("/files/")
-    return html unless needs_backlinks || needs_share_urls
+    needs_autolinks = html.match?(BARE_URL)
+    return html unless needs_backlinks || needs_share_urls || needs_autolinks
 
     fragment = Nokogiri::HTML5.fragment(html)
     modified = false
@@ -36,6 +39,12 @@ module FormattedTextHelper
             modified = true
           end
         end
+      end
+    end
+
+    if needs_autolinks
+      collect_autolink_text_nodes(fragment).each do |node|
+        modified = true if autolink_urls_in_text_node(node)
       end
     end
 
@@ -133,6 +142,75 @@ module FormattedTextHelper
 
       node.content = cleaned
       true
+    end
+
+    def collect_autolink_text_nodes(fragment)
+      nodes = []
+      fragment.traverse do |node|
+        next unless node.text? && node.content.match?(BARE_URL)
+        next if node.ancestors.any? { |ancestor| SKIP_BACKLINK_TAGS.include?(ancestor.name) }
+
+        nodes << node
+      end
+      nodes
+    end
+
+    def autolink_urls_in_text_node(node)
+      content = node.content
+      parts = []
+      changed = false
+      cursor = 0
+
+      content.scan(BARE_URL) do
+        match = Regexp.last_match
+        url = trim_trailing_url_punctuation(match[0])
+        next unless valid_http_url?(url)
+
+        changed = true
+        parts << Nokogiri::XML::Text.new(content[cursor...match.begin(0)], node.document) if match.begin(0) > cursor
+
+        link = Nokogiri::XML::Node.new("a", node.document)
+        link["href"] = url
+        link["target"] = "_blank"
+        link["rel"] = "noopener noreferrer"
+        link.content = url
+        parts << link
+
+        cursor = match.begin(0) + url.length
+      end
+
+      return false unless changed
+
+      parts << Nokogiri::XML::Text.new(content[cursor..], node.document) if cursor < content.length
+      parts.each { |part| node.add_previous_sibling(part) }
+      node.remove
+      true
+    end
+
+    def trim_trailing_url_punctuation(url)
+      candidate = url.dup
+      loop do
+        last = candidate[-1]
+        break if last.nil?
+
+        if TRAILING_URL_PUNCTUATION.include?(last)
+          candidate.chop!
+        elsif last == ")" && candidate.count(")") > candidate.count("(")
+          candidate.chop!
+        elsif last == "]" && candidate.count("]") > candidate.count("[")
+          candidate.chop!
+        else
+          break
+        end
+      end
+      candidate
+    end
+
+    def valid_http_url?(url)
+      uri = URI.parse(url)
+      (uri.is_a?(URI::HTTP) || uri.is_a?(URI::HTTPS)) && uri.host.present?
+    rescue URI::InvalidURIError
+      false
     end
 
     def append_share_token_to_file_urls(fragment, share_token)
