@@ -29,7 +29,9 @@ class ShareLinksTest < ActionDispatch::IntegrationTest
     assert_match "Frame the walls", response.body
     assert_match "Cut the studs", response.body
     assert_no_match "Internal chatter", response.body
-    assert_no_match "Pat Person", response.body
+    # The one name on the page is who shared it (D14).
+    assert_select "p.share-footer", text: "Shared read-only from Cairn by Pat Person"
+    assert_equal 1, response.body.scan("Pat Person").size
     assert_no_match "Hang the doors", response.body
     assert_select "header.site-header", count: 0
     assert_select "a[href^='/projects']", count: 0
@@ -162,5 +164,31 @@ class ShareLinksTest < ActionDispatch::IntegrationTest
     link.revoke!(by: members(:person))
     get img["src"]
     assert_response :not_found
+  end
+
+  test "a link stops working once its maker is removed, even if somehow not revoked" do
+    link, token = make_link
+    members(:person).update_column(:removed_at, Time.current)
+
+    assert_not link.reload.open?
+    get share_path(token: token)
+    assert_response :not_found
+  end
+
+  test "the share page shows a mention as a plain name with no signed id, and steps as read-only checkboxes" do
+    sgid = members(:teammate).attachable_sgid
+    @card.revise(by: members(:person),
+      description: %(<p>Thanks <action-text-attachment sgid="#{sgid}" content-type="application/vnd.cairn.mention"></action-text-attachment> for the review</p>))
+
+    _link, token = make_link
+    get share_path(token: token)
+    assert_response :success
+    assert_select ".share-item__body", text: /Thanks @Sam Teammate for the review/
+    assert_no_match sgid, response.body
+    assert_no_match(/\bsgid=/, response.body)
+    assert_no_match FormattedText::Cleaning::NOT_ON_PROJECT, response.body
+    assert_select ".share-item__steps input[type=checkbox][disabled]", count: @card.steps.count
+    assert_select ".share-item__steps label", text: /Cut the studs/
+    assert_select ".share-item__steps input[type=checkbox][disabled][checked]", count: 1
   end
 end

@@ -16,6 +16,8 @@ class JoinsController < ApplicationController
     else
       render :new, status: :unprocessable_entity
     end
+  rescue Invitation::ProjectGone
+    render :project_gone, status: :gone
   rescue Invitation::Unusable
     render :unusable, status: :gone
   end
@@ -23,7 +25,11 @@ class JoinsController < ApplicationController
   private
     def set_invitation
       @invitation = Invitation.find_by(token: params[:token].to_s)
-      render :unusable, status: :gone unless @invitation&.usable?
+      if !@invitation&.usable?
+        render :unusable, status: :gone
+      elsif @invitation.project_gone?
+        render :project_gone, status: :gone
+      end
     end
 
     def member_params

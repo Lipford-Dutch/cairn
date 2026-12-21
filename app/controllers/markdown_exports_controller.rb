@@ -1,11 +1,15 @@
 # Downloads a card, note, message or to-do as a Markdown file. Found through
-# the project and Access, so a draft is its author's alone to export.
+# the project and Access, so a draft is its author's alone to export. A
+# client exports what is shown to them: the file holds the item's title,
+# facts, text and steps, all on its page, and no comments.
 class MarkdownExportsController < ApplicationController
   include ProjectScoped
 
+  open_to_clients :show
+
   def show
     item = find_item
-    access.see!(item)
+    require_sight!(item)
     export = MarkdownExport.new(item)
     send_data export.to_markdown, filename: export.filename, type: "text/markdown; charset=utf-8", disposition: "attachment"
   end

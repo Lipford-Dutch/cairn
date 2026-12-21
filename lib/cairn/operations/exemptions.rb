@@ -26,7 +26,7 @@ module Cairn
         "columns/automations#update" => "it starts agents whenever a card moves, so a person sets it up on the web",
         "columns/automations#destroy" => "set up, and so taken down, on the web",
 
-        "members#destroy" => OWNER, "invitations#create" => OWNER, "invitations#destroy" => OWNER,
+        "members#destroy" => OWNER, "members#restore" => OWNER, "invitations#create" => OWNER, "invitations#destroy" => OWNER,
         "admin/dashboards#backup" => OWNER, "admin/dashboards#search_rebuild" => OWNER, "admin/imports#create" => OWNER,
         "admin/connected_apps#pairing_code" => OWNER, "admin/connected_apps#connect" => OWNER, "admin/connected_apps#pause" => OWNER,
         "admin/connected_apps#resume" => OWNER, "admin/connected_apps#disconnect" => OWNER, "admin/connected_apps#forget" => OWNER,

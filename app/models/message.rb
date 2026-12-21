@@ -71,12 +71,17 @@ class Message < ApplicationRecord
     CATEGORY_LABELS[category]
   end
 
-  # Active human members on the project who can be notified when publishing.
+  # Active human members on the project who can be notified when publishing:
+  # the team, and clients too when the message is shown to them.
   def notifiable_members(excluding: nil)
-    scope = Member.active.person.where(id: project.memberships.select(:member_id)).by_name
+    on_project = visible_to_clients? ? project.memberships : project.memberships.team
+    scope = Member.active.person.where(id: on_project.select(:member_id)).by_name
     excluding ? scope.where.not(id: excluding.id) : scope
   end
 
+  # Those chosen who will be told. Drawn from notifiable_members, which
+  # holds only people who will see the message, so notified_count counts the
+  # notices the Notifier makes, not the boxes ticked.
   def resolve_notify_recipients(notify_member_ids, by:)
     pool = notifiable_members(excluding: by)
     return pool.to_a if notify_member_ids == :default

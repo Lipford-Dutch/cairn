@@ -2,6 +2,8 @@
 class Projects::MembershipsController < ApplicationController
   include ProjectScoped
 
+  rescue_from Project::Roster::ClientElsewhere, with: :refused
+
   def index
     @memberships = @project.memberships.includes(member: :owned_by).joins(:member).merge(Member.by_name)
   end
@@ -33,6 +35,12 @@ class Projects::MembershipsController < ApplicationController
   end
 
   private
+    # Said on the People tab, rather than a bare refusal: the add form can
+    # ask for a role the person may not be given.
+    def refused(error)
+      redirect_to project_people_path(@project), alert: "#{error.message.upcase_first}.", status: :see_other
+    end
+
     # Removing yourself can take the project out of your sight.
     def after_removal_path
       Access.new(Current.member).see?(@project) ? project_people_path(@project) : projects_path

@@ -23,21 +23,44 @@
   <% end %>
 </ul>
 
+<% if @removed.any? %>
+  <details class="archived-cards" id="removed-members">
+    <summary>Removed (<%= @removed.size %>)</summary>
+    <p class="muted">Removed people cannot sign in. Restoring someone lets them sign in again with their old password and puts them back on their projects. Their agents and links stay revoked.</p>
+    <ul class="list">
+      <% @removed.each do |member| %>
+        <li class="list__item" id="<%= dom_id(member, :removed) %>">
+          <span>
+            <span class="member-name"><%= member_avatar(member, small: true) %> <strong><%= member.name %></strong></span>
+            <span class="list__meta"><%= member.email_address %> · removed <%= local_time_tag(member.removed_at, data: { controller: "local-time" }) %></span>
+          </span>
+          <%= button_to "Restore", restore_member_path(member), method: :patch, class: "button button--secondary button--small",
+                aria: { label: "Restore #{member.name}" },
+                form: { data: { turbo_confirm: "Restore #{member.name}? They can sign in again." } } %>
+        </li>
+      <% end %>
+    </ul>
+  </details>
+<% end %>
+
 <div class="section-heading page-section">
   <h2>Invitations</h2>
 </div>
-<p class="muted">An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>. Optionally add them straight to a project as a team member or client.</p>
+<p class="muted">An invitation link lets one person join. It works once and expires after <%= Invitation::LIFETIME.inspect %>. Optionally add them straight to a project as a team member or client; a client invitation must name the project.</p>
 
-<%= form_with url: invitations_path, class: "form form--inline" do |form| %>
+<%= form_with url: invitations_path, class: "form form--inline", data: { controller: "role-choice" } do |form| %>
   <div class="field">
     <%= form.label :project_id, "Project (optional)" %>
     <%= form.select :project_id,
           options_from_collection_for_select(@projects, :id, :name),
-          { include_blank: "Workspace only" } %>
+          { include_blank: "Workspace only" },
+          data: { role_choice_target: "project", action: "role-choice#projectChanged" } %>
   </div>
-  <div class="field">
-    <%= form.label :role, "Role" %>
-    <%= form.select :role, [ [ "Member", "member" ], [ "Client", "client" ] ] %>
+  <div data-role-choice-target="roleField">
+    <div class="field">
+      <%= form.label :role, "Role" %>
+      <%= form.select :role, [ [ "Team member", "member" ], [ "Client", "client" ] ], {}, data: { role_choice_target: "role" } %>
+    </div>
   </div>
   <%= form.submit "Make an invitation link", class: "button" %>
 <% end %>

@@ -7,7 +7,9 @@ Rails.application.routes.draw do
   resource :profile, only: %i[ show update ]
   resource :password, only: :update
   resources :password_resets, only: %i[ new create edit update ], param: :token
-  resources :members, only: %i[ index destroy ]
+  resources :members, only: %i[ index destroy ] do
+    patch :restore, on: :member
+  end
   resources :invitations, only: %i[ create destroy ]
 
   # Projects (M2).

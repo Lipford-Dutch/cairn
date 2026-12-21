@@ -57,4 +57,25 @@ class CairnUserCommandTest < ActiveSupport::TestCase
     assert_equal 1, run_user("passwd", "--email", "pat@example.com", stdin: "\n").first
     assert_equal 1, run_user("passwd", "--email", "nobody@example.com", stdin: "whatever1\n").first
   end
+
+  test "user restore lets a removed person sign in again" do
+    status, out, _ = run_user("restore", "--email", "Rory@Example.com")
+    assert_equal 0, status
+    assert_match(/Restored Rory Removed <rory@example.com>/, out)
+    assert members(:removed).reload.active?
+  end
+
+  test "user restore refuses an active or unknown person, and needs --email" do
+    status, _, err = run_user("restore", "--email", "pat@example.com")
+    assert_equal 1, status
+    assert_match(/is not removed/, err)
+
+    status, _, err = run_user("restore", "--email", "nobody@example.com")
+    assert_equal 1, status
+    assert_match(/no person/, err)
+
+    status, _, err = run_user("restore")
+    assert_equal 2, status
+    assert_match(/user restore --email/, err)
+  end
 end

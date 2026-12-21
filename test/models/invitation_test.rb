@@ -78,4 +78,35 @@ class InvitationTest < ActiveSupport::TestCase
       Invitation.issue!(by: members(:owner), project: projects(:alpha), role: "admin")
     end
   end
+
+  test "a client invitation must name a project" do
+    error = assert_raises(ActiveRecord::RecordInvalid) { Invitation.issue!(by: members(:owner), role: "client") }
+    assert_match(/Choose a project for a client invitation/, error.message)
+  end
+
+  test "a client invitation whose project is gone makes no account at all" do
+    invitation = Invitation.issue!(by: members(:owner), project: projects(:beta), role: "client")
+    # The foreign key nullifies project_id when the project is deleted.
+    invitation.update_column(:project_id, nil)
+
+    assert invitation.reload.project_gone?
+    assert_no_difference("Member.count") do
+      assert_raises(Invitation::ProjectGone) { invitation.accept!(**details("orphan@example.com")) }
+    end
+    assert invitation.reload.usable?
+  end
+
+  test "joining with a removed person's email says to ask the owner to restore it" do
+    member = invitations(:open).accept!(**details(members(:removed).email_address))
+
+    assert_not member.persisted?
+    assert_includes member.errors.full_messages, "That email belongs to an account that was removed. Ask the owner to restore your account."
+    assert_not member.errors.of_kind?(:email_address, :taken)
+    assert invitations(:open).reload.usable?
+  end
+
+  test "joining with an active person's email is still just taken" do
+    member = invitations(:open).accept!(**details(members(:person).email_address))
+    assert member.errors.of_kind?(:email_address, :taken)
+  end
 end

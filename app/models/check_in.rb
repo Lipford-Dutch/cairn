@@ -48,11 +48,17 @@ class CheckIn < ApplicationRecord
     check_in.next_ask_on = Scheduler.new(check_in).next_ask_on if check_in.valid?
     transaction do
       if check_in.save
-        ids = participant_ids.nil? ? project.members.active.ids : participant_ids
+        ids = participant_ids.nil? ? eligible_members(project).map(&:id) : participant_ids
         check_in.sync_participants!(ids)
       end
     end
     check_in
+  end
+
+  # Who may take part: the team, people and agents. A client never sees a
+  # check-in, so is never asked.
+  def self.eligible_members(project)
+    project.members.active.includes(:owned_by).by_name.select { |member| Access.new(member).team_on?(project) }
   end
 
   def revise(by:, participant_ids: nil, **attributes)
@@ -168,7 +174,7 @@ class CheckIn < ApplicationRecord
 
   def sync_participants!(ids)
     wanted = Array(ids).map(&:to_i).uniq
-    eligible = project.members.active.where(id: wanted).select { |member| Access.new(member).see?(project) }.map(&:id)
+    eligible = self.class.eligible_members(project).map(&:id) & wanted
     check_in_participants.where.not(member_id: eligible).delete_all
     existing = check_in_participants.pluck(:member_id)
     (eligible - existing).each { |member_id| check_in_participants.create!(member_id: member_id) }

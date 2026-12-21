@@ -5,6 +5,9 @@ class Invitation < ApplicationRecord
 
   # Raised when a link is used after it was used, revoked or expired.
   class Unusable < StandardError; end
+  # Raised when a client invitation's project is gone: joining would make a
+  # team account, which a client was never meant to have.
+  class ProjectGone < Unusable; end
 
   belongs_to :created_by, class_name: "Member"
   belongs_to :used_by, class_name: "Member", optional: true
@@ -13,6 +16,7 @@ class Invitation < ApplicationRecord
   has_secure_token :token, length: 32
 
   validates :role, inclusion: { in: Membership::ROLES }
+  validate :client_names_a_project, on: :create
 
   before_validation(on: :create) do
     self.expires_at ||= LIFETIME.from_now
@@ -39,6 +43,12 @@ class Invitation < ApplicationRecord
     status == :open
   end
 
+  # A client invitation whose project was deleted, or one made before a
+  # client invitation had to name a project.
+  def project_gone?
+    role == "client" && project.nil?
+  end
+
   def revoke!(by:)
     raise NotAllowed, "only the owner can revoke invitations" unless by.owner? && by.active? && !by.read_only?
     update!(revoked_at: Time.current) if usable?
@@ -51,14 +61,31 @@ class Invitation < ApplicationRecord
     transaction do
       lock!
       raise Unusable unless usable?
+      raise ProjectGone if project_gone?
 
       member = Member.new(name: name, email_address: email_address,
         password: password, password_confirmation: password_confirmation)
       if member.save
         update!(used_at: Time.current, used_by: member)
         project.memberships.create!(member: member, role: role) if project.present?
+      else
+        point_to_restore(member)
       end
       member
     end
   end
+
+  private
+    # A client must name a project: with none, Cairn would treat them as team.
+    def client_names_a_project
+      errors.add(:base, "Choose a project for a client invitation") if role == "client" && project.nil?
+    end
+
+    # A removed person's email is still theirs; the owner can restore them.
+    def point_to_restore(member)
+      return unless member.errors.of_kind?(:email_address, :taken) && Member.where.not(removed_at: nil).exists?(email_address: member.email_address)
+
+      member.errors.delete(:email_address, :taken)
+      member.errors.add(:base, "That email belongs to an account that was removed. Ask the owner to restore your account.")
+    end
 end

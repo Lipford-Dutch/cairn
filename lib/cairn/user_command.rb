@@ -1,6 +1,6 @@
 require "io/console"
 
-# `bin/cairn user add|list|passwd`: accounts on a headless install. The first
+# `bin/cairn user add|list|passwd|restore`: accounts on a headless install. The first
 # person added is the owner, as on the first web visit. Passwords are read from
 # the terminal without echo, or as one line from stdin when it is not a terminal,
 # so they never appear in the process list or shell history.
@@ -11,6 +11,7 @@ module Cairn
         bin/cairn user add --name NAME --email EMAIL   Add a person (the first is the owner)
         bin/cairn user list                            List members
         bin/cairn user passwd --email EMAIL            Set a person's password
+        bin/cairn user restore --email EMAIL           Let a removed person sign in again
     TEXT
 
     def initialize(argv, stdin: $stdin, stdout: $stdout, stderr: $stderr)
@@ -23,6 +24,7 @@ module Cairn
       when "add" then add
       when "list" then list
       when "passwd" then passwd
+      when "restore" then restore
       else usage_error
       end
     rescue ActiveRecord::RecordInvalid => e
@@ -60,6 +62,23 @@ module Cairn
         member.update!(password)
         member.sessions.destroy_all
         @stdout.puts "Password set for #{member.email_address}"
+        0
+      end
+
+      # Restored by the owner, as on the Members page.
+      def restore
+        email = option("--email")
+        return usage_error unless email
+
+        member = Member.person.find_by(email_address: email.strip.downcase)
+        return fail("no person with email #{email}") unless member
+        return fail("#{member.email_address} is not removed") if member.active?
+
+        owner = Member.active.find_by(owner: true)
+        return fail("Cairn has no owner to restore people") unless owner
+
+        member.restore!(by: owner)
+        @stdout.puts "Restored #{member.name} <#{member.email_address}>; they can sign in again"
         0
       end
 

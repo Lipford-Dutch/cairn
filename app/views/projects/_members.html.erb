@@ -16,8 +16,10 @@
             <%= render layout: "shared/menu", locals: { label: "More actions for #{membership.member.name}", small: true } do %>
               <% if membership.member.person? && !membership.member.owner? %>
                 <% if membership.client? %>
-                  <%= button_to project_membership_role_path(project, membership), method: :patch, params: { membership: { role: "member" } }, class: "menu__item",
-                        aria: { label: "Move #{membership.member.name} to the team" } do %><%= icon "users" %>Move to the team<% end %>
+                  <% if Current.member.owner? || !project.client_only_member?(membership.member) %>
+                    <%= button_to project_membership_role_path(project, membership), method: :patch, params: { membership: { role: "member" } }, class: "menu__item",
+                          aria: { label: "Move #{membership.member.name} to the team" } do %><%= icon "users" %>Move to the team<% end %>
+                  <% end %>
                 <% else %>
                   <%= button_to project_membership_role_path(project, membership), method: :patch, params: { membership: { role: "client" } }, class: "menu__item",
                         aria: { label: "Make #{membership.member.name} a client" },
@@ -26,7 +28,8 @@
                 <div class="menu__rule" role="separator"></div>
               <% end %>
               <%= button_to project_membership_path(project, membership), method: :delete, class: "menu__item menu__item--danger",
-                    aria: { label: "Remove #{membership.member.name} from the project" } do %><%= icon "x" %>Remove from project<% end %>
+                    aria: { label: "Remove #{membership.member.name} from the project" },
+                    form: { data: { turbo_confirm: membership.member == Current.member ? "Leave #{project.name}? You may lose sight of it." : "Remove #{membership.member.name} from #{project.name}?#{" Their agents leave with them." if membership.member.person?}" } } do %><%= icon "x" %>Remove from project<% end %>
             <% end %>
           <% end %>
         </li>
@@ -37,14 +40,19 @@
   <% end %>
 
   <% if access.change?(project) && (addable = project.addable_members(by: Current.member)).any? %>
-    <%= form_with model: Membership.new, url: project_memberships_path(project), class: "form form--inline" do |form| %>
+    <%= form_with model: Membership.new, url: project_memberships_path(project), class: "form form--inline", data: { controller: "role-choice" } do |form| %>
       <div class="field">
         <%= form.label :member_id, "Add someone" %>
-        <%= form.collection_select :member_id, addable, :id, ->(member) { member_label(member) } %>
+        <%= form.select :member_id,
+              addable.map { |member|
+                client = member.person? && project.client_only_member?(member)
+                [ client ? "#{member_label(member)} (client elsewhere)" : member_label(member), member.id, { data: { role: client ? "client" : "member" } } ]
+              },
+              {}, data: { role_choice_target: "person", action: "role-choice#personChanged" } %>
       </div>
       <div class="field">
         <%= form.label :role, "As" %>
-        <%= form.select :role, [ [ "Team member", "member" ], [ "Client (sees only what is shown to clients)", "client" ] ] %>
+        <%= form.select :role, [ [ "Team member", "member" ], [ "Client (sees only what is shown to clients)", "client" ] ], {}, data: { role_choice_target: "role" } %>
       </div>
       <%= form.submit "Add to project", class: "button" %>
     <% end %>

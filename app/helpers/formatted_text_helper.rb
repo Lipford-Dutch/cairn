@@ -52,12 +52,14 @@ module FormattedTextHelper
   # attach button, drag and drop or paste and upload through
   # UploadsController; typing @ offers the project's members to mention
   # (a <lexxy-prompt> with one item per member), and the pick goes in as a
-  # Member attachment the server records as a Mention.
-  def formatted_text_field(form, attribute, project:, **options)
+  # Member attachment the server records as a Mention. The prompt offers
+  # the team only on an item not shown to clients; mentions_for names the
+  # item when the form's own record does not (a new comment).
+  def formatted_text_field(form, attribute, project:, mentions_for: nil, **options)
     tag.div class: "formatted-text", data: { controller: "formatted-text", formatted_text_limit_value: Upload.limit,
       action: "lexxy:file-accept->formatted-text#accept lexxy:upload-end->formatted-text#uploaded" } do
       safe_join([
-        form.rich_textarea(attribute, **options) { mention_prompt(project) },
+        form.rich_textarea(attribute, **options) { mention_prompt(project, mentions_for || form.object) },
         tag.p(class: "field-note", role: "alert", hidden: true, data: { formatted_text_target: "note" })
       ])
     end
@@ -74,8 +76,8 @@ module FormattedTextHelper
   end
 
   private
-    def mention_prompt(project)
-      items = project.mentionable_members.map do |member|
+    def mention_prompt(project, item)
+      items = project.mentionable_members(on: item).map do |member|
         tag.lexxy_prompt_item(search: member.name, sgid: member.attachable_sgid) do
           tag.template(member.name, type: "menu") +
             tag.template(render("members/mention", member: member), type: "editor", "content-type": MENTION_TYPE)
