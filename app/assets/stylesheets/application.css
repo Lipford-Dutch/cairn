@@ -586,10 +586,17 @@ body.page--full-bleed .site-header__inner {
 }
 
 /* Inside a project every page starts at the header's left edge (D4), so the
-   breadcrumb, the h1 and what is under them line up. */
+   breadcrumb, the h1 and what is under them line up, and the header spans
+   the page so the Tools menu is always in the same place; what is under it
+   keeps the one column. */
 body.page--project .page--narrow,
 body.page--project .page--reading {
+  max-width: none;
   margin-inline: 0;
+}
+
+body.page--project :is(.page--narrow, .page--reading) > :not(.page-heading, .breadcrumb) {
+  max-width: 44rem;
 }
 
 .form-actions {
@@ -1437,7 +1444,7 @@ fieldset.field {
 .project-item__main {
   display: grid;
   gap: 0.25rem;
-  flex: 0 1 36rem;
+  flex: 0 1 26rem;
   min-width: 0;
 }
 
@@ -1504,8 +1511,10 @@ fieldset.field {
   list-style: none;
 }
 
+/* Side by side, not stacked: initials at the 13px floor fill a small
+   avatar, and an overlap cut them off ("PI" for "PP"). */
 .project-avatars li + li {
-  margin-left: -0.375rem;
+  margin-left: 0.125rem;
 }
 
 .project-avatars .avatar {

@@ -41,7 +41,9 @@
              <% if can_move %>data-action="pointerdown->hill-chart#grab"<% end %>
              transform="translate(<%= HillChart.x_for(entry.position).round(1) %> <%= HillChart.y_for(entry.position).round(1) %>)">
             <circle class="hill-chart__dot hill-chart__dot--<%= entry.color %>" r="11" />
-            <text class="hill-chart__label" y="-18" text-anchor="middle"><%= entry.label.truncate(28) %></text>
+            <%# Near either end a label reads inward, so it is never cut off at the edge. %>
+            <% anchor, dx = entry.position <= 15 ? [ "start", -11 ] : entry.position >= 85 ? [ "end", 11 ] : [ "middle", 0 ] %>
+            <text class="hill-chart__label" x="<%= dx %>" y="-18" text-anchor="<%= anchor %>"><%= entry.label.truncate(28) %></text>
           </g>
         <% end %>
       </svg>
