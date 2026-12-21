@@ -28,6 +28,15 @@ class FilesController < ApplicationController
       return false if params[:share_token].blank?
 
       link = ShareLink.find_by_token(params[:share_token])
-      link.present? && Upload.items(blob).include?(link.shareable)
+      link.present? && shown_by?(link.shareable, blob)
+    end
+
+    # A share link serves only the files its item's text shows now: not one
+    # an earlier version of a note still holds (NoteRevision), nor one in a
+    # comment, which the public page never shows.
+    def shown_by?(item, blob)
+      ActionText::RichText.where(record: item).any? do |text|
+        text.body&.attachables&.any? { |attachable| attachable.is_a?(ActiveStorage::Blob) && attachable.id == blob.id }
+      end
     end
 end

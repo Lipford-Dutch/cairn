@@ -71,10 +71,11 @@ class WorkRequest < ApplicationRecord
     handed_out_at.present?
   end
 
-  # Whoever asked, and the agent's owner, may cancel it while it is unfinished.
+  # Whoever asked, and the agent's owner, may cancel it while it is unfinished,
+  # but not while viewing its project as a client (Access#client_view?).
   def cancellable_by?(member)
     unfinished? && member.present? && member.active? && member.person? && !member.read_only? &&
-      (member.id == requested_by_id || member.id == agent.owned_by_id)
+      (member.id == requested_by_id || member.id == agent.owned_by_id) && !Access.new(member).client_view?(project)
   end
 
   # Queued for an agent that does not pull its own work, while none of its

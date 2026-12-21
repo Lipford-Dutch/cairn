@@ -3,7 +3,8 @@
 # made, and never stored: only its SHA-256 digest is, and a token is looked up
 # by digest and compared in constant time. A link stops working when revoked,
 # when it expires, when its item is a draft, archived or in the trash, when
-# its project is archived, or when the person who made it is removed.
+# its card's board or its project is archived, or when the person who made it
+# is removed.
 class ShareLink < ApplicationRecord
   PREFIX = "cairnshare_".freeze
   SHAREABLE_TYPES = %w[ Card Note Message ].freeze
@@ -47,18 +48,24 @@ class ShareLink < ApplicationRecord
     link if link.open?
   end
 
+  # The links that still open their item, newest first, from scope (every
+  # link, or one project's): what is public right now.
+  def self.live(scope = all)
+    scope.active.newest_first.includes(:project, :shareable, :created_by).select(&:open?)
+  end
+
   def self.digest_of(token)
     OpenSSL::Digest::SHA256.hexdigest(token.to_s)
   end
 
   # Does it still show its item? Not revoked, not expired, its maker still
   # in Cairn, the item there, published, not archived or in the trash, and its
-  # project not archived.
+  # board (for a card) and project not archived.
   def open?
     item = shareable
     !revoked? && !expired? && created_by.present? && created_by.active? && item.present? && !project.archived? && item.project.id == project_id &&
       !(item.respond_to?(:draft?) && item.draft?) && !(item.respond_to?(:archived?) && item.archived?) &&
-      !(item.respond_to?(:trashed?) && item.trashed?)
+      !(item.respond_to?(:trashed?) && item.trashed?) && !item.try(:board)&.archived?
   end
 
   def revoked?
@@ -70,7 +77,8 @@ class ShareLink < ApplicationRecord
   end
 
   def revoke!(by:)
-    Access.new(by).change!(shareable)
+    raise NotAllowed, "you cannot revoke that link" unless Access.new(by).revoke_share?(self)
+
     update!(revoked_at: Time.current) unless revoked?
   end
 

@@ -1,12 +1,18 @@
-<%# Name, email and password for a new person: the owner at setup, or someone joining. %>
+<%# Name, email and password for a new person: the owner at setup, or someone joining.
+    email_locked: the address an invitation was made for, shown and not editable. %>
 <div class="field">
   <%= form.label :name, "Your name" %>
   <%= form.text_field :name, required: true, autofocus: true, autocomplete: "name", maxlength: 100 %>
 </div>
 <div class="field">
   <%= form.label :email_address, "Email address" %>
-  <%= form.email_field :email_address, required: true, autocomplete: "username" %>
-  <p class="hint">You sign in with this.</p>
+  <% if local_assigns[:email_locked] %>
+    <%= form.email_field :email_address, value: email_locked, readonly: true, autocomplete: "username" %>
+    <p class="hint">You sign in with this. The invitation was made for this address.</p>
+  <% else %>
+    <%= form.email_field :email_address, required: true, autocomplete: "username" %>
+    <p class="hint">You sign in with this.</p>
+  <% end %>
 </div>
 <div class="field">
   <%= form.label :password %>

@@ -15,7 +15,11 @@ class Invitation < ApplicationRecord
 
   has_secure_token :token, length: 32
 
+  normalizes :email_address, with: ->(email) { email.strip.downcase.presence }
+
   validates :role, inclusion: { in: Membership::ROLES }
+  validates :email_address, format: { with: URI::MailTo::EMAIL_REGEXP }, length: { maximum: 255 }, allow_nil: true
+  validate :email_is_free, on: :create
   validate :client_names_a_project, on: :create
 
   before_validation(on: :create) do
@@ -25,9 +29,10 @@ class Invitation < ApplicationRecord
 
   scope :newest_first, -> { order(created_at: :desc, id: :desc) }
 
-  def self.issue!(by:, project: nil, role: "member")
+  # email_address, when given, is the only address the invitee can join with.
+  def self.issue!(by:, project: nil, role: "member", email_address: nil)
     raise NotAllowed, "only the owner can invite people" unless by.owner? && by.active? && !by.read_only?
-    create!(created_by: by, project: project, role: role.to_s.presence || "member")
+    create!(created_by: by, project: project, role: role.to_s.presence || "member", email_address: email_address)
   end
 
   # :open, :used, :revoked, :project_gone or :expired.
@@ -64,7 +69,8 @@ class Invitation < ApplicationRecord
       raise ProjectGone if status == :project_gone
       raise Unusable unless usable?
 
-      member = Member.new(name: name, email_address: email_address,
+      # An invitation made for one address joins with that address only.
+      member = Member.new(name: name, email_address: self.email_address || email_address,
         password: password, password_confirmation: password_confirmation)
       if member.save
         update!(used_at: Time.current, used_by: member)
@@ -80,6 +86,16 @@ class Invitation < ApplicationRecord
     # A client must name a project: with none, Cairn would treat them as team.
     def client_names_a_project
       errors.add(:base, "Choose a project for a client invitation") if role == "client" && project.nil?
+    end
+
+    def email_is_free
+      return if email_address.nil?
+
+      if Member.where.not(removed_at: nil).exists?(email_address: email_address)
+        errors.add(:email_address, "belongs to a removed person; restore them instead")
+      elsif Member.exists?(email_address: email_address)
+        errors.add(:email_address, "is already used by someone in Cairn")
+      end
     end
 
     # A removed person's email is still theirs; the owner can restore them.
