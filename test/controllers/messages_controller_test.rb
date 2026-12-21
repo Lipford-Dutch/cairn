@@ -17,6 +17,24 @@ class MessagesControllerTest < ActionDispatch::IntegrationTest
     assert_select "body", text: /Beta news/, count: 0
   end
 
+  test "the list shows thirty at a time, with older ones a page on" do
+    stamp = 1.year.ago
+    32.times do |i|
+      message = Message.write(project: @alpha, by: members(:person), title: "Update #{i}")
+      message.update_column(:published_at, stamp + i.minutes)
+    end
+    get project_messages_path(@alpha)
+    assert_select "#messages > li", MessagesController::PER_PAGE
+    assert_select "a#messages-older[href=?]", project_messages_path(@alpha, page: 2)
+
+    get project_messages_path(@alpha, page: 2)
+    assert_select "#messages > li", 3
+    assert_select "#messages", text: /Update 0/
+    assert_select "#pinned-messages", 0
+    assert_select "a#messages-older", 0
+    assert_select "a[rel=prev]", "Newer messages"
+  end
+
   test "post a message and read it" do
     assert_difference("Message.count") do
       post project_messages_path(@alpha), params: { message: { title: "Delivery", body: "<p>Trusses <b>Friday</b></p>" } }

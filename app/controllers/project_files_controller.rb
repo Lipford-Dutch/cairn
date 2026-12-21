@@ -37,10 +37,11 @@ class ProjectFilesController < ApplicationController
     end
   end
 
+  # Deleting moves it to the trash; it is deleted for good from there.
   def destroy
     folder = @project_file.folder
-    @project_file.remove(by: Current.member)
-    redirect_to vault_location(folder), notice: "File deleted.", status: :see_other
+    @project_file.trash!(by: Current.member)
+    redirect_to vault_location(folder), notice: "Moved to trash. Recoverable for 30 days.", status: :see_other
   end
 
   private

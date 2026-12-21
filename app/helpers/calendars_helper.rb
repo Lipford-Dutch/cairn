@@ -1,6 +1,8 @@
 # Formatting and URL helpers for the Calendar grid, agenda, and event pages.
 module CalendarsHelper
   DAY_NAMES = %w[ Sun Mon Tue Wed Thu Fri Sat ].freeze
+  # What a phone has room for at the top of a narrow column.
+  SHORT_DAY_NAMES = %w[ Su Mo Tu We Th Fr Sa ].freeze
 
   FILTER_OPTIONS = [
     [ "all", "All" ],
@@ -36,9 +38,16 @@ module CalendarsHelper
     "#{grid.start_date.strftime("%b %-d")} – #{grid.end_date.strftime("%b %-d, %Y")}"
   end
 
-  # Month boundary ribbon label for the 1st of a month, e.g. "Jan 1, 2027".
+  # Month boundary ribbon label for the 1st of a month, e.g. "Jan 1, 2027";
+  # a phone leaves out the year.
   def calendar_month_ribbon(date)
-    date.strftime("%b %-d, %Y")
+    safe_join([ date.strftime("%b %-d"), tag.span(date.strftime(", %Y"), class: "calendar-cell__ribbon-year") ])
+  end
+
+  # A weekday's name at the top of a calendar grid: "Sun", or "Su" on a phone.
+  def calendar_weekday_name(index)
+    safe_join([ tag.span(DAY_NAMES[index], class: "calendar-grid__weekday-long"),
+                tag.span(SHORT_DAY_NAMES[index], class: "calendar-grid__weekday-short") ])
   end
 
   # Human-readable schedule summary for a CalendarEvent detail page. Times

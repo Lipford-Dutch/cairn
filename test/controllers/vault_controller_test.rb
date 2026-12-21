@@ -115,7 +115,7 @@ class VaultControllerTest < ActionDispatch::IntegrationTest
     Rails.configuration.x.max_file_size = before
   end
 
-  test "a file's page, edit and delete" do
+  test "a file's page, edit, and one delete that moves it to the trash" do
     file = upload_to_project(@project, "notes.txt", by: @pat)
     get project_project_file_path(@project, file)
     assert_response :success
@@ -129,8 +129,19 @@ class VaultControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to project_project_file_path(@project, file)
     assert_equal "Notes from site", file.reload.title
 
+    get project_project_file_path(@project, file)
+    assert_select ".menu__item", text: "Move to trash", count: 1
+    assert_select ".menu__item", text: /Delete/, count: 0
+
     delete project_project_file_path(@project, file)
-    assert_not ProjectFile.exists?(file.id)
+    assert file.reload.trashed?, "deleting moves it to the trash; it is deleted for good from there"
+
+    link = ProjectLink.add(project: @project, by: @pat, url: "https://example.com", title: "Atlas")
+    get project_project_link_path(@project, link)
+    assert_select ".menu__item", text: "Move to trash", count: 1
+    assert_select ".menu__item", text: /Delete/, count: 0
+    delete project_project_link_path(@project, link)
+    assert link.reload.trashed?
   end
 
   test "an uploaded image is shown inline and anything else is a sandboxed download" do

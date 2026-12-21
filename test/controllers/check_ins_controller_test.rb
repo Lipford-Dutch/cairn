@@ -66,6 +66,34 @@ class CheckInsControllerTest < ActionDispatch::IntegrationTest
     assert_not CheckIn.exists?(check_in.id)
   end
 
+  test "a check-in page shows its last eight rounds, and Earlier the ones before" do
+    check_in = CheckIn.start(project: @alpha, by: @pat, question: "Blockers?", frequency: "daily")
+    dates = (1..10).map { |n| Date.new(2026, 11, n) }
+    dates.each { |date| check_in.answer(by: @pat, body: "<p>Round #{date.day}</p>", asked_on: date) }
+
+    get project_check_in_path(@alpha, check_in)
+    shown = css_select(".check-in-round").map { |round| round["id"] }
+    assert_equal dates.last(8).reverse.map { |date| "round-#{date.iso8601}" }, shown
+    assert_select "a#check-in-earlier[href=?]", project_check_in_path(@alpha, check_in, before: dates[2].iso8601)
+
+    get project_check_in_path(@alpha, check_in, before: dates[2].iso8601)
+    assert_equal [ "round-2026-11-02", "round-2026-11-01" ], css_select(".check-in-round").map { |round| round["id"] }
+    assert_select "a#check-in-earlier", 0
+    assert_select "a", text: "Latest"
+
+    get project_check_in_path(@alpha, check_in, before: "not a date")
+    assert_select ".check-in-round", 8
+  end
+
+  test "new check-ins offer the install's zone and a day of the month" do
+    get new_project_check_in_path(@alpha)
+    assert_select "select#check_in_timezone option[selected]", CheckIn.default_timezone
+    assert_select "select#check_in_day_of_month option", 32
+    post project_check_ins_path(@alpha), params: { check_in: { question: "Invoices?", frequency: "monthly", day_of_month: "31",
+      ask_time: "09:00", timezone: "UTC", days_of_week: [ "" ], participant_ids: [ "", @pat.id.to_s ] } }
+    assert_equal 31, @alpha.check_ins.order(:id).last.day_of_month
+  end
+
   test "posts, edits, reacts to, comments on, and deletes a check-in answer" do
     check_in = CheckIn.start(project: @alpha, by: @pat, question: "Daily standup?")
     date = Date.new(2026, 12, 8)

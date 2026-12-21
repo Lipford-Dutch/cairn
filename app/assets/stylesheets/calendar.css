@@ -134,6 +134,38 @@
   border-right: none;
 }
 
+.calendar-grid__weekday,
+.calendar-cell__ribbon {
+  white-space: nowrap;
+}
+
+.calendar-grid__weekday-short {
+  display: none;
+}
+
+/* A phone: two-letter weekdays that never break mid-word, and "Jan 1"
+   without its year on one line. */
+@media (max-width: 47.99rem) {
+  .calendar-grid__weekday {
+    padding: var(--space-2) var(--space-1);
+    text-align: center;
+  }
+
+  .calendar-grid__weekday-long,
+  .calendar-cell__ribbon-year {
+    display: none;
+  }
+
+  .calendar-grid__weekday-short {
+    display: inline;
+  }
+
+  .calendar-cell {
+    padding: var(--space-1);
+    min-width: 0;
+  }
+}
+
 .calendar-grid__week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));

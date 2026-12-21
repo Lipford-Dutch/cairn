@@ -128,4 +128,34 @@ class VaultTest < ApplicationSystemTestCase
     assert_selector ".writing__body", text: "Four inch slab."
     assert_selector "a.writing__history-link", text: "History (2)"
   end
+
+  test "files and links offer one delete, doc previews are readable, and link tiles are compact" do
+    project = projects(:alpha)
+    pat = members(:person)
+    notes(:spec).revise(by: pat, body: "<p>Use <code>M12</code> anchors, see the caption.</p>")
+    link = ProjectLink.add(project: project, by: pat, url: "https://example.com/specs", title: "Supplier specs")
+    file = upload_to_project(project, "notes.txt", by: pat)
+    sign_in pat
+
+    visit project_vault_path(project)
+    smallest = page.evaluate_script(<<~JS)
+      Math.min(...[ ...document.querySelectorAll(".vault-item__preview *") ].map((e) => parseFloat(getComputedStyle(e).fontSize)))
+    JS
+    assert_operator smallest, :>=, 13
+    link_height = find("##{ActionView::RecordIdentifier.dom_id(link)} .vault-item__thumb").evaluate_script("this.getBoundingClientRect().height")
+    doc_height = find("##{ActionView::RecordIdentifier.dom_id(notes(:spec))} .vault-item__thumb").evaluate_script("this.getBoundingClientRect().height")
+    assert_operator link_height, :<, doc_height / 2
+
+    [ project_project_file_path(project, file), project_project_link_path(project, link) ].each do |path|
+      visit path
+      open_menu
+      within("details[open]") do
+        assert_selector ".menu__item", text: "Move to trash"
+        assert_no_selector ".menu__item", text: /Delete/
+      end
+    end
+    accept_confirm { within("details[open]") { click_on "Move to trash" } }
+    assert_text "Moved to trash"
+    assert link.reload.trashed?
+  end
 end
