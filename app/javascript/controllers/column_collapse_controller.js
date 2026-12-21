@@ -1,13 +1,30 @@
 import { Controller } from "@hotwired/stimulus"
 
 // Collapses and expands board columns to a slim 44px vertical rail,
-// persisted per board in localStorage.
+// persisted per board in localStorage. A live refresh morphs the columns back
+// to the server's markup, so the stored state is put back afterwards.
 export default class extends Controller {
   static targets = [ "column" ]
   static values = { boardId: String }
 
   connect() {
+    this.reapply = () => this.restore()
+    // Carry the collapsed class onto the incoming column, so it does not
+    // spring open and shut again while the morph runs.
+    this.keepCollapsed = (event) => {
+      const current = event.target
+      if (current.classList?.contains("board-column--collapsed") && this.columnTargets.includes(current)) {
+        event.detail.newElement?.classList?.add("board-column--collapsed")
+      }
+    }
+    document.addEventListener("turbo:morph", this.reapply)
+    document.addEventListener("turbo:before-morph-element", this.keepCollapsed)
     this.restore()
+  }
+
+  disconnect() {
+    document.removeEventListener("turbo:morph", this.reapply)
+    document.removeEventListener("turbo:before-morph-element", this.keepCollapsed)
   }
 
   toggle(event) {

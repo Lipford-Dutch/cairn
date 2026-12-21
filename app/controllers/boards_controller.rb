@@ -10,16 +10,21 @@ class BoardsController < ApplicationController
   end
 
   VIEWS = %w[ board table calendar ].freeze
+  ARCHIVED_PER_PAGE = 50
 
   # The board as columns (the default), as a table of its cards, or as a
-  # calendar of their due dates: ?view=board|table|calendar.
+  # calendar of their due dates: ?view=board|table|calendar. The Board and
+  # Table filters live in the address (?q=, assignee=, label=, hold=1,
+  # overdue=1), so a live refresh keeps them and a filtered board is a link.
   def show
     @view = VIEWS.include?(params[:view]) ? params[:view] : "board"
     @grid = Calendar::Grid.new(Current.member, start_date: params[:start], board: @board) if @view == "calendar"
     @columns = @board.columns_for_display
     @card_indicators = Board::CardIndicators.for(@columns)
-    @archived_cards = @board.cards.archived.order(archived_at: :desc).limit(50)
-    @members = Member.active.where(id: @project.memberships.select(:member_id)).includes(:owned_by).by_name
+    @filter = filter_params
+    set_archived_cards
+    # Team only, as Card#assignable_members: a client cannot be given a card.
+    @members = Member.active.where(id: @project.memberships.team.select(:member_id)).includes(:owned_by).by_name
   end
 
   def new
@@ -49,6 +54,19 @@ class BoardsController < ApplicationController
   end
 
   private
+    def filter_params
+      { q: params[:q].to_s.strip.first(200), assignee: params[:assignee].to_s, label: params[:label].to_s,
+        hold: params[:hold] == "1", overdue: params[:overdue] == "1" }
+    end
+
+    def set_archived_cards
+      archived = @board.cards.archived
+      @archived_count = archived.count
+      @archived_page = [ params[:archived_page].to_i, 1 ].max
+      @archived_cards = archived.order(archived_at: :desc, id: :desc)
+        .offset((@archived_page - 1) * ARCHIVED_PER_PAGE).limit(ARCHIVED_PER_PAGE)
+    end
+
     def set_board
       @board = Board.where(project: @project).find(params[:id])
     end

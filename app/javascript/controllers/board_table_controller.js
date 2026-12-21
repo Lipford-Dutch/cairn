@@ -2,8 +2,20 @@ import { Controller } from "@hotwired/stimulus"
 
 // The board's Table view: sorts rows by a column's data-sort-value when its
 // header is clicked (again to reverse), and hides rows not matching the filters.
+// The filter lives in the address as on the Board view (?q=, assignee=,
+// label=, hold=1, overdue=1), and is re-applied after a live refresh.
 export default class extends Controller {
   static targets = [ "query", "assignee", "label", "onHold", "overdue", "clear", "body", "row", "header", "count", "none" ]
+
+  connect() {
+    this.reapply = () => this.filter()
+    document.addEventListener("turbo:morph", this.reapply)
+    this.filter()
+  }
+
+  disconnect() {
+    document.removeEventListener("turbo:morph", this.reapply)
+  }
 
   sort(event) {
     const button = event.currentTarget
@@ -36,7 +48,7 @@ export default class extends Controller {
   }
 
   filter() {
-    const query = (this.hasQueryTarget ? this.queryTarget.value : "").trim().toLowerCase()
+    const query = (this.hasQueryTarget ? this.queryTarget.value : "").trim()
     const assignee = this.hasAssigneeTarget ? this.assigneeTarget.value : ""
     const label = this.hasLabelTarget ? this.labelTarget.value : ""
     const onlyOnHold = this.hasOnHoldTarget && this.onHoldTarget.getAttribute("aria-pressed") === "true"
@@ -44,6 +56,7 @@ export default class extends Controller {
     const active = query !== "" || assignee !== "" || label !== "" || onlyOnHold || onlyOverdue
 
     if (this.hasClearTarget) this.clearTarget.hidden = !active
+    this.writeAddress({ q: query, assignee, label, hold: onlyOnHold, overdue: onlyOverdue })
 
     let shown = 0
     this.rowTargets.forEach((row) => {
@@ -52,7 +65,8 @@ export default class extends Controller {
       const onHold = row.dataset.cardOnHold === "true"
       const overdue = row.dataset.cardOverdue === "true"
 
-      const textMatch = query === "" || row.textContent.toLowerCase().includes(query)
+      // The row's own words only, not the column menu inside it.
+      const textMatch = query === "" || (row.dataset.cardSearch || "").toLowerCase().includes(query.toLowerCase())
       const assigneeMatch =
         assignee === "" ||
         (assignee === "unassigned" && assignees.length === 0) ||
@@ -79,6 +93,19 @@ export default class extends Controller {
     if (this.hasOnHoldTarget) this.setButtonState(this.onHoldTarget, false)
     if (this.hasOverdueTarget) this.setButtonState(this.overdueTarget, false)
     this.filter()
+  }
+
+  // Replaces the address without a visit, keeping Turbo's history state and
+  // every other parameter (view, card).
+  writeAddress({ q, assignee, label, hold, overdue }) {
+    const url = new URL(window.location.href)
+    const set = (name, value) => value ? url.searchParams.set(name, value) : url.searchParams.delete(name)
+    set("q", q)
+    set("assignee", assignee)
+    set("label", label)
+    set("hold", hold ? "1" : "")
+    set("overdue", overdue ? "1" : "")
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url)
   }
 
   toggleButton(button) {

@@ -60,6 +60,11 @@ class ApiResourcesTest < ActionDispatch::IntegrationTest
     changed = call(:post, "boards/#{boards(:alpha_board).id}/cards/bulk", { card_ids: [ card.id, copy["id"] ], change: "due", due_on: "2027-01-02" })
     assert_equal 2, changed["changed"]
     assert_equal "2027-01-02", card.reload.due_on.iso8601
+    bulk = "boards/#{boards(:alpha_board).id}/cards/bulk"
+    call :post, bulk, { card_ids: [ card.id ], change: "due" }, status: :unprocessable_entity
+    call :post, bulk, { card_ids: [ card.id ], change: "undue" }
+    call :post, bulk, { card_ids: [ card.id ], change: "priority", priority: "low" }
+    assert_equal [ nil, "low" ], [ card.reload.due_on, card.priority ]
     call :post, "boards/#{boards(:alpha_board).id}/cards/bulk", { card_ids: [ card.id, cards(:beta_card).id ], change: "archive" }, status: :not_found
     assert_not card.reload.archived?
 

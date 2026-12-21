@@ -6,7 +6,8 @@
       <h2 id="<%= dom_id(column, :name) %>"><%= column.name %></h2>
       <span class="board-column__count"><%= column.active_cards.size %></span>
       <% if column.automation.present? %>
-        <span class="column-automation-badge" title="<%= [ (column.automation.auto_assign_agent ? "Auto-assign #{column.automation.auto_assign_agent.name}" : nil), ("Auto-open vote" if column.automation.auto_enable_vote?) ].compact.join(" · ") %>"><%= icon "zap" %></span>
+        <% automation = [ (column.automation.auto_assign_agent ? "Auto-assign #{column.automation.auto_assign_agent.name}" : nil), ("Auto-open vote" if column.automation.auto_enable_vote?) ].compact.join(", ").presence || "Automation" %>
+        <span class="column-automation-badge" role="img" aria-label="Column automation: <%= automation %>" title="<%= automation %>"><%= icon "zap" %></span>
       <% end %>
     </div>
     <div class="board-column__controls">

@@ -128,6 +128,76 @@ class BoardsControllerTest < ActionDispatch::IntegrationTest
     assert_select "#board-table tbody tr a.item-title[data-turbo-frame='card_drawer'][data-action='click->card-drawer#open']"
   end
 
+  test "the filter in the address is rendered into the controls" do
+    label = Label.create_for(project: @project, by: members(:person), name: "Framing")
+    get project_board_path(@project, @board, q: "frame", assignee: members(:teammate).id, label: label.id, hold: "1", overdue: "1")
+    assert_select "input[data-board-filter-target='query'][value='frame']"
+    assert_select "select[data-board-filter-target='assignee'] option[selected][value='#{members(:teammate).id}']"
+    assert_select "select[data-board-filter-target='label'] option[selected][value='#{label.id}']"
+    assert_select "button[data-board-filter-target='onHold'][aria-pressed='true']"
+    assert_select "button[data-board-filter-target='overdue'][aria-pressed='true']"
+    assert_select "button[data-board-filter-target='clear']:not([hidden])"
+
+    get project_board_path(@project, @board, view: "table", overdue: "1")
+    assert_select "button[data-board-table-target='overdue'][aria-pressed='true']"
+    assert_select "button[data-board-table-target='onHold'][aria-pressed='false']"
+
+    get project_board_path(@project, @board)
+    assert_select "button[data-board-filter-target='clear'][hidden]"
+    assert_select "button[data-board-filter-target='overdue'][aria-pressed='false']"
+  end
+
+  test "the assignee filter and bulk Assign list the team, not clients" do
+    client = Member.create!(name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    Membership.create!(project: @project, member: client, role: "client")
+
+    get project_board_path(@project, @board)
+    assert_select "select[data-board-filter-target='assignee'] option", text: "Sam Teammate"
+    assert_select "select[data-board-filter-target='assignee'] option", text: /Cleo/, count: 0
+    assert_select "#cards-bulk-form select[name='assignee_id'] option", text: /Cleo/, count: 0
+
+    get project_board_path(@project, @board, view: "table")
+    assert_select "select[data-board-table-target='assignee'] option", text: /Cleo/, count: 0
+  end
+
+  test "archived cards show the true count, page past 50, and restore from the list" do
+    column = columns(:alpha_done)
+    now = Time.current
+    Card.insert_all(60.times.map do |i|
+      { board_id: @board.id, column_id: column.id, created_by_id: members(:person).id, title: "Old #{i}",
+        archived_at: now - i.minutes, created_at: now, updated_at: now }
+    end)
+
+    get project_board_path(@project, @board)
+    assert_select "#archived-cards summary", "Archived cards (61)"
+    assert_select "#archived-cards li", 50
+    assert_select "#archived-cards a[href*='archived_page=2']", "Older"
+
+    get project_board_path(@project, @board, archived_page: 2)
+    assert_select "#archived-cards[open] li", 11
+    assert_select "#archived-cards li", text: /Old permit/
+    assert_select "#archived-cards a[href*='archived_page=1']", "Newer"
+
+    delete project_card_archive_path(@project, cards(:old_permit)), params: { return_to: "board" }
+    assert_redirected_to project_board_path(@project, @board)
+    assert_not cards(:old_permit).reload.archived?
+    get project_board_path(@project, @board)
+    assert_select "#archived-cards summary", "Archived cards (60)"
+    assert_select "#archived-cards li form button[aria-label='Restore Old 0']", "Restore"
+  end
+
+  test "the column automation badge has a name" do
+    columns(:alpha_doing).create_automation!(auto_enable_vote: true, configured_by: members(:person))
+    get project_board_path(@project, @board)
+    assert_select ".column-automation-badge[role='img'][aria-label='Column automation: Auto-open vote']"
+  end
+
+  test "table cells for nothing are blank, and rows carry their own words for the filter" do
+    get project_board_path(@project, @board, view: "table")
+    assert_select "#board-table td", text: "—", count: 0
+    assert_select "#board-table tr[data-card-search='Frame the walls To do']"
+  end
+
   private
     def queries_for_board
       count = 0
