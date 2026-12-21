@@ -29,23 +29,25 @@ class ProfileAndFoldersTest < ApplicationSystemTestCase
     assert_selector ".profile-card .avatar[data-initials='PP']"
   end
 
-  test "the theme on the profile page and in the account menu stay in step" do
+  test "the theme in the top bar and in the account menu stay in step; the profile has none (D11)" do
     sign_in @pat
     visit profile_path
-    within(".profile-theme") { click_on "Dark" }
+    assert_no_selector ".profile-theme, #theme-heading"
+    find("header button.theme-toggle").click
     assert_equal "dark", page.evaluate_script("document.documentElement.dataset.theme")
     assert_selector ".account-menu__theme button[aria-pressed='true'][data-theme-mode='dark']", visible: :all
 
-    within(".profile-theme") { click_on "System" }
+    open_menu "Account"
+    within(".account-menu__theme") { click_on "System" }
     assert_nil page.evaluate_script("document.documentElement.dataset.theme")
-    assert_selector ".account-menu__theme button[aria-pressed='true'][data-theme-mode='system']", visible: :all
+    assert_selector "header button.theme-toggle[aria-label^='Theme: System']"
   end
 
   test "make a folder, move a project in, filter, rename and delete it" do
     sign_in @pat
     find("summary", text: "New folder").click
     fill_in "Folder name", with: "Client work"
-    click_on "Make folder"
+    click_on "Add folder"
     assert_selector "h1", text: "Client work"
     assert_selector ".breadcrumb", text: "Projects"
     assert_text "No projects in this folder yet."

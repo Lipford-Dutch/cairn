@@ -14,14 +14,14 @@ class VaultTest < ApplicationSystemTestCase
     sign_in members(:person)
     click_on "Alpha Build"
     within("#project-vault") { click_on "Docs & Files" }
-    assert_selector "h2", text: "Docs & Files"
+    assert_selector "h1", text: "Docs & Files"
 
     open_new_menu "New folder"
     fill_in "Name", with: "Drawings"
-    click_on "Make folder"
+    click_on "Create folder"
     assert_text "Folder made."
     within("#vault-folders") { click_on "Drawings" }
-    assert_selector "h2", text: "Drawings"
+    assert_selector "h1", text: "Drawings"
 
     open_new_menu "Upload files"
     attach_file "files", [ file_fixture("photo.png").to_s, file_fixture("notes.txt").to_s ], make_visible: true
@@ -35,11 +35,11 @@ class VaultTest < ApplicationSystemTestCase
     open_new_menu "Add link"
     fill_in "Address", with: "javascript:alert(document.cookie)"
     fill_in "Title", with: "Sneaky"
-    click_on "Add link"
+    click_on "Create link"
     assert_selector ".form-errors", text: "http:// or https://"
     fill_in "Address", with: "https://example.com/atlas"
     fill_in "Title", with: "Survey atlas"
-    click_on "Add link"
+    click_on "Create link"
     assert_text "Link added."
     assert_selector "#vault-items .vault-item--link", text: "Survey atlas"
 
@@ -101,7 +101,7 @@ class VaultTest < ApplicationSystemTestCase
       click_on "Move"
     end
     assert_text "Moved Spec."
-    assert_selector "h2", text: "Archive"
+    assert_selector "h1", text: "Archive"
     assert_equal [ "Spec" ], item_titles
   end
 
@@ -110,12 +110,12 @@ class VaultTest < ApplicationSystemTestCase
     visit new_project_note_path(projects(:alpha))
     fill_in "Title", with: "Slab spec"
     fill_in_rich_textarea "Body", with: "Four inch slab."
-    click_on "Save doc"
+    click_on "Create doc"
     assert_text "Doc saved."
 
     click_on "Edit"
     fill_in_rich_textarea "Body", with: "Six inch slab."
-    click_on "Save changes"
+    click_on "Save"
     assert_selector ".writing__body", text: "Six inch slab."
 
     click_on "History (1)"

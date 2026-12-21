@@ -8,7 +8,7 @@ class MessagesTest < ApplicationSystemTestCase
 
     fill_in "Title", with: "Crane on Thursday"
     fill_in_rich_textarea "Body", with: "Keep the lot clear from 7."
-    click_on "Post message"
+    click_on "Post"
     assert_text "Message posted."
     assert_selector "h1", text: "Crane on Thursday"
     assert_selector ".writing__body", text: "Keep the lot clear from 7."
@@ -17,7 +17,7 @@ class MessagesTest < ApplicationSystemTestCase
     click_on "Edit"
     fill_in "Title", with: "Crane on Friday"
     fill_in_rich_textarea "Body", with: "Moved a day. Keep the lot clear from 7."
-    click_on "Save changes"
+    click_on "Save"
     assert_text "Message saved."
     assert_selector "h1", text: "Crane on Friday"
     assert_selector ".writing__body", text: "Moved a day."

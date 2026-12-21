@@ -89,7 +89,7 @@ class InboxTest < ApplicationSystemTestCase
 
     fill_in "Title", with: "Quiet announcement"
     fill_in_rich_textarea "Body", with: "No pings sent."
-    click_on "Post message"
+    click_on "Post"
     assert_text "Message posted."
     assert_no_selector ".byline__notified"
   end

@@ -129,9 +129,9 @@ th[aria-sort="descending"] .board-table__sort { color: var(--color-text); }
   .hill-chart__phase-label,
   .hill-chart__color { grid-column: 1 / -1; }
   /* The drawing shrinks to about a third on a phone, so its words are drawn
-     about three times larger to stay at least 13px on screen (D18). */
+     over three times larger to stay at least 13px on screen (D18). */
   .hill-chart__phase,
-  .hill-chart__label { font-size: 40px; }
+  .hill-chart__label { font-size: 48px; }
   .hill-chart__label { stroke-width: 10px; }
 }
 

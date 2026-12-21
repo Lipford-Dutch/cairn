@@ -20,7 +20,7 @@ class ContentSecurityPolicyTest < ApplicationSystemTestCase
       type_in find("lexxy-editor"), "Under the policy"
       attach_with_picker("photo.png")
       assert_uploaded
-      click_on "Post comment"
+      click_on "Post"
     end
     image = find(".comment__body img")
     assert page.evaluate_script("arguments[0].complete && arguments[0].naturalWidth > 0", image)

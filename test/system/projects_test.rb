@@ -6,28 +6,35 @@ class ProjectsTest < ApplicationSystemTestCase
     click_on "Start a project"
     fill_in "Name", with: "Kitchen Remodel"
     fill_in "Description", with: "Cabinets and counters"
-    click_on "Start the project"
+    click_on "Create project"
     assert_selector "h1", text: "Kitchen Remodel"
     assert_text "Cabinets and counters"
-    assert_selector "#project-boards", text: "No boards yet."
+    # A new project has nothing in its tools yet: one row of start links (D6).
+    assert_selector "#project-start a", text: "New board"
+    assert_no_selector ".project-hub__gallery"
 
-    find("#project-tools-menu > summary").click
+    open_tools_menu
     within("#project-tools-menu[open]") { click_on "People" }
-    assert_selector ".project-nav__current", text: "People"
+    assert_selector "h1", text: "People"
     select "Pat Person", from: "Add someone"
     click_on "Add to project"
     assert_selector "#project-members", text: "Pat Person"
 
+    within("nav.breadcrumb") { click_on "Kitchen Remodel" }
+    assert_real_page
     click_on "Edit"
     fill_in "Name", with: "Kitchen and Bath"
-    click_on "Save project"
+    click_on "Save"
     assert_selector "h1", text: "Kitchen and Bath"
 
+    assert_real_page
     click_on "Pin"
     assert_button "Unpin"
     within("nav.dock__nav") { click_on "Projects" }
     assert_selector "#pinned-projects", text: "Kitchen and Bath"
 
+    # This page was seen before, so Turbo shows its cached copy first; the
+    # menu must be opened on the real page (open_menu waits for it).
     click_on "Kitchen and Bath"
     assert_selector "h1", text: "Kitchen and Bath"
     open_menu
@@ -38,6 +45,8 @@ class ProjectsTest < ApplicationSystemTestCase
     assert_no_text "Kitchen and Bath"
     click_on "Archived projects"
     click_on "Kitchen and Bath"
+    assert_selector "#archived-notice"
+    assert_real_page
     click_on "Restore"
     assert_text "Project restored."
     assert_link "Edit"
@@ -46,7 +55,7 @@ class ProjectsTest < ApplicationSystemTestCase
   test "the project page has calm tool navigation, the visual tool gallery, and no panel" do
     sign_in members(:person)
     visit project_path(projects(:alpha))
-    find("#project-tools-menu > summary").click
+    open_tools_menu
     within("#project-tools-menu[open]") do
       assert_equal [ "Overview", "Boards", "To-dos", "Docs & Files", "Messages", "Calendar", "Check-ins", "Hill chart", "Activity", "People" ],
         all(".project-tools-menu__label").map(&:text)

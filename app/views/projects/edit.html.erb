@@ -1,7 +1,7 @@
 <% content_for :title, "Edit #{@project.name_was}" %>
 
 <div class="page page--narrow">
-  <%= page_header "Edit project", crumbs: [ [ "Projects", projects_path ], [ @project.name_was, project_path(@project) ] ] %>
+  <%= page_header "Edit project", crumbs: [ [ "Projects", projects_path ], [ @project.name_was, project_path(@project) ] ], tools: @project %>
   <%= render "form", project: @project, submit: "Save", tools: true %>
 
   <% trash_count = TrashBin.new(@project, Current.member).count %>

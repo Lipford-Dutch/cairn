@@ -13,7 +13,7 @@ class BoardModelTest < ApplicationSystemTestCase
 
     visit edit_project_board_path(@alpha, @board)
     select "Shipped", from: "Finishing column"
-    click_on "Save board"
+    click_on "Save"
     assert_text "Board saved."
     assert_equal shipped, @board.reload.finishing_column
 

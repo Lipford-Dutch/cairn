@@ -14,13 +14,13 @@ class NotesTest < ApplicationSystemTestCase
 
     fill_in "Title", with: "Punch list rules"
     fill_in_rich_textarea "Body", with: "One line per item."
-    click_on "Save doc"
+    click_on "Create doc"
     assert_text "Doc saved."
     assert_selector "h1", text: "Punch list rules"
 
     click_on "Edit"
     fill_in_rich_textarea "Body", with: "One line per item, with the room."
-    click_on "Save changes"
+    click_on "Save"
     assert_selector ".writing__body", text: "with the room"
     assert_selector ".byline__edited", text: "Last edited by Pat Person"
 

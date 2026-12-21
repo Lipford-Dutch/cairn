@@ -12,7 +12,7 @@ class CheckInsSystemTest < ApplicationSystemTestCase
     sign_in @pat
     visit project_path(@alpha)
     within("#project-check_ins") { click_link "Check-ins" }
-    click_link "+ New check-in"
+    click_link "New check-in"
 
     fill_in "Question", with: "What are you working on this week?"
     click_button "Create check-in"
@@ -22,7 +22,7 @@ class CheckInsSystemTest < ApplicationSystemTestCase
 
     # Answer via the inline Lexxy composer.
     type_in find("#check-in-prompt lexxy-editor"), "Working on Automatic Check-ins."
-    click_button "Post answer"
+    click_button "Post"
 
     assert_selector ".check-in-answer", text: "Working on Automatic Check-ins."
     assert_no_selector "#check-in-prompt"

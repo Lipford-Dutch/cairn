@@ -42,7 +42,7 @@ class CommentsTest < ApplicationSystemTestCase
         type_in find("lexxy-editor"), "Photo for the #{kind}"
         attach_with_picker("photo.png")
         assert_uploaded
-        click_on "Post comment"
+        click_on "Post"
       end
       within(".comment-list") do
         assert_selector ".comment__body", text: "Photo for the #{kind}"
@@ -58,14 +58,14 @@ class CommentsTest < ApplicationSystemTestCase
     visit edit_project_card_path(@project, cards(:frame_walls))
     hand_file_to(find("lexxy-editor .lexxy-editor__content"), "notes.txt", "drop")
     assert_uploaded
-    click_on "Save card"
+    click_on "Save"
     assert_text "Card saved."
     within(".card-description") { assert_link "notes.txt", href: %r{\A(http://[^/]+)?/files/} }
 
     within(".comment-form") do
       hand_file_to(find("lexxy-editor .lexxy-editor__content"), "photo.png", "paste")
       assert_uploaded
-      click_on "Post comment"
+      click_on "Post"
     end
     assert image_loaded?(find(".comment__body img"))
   end
@@ -100,7 +100,7 @@ class CommentsTest < ApplicationSystemTestCase
       assert_no_selector ".lexxy-prompt-menu--visible"
       type_in editor, "for the studs"
       assert_selector "lexxy-editor .mention", text: "@Sam Teammate"
-      click_on "Post comment"
+      click_on "Post"
     end
     assert_selector ".comment__body .mention", text: "@Sam Teammate"
     assert_selector ".comment__body", text: "for the studs"
@@ -117,7 +117,7 @@ class CommentsTest < ApplicationSystemTestCase
       sign_in members(:person)
       visit project_message_path(@project, messages(:kickoff))
       fill_in_rich_textarea "Add a comment", with: "Lot is clear"
-      click_on "Post comment"
+      click_on "Post"
       assert_selector ".comment__body", text: "Lot is clear"
       assert_no_selector "lexxy-editor", text: "Lot is clear"
     end
@@ -129,7 +129,7 @@ class CommentsTest < ApplicationSystemTestCase
         click_on "Edit"
       end
       fill_in_rich_textarea "Comment", with: "Lot is clear from 7"
-      click_on "Save comment"
+      click_on "Save"
       assert_text "Comment saved."
     end
     assert_selector ".comment__body", text: "Lot is clear from 7", wait: 10

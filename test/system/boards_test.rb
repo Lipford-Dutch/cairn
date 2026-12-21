@@ -29,7 +29,7 @@ class BoardsTest < ApplicationSystemTestCase
     visit project_path(@project)
     click_on "New board"
     fill_in "Name", with: "Punch list"
-    click_on "Start the board"
+    click_on "Create board"
     assert_selector "h1", text: "Punch list"
     assert_equal [ "To do", "Doing", "Done" ], all(".board-column h2").map(&:text)
 
@@ -45,7 +45,7 @@ class BoardsTest < ApplicationSystemTestCase
     fill_in_rich_textarea "Description", with: "The latch sticks in the cold."
     fill_in "Due date", with: Date.new(2026, 12, 18)
     check "Pat Person"
-    click_on "Save card"
+    click_on "Save"
     assert_text "Card saved."
     assert_text "The latch sticks in the cold."
     assert_selector "#card-assignees", text: "Pat Person"
@@ -462,8 +462,10 @@ class BoardsTest < ApplicationSystemTestCase
     click_on "Select"
     check "Select Frame the walls"
     check "Select Hang the doors"
+    find("#bulk-bar-more > summary").click
     dismiss_confirm("Clear the due date on the selected cards?") { click_on "Clear due date" }
     assert_equal Date.new(2027, 1, 5), cards(:frame_walls).reload.due_on
+    find("#bulk-bar-more > summary").click unless has_selector?("#bulk-bar-more[open]", wait: 0)
     accept_confirm("Clear the due date on the selected cards?") { click_on "Clear due date" }
     assert_text "2 cards updated."
     assert_nil cards(:frame_walls).reload.due_on
