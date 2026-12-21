@@ -11,8 +11,8 @@ require "open3"
 # safety copy of it is written first, to safety/ in the data folder.
 #
 # In the same step as the data is put back, before the app serves a request
-# or runs a job, every Link v1 connection that is not revoked is paused, and
-# so is every outbound webhook (Link v1 SPEC §6.3), so a restored copy can
+# or runs a job, every active Link v1 connection is paused, and so is every
+# active outbound webhook (Link v1 SPEC §6.3), so a restored copy can
 # never post as the live install. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
 #
@@ -155,12 +155,20 @@ module Cairn
       end
 
       # Pauses what would post to other apps: Link v1 connections (status
-      # paused, reason restore) and outbound webhooks. Tables an older backup
+      # paused, reason restore) and outbound webhooks (paused_by_restore_at),
+      # so each says why and /admin can resume them all. Tables an older backup
       # does not have yet hold nothing to pause.
       def pause_outbound
         connection = ActiveRecord::Base.connection
         connections = connection.table_exists?(:link_connections) ? Link::Connection.pause_all_for_restore!(now: @now) : 0
-        webhooks = connection.table_exists?(:webhooks) ? Webhook.active.update_all(active: false, updated_at: @now) : 0
+        webhooks = if connection.table_exists?(:webhooks)
+          paused = { active: false, updated_at: @now }
+          # A backup from before the column paused webhooks without saying why.
+          paused[:paused_by_restore_at] = @now if connection.column_exists?(:webhooks, :paused_by_restore_at)
+          Webhook.active.update_all(paused)
+        else
+          0
+        end
         { connections: connections, webhooks: webhooks }
       end
 

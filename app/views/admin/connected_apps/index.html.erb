@@ -23,7 +23,7 @@
         <li class="ops-card link-connection" id="<%= dom_id(connection) %>">
           <div class="link-connection__head">
             <h2><%= connection.name %></h2>
-            <span class="link-status link-status--<%= connection.status %>"><%= connection.status.capitalize %><%= " · #{connection.status_reason.humanize.downcase}" if connection.status_reason %></span>
+            <span class="link-status link-status--<%= connection.status %>"><%= connection.status_words %></span>
           </div>
           <dl class="ops-facts">
             <div class="ops-facts__row"><dt>Address</dt><dd><%= connection.peer_origin %></dd></div>
@@ -33,7 +33,10 @@
             <div class="ops-facts__row"><dt>Version</dt><dd class="tabular-nums"><%= connection.peer_version %></dd></div>
             <div class="ops-facts__row"><dt>It may here</dt><dd><%= connection.scopes_granted_to_peer.to_sentence.presence || "Nothing" %></dd></div>
             <div class="ops-facts__row"><dt>Cairn may there</dt><dd><%= connection.scopes_granted_by_peer.to_sentence.presence || "Nothing" %></dd></div>
-            <div class="ops-facts__row"><dt>Linked projects</dt><dd class="tabular-nums"><%= connection.external_links.distinct.count(:project_id) %></dd></div>
+            <div class="ops-facts__row"><dt>Linked projects</dt><dd class="tabular-nums"><%= connection.external_links.accepted.for_project_level.distinct.count(:project_id) %></dd></div>
+            <% if (waiting = connection.external_links.pending.count).positive? %>
+              <div class="ops-facts__row"><dt>Links waiting</dt><dd><%= pluralize(waiting, "link") %> it made, waiting for a project's team to accept</dd></div>
+            <% end %>
             <% if connection.paused_at && connection.paused? %>
               <div class="ops-facts__row"><dt>Paused</dt><dd><%= local_time_tag(connection.paused_at) %></dd></div>
             <% end %>
@@ -41,8 +44,11 @@
               <div class="ops-facts__row"><dt>Last problem</dt><dd><%= connection.last_error %></dd></div>
             <% end %>
           </dl>
+          <% if connection.credentials_unreadable? %>
+            <p class="ops-card__note link-connection__problem" id="<%= dom_id(connection, :unreadable) %>"><strong>Pair again.</strong> Its stored keys cannot be read on this install, so nothing is sent or accepted. They are locked with <code>SECRET_KEY_BASE</code>, which is not the one they were made with. Put the old one back in <code>.env</code>, or forget this connection here and pair again.</p>
+          <% end %>
           <% if connection.status_reason == "restore" %>
-            <p class="ops-card__note">Paused because a backup was restored. If this install is the live one, resume it. If it is a copy, forget the connection here: disconnecting from a copy would cut off the live install.</p>
+            <p class="ops-card__note">Paused because a backup was restored. If this install is the live one, resume it. If it is a copy, forget the connection here. Disconnect is not offered on a restored copy: it would cut off the live install.</p>
           <% end %>
           <div class="ops-card__actions link-connection__actions">
             <% if connection.active? %>
@@ -52,9 +58,12 @@
               <%= button_to "Forget locally", forget_connected_app_path(connection), class: "button button--quiet button--small",
                     form: { data: { turbo_confirm: "Forget #{connection.name} here without telling it? Use this on a restored copy." } } %>
             <% end %>
+            <% unless connection.revoked? %>
+              <%= link_to "Change permissions", edit_connected_app_path(connection), class: "button button--quiet button--small" %>
+            <% end %>
             <% if connection.revoked? %>
               <%= button_to "Remove", connected_app_path(connection), method: :delete, class: "button button--quiet button--small" %>
-            <% else %>
+            <% elsif connection.status_reason != "restore" %>
               <%= button_to "Disconnect", disconnect_connected_app_path(connection), class: "button button--quiet button--small",
                     form: { data: { turbo_confirm: "Disconnect #{connection.name}? Both sides stop, and links become plain addresses." } } %>
             <% end %>
@@ -64,16 +73,17 @@
     </ul>
   <% end %>
 
-  <details class="ops-card link-form" id="link-pair">
+  <details class="ops-card link-form" id="link-pair"<%= " open" if @preset && params[:form] == "pair" %>>
     <summary><h2>Pair an app</h2></summary>
     <p class="ops-card__note">Make a code, then paste this install's address and the code into the other app.</p>
     <%= form_with url: pairing_code_connected_apps_path, method: :post, class: "form" do %>
-      <%= render "admin/connected_apps/scopes", prefix: "pair", templates: @templates %>
+      <%= render "admin/connected_apps/scopes", prefix: "pair", templates: @templates, presets: true,
+            selected: (Admin::ConnectedAppsController::PRESETS[@preset] if params[:form] == "pair").to_a %>
       <div class="actions"><%= submit_tag "Make a pairing code", class: "button" %></div>
     <% end %>
   </details>
 
-  <details class="ops-card link-form" id="link-connect">
+  <details class="ops-card link-form" id="link-connect"<%= " open" if @preset && params[:form] == "connect" %>>
     <summary><h2>Connect to an app</h2></summary>
     <p class="ops-card__note">Paste the other app's address and the code its owner made.</p>
     <%= form_with url: connect_connected_apps_path, method: :post, class: "form" do %>
@@ -85,7 +95,8 @@
         <%= label_tag :code, "Pairing code" %>
         <%= text_field_tag :code, nil, required: true, autocomplete: "off", spellcheck: false %>
       </div>
-      <%= render "admin/connected_apps/scopes", prefix: "connect", templates: @templates %>
+      <%= render "admin/connected_apps/scopes", prefix: "connect", templates: @templates, presets: true,
+            selected: (Admin::ConnectedAppsController::PRESETS[@preset] if params[:form] == "connect").to_a %>
       <div class="actions"><%= submit_tag "Connect", class: "button" %></div>
     <% end %>
   </details>

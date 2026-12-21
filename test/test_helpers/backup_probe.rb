@@ -44,6 +44,8 @@ after_refusal = Card.find(card.id).title
 result = Cairn::Restore.run(backup, replace: true)
 link_after_restore = Link::Connection.find(link.id).slice(:status, :status_reason, :paused_at)
 webhook_after_restore = Webhook.find(webhook.id).active
+webhook_paused_by_restore = Webhook.find(webhook.id).paused_by_restore_at.present?
+listed_after_restore = [ Link::RestorePauses.connections.ids == [ link.id ], Link::RestorePauses.webhooks.ids == [ webhook.id ] ]
 kept = Cairn::Restore.run(backup, replace: true, keep_connections: true, now: Time.now.utc + 1)
 link_after_keep = Link::Connection.find(link.id).status
 
@@ -56,6 +58,8 @@ puts JSON.generate(
   paused: result[:paused],
   link_after_restore: link_after_restore,
   webhook_after_restore: webhook_after_restore,
+  webhook_paused_by_restore: webhook_paused_by_restore,
+  listed_after_restore: listed_after_restore,
   kept_paused: kept[:paused],
   link_after_keep: link_after_keep,
   safety_copy_size: File.size(result[:safety_copy]),

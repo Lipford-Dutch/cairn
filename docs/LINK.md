@@ -26,6 +26,13 @@ Only the install's owner pairs apps, on **Admin → Connected apps**
 - **Connect to an app** takes the other app's address (`https://host`, nothing
   after it) and the code its owner made, and what that app may do here.
 
+Nothing is ticked until you choose. **A CRM** ticks `previews:read`,
+`events:read`, `events:write` and `projects:write`; **A team chat** ticks the
+same with `items:write` in place of `projects:write`. **Change permissions** on
+a connection changes what it may do here, and the templates it may start
+projects from, after pairing; the other app reads the change from
+`GET /api/link/v1/connection`.
+
 Cairn reads the other app's `/.well-known/lipford-dutch.json`, sends its own
 credentials with the code, keeps what comes back and confirms the connection.
 Each side issues the credentials for its own inbound direction: a bearer token
@@ -52,9 +59,14 @@ for codes; it takes at most ten attempts a minute from one address.
 | `items:write` | Add a card or to-do to a linked project when a person there clicks **Send to Cairn…** on a message (a chat) |
 
 A connected app sees only projects linked to it: one it started, or one a
-person linked to its records, in that app (its `link.created` event tells
-Cairn) or here. A preview of anything else is the same `null` as a record
-that does not exist. A chat sees projects, cards and to-dos.
+person linked to its records, here or in that app; and, of a project it is not
+linked to, only a card or to-do sent from it. A link made in that app
+(its `link.created` event tells Cairn) waits on the project's page until a
+team member who may change the project accepts it; until then the app gets
+no previews, events or items from it. **Decline** takes it away and tells the
+app. A preview of anything else is the same `null` as a record
+that does not exist. A chat sees projects, cards and to-dos. A connection
+whose signing secret can no longer be read accepts no pushed event.
 
 ## Events
 
@@ -90,7 +102,7 @@ Events from the other app are checked the same way in reverse (the timestamp
 within five minutes, the signature over the body exactly as sent, the schema,
 and the id, which is acted on once). They only refresh the chip on linked
 projects or mirror a link a person made there (a deal to a project, a chat
-room to a project, card or to-do). They never make a card, start an agent or
+room to a project, card or to-do), which waits for Cairn's team to accept it. They never make a card, start an agent or
 carry a CRM's or a chat's content into Cairn.
 
 ## A team chat (the `cairn <-> techat` profile)
@@ -103,7 +115,9 @@ have); it grants Cairn `previews:read`, `events:read` and `events:write`.
   the chat for that address's preview, keeps the room (only a room, never a
   thread or message) and tells the chat, which mirrors it. Linking it again
   does nothing; **Unlink** takes it away and tells the chat. A room linked
-  from the chat's side shows up the same way.
+  from the chat's side waits on the project's page, saying so, until a team
+  member who may change the project clicks **Accept** (or **Decline**, which
+  tells the chat); linking the same room here accepts it too.
 - **Open project chat.** A linked room shows on the project's page as an
   **Open project chat** chip with the room's name and status, loaded after
   the page, for the project's team only.
@@ -112,9 +126,11 @@ have); it grants Cairn `previews:read`, `events:read` and `events:write`.
   `POST /api/projects/:project_id/items` with its token and an
   `Idempotency-Key` (required): a card (into the column named, or the first
   column with no automation) or a to-do (into the list named, or the first
-  open list), titled as the person chose, with the message or thread kept on
-  it as a team-only **Sent from** link. It is made in the name of the person
-  who paired the chat. The same key and body answers `200` with
+  open list not shown to clients; a list shown to clients is refused, `403`),
+  titled as the person chose, with the message or thread kept on it as a
+  team-only **Sent from** link, which follows it if it moves to another
+  project. It is made in the name of the person who paired the chat, and the
+  activity says so: "Olive Owner via Techat". The same key and body answers `200` with
   `created: false`; the same key with another body is `409`. A project not
   linked to one of the chat's rooms is `404`, like one that does not exist.
 - **No agent ever starts from chat.** A connection never passes
@@ -125,8 +141,9 @@ have); it grants Cairn `previews:read`, `events:read` and `events:write`.
 - **Clients see none of it.** Every link to a connected app is kept with
   `visible_to_clients: false`. The chip, the link form, **Sent from** and their
   routes are not found for a project's clients, even on a card shown to them.
-- **Unpaired, paused or disconnected**, nothing of the chat shows: no chip
-  controls, no form; existing links become plain addresses.
+- **Unpaired, paused or disconnected**, nothing of the chat shows: no
+  **Open project chat**, no **Unlink**, no form; existing links become plain
+  addresses.
 
 ## The project header
 
@@ -146,13 +163,25 @@ chat's messages are never part of it.
   destroys the credentials. Links become plain addresses.
 - **Forget locally** stops on this side only, without telling the other app.
 
-`bin/cairn restore` pauses every connection, and every outbound webhook, before
-Cairn serves a request, so a restored copy can never post as the live install.
-The Connected apps screen says so on each one. On the live install, resume
-them. On a copy (staging, a test restore), **Forget locally**: disconnecting
-from a copy would cut off the live install. For a genuine recovery of the live
+`bin/cairn restore` pauses every active connection, and every active outbound
+webhook, before Cairn serves a request (one already paused keeps its reason,
+so resuming what the restore paused never resumes it), so a restored copy can never post as the live install.
+The Connected apps screen and each project's Integrations page say so on each
+one, and **Admin** lists them all under "Paused by a restore". On the live
+install, **Resume all** there. On a copy (staging, a test restore), **Forget
+locally**: a connection paused by a restore offers no **Disconnect**, since
+disconnecting from a copy would cut off the live install. For a genuine recovery of the live
 install, `bin/cairn restore FILE --replace --keep-connections` leaves them as
 they were.
+
+## Moving Cairn and `SECRET_KEY_BASE`
+
+The keys of every connection are locked with a key derived from
+`SECRET_KEY_BASE`, which a backup does not hold. Restored on a machine with
+another one, they can no longer be read: nothing is sent and no pushed event
+checks out, and **Connected apps** says "Pair again" on each connection. Carry
+the old `SECRET_KEY_BASE` over when moving (`docs/DEPLOY.md`, "Moving Cairn to
+another machine"), or forget each connection and pair it again.
 
 ## Endpoints
 
@@ -168,7 +197,7 @@ All under `/api/link/v1`, JSON in and out, errors as
 | `POST /api/link/v1/previews` | `previews:read` | Up to 25 refs by URL or type and id |
 | `POST /api/link/v1/events` | `events:write` | One signed event |
 | `GET /api/link/v1/events` | `events:read` | The pull feed |
-| `POST /api/projects` | `projects:write` | Start a project from a won deal, with `Idempotency-Key` |
+| `POST /api/projects` | `projects:write` | Start a project from a won deal, with `Idempotency-Key` (required). Once per deal: a deal this connection already started a project from answers `200` with that project and `created: false` |
 | `POST /api/projects/:project_id/items` | `items:write` | Send to Cairn: a card or to-do in a project linked to a chat room, with `Idempotency-Key` (required) |
 
 The last two answer only a Link token (`ldlink_…`); with any other token the

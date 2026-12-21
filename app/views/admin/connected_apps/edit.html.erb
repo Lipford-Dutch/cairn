@@ -1,0 +1,17 @@
+<% content_for :title, "#{@connection.name} · Connected apps" %>
+
+<div class="page page--narrow">
+  <%= page_header "Change what #{@connection.name} may do", crumbs: [ [ "Admin", admin_path ], [ "Connected apps", connected_apps_path ] ],
+        description: "#{@connection.peer_origin}. It sees the change the next time it asks Cairn about the connection." %>
+
+  <section class="ops-card">
+    <%= form_with url: connected_app_path(@connection), method: :patch, class: "form" do %>
+      <%= render "admin/connected_apps/scopes", prefix: "edit", templates: @templates, editing: true,
+            selected: @connection.scopes_granted_to_peer, chosen_templates: @connection.allowed_template_ids %>
+      <div class="actions">
+        <%= submit_tag "Save", class: "button" %>
+        <%= link_to "Cancel", connected_apps_path, class: "button button--quiet" %>
+      </div>
+    <% end %>
+  </section>
+</div>
