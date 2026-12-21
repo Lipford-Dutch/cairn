@@ -8,7 +8,7 @@ module Cairn
         cursor: { type: "string", description: "next_cursor from the page before, to go on from there" } }.freeze
 
       operation "me", "Says who you are in Cairn, whose agent you are if you are one, and what your token allows.",
-        scope: "read", tool: nil, routes: [ [ "GET", "me" ] ]
+        scope: "read", routes: [ [ "GET", "me" ] ]
 
       operation "list_projects", "Lists the Cairn projects you are a member of, with their ids. Start here; then use read_project " \
           "to see a project's boards, cards, to-do lists, messages and notes.",
@@ -27,8 +27,9 @@ module Cairn
         routes: AgentApi::Listing::TYPES.map { |type| [ "GET", "projects/:project_id/#{type}", { type: type } ] }, returns: :page
 
       operation "read_item", "Reads one card, to-do, todo_list, message, note, project_file, project_link, calendar_event, " \
-          "check_in_answer, board or check_in in full: its description or body, steps, assignees, comments and attached files. " \
-          "Read a card before working on it or changing it; a card also lists its board's columns, which move_card needs.",
+          "check_in_answer, board, check_in or work_request in full: its description or body, steps, assignees, comments and attached " \
+          "files. Read a card before working on it or changing it; a card also lists its board's columns, which move_card needs, " \
+          "and a card or to-do its agents' work, so you can see what is already running.",
         scope: "read", params: {
           type: choice(AgentApi::READ_TYPES, "What kind of item it is", required: true),
           id: id!("The item's id"),

@@ -2,6 +2,6 @@
 # error page.
 class Api::ErrorsController < ActionController::API
   def not_found
-    render json: { error: "not found" }, status: :not_found
+    render json: { error: "Not found." }, status: :not_found
   end
 end

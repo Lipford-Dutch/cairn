@@ -174,6 +174,7 @@ module Cairn
           assignees: card.assignees.includes(:owned_by).map { |member| member(member) },
           labels: labels(card),
           steps: card.steps.includes(:assignee).map { |step| step(step) },
+          work: agent_work(card),
           comments: comments(card),
           attachments: attachments(card, card.comments)
         )
@@ -192,6 +193,20 @@ module Cairn
           due_on: card.due_on, priority: card.priority, archived: card.archived?, lock_version: lock_version(card), **at(url_helpers.project_card_path(card.project, card)) }
       end
 
+      # The agent work on a card or to-do, as its page shows it: for each agent
+      # assigned, what is unfinished and the latest since it was assigned. The
+      # whole request is read with read_work.
+      def agent_work(item)
+        item.agent_work.flat_map do |agent, requests|
+          requests.map do |request|
+            { id: request.id, status: request.status, agent: member(agent),
+              requested_by: member(request.requested_by), requested_at: request.created_at,
+              started_at: request.started_at, ended_at: request.ended_at, reason: request.reason,
+              cancelled_by: request.cancelled_by && member(request.cancelled_by) }
+          end
+        end
+      end
+
       def step(step)
         { id: step.id, card_id: step.card_id, title: step.title, position: step.position, completed: step.completed?,
           due_on: step.due_on, assignee: step.assignee && member(step.assignee) }
@@ -203,6 +218,7 @@ module Cairn
           todo_group_id: todo.todo_group_id, recurrence_rule: todo.recurrence_rule, on_hold: todo.on_hold?, on_hold_reason: todo.on_hold_reason,
           assignees: todo.assignees.includes(:owned_by).map { |member| member(member) },
           completed_by: todo.completed_by && member(todo.completed_by),
+          work: agent_work(todo),
           comments: comments(todo),
           attachments: attachments(todo, todo.comments)
         )
@@ -381,15 +397,23 @@ module Cairn
         syntax_highlighter: nil
       ).freeze
 
-      # Markdown or plain text from an agent as safe formatted text for Action Text.
+      # Seconds a text may take to read as Markdown. Ordinary text takes a few
+      # milliseconds; a parser bug must cost one request a refusal, never a
+      # server thread for good.
+      mattr_accessor :markdown_time_limit, default: 3
+
+      # Markdown or plain text from an agent as safe formatted text for Action
+      # Text. Raises Invalid (422) when it takes longer than the limit.
       def html(text)
         return if text.nil?
 
         source = text.to_s.strip
         return "" if source.empty?
 
-        root, = MarkdownParser.parse(source, MARKDOWN_OPTIONS)
-        rendered, = Kramdown::Converter::Html.convert(root, MARKDOWN_OPTIONS)
+        rendered = Timeout.timeout(Shapes.markdown_time_limit) do
+          root, = MarkdownParser.parse(source, MARKDOWN_OPTIONS)
+          Kramdown::Converter::Html.convert(root, MARKDOWN_OPTIONS).first
+        end
         fragment = Loofah.html5_fragment(rendered)
         fragment.css("pre > code").each do |code|
           if (lang = code["class"].to_s[/\blanguage-([A-Za-z0-9_+-]+)\b/, 1])
@@ -397,6 +421,8 @@ module Cairn
           end
         end
         fragment.scrub!(FormattedText::Scrubber.new).to_html.strip
+      rescue Timeout::Error
+        raise Invalid, "the text took too long to read as Markdown; send it shorter, or in parts"
       end
 
       private

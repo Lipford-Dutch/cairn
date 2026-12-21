@@ -30,7 +30,7 @@ class AgentCommandCenterApiTest < ActionDispatch::IntegrationTest
 
     get "/api/connector/work", params: { wait: 0 }, headers: @connector
     assert_response :ok
-    assert_equal %w[ id status agent scope source text requested_by requested_at handed_out started_at ended_at exit_status reason claim ],
+    assert_equal %w[ id status agent scope source text requested_by requested_at handed_out started_at ended_at exit_status reason cancelled_by claim ],
       response.parsed_body.keys
     id, claim = response.parsed_body.values_at("id", "claim")
 

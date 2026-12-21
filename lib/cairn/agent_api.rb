@@ -13,7 +13,7 @@ module Cairn
 
     # What comments are taken on, and what read_item reads.
     ITEM_TYPES = %w[ card todo message note project_file project_link calendar_event check_in_answer ].freeze
-    READ_TYPES = %w[ card todo message note todo_list project_file project_link calendar_event check_in_answer board check_in ].freeze
+    READ_TYPES = %w[ card todo message note todo_list project_file project_link calendar_event check_in_answer board check_in work_request ].freeze
     MARKDOWN_TYPES = %w[ card todo message note ].freeze
 
     include Finding, Listing, Projects, Boards, Cards, Todos, Writings, Docs, Calendar, Conversation, Trash, Feed, Work
@@ -76,6 +76,7 @@ module Cairn
       when "board" then Shapes.board_detail(record)
       when "check_in" then Shapes.check_in(record, for_member: agent)
       when "message", "note" then Shapes.writing(record)
+      when "work_request" then Cairn::Work::Shapes.work(record.tap(&:recheck!), base_url)
       else Shapes.public_send(type, record)
       end
     end

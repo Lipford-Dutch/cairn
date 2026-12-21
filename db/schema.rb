@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_183755) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -553,6 +553,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
     t.string "status", limit: 140
     t.boolean "create_project", default: false, null: false
     t.boolean "client_account", default: false, null: false
+    t.datetime "work_asked_at"
     t.index ["email_address"], name: "index_members_on_email_address", unique: true
     t.index ["kind"], name: "index_members_on_kind"
     t.index ["owned_by_id"], name: "index_members_on_owned_by_id"
@@ -975,6 +976,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
     t.integer "cancelled_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "taken_by_agent", default: false, null: false
     t.index ["agent_id"], name: "index_work_requests_on_agent_id"
     t.index ["cancelled_by_id"], name: "index_work_requests_on_cancelled_by_id"
     t.index ["item_type", "item_id", "agent_id"], name: "index_work_requests_one_unfinished", unique: true, where: "status IN ('queued', 'started')"

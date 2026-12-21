@@ -1,13 +1,19 @@
 # How a work request reads on its item (M9) and Agent Command Center helpers (v0.4).
 module WorkRequestsHelper
+  # An agent that asked for its own work this lately is shown as online.
+  PULLING_FRESH = 15.minutes
+
+  # A request's state in words, with its times in the reader's own zone.
+  # Kept here so every page that shows agent work says it the same way.
   def work_status(request)
     case request.status
     when "queued"
-      if request.handed_out? then "Queued, taken by a connector"
+      if request.handed_out? then request.taken_by_agent? ? "Queued, taken by the agent" : "Queued, taken by a connector"
+      elsif request.waiting_for_agent? then "Queued, waiting for the agent to ask"
       elsif request.waiting_for_connector? then "Queued, waiting for a connector"
       else "Queued"
       end
-    when "started" then "Started #{l(request.started_at, format: :cairn)}"
+    when "started" then safe_join([ "Started ", local_time_tag(request.started_at) ])
     when "finished" then "Finished"
     when "failed" then "Failed: #{request.reason}"
     when "cancelled" then "Cancelled#{" by #{member_label(request.cancelled_by)}" if request.cancelled_by}#{": #{request.reason}" if request.reason}"
@@ -15,29 +21,20 @@ module WorkRequestsHelper
   end
 
   def connector_presence_badge(token)
-    if token.online?
-      label = token.machine_name.present? ? "Online · #{token.machine_name}" : "Online"
-      tag.span(class: "connector-presence connector-presence--online") do
-        tag.span("", class: "connector-presence__dot", aria: { hidden: true }) + label
-      end
-    else
-      tag.span(class: "connector-presence connector-presence--offline") do
-        tag.span("", class: "connector-presence__dot", aria: { hidden: true }) + "Connector offline"
-      end
-    end
+    presence_badge(token.online?, token.online? ? online_label(token) : "Connector offline")
   end
 
+  # An agent's owner's connector, or for an agent that asks for its own work
+  # (next_work), when it last asked.
   def agent_presence_badge(agent)
-    token = agent.online_connector
-    if token
-      label = token.machine_name.present? ? "Online · #{token.machine_name}" : "Online"
-      tag.span(class: "connector-presence connector-presence--online") do
-        tag.span("", class: "connector-presence__dot", aria: { hidden: true }) + label
-      end
+    if (token = agent.online_connector)
+      presence_badge(true, online_label(token))
+    elsif agent.pulls_work?
+      # One span, so the badge's flex gap does not split the words from the time.
+      label = tag.span(safe_join([ "Pulling, asked ", local_time_tag(agent.work_asked_at) ]))
+      presence_badge(agent.work_asked_at > PULLING_FRESH.ago, label)
     else
-      tag.span(class: "connector-presence connector-presence--offline") do
-        tag.span("", class: "connector-presence__dot", aria: { hidden: true }) + "Connector offline"
-      end
+      presence_badge(false, "Connector offline")
     end
   end
 
@@ -78,4 +75,15 @@ module WorkRequestsHelper
       mins.positive? ? "#{hours}h #{mins}m" : "#{hours}h"
     end
   end
+
+  private
+    def online_label(token)
+      token.machine_name.present? ? "Online · #{token.machine_name}" : "Online"
+    end
+
+    def presence_badge(online, label)
+      tag.span(class: "connector-presence connector-presence--#{online ? "online" : "offline"}") do
+        tag.span("", class: "connector-presence__dot", aria: { hidden: true }) + label
+      end
+    end
 end

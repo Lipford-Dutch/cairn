@@ -104,6 +104,12 @@ module Member::Agency
     end
   end
 
+  # Does this agent ask for its own work (next_work) rather than wait for a
+  # connector? work_asked_at is when it last asked.
+  def pulls_work?
+    agent? && work_asked_at.present?
+  end
+
   # Lets the agent start projects of its own, or stops it (off until then).
   # Its owner is put on every project it starts (Project.start).
   def allow_projects!(allowed, by:)

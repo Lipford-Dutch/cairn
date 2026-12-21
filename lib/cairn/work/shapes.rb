@@ -25,7 +25,8 @@ module Cairn
           started_at: request.started_at&.iso8601,
           ended_at: request.ended_at&.iso8601,
           exit_status: request.exit_status,
-          reason: request.reason
+          reason: request.reason,
+          cancelled_by: request.cancelled_by && { id: request.cancelled_by_id, name: request.cancelled_by.display_name }
         }
         claim ? shape.merge(claim: request.claim) : shape
       end

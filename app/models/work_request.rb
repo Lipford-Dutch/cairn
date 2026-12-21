@@ -47,6 +47,12 @@ class WorkRequest < ApplicationRecord
     raise Conflict, "#{agent.name} is already working on this"
   end
 
+  # Hands out as WorkRequest::Reporting does, and notes who took it: the agent
+  # itself (next_work) or a connector, so its item can say which.
+  def self.hand_out(agent_ids, by_agent: false)
+    super(agent_ids)&.tap { |request| request.update_column(:taken_by_agent, by_agent) }
+  end
+
   # What the agent's session is given: the title, the description as plain
   # text and the link back, in that order.
   def text(base_url)
@@ -71,8 +77,20 @@ class WorkRequest < ApplicationRecord
       (member.id == requested_by_id || member.id == agent.owned_by_id)
   end
 
-  # Queued while none of its owner's connectors has checked in lately.
+  # Queued for an agent that does not pull its own work, while none of its
+  # owner's connectors has checked in lately.
   def waiting_for_connector?
-    queued? && !ConnectorToken.checked_in_for?(agent.owned_by)
+    queued? && !agent.pulls_work? && !ConnectorToken.checked_in_for?(agent.owned_by)
+  end
+
+  # Queued, not yet taken, for an agent that asks for its own work (next_work).
+  def waiting_for_agent?
+    queued? && !handed_out? && agent.pulls_work?
+  end
+
+  # Why a report on it is refused when it was cancelled: who did it and why.
+  def cancellation
+    [ "it was cancelled", (" by #{cancelled_by.display_name}" if cancelled_by), (": #{reason}" if reason.present?),
+      "; stop working on it" ].join
   end
 end

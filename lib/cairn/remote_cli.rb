@@ -29,16 +29,19 @@ module Cairn
         note list PROJECT | show ID [--markdown] | create PROJECT TITLE [--body T] [--draft] | update ID [--title T] [--body T]
         file list PROJECT | show ID | upload PROJECT PATH... | download ID [--output PATH]
         events [--after CURSOR] [--wait SECONDS] [--follow]
-        work next [--wait SECONDS] | show ID | report ID CLAIM STATUS [--message T]
+        work next [--wait SECONDS] | show ID | report ID CLAIM STATUS [--message T] [--exit-status N]
         api METHOD PATH [--data JSON]           Any call (docs/AGENTS-API.md); --data - reads stdin
         mcp                                     Serve MCP on stdin and stdout, for a program that cannot use HTTP
 
+      A list gives a page of up to 200: --cursor C goes on from a page's next_cursor, --all gets every page.
       Anywhere: --url URL, --token TOKEN, --profile NAME (or CAIRN_URL, CAIRN_TOKEN, CAIRN_PROFILE).
       A text option given as - reads stdin. Answers are JSON.
     TEXT
 
-    FLAGS = %w[ markdown draft follow help ].freeze
-    WITH_VALUE = %w[ url token profile title description notes body due priority column data output after wait message ].freeze
+    FLAGS = %w[ markdown draft follow help all ].freeze
+    WITH_VALUE = %w[ url token profile title description notes body due priority column data output after wait message cursor
+      exit-status ].freeze
+    PAGE = 200
     LONGEST_WAIT = 25
     TIMEOUT = 60
 
@@ -148,7 +151,7 @@ module Cairn
 
       def run_board
         case action("list", "show", "create")
-        when "list" then say get("/api/projects/#{id("a project's id")}/boards", "limit" => 200)
+        when "list" then list("/api/projects/#{id("a project's id")}/boards")
         when "show" then say get("/api/boards/#{id("a board's id")}")
         when "create" then say post("/api/projects/#{id("a project's id")}/boards", "name" => words("a name"))
         end
@@ -157,7 +160,7 @@ module Cairn
       def run_card
         details = { "title" => "title", "description" => "description", "due" => "due_on", "priority" => "priority", "column" => "column_id" }
         case action("list", "show", "create", "update", "move", "comment", "archive")
-        when "list" then say get("/api/projects/#{id("a project's id")}/cards", "limit" => 200)
+        when "list" then list("/api/projects/#{id("a project's id")}/cards")
         when "show" then show("cards", id("a card's id"))
         when "create"
           board = id("a board's id")
@@ -172,7 +175,7 @@ module Cairn
       def run_todo
         details = { "title" => "title", "notes" => "notes", "due" => "due_on" }
         case action("list", "show", "create", "done", "reopen", "update", "comment")
-        when "list" then say get("/api/projects/#{id("a project's id")}/todos", "limit" => 200)
+        when "list" then list("/api/projects/#{id("a project's id")}/todos")
         when "show" then show("todos", id("a to-do's id"))
         when "create"
           list = id("a to-do list's id")
@@ -186,7 +189,7 @@ module Cairn
 
       def run_note
         case action("list", "show", "create", "update")
-        when "list" then say get("/api/projects/#{id("a project's id")}/notes", "limit" => 200)
+        when "list" then list("/api/projects/#{id("a project's id")}/notes")
         when "show" then show("notes", id("a note's id"))
         when "create"
           project = id("a project's id")
@@ -197,7 +200,7 @@ module Cairn
 
       def run_file
         case action("list", "show", "upload", "download")
-        when "list" then say get("/api/projects/#{id("a project's id")}/files", "limit" => 200)
+        when "list" then list("/api/projects/#{id("a project's id")}/files")
         when "show" then say get("/api/files/#{id("a file's id")}")
         when "upload"
           project = id("a project's id")
@@ -236,7 +239,9 @@ module Cairn
         when "show" then say get("/api/work/#{id("the work's id")}")
         when "report"
           work = id("the work's id")
-          say post("/api/work/#{work}/report", { "claim" => word("its claim"), "status" => word("a status") }.merge(fields("message" => "message")))
+          report = { "claim" => word("its claim"), "status" => word("a status") }.merge(fields("message" => "message"))
+          report["exit_status"] = whole("--exit-status", @options["exit-status"]) if @options.key?("exit-status")
+          say post("/api/work/#{work}/report", report)
         end
       end
 
@@ -303,6 +308,26 @@ module Cairn
         return say(get("/api/#{kind}/#{id}")) unless @options["markdown"]
 
         @stdout.puts get("/api/#{kind}/#{id}", "format" => "markdown").body.dup.force_encoding("UTF-8")
+      end
+
+      # One page from --cursor on, or with --all every page as one list.
+      def list(path)
+        query = { "limit" => PAGE, "cursor" => @options["cursor"] }.compact
+        return say(get(path, query)) unless @options["all"]
+
+        data = []
+        loop do
+          page = JSON.parse(get(path, query).body)
+          data.concat(page["data"])
+          break unless page["next_cursor"]
+
+          query["cursor"] = page["next_cursor"]
+        end
+        @stdout.puts JSON.pretty_generate("data" => data, "next_cursor" => nil)
+      end
+
+      def whole(name, value)
+        value.match?(/\A-?\d+\z/) ? Integer(value) : raise(usage("#{name} must be a whole number, not #{value}"))
       end
 
       def comment(kind, id)
