@@ -30,10 +30,13 @@ module Cairn
         notes = access.readable(project.notes).published.ordered.limit(50)
         # A client is shown the boards with a card shown to them, not every board's name.
         boards = boards.select { |board| board.columns.any? { |column| column.active_cards.any?(&:visible_to_clients?) } } if client
+        milestones = client ? [] : project.milestones.ordered.to_a
+        milestone_progress = Milestone.progress_for(milestones)
         project(project).merge(
           lock_version: lock_version(project),
           **at(url_helpers.project_path(project)),
           members: project.members.active.includes(:owned_by).by_name.map { |member| member(member) },
+          milestones: milestones.map { |m| milestone(m, progress: milestone_progress[m.id]) },
           boards: boards.map { |board| board(board, client: client) },
           todo_lists: lists.map { |list| todo_list(list) },
           messages: messages.map { |message| { id: message.id, title: message.title, author: member(message.author), published_at: message.published_at } },
@@ -73,13 +76,42 @@ module Cairn
         { type: "label", id: label.id, name: label.name, color: label.color }
       end
 
+      def milestone_ref(milestone)
+        return unless milestone
+
+        { id: milestone.id, name: milestone.name, due_on: milestone.due_on }
+      end
+
+      def milestone(milestone, progress: nil)
+        prog = progress || milestone.progress
+        {
+          type: "milestone", id: milestone.id, name: milestone.name, due_on: milestone.due_on,
+          project: project(milestone.project),
+          done: prog.done, total: prog.total, percent: prog.percent,
+          cards_done: prog.cards_done, cards_total: prog.cards_total,
+          todos_done: prog.todos_done, todos_total: prog.todos_total,
+          lock_version: lock_version(milestone),
+          **at(url_helpers.project_milestone_path(milestone.project, milestone))
+        }
+      end
+
+      def milestone_detail(milestone)
+        cards = milestone.cards.active.joins(:board).where(boards: { archived_at: nil })
+          .includes(:column, board: :project)
+        lists = milestone.todo_lists.active.ordered.includes(:todos)
+        milestone(milestone).merge(
+          cards: cards.map { |card| card_summary(card) },
+          todo_lists: lists.map { |list| todo_list(list) }
+        )
+      end
+
       def todo_group(group)
         { type: "todo_group", id: group.id, todo_list_id: group.todo_list_id, name: group.name, position: group.position }
       end
 
       def todo_list_line(list)
         { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
-          lock_version: lock_version(list), **at(url_helpers.project_todo_list_path(list.project, list)) }
+          milestone_id: list.milestone_id, lock_version: lock_version(list), **at(url_helpers.project_todo_list_path(list.project, list)) }
       end
 
       def folder(folder)
@@ -142,7 +174,7 @@ module Cairn
 
       def todo_list(list)
         done, total = list.progress.done, list.progress.total
-        { id: list.id, name: list.name, done: done, total: total,
+        { id: list.id, name: list.name, milestone_id: list.milestone_id, done: done, total: total,
           open_todos: list.open_todos.map { |todo| { id: todo.id, title: todo.title, due_on: todo.due_on } } }
       end
 
@@ -151,6 +183,7 @@ module Cairn
       def todo_list_detail(list)
         list.todos.includes(:completed_by).load
         { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
+          milestone_id: list.milestone_id, milestone: milestone_ref(list.milestone),
           lock_version: lock_version(list), groups: list.todo_groups.map { |group| { id: group.id, name: group.name } },
           done: list.progress.done, total: list.progress.total,
           open_todos: list.open_todos.map { |todo| todo_line(todo) },
@@ -168,6 +201,7 @@ module Cairn
       def card(card)
         card_summary(card).merge(
           description: text(card.description),
+          milestone: milestone_ref(card.milestone),
           recurrence_rule: card.recurrence_rule, on_hold: card.on_hold?, on_hold_reason: card.on_hold_reason,
           board: { id: card.board_id, name: card.board.name },
           columns: card.board.columns.map { |column| { id: column.id, name: column.name } },
@@ -183,6 +217,7 @@ module Cairn
       def card_tile(card)
         done, total = card.progress
         { id: card.id, title: card.title, position: card.position, due_on: card.due_on, priority: card.priority,
+          milestone_id: card.milestone_id,
           assignees: card.assignees.map { |member| member(member) }, labels: labels(card),
           steps_done: done, steps_total: total }
       end
@@ -190,7 +225,7 @@ module Cairn
       def card_summary(card)
         { type: "card", id: card.id, title: card.title, project: project(card.project),
           column: { id: card.column_id, name: card.column.name }, position: card.position,
-          due_on: card.due_on, priority: card.priority, archived: card.archived?, lock_version: lock_version(card), **at(url_helpers.project_card_path(card.project, card)) }
+          due_on: card.due_on, priority: card.priority, milestone_id: card.milestone_id, archived: card.archived?, lock_version: lock_version(card), **at(url_helpers.project_card_path(card.project, card)) }
       end
 
       # The agent work on a card or to-do, as its page shows it: for each agent

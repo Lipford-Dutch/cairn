@@ -25,6 +25,10 @@
   <% if project.tool_enabled?(:todos) %>
     <% tools << [ :todos, "To-dos", project_todo_lists_path(project), "check", TodoList.where(project: project).active.count ] %>
   <% end %>
+  <% milestone_count = project.milestones.count %>
+  <% if milestone_count.positive? || active_key == :milestones %>
+    <% tools << [ :milestones, "Milestones", project_milestones_path(project), "flag", milestone_count ] %>
+  <% end %>
   <% if project.tool_enabled?(:vault) %>
     <% tools << [ :vault, "Docs & Files", project_vault_path(project), "folder", nil ] %>
   <% elsif project.tool_enabled?(:notes) %>

@@ -121,6 +121,29 @@
                 </dd>
               </div>
             <% end %>
+            <% if access.team_on?(@project) %>
+              <% milestones = @project.milestones.ordered.to_a %>
+              <% if @card.milestone || (can_change && !@card.archived? && milestones.any?) %>
+                <div class="detail-rail__row">
+                  <dt>Milestone</dt>
+                  <dd id="card-milestone">
+                    <% if @card.milestone %>
+                      <%= link_to @card.milestone.name, project_milestone_path(@project, @card.milestone), class: "item-title", data: { turbo_frame: "_top" } %>
+                    <% elsif !can_change %>
+                      <span class="muted">None</span>
+                    <% end %>
+                    <% if can_change && !@card.archived? && milestones.any? %>
+                      <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
+                        <%= form.label :milestone_id, "Milestone", class: "visually-hidden", for: "rail_card_milestone_id" %>
+                        <%= form.select :milestone_id, [ [ "None", "" ] ] + milestones.map { |m| [ m.name, m.id ] }, {}, id: "rail_card_milestone_id", class: "input rail-date-form__input",
+                              data: { action: "change->auto-submit#submit" } %>
+                        <noscript><%= form.submit "Set", class: "button button--secondary button--small" %></noscript>
+                      <% end %>
+                    <% end %>
+                  </dd>
+                </div>
+              <% end %>
+            <% end %>
             <div class="detail-rail__row">
               <dt>Assigned to</dt>
               <dd id="card-assignees">

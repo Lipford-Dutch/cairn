@@ -35,6 +35,7 @@ class Calendar::Ics
 
     if visible_project_ids.any?
       append_events(lines)
+      append_milestones(lines)
       append_cards(lines)
       append_steps(lines)
       append_todos(lines)
@@ -95,6 +96,23 @@ class Calendar::Ics
           append_url(lines, routes.project_calendar_event_path(event.project, event))
           event.attendees.each { |member| lines << attendee(member) }
           lines << "END:VEVENT"
+        end
+    end
+
+    def append_milestones(lines)
+      Milestone.where(project_id: visible_project_ids)
+        .where.not(due_on: nil)
+        .includes(:project)
+        .find_each do |milestone|
+          append_due_vevent(
+            lines,
+            uid: "cairn-milestone-#{milestone.id}@cairn",
+            stamp: milestone.updated_at,
+            due_on: milestone.due_on,
+            summary: "[Milestone] #{milestone.name}",
+            description: milestone.project.name,
+            path: routes.project_milestone_path(milestone.project, milestone)
+          )
         end
     end
 

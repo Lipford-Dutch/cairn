@@ -1,0 +1,111 @@
+<% content_for :title, "#{@milestone.name} · #{@project.name}" %>
+
+<div class="page page--reading">
+  <%= page_header @milestone.name, crumbs: project_crumbs(@project, [ "Milestones", project_milestones_path(@project) ]) do %>
+    <% if access.change?(@milestone) %>
+      <%= link_to "Edit", edit_project_milestone_path(@project, @milestone), class: "button button--secondary" %>
+      <%= render layout: "shared/menu" do %>
+        <%= button_to project_milestone_path(@project, @milestone), method: :delete, class: "menu__item menu__item--danger",
+              form: { data: { turbo_confirm: "Delete #{@milestone.name}? Its cards and to-do lists stay in the project." } } do %><%= icon "trash-2" %>Delete milestone<% end %>
+      <% end %>
+    <% end %>
+  <% end %>
+
+  <section class="surface milestone-summary" aria-label="Milestone progress">
+    <div class="milestone-summary__meta">
+      <% if @milestone.due_on %>
+        <span class="milestone-summary__date">Target date: <%= due_chip(@milestone.due_on) %></span>
+      <% else %>
+        <span class="meta">No target date</span>
+      <% end %>
+      <span class="meta tabular-nums">
+        <% if @progress.total.positive? %>
+          <%= @progress.done %> of <%= @progress.total %> done (<%= @progress.percent %>%)
+        <% else %>
+          No work assigned yet
+        <% end %>
+      </span>
+    </div>
+    <% if @progress.total.positive? %>
+      <div class="hub-card__bar milestone-summary__bar" aria-hidden="true">
+        <span class="hub-card__bar-fill" style="width: <%= @progress.percent %>%"></span>
+      </div>
+    <% end %>
+  </section>
+
+  <section class="section" aria-labelledby="milestone-cards-heading">
+    <div class="section__head">
+      <h2 id="milestone-cards-heading">Cards</h2>
+      <% if @progress.cards_total.positive? %>
+        <span class="meta tabular-nums"><%= @progress.cards_done %> of <%= @progress.cards_total %> finished</span>
+      <% end %>
+    </div>
+
+    <% if @cards_by_board.any? %>
+      <% @cards_by_board.each do |board, cards| %>
+        <div class="milestone-group">
+          <div class="milestone-group__head">
+            <h3 class="milestone-group__title"><%= board.name %></h3>
+            <%= link_to "Filter board", project_board_path(@project, board, milestone: @milestone.id), class: "section__action" %>
+          </div>
+          <ul class="list">
+            <% finishing_id = @finishing_columns[board] %>
+            <% cards.each do |card| %>
+              <% finished = finishing_id && card.column_id == finishing_id %>
+              <li class="list__item milestone-card-row">
+                <div class="milestone-card-row__main">
+                  <%= link_to card.title, project_card_path(@project, card), class: "item-title" %>
+                  <span class="meta">
+                    <%= card.column.name %><% if finished %> · Finished<% end %>
+                  </span>
+                </div>
+                <div class="milestone-card-row__meta">
+                  <% if card.due_on %>
+                    <%= due_chip(card.due_on) %>
+                  <% end %>
+                  <% if card.assignees.any? %>
+                    <%= member_chips(card.assignees) %>
+                  <% end %>
+                </div>
+              </li>
+            <% end %>
+          </ul>
+        </div>
+      <% end %>
+    <% else %>
+      <p class="surface empty">No cards in this milestone yet.</p>
+    <% end %>
+  </section>
+
+  <section class="section" aria-labelledby="milestone-lists-heading">
+    <div class="section__head">
+      <h2 id="milestone-lists-heading">To-do lists</h2>
+      <% if @progress.todos_total.positive? %>
+        <span class="meta tabular-nums"><%= @progress.todos_done %> of <%= @progress.todos_total %> done</span>
+      <% end %>
+    </div>
+
+    <% if @todo_lists.any? %>
+      <ul class="list">
+        <% @todo_lists.each do |list| %>
+          <% list_progress = list.progress %>
+          <li class="list__item milestone-row">
+            <div class="milestone-row__main">
+              <div class="milestone-row__head">
+                <%= link_to list.name, project_todo_list_path(@project, list), class: "item-title" %>
+              </div>
+              <div class="milestone-row__progress">
+                <span class="progress" aria-label="<%= list_progress.done %> of <%= list_progress.total %> done">
+                  <span class="progress__bar" aria-hidden="true"><span style="width: <%= list_progress.percent %>%"></span></span>
+                  <span class="progress__label tabular-nums"><%= list_progress.done %> of <%= list_progress.total %> done</span>
+                </span>
+              </div>
+            </div>
+          </li>
+        <% end %>
+      </ul>
+    <% else %>
+      <p class="surface empty">No to-do lists in this milestone yet.</p>
+    <% end %>
+  </section>
+</div>

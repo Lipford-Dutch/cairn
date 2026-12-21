@@ -62,7 +62,7 @@ class Board < ApplicationRecord
   # The columns with their cards, assignees and steps, in a fixed number of
   # queries however many cards there are.
   def columns_for_display
-    columns.includes(automation: :auto_assign_agent, active_cards: [ { assignees: :owned_by }, :steps, :labels, { vote: :ballots }, :github_links ])
+    columns.includes(automation: :auto_assign_agent, active_cards: [ { assignees: :owned_by }, :steps, :labels, :milestone, { vote: :ballots }, :github_links ])
   end
 
   # The automatic finishing column when none is named on the board: the first

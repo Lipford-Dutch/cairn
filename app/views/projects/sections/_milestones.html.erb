@@ -1,0 +1,46 @@
+<%# Milestones card on the project hub: shown once the project has at least
+    one milestone, listing each one's optional target date and progress bar. %>
+<article class="hub-card" id="project-milestones" aria-labelledby="project-milestones-heading">
+  <div class="hub-card__header">
+    <span class="hub-card__icon" aria-hidden="true"><%= icon "flag" %></span>
+    <h2 class="hub-card__title" id="project-milestones-heading">
+      <%= link_to "Milestones", project_milestones_path(project), class: "hub-card__title-link" %>
+    </h2>
+    <span class="hub-card__count tabular-nums"><%= milestones.size %></span>
+  </div>
+
+  <div class="hub-card__body">
+    <ul class="hub-card__list">
+      <% milestones.first(4).each do |preview| %>
+        <% milestone = preview.milestone %>
+        <% progress = preview.progress %>
+        <li class="hub-card__row">
+          <div class="hub-card__row-head">
+            <%= link_to milestone.name, project_milestone_path(project, milestone), class: "hub-card__item-link" %>
+            <span class="hub-card__meta tabular-nums">
+              <% parts = [] %>
+              <% parts << l(milestone.due_on, format: :cairn) if milestone.due_on %>
+              <% parts << (progress.total.positive? ? "#{progress.done} of #{progress.total} done" : "No items") %>
+              <%= parts.join(" · ") %>
+            </span>
+          </div>
+          <% if progress.total.positive? %>
+            <div class="hub-card__bar" aria-hidden="true">
+              <span class="hub-card__bar-fill" style="width: <%= progress.percent %>%"></span>
+            </div>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <% if milestones.size > 4 %>
+      <p class="hub-card__more tabular-nums">+<%= milestones.size - 4 %> more</p>
+    <% end %>
+  </div>
+
+  <div class="hub-card__footer">
+    <%= link_to "All milestones", project_milestones_path(project), class: "hub-card__action" %>
+    <% if access.change?(project) %>
+      <%= link_to "New milestone", new_project_milestone_path(project), class: "hub-card__action" %>
+    <% end %>
+  </div>
+</article>

@@ -1,0 +1,16 @@
+<%= form_with model: milestone, url: url, class: "form" do |form| %>
+  <%= render "shared/errors", record: milestone %>
+  <div class="field">
+    <%= form.label :name %>
+    <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
+  </div>
+  <div class="field">
+    <%= form.label :due_on, "Target date" %>
+    <%= form.date_field :due_on %>
+    <p class="hint">Optional. Dated milestones also appear on the calendar.</p>
+  </div>
+  <div class="actions">
+    <%= form.submit submit, class: "button" %>
+    <%= link_to "Cancel", cancel_path, class: "button button--quiet" %>
+  </div>
+<% end %>

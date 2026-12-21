@@ -11,6 +11,7 @@ class Project < ApplicationRecord
   belongs_to :created_by, class_name: "Member"
   belongs_to :project_folder, optional: true
   has_many :labels, dependent: :destroy
+  has_many :milestones, dependent: :destroy
   has_many :votes, dependent: :destroy
   has_many :reactions, dependent: :destroy
   has_many :calendar_events, dependent: :destroy

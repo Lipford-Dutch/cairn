@@ -29,6 +29,7 @@ Rails.application.routes.draw do
   # config/routes/todo_lists.rb (M4) and config/routes/messages.rb (M5).
   draw :boards
   draw :todo_lists
+  draw :milestones
   draw :messages
   draw :check_ins
   # Docs & Files (v0.3): folders, files, links and a note's history.
