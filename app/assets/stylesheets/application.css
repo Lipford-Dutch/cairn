@@ -578,14 +578,22 @@ body.page--full-bleed .site-header__inner {
 
 /* Pages: a breadcrumb, the title row, then content on the page background.
    Lists and cards get one surface each; a surface never holds another. */
-.page--narrow {
-  max-width: 30rem;
-  margin: 0 auto;
-}
-
+/* One column for reading and for every page form (D10). */
+.page--narrow,
 .page--reading {
   max-width: 44rem;
   margin-inline: auto;
+}
+
+/* Inside a project every page starts at the header's left edge (D4), so the
+   breadcrumb, the h1 and what is under them line up. */
+body.page--project .page--narrow,
+body.page--project .page--reading {
+  margin-inline: 0;
+}
+
+.form-actions {
+  margin-top: var(--space-1);
 }
 
 .auth-card {
@@ -1194,7 +1202,8 @@ fieldset.field {
   border-top: 0;
 }
 
-.list__item > span {
+/* A label chip keeps its dot beside its name (B39). */
+.list__item > span:not(.card-label) {
   display: grid;
   min-width: 0;
 }
@@ -1423,10 +1432,12 @@ fieldset.field {
   background: var(--color-surface-2);
 }
 
+/* The text keeps a reading width and the avatars follow it, so no wide
+   empty band sits between them (D13); Pin and Move stay at the end. */
 .project-item__main {
   display: grid;
   gap: 0.25rem;
-  flex: 1 1 16rem;
+  flex: 0 1 36rem;
   min-width: 0;
 }
 
@@ -1474,6 +1485,14 @@ fieldset.field {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  flex: 1 1 auto;
+}
+
+.project-item__side .project-avatars {
+  margin-right: auto;
+}
+
+[data-projects-view="grid"] .project-item__side {
   flex: none;
 }
 

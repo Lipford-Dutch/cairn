@@ -1,0 +1,15 @@
+<% content_for :title, "Not allowed" %>
+
+<%# What a refused request shows (ApplicationController#forbidden, B45): the
+    app's own frame, one sentence, and a way back. %>
+<div class="page page--reading not-allowed" id="not-allowed">
+  <%= page_header "Not allowed", tools: nil %>
+  <p>You are not allowed to do that here. If you think you should be, ask the person who added you.</p>
+  <div class="actions">
+    <% if authenticated? %>
+      <%= link_to "Back to your projects", projects_path, class: "button button--secondary" %>
+    <% else %>
+      <%= link_to "Sign in", new_session_path, class: "button button--secondary" %>
+    <% end %>
+  </div>
+</div>

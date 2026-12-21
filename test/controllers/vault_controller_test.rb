@@ -18,7 +18,7 @@ class VaultControllerTest < ActionDispatch::IntegrationTest
     get project_vault_path(@project)
     assert_response :success
     assert_select "nav.project-nav a[aria-current=page]", /Docs & Files/
-    assert_select "h2#vault-heading", "Docs & Files"
+    assert_select ".page-heading h1", "Docs & Files"
     assert_select "details.vault-new summary", /New/
     assert_select ".vault-new__items a", text: "New doc"
     assert_select ".vault-new__items a", text: "Upload files"
@@ -68,8 +68,8 @@ class VaultControllerTest < ActionDispatch::IntegrationTest
 
     get project_folder_path(@project, inner)
     assert_response :success
-    assert_select "h2#vault-heading", "City"
-    assert_select ".vault__trail a", "Permits"
+    assert_select ".page-heading h1", "City"
+    assert_select "nav.breadcrumb a", "Permits"
 
     patch project_folder_path(@project, inner), params: { folder: { name: "County" } }
     assert_equal "County", inner.reload.name

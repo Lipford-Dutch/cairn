@@ -146,10 +146,11 @@ class AgentsPageTest < ActionDispatch::IntegrationTest
     assert_select "#password-form"
   end
 
-  test "the account menu and the command palette offer Agents" do
+  test "the dock and the command palette offer Agents" do
     sign_in_as @pat
     get projects_path
-    assert_select "#account-menu a[href='#{agents_path}']", text: "Agents"
+    assert_select ".dock__nav a[href='#{agents_path}']", text: "Agents"
+    assert_select "#account-menu a[href='#{agents_path}']", count: 0
     assert_includes CommandPalette.new(@pat, "agen").items.map(&:title), "Agents"
   end
 end

@@ -1,0 +1,22 @@
+<%# The Tools menu at the right of every project page's header: each tool the
+    project has on, once, with the one this page belongs to marked. A client
+    gets the project page and what is shown to clients. No counts: some tools
+    have none to give, and a count on some and not others reads as a fault. %>
+<% active_key = project_tool_key(local_assigns[:current]) %>
+<% tools = project_tools(project) %>
+<nav class="project-nav" aria-label="Project tools">
+  <details class="menu project-tools-menu" id="project-tools-menu">
+    <summary class="button button--secondary project-tools-menu__trigger">
+      <span>Tools</span>
+      <span class="project-tools-menu__caret" aria-hidden="true">▾</span>
+    </summary>
+    <div class="menu__items project-tools-menu__items">
+      <% tools.each do |key, label, path, icon_name| %>
+        <%= link_to path, class: "menu__item project-tools-menu__item", aria: { current: ("page" if key == active_key) } do %>
+          <%= icon icon_name %>
+          <span class="project-tools-menu__label"><%= label %></span>
+        <% end %>
+      <% end %>
+    </div>
+  </details>
+</nav>

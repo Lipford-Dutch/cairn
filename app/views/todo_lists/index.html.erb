@@ -1,16 +1,14 @@
 <% content_for :title, "To-do lists · #{@project.name}" %>
 <%= render "todo_lists/live", project: @project %>
 
-<%= render "projects/header", project: @project, current: :todos %>
-
-<section class="section page--reading" aria-labelledby="todo-lists-heading">
-  <%= section_header "To-do lists", id: "todo-lists-heading" do %>
-    <%= link_to "Archived lists", project_archived_todo_lists_path(@project) %>
-    <%= link_to "Hill chart", project_hill_chart_path(@project), class: "hill-chart-link" %>
-    <% if access.change?(@project) %>
-      <%= link_to "New list", new_project_todo_list_path(@project), class: "button button--secondary button--small" %>
-    <% end %>
+<%= project_header @project, :todos do %>
+  <%= link_to "Archived lists", project_archived_todo_lists_path(@project), class: "button button--quiet" %>
+  <% if access.change?(@project) %>
+    <%= link_to "New list", new_project_todo_list_path(@project), class: "button button--secondary" %>
   <% end %>
+<% end %>
+
+<section class="section page--reading" aria-label="To-do lists">
 
   <% if @todo_lists.none? %>
     <p class="surface empty">No to-do lists yet.</p>

@@ -2,5 +2,5 @@
 
 <div class="page page--narrow">
   <%= page_header "Edit milestone", crumbs: project_crumbs(@project, [ "Milestones", project_milestones_path(@project) ], [ @milestone.name_was, project_milestone_path(@project, @milestone) ]) %>
-  <%= render "form", milestone: @milestone, url: project_milestone_path(@project, @milestone), submit: "Save milestone", cancel_path: project_milestone_path(@project, @milestone) %>
+  <%= render "form", milestone: @milestone, url: project_milestone_path(@project, @milestone), submit: "Save", cancel_path: project_milestone_path(@project, @milestone) %>
 </div>

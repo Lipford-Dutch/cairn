@@ -40,5 +40,5 @@
       </div>
     </fieldset>
   <% end %>
-  <%= form.submit submit, class: "button" %>
+  <%= form_actions form, submit, cancel: project.persisted? ? project_path(project) : projects_path(folder: project.project_folder_id) %>
 <% end %>

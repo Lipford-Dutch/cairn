@@ -71,8 +71,5 @@
     </div>
   </fieldset>
 
-  <div class="actions">
-    <%= form.submit submit_label, class: "button" %>
-    <%= link_to "Cancel", check_in.persisted? ? project_check_in_path(project, check_in) : project_check_ins_path(project), class: "button button--secondary" %>
-  </div>
+  <%= form_actions form, submit_label, cancel: check_in.persisted? ? project_check_in_path(project, check_in) : project_check_ins_path(project) %>
 <% end %>

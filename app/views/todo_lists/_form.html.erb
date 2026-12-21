@@ -4,5 +4,5 @@
     <%= form.label :name %>
     <%= form.text_field :name, required: true, maxlength: 100, autofocus: true %>
   </div>
-  <%= form.submit submit, class: "button" %>
+  <%= form_actions form, submit, cancel: todo_list.persisted? ? project_todo_list_path(@project, todo_list) : project_todo_lists_path(@project) %>
 <% end %>

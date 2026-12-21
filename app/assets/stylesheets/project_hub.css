@@ -2,88 +2,9 @@
    Follows docs/DESIGN.md: Alpine Pine & Architectural Stone, one surface per
    thing, strict 3-size body scale, explicit transitions, light + dark themes. */
 
-/* Calm project navigation bar (replaces the 10-link horizontal tab strip). */
+/* The Tools menu at the right of every project page's header. */
 .project-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) 0 var(--space-3);
-  margin-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.project-nav--overview {
-  padding-top: 0;
-}
-
-.project-nav__trail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  font-size: var(--text-sm);
-}
-
-.project-nav__back {
   display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-muted);
-  font-weight: 500;
-  text-decoration: none;
-  transition: color var(--duration-fast) var(--ease-out);
-}
-
-.project-nav__back:hover {
-  color: var(--color-text);
-  text-decoration: underline;
-}
-
-.project-nav__back .icon {
-  width: 0.9375rem;
-  height: 0.9375rem;
-  flex: none;
-}
-
-.project-nav__sep {
-  color: var(--color-border-strong);
-}
-
-.project-nav__current {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.project-nav__client-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-
-.project-nav__link {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--space-1) 0;
-  font-size: var(--text-body);
-  font-weight: 500;
-  color: var(--color-muted);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-  transition: color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
-}
-
-.project-nav__link:hover {
-  color: var(--color-text);
-}
-
-.project-nav__link[aria-current="page"] {
-  color: var(--color-text);
-  font-weight: 600;
-  border-bottom-color: var(--color-accent);
 }
 
 /* Compact Tools ▾ dropdown menu. */
@@ -138,12 +59,6 @@
   min-width: 0;
 }
 
-.project-tools-menu__count {
-  font-size: var(--text-sm);
-  color: var(--color-muted);
-  margin-left: auto;
-}
-
 /* Project Hub layout: spacious tool card gallery + clean lower band. */
 .project-hub {
   display: grid;
@@ -154,7 +69,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
-  align-items: stretch;
+  /* Each card is as tall as what is in it (D6). */
+  align-items: start;
 }
 
 @media (max-width: 68rem) {
@@ -167,6 +83,45 @@
   .project-hub__gallery {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
+  }
+}
+
+/* Tools with nothing in them yet: one quiet row of start links (D6). */
+.hub-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.hub-start__label {
+  color: var(--color-muted);
+}
+
+.hub-start__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2rem;
+  font-weight: 600;
+  color: var(--color-link);
+  text-decoration: none;
+}
+
+.hub-start__link:hover {
+  text-decoration: underline;
+}
+
+.hub-start__link .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex: none;
+}
+
+@media (pointer: coarse) {
+  .hub-start__link {
+    min-height: 2.75rem;
   }
 }
 
@@ -571,8 +526,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .project-nav__back,
-  .project-nav__link,
   .project-tools-menu__caret,
   .hub-card,
   .hub-card__icon,

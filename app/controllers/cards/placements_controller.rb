@@ -10,7 +10,7 @@ class Cards::PlacementsController < ApplicationController
     card.move_to(column, position: position_from(placement, column), by: Current.member)
 
     respond_to do |format|
-      format.html { redirect_to return_path(card), notice: "Card moved.", status: :see_other }
+      format.html { redirect_to return_path(card), notice: page_notice("Card moved."), status: :see_other }
       format.json { head :no_content }
     end
   rescue ArgumentError => error

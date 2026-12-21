@@ -2,5 +2,5 @@
 
 <div class="page page--reading">
   <%= page_header "Edit doc", crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ], [ @note.title_was, project_note_path(@project, @note) ]) %>
-  <%= render "writings/form", project: @project, writing: @note, publish_label: "Save doc" %>
+  <%= render "writings/form", project: @project, writing: @note, publish_label: "Create doc" %>
 </div>

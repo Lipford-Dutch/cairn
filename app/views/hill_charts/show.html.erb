@@ -3,13 +3,12 @@
 <% entries = @hill_chart.entries %>
 <% hidden_entries = @hill_chart.hidden_entries %>
 
-<%= render "projects/header", project: @project, current: nil %>
+<%= project_header @project, :hill_chart %>
 
-<section class="section hill-chart" id="hill-chart" aria-labelledby="hill-chart-heading"
+<section class="section hill-chart" id="hill-chart" aria-label="Hill chart"
          data-controller="hill-chart"
          data-hill-chart-width-value="<%= HillChart::WIDTH %>" data-hill-chart-margin-value="<%= HillChart::MARGIN %>"
          data-hill-chart-base-value="<%= HillChart::BASE %>" data-hill-chart-peak-value="<%= HillChart::PEAK %>">
-  <%= section_header "Hill chart", id: "hill-chart-heading" %>
   <p class="hint hill-chart__intro">Uphill is figuring out what to do; downhill is getting it done. A faint dot shows where each one was before its last move.</p>
 
   <% if entries.empty? %>

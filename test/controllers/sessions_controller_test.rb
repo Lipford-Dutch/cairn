@@ -35,15 +35,16 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   test "wrong password does not sign in" do
     post session_path, params: { email_address: @member.email_address, password: "wrong" }
 
-    assert_redirected_to new_session_path
+    assert_response :unprocessable_entity
     assert_nil cookies[:cairn_session_id]
-    follow_redirect!
     assert_select ".flash--alert", /do not match/
+    # B44: the email address typed is still there to correct the password.
+    assert_select "input[name=email_address][value=?]", @member.email_address
   end
 
   test "a removed member cannot sign in" do
     post session_path, params: { email_address: "rory@example.com", password: "password123" }
-    assert_redirected_to new_session_path
+    assert_response :unprocessable_entity
     assert_nil cookies[:cairn_session_id]
   end
 

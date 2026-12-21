@@ -27,10 +27,7 @@
       <%= form.label :auto_enable_vote, "Automatically open a vote when a card enters this column" %>
     </div>
 
-    <div class="form__actions">
-      <%= form.submit "Save automation", class: "button" %>
-      <%= link_to "Cancel", project_board_path(@project, @column.board), class: "button button--secondary" %>
-    </div>
+    <%= form_actions form, "Save", cancel: project_board_path(@project, @column.board) %>
   <% end %>
 
   <% if @column.automation&.persisted? %>

@@ -2,5 +2,5 @@
 
 <div class="page page--reading">
   <%= page_header "Edit message", crumbs: project_crumbs(@project, [ "Messages", project_messages_path(@project) ], [ @message.title_was, project_message_path(@project, @message) ]) %>
-  <%= render "writings/form", project: @project, writing: @message, publish_label: "Post message" %>
+  <%= render "writings/form", project: @project, writing: @message, publish_label: "Post" %>
 </div>

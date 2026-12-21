@@ -6,49 +6,32 @@
 <% can_change = access.change?(folder || @project) %>
 <% movable = can_change && @vault.sort == "manual" && @vault.type == "all" %>
 
-<%= render "projects/header", project: @project, current: :vault %>
-
-<section class="section vault" aria-labelledby="vault-heading" id="vault"
-         data-controller="vault" data-vault-order-url-value="<%= project_vault_order_path(@project) %>"
-         data-vault-folder-id-value="<%= folder&.id %>" data-vault-movable-value="<%= movable %>">
-  <div class="vault__heading">
-    <div class="vault__title">
-      <% if folder %>
-        <nav class="vault__trail" aria-label="Folders">
-          <ol>
-            <li><%= link_to "Docs & Files", project_vault_path(@project) %></li>
-            <% folder.ancestors.each do |above| %>
-              <li><%= link_to above.name, project_folder_path(@project, above) %></li>
-            <% end %>
-          </ol>
-        </nav>
-      <% end %>
-      <h2 id="vault-heading"><%= title %></h2>
-    </div>
-
-    <div class="actions vault__actions">
-      <% if folder && can_change %>
-        <%= render layout: "shared/menu", locals: { label: "Folder actions" } do %>
-          <%= link_to edit_project_folder_path(@project, folder), class: "menu__item" do %><%= icon "pencil" %>Rename<% end %>
-          <%= render "vault/move_form", project: @project, item: folder %>
-          <%= button_to project_folder_path(@project, folder), method: :delete, class: "menu__item menu__item--danger",
-                form: { data: { turbo_confirm: "Delete the folder #{folder.name}? Only an empty folder can be deleted." } } do %><%= icon "trash-2" %>Delete folder<% end %>
-        <% end %>
-      <% end %>
-      <% if can_change %>
-        <details class="vault-new">
-          <summary class="button vault-new__toggle">+ New <span aria-hidden="true">▾</span></summary>
-          <div class="menu__items vault-new__items">
-            <%= link_to new_project_note_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "file-text" %>New doc<% end %>
-            <%= link_to new_project_project_file_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "upload" %>Upload files<% end %>
-            <%= link_to new_project_folder_path(@project, parent_id: folder&.id), class: "menu__item" do %><%= icon "folder" %>New folder<% end %>
-            <%= link_to new_project_project_link_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "link" %>Add link<% end %>
-          </div>
+<% trail = folder ? [ [ "Docs & Files", project_vault_path(@project) ], *folder.ancestors.map { |above| [ above.name, project_folder_path(@project, above) ] } ] : [] %>
+<%= project_header @project, :vault, title: title, crumbs: trail do %>
+  <% if folder && can_change %>
+    <%= render layout: "shared/menu", locals: { label: "Folder actions" } do %>
+      <%= link_to edit_project_folder_path(@project, folder), class: "menu__item" do %><%= icon "pencil" %>Rename<% end %>
+      <%= render "vault/move_form", project: @project, item: folder %>
+      <%= button_to project_folder_path(@project, folder), method: :delete, class: "menu__item menu__item--danger",
+            form: { data: { turbo_confirm: "Delete the folder #{folder.name}? Only an empty folder can be deleted." } } do %><%= icon "trash-2" %>Delete folder<% end %>
+    <% end %>
+  <% end %>
+  <% if can_change %>
+    <details class="vault-new">
+      <summary class="button vault-new__toggle">+ New <span aria-hidden="true">▾</span></summary>
+      <div class="menu__items vault-new__items">
+        <%= link_to new_project_note_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "file-text" %>New doc<% end %>
+        <%= link_to new_project_project_file_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "upload" %>Upload files<% end %>
+        <%= link_to new_project_folder_path(@project, parent_id: folder&.id), class: "menu__item" do %><%= icon "folder" %>New folder<% end %>
+        <%= link_to new_project_project_link_path(@project, folder_id: folder&.id), class: "menu__item" do %><%= icon "link" %>Add link<% end %>
+      </div>
         </details>
       <% end %>
-    </div>
-  </div>
+<% end %>
 
+<section class="section vault" aria-label="<%= title %>" id="vault"
+         data-controller="vault" data-vault-order-url-value="<%= project_vault_order_path(@project) %>"
+         data-vault-folder-id-value="<%= folder&.id %>" data-vault-movable-value="<%= movable %>">
   <div class="vault-toolbar">
     <nav class="segmented" aria-label="Show">
       <% Vault::TYPES.each do |type| %>

@@ -3,7 +3,7 @@
 <%= page_header "Bookmarks", description: "Only you see your bookmarks." %>
 
 <% if @bookmarks.empty? %>
-  <p class="muted">No bookmarks yet.</p>
+  <p class="muted" id="bookmarks-empty">Bookmark a card, to-do, message or doc with the ribbon at the top of its page, and it shows here.</p>
 <% else %>
   <ul class="bookmark-list" id="bookmark-list">
     <%= render partial: "bookmarks/bookmark", collection: @bookmarks, locals: { removable: true } %>

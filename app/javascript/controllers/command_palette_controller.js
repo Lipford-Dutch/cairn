@@ -1,14 +1,15 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
 
-// The command palette (v0.2). ⌘K or Ctrl+K anywhere, or "/" when the person
-// is not typing in a field or the editor, opens the <dialog>; anything marked
+// The command palette (v0.2). ⌘K or Ctrl+K anywhere but the editor (where
+// it makes a link), or "/" when the person is not typing in a field or the
+// editor, opens the <dialog>; anything marked
 // data-command-palette-open (the top bar's trigger) opens it too. Typing
 // loads matches into the results frame from /jump; the arrow keys move
 // through them, Enter opens one, ⌘Enter searches everything and Escape
 // closes the palette.
 export default class extends Controller {
-  static targets = [ "dialog", "input", "frame", "option", "key" ]
+  static targets = [ "dialog", "input", "frame", "option", "key", "modKey" ]
   static values = { url: String }
 
   connect() {
@@ -18,8 +19,9 @@ export default class extends Controller {
     // The capture phase, so "/" is taken before the header search sees it.
     window.addEventListener("keydown", this.shortcut, true)
     document.addEventListener("click", this.openFromLink)
-    if (this.hasKeyTarget && !/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
-      this.keyTarget.textContent = "Ctrl K"
+    if (!/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+      if (this.hasKeyTarget) this.keyTarget.textContent = "Ctrl K"
+      this.modKeyTargets.forEach((key) => { key.textContent = "Ctrl" })
     }
   }
 
@@ -32,7 +34,8 @@ export default class extends Controller {
   shortcut(event) {
     if (this.dialogTarget.open || event.defaultPrevented) return
 
-    const combo = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k"
+    const combo = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" &&
+      !event.target.closest?.("lexxy-editor")
     const slash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey && !this.typing(event.target)
     if (!combo && !slash) return
 

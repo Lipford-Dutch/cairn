@@ -1,13 +1,12 @@
 <% content_for :title, "Messages · #{@project.name}" %>
 
-<%= render "projects/header", project: @project, current: :messages %>
-
-<section class="section page--reading" aria-labelledby="messages-heading">
-  <%= section_header "Messages", id: "messages-heading" do %>
-    <% if access.change?(@project) %>
-      <%= link_to "New message", new_project_message_path(@project), class: "button button--secondary button--small" %>
-    <% end %>
+<%= project_header @project, :messages do %>
+  <% if access.change?(@project) %>
+    <%= link_to "New message", new_project_message_path(@project), class: "button button--secondary" %>
   <% end %>
+<% end %>
+
+<section class="section page--reading" aria-label="Messages">
 
   <%= render "messages/category_filter", project: @project, current: @category %>
 

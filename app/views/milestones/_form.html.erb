@@ -9,8 +9,5 @@
     <%= form.date_field :due_on %>
     <p class="hint">Optional. Dated milestones also appear on the calendar.</p>
   </div>
-  <div class="actions">
-    <%= form.submit submit, class: "button" %>
-    <%= link_to "Cancel", cancel_path, class: "button button--quiet" %>
-  </div>
+  <%= form_actions form, submit, cancel: cancel_path %>
 <% end %>

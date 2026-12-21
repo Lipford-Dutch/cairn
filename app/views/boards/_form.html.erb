@@ -14,5 +14,5 @@
       <p class="hint">Cards in this column count as finished across Mine, What is next, the Project Hub, repeating cards and merged pull requests.</p>
     </div>
   <% end %>
-  <%= form.submit submit, class: "button" %>
+  <%= form_actions form, submit, cancel: board.persisted? ? project_board_path(board.project, board) : project_boards_path(board.project) %>
 <% end %>

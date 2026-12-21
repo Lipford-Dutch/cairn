@@ -34,9 +34,6 @@
         <span class="checkbox"><%= box.check_box %> <%= box.label %></span>
       <% end %>
     </fieldset>
-    <div class="actions">
-      <%= form.submit "Save card", class: "button" %>
-      <%= link_to "Cancel", project_card_path(@project, @card), class: "button button--quiet" %>
-    </div>
+    <%= form_actions form, "Save", cancel: project_card_path(@project, @card) %>
   <% end %>
 </div>

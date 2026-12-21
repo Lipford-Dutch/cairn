@@ -5,7 +5,7 @@
 <div class="page page--narrow">
   <%= page_header "Your profile", description: "Signed in as #{Current.member.email_address}." %>
 
-  <p><%= link_to "Notifications", notification_settings_path %>: push on your devices, email, and what you hear about.</p>
+  <p><%= link_to "Notifications", notification_settings_path %></p>
 
   <section class="profile-card surface" aria-label="Your picture">
     <%= member_avatar(saved, size: :lg) %>
@@ -50,16 +50,6 @@
     </div>
     <%= form.submit "Save profile", class: "button" %>
   <% end %>
-
-  <h2 class="page-section" id="theme-heading">Theme</h2>
-  <div class="profile-theme surface" data-controller="theme">
-    <p class="profile-theme__text">How Cairn looks on this device. System follows your device's setting.</p>
-    <div class="segmented" role="group" aria-labelledby="theme-heading">
-      <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="system" data-action="theme#choose">System</button>
-      <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="light" data-action="theme#choose">Light</button>
-      <button type="button" class="segmented__option" data-theme-target="option" data-theme-mode="dark" data-action="theme#choose">Dark</button>
-    </div>
-  </div>
 
   <h2 class="page-section">Password</h2>
   <%= form_with model: @member, url: password_path, method: :patch, class: "form", id: "password-form" do |form| %>

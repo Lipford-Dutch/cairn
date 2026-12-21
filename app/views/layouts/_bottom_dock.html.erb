@@ -1,8 +1,9 @@
 <%# The bottom dock (v0.4.1), on every width: the account menu on the left
     (it opens upward), the places in the middle, and the keyboard shortcuts
-    and bookmarks on the right. On a phone the middle keeps five places;
-    Mentions and My notes move into the account menu. A client-only account
-    has Projects alone (ApplicationHelper#dock_places). %>
+    and bookmarks on the right. Each thing has one way in (D11): the places
+    are in the dock, My notes and Bookmarks in the account menu, Mentions in
+    the inbox. A client-only account has Projects alone
+    (ApplicationHelper#dock_places). %>
 <div class="dock">
   <div class="dock__inner">
     <details class="menu account-menu dock__account" id="account-menu">
@@ -12,10 +13,6 @@
       <div class="menu__items">
         <p class="menu__label account-menu__name"><%= Current.member.name %></p>
         <%= link_to profile_path, class: "menu__item", aria: { current: current_page?(profile_path) ? "page" : nil } do %><%= icon "user" %>Profile<% end %>
-        <% unless access.client_only? %>
-          <%= link_to agents_path, class: "menu__item", aria: { current: current_page?(agents_path) ? "page" : nil } do %><%= icon "plug" %>Agents<% end %>
-          <%= link_to mentions_path, class: "menu__item account-menu__phone-only", aria: { current: current_page?(mentions_path) ? "page" : nil } do %><%= icon "at-sign" %>Mentions<% end %>
-        <% end %>
         <%= link_to personal_notes_path, class: "menu__item", aria: { current: current_page?(personal_notes_path) ? "page" : nil } do %><%= icon "sticky-note" %>My notes<% end %>
         <%= link_to bookmarks_path, class: "menu__item", aria: { current: current_page?(bookmarks_path) ? "page" : nil } do %><%= icon "book-marked" %>Bookmarks<% end %>
         <% if Current.member.owner? %>
@@ -38,7 +35,7 @@
 
     <nav class="dock__nav" aria-label="Main">
       <% dock_places.each do |place| %>
-        <%= link_to place[:path], class: [ "dock__place", ("dock__place--wide" if place[:wide]) ],
+        <%= link_to place[:path], class: "dock__place",
               aria: { current: place[:current] } do %>
           <%= icon place[:icon] %><span class="dock__label"><%= place[:label] %></span>
         <% end %>

@@ -30,7 +30,11 @@ class ProjectsController < ApplicationController
     @hub = load_hub_data unless access.client_on?(@project)
   end
 
+  # Someone who may not start a project (a client-only account) is told so
+  # here, not after filling in the form.
   def new
+    raise NotAllowed unless access.create_project?
+
     @project = Project.new(project_folder_id: access.folders.find_by(id: params[:folder])&.id)
     @templates = available_templates
     @folders = access.folders.ordered

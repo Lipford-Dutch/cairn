@@ -34,7 +34,7 @@
     <%= javascript_importmap_tags %>
   </head>
 
-  <body class="<%= class_names("page--full-bleed": content_for?(:full_bleed), "page--docked": authenticated?) %>" data-controller="preserve-open local-time">
+  <body class="<%= class_names("page--full-bleed": content_for?(:full_bleed), "page--docked": authenticated?, "page--project": @project_frame) %>" data-controller="preserve-open local-time">
     <a class="skip-link" href="#main">Skip to content</a>
 
     <header class="site-header" data-controller="header-scroll">
