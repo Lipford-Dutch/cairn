@@ -15,6 +15,10 @@
   color: var(--color-text);
 }
 
+.board-help__panel .hint + .board-help__title {
+  margin-top: var(--space-2);
+}
+
 /* Board filter bar directly under the board header. */
 .board-filter {
   display: flex;
@@ -22,6 +26,11 @@
   align-items: center;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
+}
+
+/* Clear shows only while a filter is on; .button's display would keep it. */
+.board-filter [hidden] {
+  display: none;
 }
 
 .board-filter__search {
@@ -74,6 +83,39 @@
     height: auto;
     min-height: 0;
     align-items: flex-start;
+  }
+}
+
+/* On a wide screen the Board view fills the window between the top bar and
+   the dock exactly: the page itself never scrolls, the columns scroll inside
+   themselves, and a flash or an open Archived cards list takes its height
+   from the board rather than pushing a column under the dock. */
+@media (min-width: 48.0625rem) {
+  .site-main:has(> .board-page--board) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 3.5rem - 1px - var(--dock-height, 0px) - env(safe-area-inset-bottom, 0px));
+    padding-bottom: var(--space-3);
+  }
+
+  .board-page--board {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .board-page.board-page--board .board {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 12rem;
+  }
+
+  .board-page--board .archived-cards {
+    flex: none;
+    max-height: 40dvh;
+    margin-top: var(--space-2);
+    overflow-y: auto;
   }
 }
 
@@ -256,6 +298,12 @@
   gap: var(--space-2);
   min-height: 2.5rem; /* an empty column still takes a dropped card */
   overflow-y: auto;
+}
+
+/* The filter hides a card with the hidden attribute, which display: grid
+   would otherwise override. */
+.card-tile[hidden] {
+  display: none;
 }
 
 .card-tile {
@@ -483,6 +531,37 @@
 
 .archived-cards[open] summary {
   margin-bottom: var(--space-2);
+}
+
+.archived-cards__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.archived-cards__restore {
+  margin: 0;
+}
+
+.archived-cards__pages {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+/* Table view: the per-row column menu stays quiet until hover or focus. */
+.board-table__table .board-table__select {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.board-table__table tr:hover .board-table__select,
+.board-table__table .board-table__select:hover,
+.board-table__table .board-table__select:focus-visible {
+  border-color: var(--color-border-input);
+  background-color: var(--color-surface);
 }
 
 /* Two-column card detail view. */
