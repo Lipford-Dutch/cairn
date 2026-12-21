@@ -1,7 +1,7 @@
 <% content_for :title, (@rotated ? "Token rotated" : "Agent added") %>
 
 <div class="page page--narrow">
-  <%= page_header (@rotated ? "New token for #{@agent.name}" : "#{@agent.name} is ready"), crumbs: [ [ "Your profile", profile_path ] ] %>
+  <%= page_header (@rotated ? "New token for #{@agent.name}" : "#{@agent.name} is ready"), crumbs: [ [ "Agents", agents_path ] ] %>
   <p>This is its <%= "new " if @rotated %>token. Copy it now: it is shown this once and Cairn keeps only a fingerprint of it.
     <%= "The previous token no longer works." if @rotated %>
     <%= "It is read-only." if @agent.agent_tokens.active.any?(&:read_only?) %></p>
@@ -24,5 +24,5 @@
   </section>
 
   <p class="hint">Give it to the agent as <code>Authorization: Bearer &lt;token&gt;</code>. <%= link_to "Connect an agent", docs_url("CONNECT-AN-AGENT") %> has more details.</p>
-  <%= link_to "Back to your profile", profile_path, class: "button" %>
+  <%= link_to "Back to Agents", agents_path(anchor: dom_id(@agent)), class: "button" %>
 </div>

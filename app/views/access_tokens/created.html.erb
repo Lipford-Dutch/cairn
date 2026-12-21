@@ -1,7 +1,7 @@
 <% content_for :title, (@rotated ? "Token rotated" : "Token made") %>
 
 <div class="page page--narrow">
-  <%= page_header (@rotated ? "New token for “#{@access_token.name}”" : "Token “#{@access_token.name}”"), crumbs: [ [ "Connect", connect_path ] ] %>
+  <%= page_header (@rotated ? "New token for “#{@access_token.name}”" : "Token “#{@access_token.name}”"), crumbs: [ [ "Agents", agents_path ] ] %>
   <p>Copy it now: it is shown this once and Cairn keeps only a fingerprint of it.
     <%= "The previous token no longer works." if @rotated %>
     Whoever has it acts as you, and what they do is shown as yours, via <%= @access_token.name %>. <%= scopes_summary(@access_token) %>.</p>
@@ -20,5 +20,5 @@
     <%= render "access_tokens/snippets", slug: "cairn", token: @token %>
   </section>
 
-  <%= link_to "Back to Connect", connect_path, class: "button" %>
+  <%= link_to "Back to Agents", agents_path(anchor: "access-tokens"), class: "button" %>
 </div>

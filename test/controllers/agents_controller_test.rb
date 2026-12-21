@@ -5,9 +5,9 @@ require "test_helper"
 class AgentsControllerTest < ActionDispatch::IntegrationTest
   setup { @pat = members(:person) }
 
-  test "the profile lists your agents and a form to add one" do
+  test "the Agents page lists your agents and a form to add one" do
     sign_in_as @pat
-    get profile_path
+    get agents_path
     assert_response :ok
     assert_select "#agents", text: /Builder Bot/
     assert_select "#agent-form input[name='agent[name]']"
@@ -24,7 +24,7 @@ class AgentsControllerTest < ActionDispatch::IntegrationTest
     assert_equal agent, AgentToken.authenticate(token).agent
     assert AgentToken.authenticate(token).read_only?
 
-    get profile_path
+    get agents_path
     assert_not_includes response.body, token
   end
 
@@ -33,7 +33,7 @@ class AgentsControllerTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { Member.count } do
       post agents_path, params: { agent: { name: "" } }
     end
-    assert_redirected_to profile_path
+    assert_redirected_to agents_path
   end
 
   test "its owner revokes it" do
