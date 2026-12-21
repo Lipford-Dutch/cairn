@@ -129,4 +129,27 @@ class CairnAgentApiShapesHtmlTest < ActiveSupport::TestCase
     assert_empty doc.css("script")
     assert_no_match(/<script/i, stored)
   end
+
+  # A tag-like cell once sent the table parser round forever: the span_html
+  # parser it calls for cells answered without moving on (review B1, 2026-12-21).
+  test "renders a table whose cells hold angle brackets, and returns" do
+    tables = {
+      "tag-like cell" => "| Flag | Meaning |\n|---|---|\n| --out <path> | where to write |",
+      "real tag in a cell" => "| a | b |\n|---|---|\n| <img src=x onerror=alert(1)> | 2 |",
+      "tag before the first pipe" => "x <img src=x> | a | b |\n|---|---|\n| 1 | 2 |",
+      "closing tag and comment" => "| a | b |\n|---|---|\n| </div> | <!-- note --> |",
+      "lone bracket" => "| a | b |\n|---|---|\n| 1 < 2 | <|"
+    }
+
+    tables.each do |name, markdown|
+      html = Timeout.timeout(5, nil, "#{name}: the converter did not return") { Cairn::AgentApi::Shapes.html(markdown) }
+      doc = Nokogiri::HTML5.fragment(html)
+
+      assert doc.at_css("table"), "#{name}: no table in #{html}"
+      assert_empty doc.css("img, div, script"), "#{name}: raw HTML came through in #{html}"
+    end
+
+    cells = Nokogiri::HTML5.fragment(Cairn::AgentApi::Shapes.html(tables["tag-like cell"])).css("td").map(&:text)
+    assert_equal [ "--out <path>", "where to write" ], cells
+  end
 end

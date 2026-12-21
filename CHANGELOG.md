@@ -6,6 +6,10 @@ change what an earlier one did.
 
 ## Unreleased
 
+- **Fixed: a Markdown table could hang the server.** A table written through
+  the API or MCP with `<word>` in a cell (for example `| --out <path> |`) sent
+  the converter round forever and held a server thread for good. Such cells
+  now come through as plain text.
 - **Connected apps (Link v1).** The owner can pair Cairn with another app they
   run, such as a CRM, on **Admin → Connected apps**: make a one-use pairing
   code, or connect to an app by its address and code. A paired app sees
