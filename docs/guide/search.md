@@ -6,7 +6,7 @@ project you are on. It finds only what you can open yourself: other people's
 drafts and other projects stay out, and on a project where you are a client,
 only what the team shows to clients.
 
-![Results for "roof": a to-do, a card and a doc, with the word marked](../images/guide/search.png)
+![Results for "roof": a doc, a card and a to-do, with the word marked](../images/guide/search.png)
 
 ## To search
 

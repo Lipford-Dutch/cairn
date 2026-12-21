@@ -2,12 +2,14 @@
 
 Cairn is a web app you can install to a phone's home screen or a computer's
 dock, and it can tell you, by push and by email, when a card, step or to-do
-is given to you, when someone @mentions you, when someone comments on
-something you are assigned to or wrote, and when work you asked an agent for
-finishes or fails (cancelled work tells no one). It never tells you about what
+is given to you, when someone @mentions you, when a new message is posted,
+when someone comments on something you follow, when a check-in asks you a
+question, and when work you asked an agent for finishes or fails (cancelled
+work tells no one). It never tells you about what
 you did yourself, and never about anything you can no longer see. Agents are
 never sent notifications. Choose push, email or neither for each of these on your
-**Notifications** page (your name at the top, then Notifications).
+**Notifications** page (the account menu at the bottom left, **Profile**, then
+**Notifications**).
 
 Push needs Cairn served over https at a real address, which is how M12's tunnel
 serves it; it works on `localhost` too, for trying it on one computer.
@@ -42,7 +44,7 @@ Safari only lets an installed web app ask for push.
 1. Open Cairn in **Safari** and sign in.
 2. Tap **Share**, then **Add to Home Screen**, then **Add**.
 3. Open Cairn from the new Home Screen icon, sign in again if asked.
-4. Go to your name, then **Notifications**, and tap **Turn on push for this
+4. Open the account menu (your picture, bottom left), **Profile**, then **Notifications**, and tap **Turn on push for this
    device**. Tap **Allow** when iOS asks.
 5. Tap **Send a test**. A notification arrives; tapping it opens Cairn.
 
@@ -54,7 +56,7 @@ not hiding it.
 1. Open Cairn in **Chrome** and sign in.
 2. Tap the menu (three dots), then **Add to Home screen** or **Install app**.
    Push also works without installing.
-3. In Cairn, go to your name, then **Notifications**, and tap **Turn on push for
+3. In Cairn, open the account menu, **Profile**, then **Notifications**, and tap **Turn on push for
    this device**. Allow notifications when Chrome asks.
 4. Tap **Send a test**. Tapping the notification opens Cairn.
 
@@ -66,7 +68,7 @@ settings for Cairn (the lock icon in the address bar, then Permissions).
 1. Open Cairn and sign in. To install it in Chrome or Edge, use the install icon
    at the end of the address bar; in Safari on a Mac, File > Add to Dock.
    Push works without installing.
-2. Go to your name, then **Notifications**, and click **Turn on push for this
+2. Open the account menu (your picture, bottom left), **Profile**, then **Notifications**, and click **Turn on push for this
    device**. Allow notifications when the browser asks.
 3. Click **Send a test**. Clicking the notification brings Cairn forward on the
    item, or opens it.

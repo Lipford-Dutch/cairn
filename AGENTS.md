@@ -2,8 +2,8 @@
 
 A small self-hosted project manager
 for a few people who run many projects and work with coding agents. A project
-holds boards of cards, to-do lists, and messages and notes, with comments and
-attachments. Agents are members: they read, comment, move cards and tick
+holds boards of cards, to-do lists, docs and files, and messages, with comments
+and attachments. Agents are members: they read, comment, move cards and tick
 to-dos through an MCP endpoint and an HTTP API the app serves itself, and
 assigning a card or to-do to an agent starts a session on its owner's machine
 through a connector. Built with Ruby on Rails 8 on SQLite. "Done" for v1 is
@@ -11,7 +11,16 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M12 (`v0.1.0`) and `v0.2.0` through `v0.4.1` shipped: the Rails 8.1 app on SQLite with Hotwire/import maps and Lexxy rich text; sign-in, first-run owner, project/role-scoped invites, and SMTP password reset; projects, Project Folders, membership (`member` and `client` roles), and the single `Access` check; Project Hub Tool Card Gallery with Boards (`Board | Table | Calendar` views, Quick-Peek Drawer, step drag handles, filters, bulk ops), To-do lists (groups, recurring, on-hold), Docs & Files Vault (folders, files, links, note revisions, client visibility), Message Board & Notes (drafts, votes, reactions, `[[Backlinks]]`), Schedule/Calendar (`.ics` feeds), Automatic Check-ins, and Hill Charts; Agents as members with HTTP API, MCP endpoint, and Agent Command Center (connector live telemetry, automations); GitHub sync, outbound webhooks, and revocable public share links (`/s/:token`); Basecamp JSON importer, 30-day Trash bin, and Owner Ops dashboard (`/admin`); persistent bottom dock shell, `Cmd+K` / `Ctrl K` command palette, profile avatars, and local relative timestamps. Unreleased: opt-in Connected apps (Link v1, issue #64, `docs/LINK.md`). Last touched 2026-12-19. Issues #1 to #13 are M0 to M12.
+M0 to M12 (`v0.1.0`) and `v0.2.0` through `v0.5.0` shipped. `v0.5.0` added
+the desktop apps (`desktop/`, `docs/DESKTOP.md`), personal access tokens, the
+whole API over HTTP, MCP and `bin/cairn`, and card priority. Unreleased on
+`main` (see `CHANGELOG.md`): the fixes from the 2026-12-21 review,
+milestones, card dependencies ("Blocked by"), the Agents page, the
+`[[` link prompt and palette quick-create, View as client and the Public
+links lists, handing over ownership and changing an email, nightly backups,
+and opt-in Connected apps (Link v1, issue #64, `docs/LINK.md`). The feature
+matrix is `docs/PLAN.md` section 3; how to use each tool is the guide in
+`docs/guide/`. Last touched 2026-12-21. Issues #1 to #13 are M0 to M12.
 
 ## Commands
 ```bash
@@ -22,14 +31,16 @@ bin/rails test           # unit, controller and integration tests
 bin/rails test:system    # system tests in headless Chrome
 bin/rubocop              # lint
 bin/brakeman             # security scan
-bin/cairn version          # the command-line entry point
+bin/cairn version          # the command-line entry point; bin/cairn help lists it all
 bin/cairn user add --name NAME --email EMAIL  # add a person (the first is the owner); password on stdin
+bin/cairn user passwd|restore|owner --email EMAIL  # set a password, restore a removed person, hand over ownership
 bin/cairn search rebuild   # drop and refill the search index from the records
 bin/cairn agent add --owner EMAIL --name NAME [--read-only]  # add an agent; prints its token once
 bin/cairn backup FILE      # databases, files and push keys in one .tar.gz (- for stdout)
-bin/cairn restore FILE [--replace]  # restore one (- for stdin); a safety copy is kept
-bin/cairn import basecamp FILE      # import a Basecamp JSON export into a project
-bin/cairn login --url URL  # use a Cairn somewhere else (docs/CLI.md); no Rails
+bin/cairn restore FILE [--replace] [--keep-connections]  # restore one (- for stdin); a safety copy is kept
+bin/cairn import basecamp FILE --owner EMAIL  # import a Basecamp JSON export as a new project
+bin/cairn calendar rezone --from ZONE [--apply]  # after changing CAIRN_TIME_ZONE
+bin/cairn login --url URL  # use a Cairn somewhere else (docs/CLI.md has every command); no Rails
 bash scripts/docker-check.sh  # build and prove the Docker image (slow; not in CI)
 bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ```
@@ -37,6 +48,7 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ## Pointers
 - `docs/PLAN.md` — goal, feature matrix, architecture, contract, milestones, decisions.
 - `docs/DESIGN.md` — how Cairn looks and talks: colors, type, layout, components and words.
+- `docs/guide/`: how to use Cairn, one short page per tool (the docs site's Guide).
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 - `docs/LINK.md` — Connected apps (Link v1); the contract is copied in `config/link_v1/` from the `link-protocol` repo.
 - The docs site is built from `docs/` by MkDocs (`mkdocs.yml`) and published on every push to `main`; preview with `uvx --with-requirements requirements-docs.txt mkdocs serve`.
@@ -65,7 +77,9 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
   put a command, path or flag in what is sent to a connector.
 - Do not copy code from Fizzy or any other 37signals product. Fizzy's source is
   public under the O'Saasy licence, which is not MIT; read it for ideas only.
-  Cairn is its own design and does not imitate Basecamp's name, look or wording.
+  Cairn is its own design and code. Its tools have plain, common names
+  (Boards, To-dos, Docs & Files, Message Board, Calendar, Check-ins, Hill
+  chart), some shared with other products; it copies no product's look.
 - Nothing in the build or at runtime may need a paid service.
 - Stands alone: it installs and runs without techat or any other project. Starting agent work needs a
   connector, which lives in the techat repository; everything else works without it.
@@ -76,7 +90,8 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 ## Not in v1
 None of these is ruled out for good; each is simply not part of the first version.
 - A hosted or managed service.
-- A native mobile or desktop app. In v1 the installed web app is the client.
+- A native mobile app. The installed web app is the client on a phone; a
+  desktop app ships since `v0.5.0` (`docs/DESKTOP.md`).
 - Gantt charts, portfolios, time tracking, single sign-on.
 
 ## Never

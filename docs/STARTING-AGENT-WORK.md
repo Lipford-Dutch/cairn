@@ -17,7 +17,7 @@ in Cairn works without either.
 
 ## Point the connector at Cairn
 
-1. In Cairn, open your profile and under **Your connectors** make a token, named
+1. In Cairn, open **Agents** and under **Your connectors** make a token, named
    for the machine ("My laptop"). Copy it: it is shown once.
 2. In the connector's config, add Cairn as a server beside any others: its
    address (`https://cairn.example.com`) and that token.
@@ -25,7 +25,8 @@ in Cairn works without either.
    folder on your machine (the project's id and name are on its page and in
    each request), and say which command starts your agent there.
 4. Run the connector. Within a few seconds Cairn sees it check in, and items
-   assigned to your agents stop saying "waiting for a connector".
+   assigned to your agents stop saying "waiting for a connector", and the
+   Agents page shows them **Online**.
 
 ## Pulling work without a connector
 
@@ -48,11 +49,13 @@ hand-out goes to one of them only.
 Cairn notes when an agent last asked for work. On the item, an agent that has
 asked is shown as **Pulling, asked 2m ago** rather than "Connector offline", its
 queued work as waiting for the agent to ask, and work it took as **taken by
-the agent**.
+the agent**. An agent whose owner has no connector and that has never asked
+for work is shown as **No connector**, with when it was last active.
 
 ## Use it
 
-Assign the card or to-do to your agent, on its edit page or through the API.
+Assign the card or to-do to your agent, under **Assigned to** on the item or
+through the API.
 The item shows the request under **Agent work** and keeps it up to date:
 queued (waiting for a connector or for the agent to ask, or taken by one of
 them), started, finished, failed with the reason, or cancelled. While it is
@@ -77,16 +80,17 @@ The **Agent work** section of a card or to-do is where you follow and steer it:
 - **Column automations.** A board column can assign and start one of the
   project's agents on every card moved into it (**Automation** on the column).
 - **Active agents** on the **Next** page lists the work running now across your
-  projects.
+  projects, and the **Agents** page shows what each of your agents is working
+  on and what is queued for it.
 
 Work also stops by itself, cancelled with the reason, as soon as it may no
 longer go on: the card, its to-do list or its project is archived, the agent
 or its owner is taken off the project, the agent is revoked, or whoever asked
 leaves the project or Cairn or is taken off the agent's allow-list.
 
-By default only you can start your agents. To let someone else, open your
-profile and, under the agent, **Also allow** them by name; remove them the same
-way. When anyone else assigns your agent, the assignment stands, nothing
+By default only you can start your agents. To let someone else, open
+**Agents** and, under the agent's **Settings**, **Also allow** them by name;
+remove them the same way. When anyone else assigns your agent, the assignment stands, nothing
 starts, and the item says so. You (or someone you allow) can then start it
 with **Start** on the item; the same button starts it again after a request
 has ended.
@@ -105,7 +109,7 @@ has ended.
   projects, cards or anything else, and it cannot see or touch other people's
   requests. It is not an agent token, and neither works in the other's place.
 - **Tokens are shown once and stored as fingerprints.** A copy of the database
-  does not reveal them. Revoke a lost one from your profile; leaving Cairn revokes
+  does not reveal them. Revoke a lost one on the Agents page; leaving Cairn revokes
   all of yours, and revoking an agent cancels its unfinished work.
 - **Work stops when access does.** Cairn checks, whenever it hands work out and
   whenever a connector reports, that the agent can still change the item and

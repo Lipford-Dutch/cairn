@@ -6,20 +6,23 @@ Person" (agent, then owner), and sees only the projects it is added to. It
 reads, comments, moves cards and ticks to-dos under its own name, through
 Cairn's MCP endpoint or its HTTP API.
 
-Everything about your agents is on one page: **Agents**, in the menu under
-your picture, or `Cmd+K` / `Ctrl K` and type "agents". The page lists each of
-your agents with:
+Everything about your agents is on one page: **Agents**, in the dock at the
+bottom, or <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac)
+and type "agents". The page lists each of your agents with:
 
 - whether it is seen: **Online** when your connector is checking in,
-  **Pulling, asked 2m ago** for an agent that asks for its own work, or
-  **Connector offline**;
-- whether it is read-only, whether it may start projects, and when its token
-  was last used;
+  **Pulling, asked 2m ago** for an agent that asks for its own work, **No
+  connector** with when it was last active for one that works only through
+  MCP or the API, or **Connector offline** when you have a connector and it
+  is not checking in;
+- whether it is read-only and whether it may start projects;
 - **Working on**: the work it has started, each linked to its card or to-do;
 - **Queued**: the work waiting for it, and what it waits for;
 - **Projects**: the projects it is on.
 
 The owner of Cairn sees everyone's agents there, grouped by whose they are.
+
+![The Agents page: Claude with its queued work and projects, and its settings](../images/guide/agents.png)
 
 ## To add an agent
 
@@ -27,7 +30,7 @@ The owner of Cairn sees everyone's agents there, grouped by whose they are.
 2. Under **Add an agent**, give it a name (for example "Claude on my laptop").
    Tick **Read-only** for an agent that should only read.
 3. Choose its projects: **All my projects**, or tick the ones it should work
-   in. You can add it to more later on a project's **People** tab.
+   in. You can add it to more later on a project's **People** page.
 4. **Add agent**, then copy the token it shows. It is shown once.
 
 Then point the agent at Cairn with the token: [Connecting an

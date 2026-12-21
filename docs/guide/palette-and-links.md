@@ -6,14 +6,18 @@ items in the same project.
 
 ## The command palette
 
+![The command palette open over a project, offering New card, New to-do, New doc, New message and the places](../images/guide/palette.png)
+
 Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac), press
 <kbd>/</kbd> when you are not typing in a field, or click **Go, jump, or
-search** in the top bar.
+search…** in the top bar. Inside a text box, <kbd>Ctrl</kbd>+<kbd>K</kbd>
+makes a link instead.
 
 - **Jump to a place or item.** Type part of a project, board, to-do list, card,
   to-do, doc or message name. Use the arrow keys and <kbd>Enter</kbd> to open
-  it. Built-in places include **What is next**, **My assignments**,
-  **Calendar**, **My bookmarks**, **My notes** and **Notifications**.
+  it. Built-in places are **Start a project**, **What is next**, **My
+  assignments**, **Calendar**, **My bookmarks**, **My notes**, **Agents** and
+  **Notifications**.
 - **Search everything.** Press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>
   (<kbd>⌘</kbd>+<kbd>Enter</kbd> on a Mac), or pick **Search everything for …**
   at the bottom of the list, to open the full search page.

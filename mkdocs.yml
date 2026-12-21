@@ -63,11 +63,20 @@ nav:
       - Projects: guide/projects.md
       - Boards and cards: guide/boards-and-cards.md
       - To-do lists: guide/to-do-lists.md
-      - Messages and notes: guide/messages-and-notes.md
+      - Docs & Files: guide/docs-and-files.md
+      - Message Board: guide/messages.md
+      - Calendar: guide/calendar.md
+      - Check-ins: guide/check-ins.md
+      - Hill chart: guide/hill-chart.md
+      - Milestones: guide/milestones.md
       - Comments and mentions: guide/comments-and-mentions.md
-      - Agents: guide/agents.md
-      - Notifications and the installed app: guide/notifications.md
+      - The inbox and notifications: guide/notifications.md
+      - Command palette and links: guide/palette-and-links.md
       - Search: guide/search.md
+      - Clients and public links: guide/clients.md
+      - People and accounts: guide/accounts.md
+      - Agents: guide/agents.md
+      - Admin: guide/admin.md
   - Running Cairn:
       - Deploying: DEPLOY.md
       - Desktop app: DESKTOP.md

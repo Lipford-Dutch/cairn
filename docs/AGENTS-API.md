@@ -11,21 +11,23 @@ Code or Codex is in [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md).
 
 ## Tokens
 
-Each person adds their own agents on their profile page (**Your agents**), or
-on the server:
+Each person adds their own agents on the **Agents** page (in the dock), or on
+the server:
 
 ```bash
 bin/cairn agent add --owner pat@example.com --name "Claude on my laptop"              # prints the token once
 bin/cairn agent add --owner pat@example.com --name "Reviewer" --read-only            # reads, changes nothing
 bin/cairn agent list
+bin/cairn agent rotate 12                                                          # a new token, printed once
 bin/cairn agent revoke 12
 ```
 
 The token is shown once. Cairn keeps only a SHA-256 digest of it, so a lost token
 cannot be shown again: revoke the agent and add a new one. An agent's owner, or
-the owner of Cairn, revokes it from the profile or the members page; removing a
-person revokes their agents. Add an agent to a project from the project's page;
-only its owner (or the owner of Cairn) can.
+the owner of Cairn, revokes it from the Agents page or the Members page;
+removing a person revokes their agents. Add an agent to a project from the
+project's People page, or when adding it; only its owner (or the owner of
+Cairn) can.
 
 Every request sends the token as a bearer token. The scheme is `Bearer`, in
 any case (`bearer` works); no other scheme is accepted:
@@ -38,8 +40,8 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects
 ### Your own token
 
 A **personal access token** (`cairnp_...`) lets a script, or an assistant, act
-as you. Anyone makes as many as they like under **Connect** on their profile
-(`/connect`), and rotates or revokes them there. What is done with one is shown
+as you. Anyone makes as many as they like under **Your personal access
+tokens** on the Agents page, and rotates or revokes them there. What is done with one is shown
 as done by you, "via" the token's name, which the people on your projects can see.
 
 Each token reads what you can read. What else it may do is chosen when it is made:
@@ -57,7 +59,7 @@ a web page, changes your password or makes another token.
 
 An agent's token has `write` and `manage` within its own projects, or only reads.
 Starting and managing **projects** is off for an agent until its owner turns it
-on: on their profile, under **Your agents**, the agent's menu has **Let it start
+on: on the Agents page, the agent's **Settings** have **Let it start
 projects** (or tick **Let it start and manage projects** when adding it). The
 owner must be able to start projects too, and is put on each project the agent
 starts. Until then `POST /api/projects` answers 403 and says so:
@@ -176,12 +178,21 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/assignments
 ## Search
 
 The same search as the web page, over what the agent can see: cards, steps,
-to-dos, messages, notes and comments in the projects it is on, never someone
-else's draft. Each word matches as a prefix and every word must match.
-`project_id` and `kind` (`card`, `step`, `todo`, `message`, `note`,
-`comment`) narrow it. Matched words come back in `**bold**`; `item` is what to
-read with `/api/cards/:id` and the like (for a step or a comment, the item it
-is on).
+to-dos, messages, docs (`note`), comments, calendar events, check-in answers,
+files and links in the projects it is on, never someone else's draft. Each
+word matches as a prefix and every word must match. These narrow it:
+
+- `project_id`: one project.
+- `kind`: `card`, `step`, `todo`, `message`, `note`, `comment`,
+  `calendar_event`, `check_in_answer`, `file` or `link`.
+- `status`: `open` leaves out finished work (completed to-dos and steps, and
+  cards that are archived or in their board's finishing column); `done` shows
+  only that.
+- `page`: 50 results a page, from 1 up to 20. The answer's `has_more` says
+  whether there is another.
+
+Matched words come back in `**bold**`; `item` is what to read with
+`/api/cards/:id` and the like (for a step or a comment, the item it is on).
 
 ```bash
 curl -s -G -H "Authorization: Bearer $CAIRN_TOKEN" --data-urlencode "q=sign-in bug" \
@@ -194,7 +205,8 @@ curl -s -G -H "Authorization: Bearer $CAIRN_TOKEN" --data-urlencode "q=sign-in b
 
 ```bash
 # Everything of one kind in a project: boards, cards, todo_lists, todos, messages,
-# notes, folders, files, links, calendar_events, labels, members or trash
+# notes, folders, files, links, calendar_events, labels, milestones, members,
+# addable_members or trash
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" "$CAIRN/api/projects/1/cards?limit=100"
 
 # Who this token is, and what it may do
@@ -221,9 +233,17 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/js
   -d '{"title":"Fix the login page","description":"It 500s on a blank email.","column_id":4}' \
   $CAIRN/api/boards/2/cards
 
-# Edit it: any of title, description, due_on (YYYY-MM-DD), priority, assignee_ids
+# Edit it: any of title, description, due_on (YYYY-MM-DD), priority, assignee_ids,
+# milestone_id and blocked_by_ids
 curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -d '{"title":"Fix the sign-in page","assignee_ids":[9]}' $CAIRN/api/cards/7
+
+# Say what it waits on: every card in the same project it is blocked by, replacing
+# the list ([] clears it). A card cannot wait on itself or on a card that waits on it.
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"blocked_by_ids":[5,6]}' $CAIRN/api/cards/7
+# A card answers with blocked (true while any card it waits on is unfinished),
+# blocked_by and blocking; next_work says whether the card it hands out is blocked.
 
 # Move it: column_id and position (leave position out for the bottom)
 curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
@@ -247,6 +267,29 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/js
 # Complete it (false reopens); title, notes and due_on edit it
 curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -d '{"completed":true}' $CAIRN/api/todos/12
+```
+
+## Milestones
+
+A project can have milestones: a name and an optional target date, with cards
+and to-do lists in them. They are listed with the other kinds
+(`/api/projects/1/milestones`) and read like any item (`/api/milestones/2`).
+Making, changing and deleting them needs `write`, through the `manage_project`
+tool over MCP.
+
+```bash
+# Make one (due_on is optional), rename it or move its date, delete it
+curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Beta launch","due_on":"2027-01-15"}' $CAIRN/api/projects/1/milestones
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"due_on":"2027-01-22"}' $CAIRN/api/milestones/2
+curl -s -X DELETE -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/milestones/2   # its cards and lists stay
+
+# Put a card or a to-do list in one (null clears it)
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"milestone_id":2}' $CAIRN/api/cards/7
+curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"milestone_id":2}' $CAIRN/api/todo_lists/3
 ```
 
 ## Comments
