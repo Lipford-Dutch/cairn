@@ -3,18 +3,20 @@
 # the column (Access on each project). On another board the card goes to the
 # bottom of the column; on another project it keeps only the assignees on that
 # project, drops labels (labels belong to a project) and step assignees who
-# are not there, its history follows it, and what showed it to clients or
-# anyone with a link is undone (Rehoming). A duplicate copies the title,
+# are not there, its history follows it, what showed it to clients or
+# anyone with a link is undone (Rehoming), and what it was blocked by or
+# blocking is dropped (dropped_dependencies says how many). A duplicate copies the title,
 # description, due date, priority, repeat and steps unticked, and the labels and
-# assignees only within the same project.
+# assignees only within the same project, never what blocks it.
 class Card::Transfer
   MODES = %w[ move duplicate ].freeze
 
-  attr_reader :card, :column, :by, :mode
+  attr_reader :card, :column, :by, :mode, :dropped_dependencies
 
   def initialize(card:, column:, by:, mode: "move")
     @card, @column, @by, @mode = card, column, by, mode.to_s
     @same_project = column.board.project_id == card.board.project_id
+    @dropped_dependencies = 0
   end
 
   # Returns the card moved or the new copy. Raises NotAllowed when the member
@@ -50,6 +52,7 @@ class Card::Transfer
           members = card.assignable_members.ids
           card.card_assignments.where.not(member_id: members).destroy_all
           card.card_labels.destroy_all
+          @dropped_dependencies = card.drop_dependencies
           card.steps.where.not(assignee_id: nil).where.not(assignee_id: members).update_all(assignee_id: nil)
           Rehoming.call(card, column.project, children: card.steps.to_a)
         end

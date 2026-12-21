@@ -78,6 +78,7 @@ module Cairn
       when "check_in" then Shapes.check_in(record, for_member: agent)
       when "message", "note" then Shapes.writing(record)
       when "work_request" then Cairn::Work::Shapes.work(record.tap(&:recheck!), base_url)
+      when "card" then Shapes.card(record, client: access.client_on?(record.project))
       else Shapes.public_send(type, record)
       end
     end
@@ -102,8 +103,9 @@ module Cairn
 
     # Edits a card's details and moves it; give only what changes. A null or
     # empty due_on clears the date, and a null or empty priority clears it.
+    # blocked_by_ids replaces what the card waits on.
     def update_card(id, **changes)
-      unknown!(changes, %i[ title description due_on priority milestone_id assignee_ids column_id position recurrence_rule on_hold on_hold_reason ])
+      unknown!(changes, %i[ title description due_on priority milestone_id assignee_ids blocked_by_ids column_id position recurrence_rule on_hold on_hold_reason ])
       details = repeat_and_hold(changes)
       details[:title] = Input.text("title", changes[:title], required: true) if changes.key?(:title)
       details[:description] = html(Input.text("description", changes[:description]).to_s) if changes.key?(:description)
@@ -111,6 +113,7 @@ module Cairn
       details[:priority] = Input.choice("priority", changes[:priority], Card::Priority::NAMES) if changes.key?(:priority)
       details[:milestone_id] = Input.id("milestone_id", changes[:milestone_id]) if changes.key?(:milestone_id)
       details[:assignee_ids] = Input.ids("assignee_ids", changes[:assignee_ids]) if changes.key?(:assignee_ids)
+      details[:blocked_by_ids] = Input.ids("blocked_by_ids", changes[:blocked_by_ids]) if changes.key?(:blocked_by_ids)
       column_id = Input.id("column_id", changes[:column_id])
       position = Input.position("position", changes[:position])
 
