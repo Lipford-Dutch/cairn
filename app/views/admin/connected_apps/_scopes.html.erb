@@ -1,27 +1,41 @@
-<%# What this install grants the other app, chosen when pairing (SPEC §9). %>
+<%# What this install grants the other app, chosen when pairing (SPEC §9) and
+    changed later on its edit page. Nothing is ticked unless chosen: a preset
+    ("A CRM", "A team chat") ticks what that kind of app needs, from
+    docs/LINK.md. The presets are plain links, so they work without script. %>
+<% selected = local_assigns.fetch(:selected, []) %>
+<% chosen_templates = local_assigns.fetch(:chosen_templates, []).map(&:to_s) %>
 <fieldset class="field">
   <legend>What the other app may do here</legend>
+  <% if local_assigns[:presets] %>
+    <p class="link-presets" id="<%= prefix %>_presets">
+      <span class="muted">Tick what a kind of app needs:</span>
+      <%= link_to "A CRM", connected_apps_path(preset: "crm", form: prefix, anchor: "link-#{prefix}"), class: "link-presets__choice" %>
+      <%= link_to "A team chat", connected_apps_path(preset: "chat", form: prefix, anchor: "link-#{prefix}"), class: "link-presets__choice" %>
+    </p>
+  <% end %>
   <% { "previews:read" => "Show previews of linked projects, cards and to-do lists",
        "events:read" => "Read the events of linked projects",
        "events:write" => "Send events about its own linked records",
        "projects:write" => "Start a project when a person there asks",
        "items:write" => "Add a card or to-do to a linked project when a person there sends one" }.each do |scope, words| %>
     <div class="field--check">
-      <%= check_box_tag "scopes[]", scope, true, id: "#{prefix}_scope_#{scope.tr(":", "_")}" %>
+      <%= check_box_tag "scopes[]", scope, selected.include?(scope), id: "#{prefix}_scope_#{scope.tr(":", "_")}" %>
       <%= label_tag "#{prefix}_scope_#{scope.tr(":", "_")}", words %>
     </div>
   <% end %>
 </fieldset>
-<div class="field field--check">
-  <%= check_box_tag :allow_private, "1", false, id: "#{prefix}_allow_private" %>
-  <%= label_tag "#{prefix}_allow_private", "Allow private addresses (this machine, a home network or a tailnet)" %>
-</div>
+<% unless local_assigns[:editing] %>
+  <div class="field field--check">
+    <%= check_box_tag :allow_private, "1", false, id: "#{prefix}_allow_private" %>
+    <%= label_tag "#{prefix}_allow_private", "Allow private addresses (this machine, a home network or a tailnet)" %>
+  </div>
+<% end %>
 <% if templates.any? %>
   <fieldset class="field">
     <legend>Templates it may start projects from</legend>
     <% templates.each do |template| %>
       <div class="field--check">
-        <%= check_box_tag "template_ids[]", template.id, false, id: "#{prefix}_template_#{template.id}" %>
+        <%= check_box_tag "template_ids[]", template.id, chosen_templates.include?(template.id.to_s), id: "#{prefix}_template_#{template.id}" %>
         <%= label_tag "#{prefix}_template_#{template.id}", template.name %>
       </div>
     <% end %>

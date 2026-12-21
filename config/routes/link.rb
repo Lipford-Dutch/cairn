@@ -30,14 +30,18 @@ resources :projects, only: [] do
   get "linked_records" => "projects/linked_records#show", as: :linked_records
   post "linked_records" => "projects/linked_records#create"
   delete "linked_records/:id" => "projects/linked_records#destroy", as: :linked_record
+  # A link the connected app made, accepted or declined by the project's team.
+  post "linked_records/:linked_record_id/acceptance" => "link/acceptances#create", as: :linked_record_acceptance
+  delete "linked_records/:linked_record_id/acceptance" => "link/acceptances#destroy"
 end
 
 # The owner's Connected apps screen.
 scope "/admin", module: :admin do
-  resources :connected_apps, only: %i[ index destroy ] do
+  resources :connected_apps, only: %i[ index edit update destroy ] do
     collection do
       post :pairing_code
       post :connect
+      post :resume_restored
     end
     member do
       post :pause

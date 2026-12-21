@@ -4,7 +4,9 @@
 # by email, and the deal. Cairn adds only active people who are on some
 # project's team (never agents, never client-only accounts; the rest are
 # listed as skipped without saying why), stores the deal as a team-only link
-# and tells the peer with project.created.
+# and tells the peer with project.created. Once per deal: a deal this
+# connection already started a project from answers with that project
+# (created: false), whatever the Idempotency-Key.
 class Link::ProjectStart
   def initialize(connection)
     @connection = connection
@@ -18,10 +20,12 @@ class Link::ProjectStart
     deal = body["external_ref"]
     raise Link::Error.new("invalid_request", "The deal must be on the connected app's address.", status: 400) unless deal["url"].start_with?("#{@connection.peer_origin}/")
 
-    template = find_template(body["template_id"])
     owner = @connection.created_by
-    project, skipped = nil, []
     Project.transaction do
+      started = started_from(deal)
+      next answer(started, deal, [], created: false) if started
+
+      template = find_template(body["template_id"])
       project = Project.start(by: owner, name: body["name"], template: template)
       raise ActiveRecord::RecordInvalid, project unless project.persisted?
 
@@ -29,11 +33,8 @@ class Link::ProjectStart
       @connection.external_links.create!(project: project, remote_app: deal["app"], remote_type: deal["type"],
         remote_id: deal["id"], remote_url: deal["url"], title: deal["title"], visible_to_clients: false)
       Link::Outbox.project_created(project, template: template, only: @connection)
+      answer(project, deal, skipped, created: true)
     end
-
-    { protocol: Link::PROTOCOL, created: true,
-      project: Link::Outbox.ref(project, "project", project.name, @connection.local_origin).merge(title: Link::ExternalLink.plain(project.name).to_s),
-      external_ref: deal, skipped_member_emails: skipped }
   rescue ActiveRecord::RecordInvalid => error
     raise Link::Error.new("invalid_request", error.record.errors.full_messages.to_sentence.presence || "The project could not be started.", status: 400)
   rescue NotAllowed => error
@@ -41,6 +42,20 @@ class Link::ProjectStart
   end
 
   private
+    # The project this connection already started from the deal, if any. A
+    # link the CRM made from its side and Cairn's team has not accepted does
+    # not count: answering with it would show the CRM a project it cannot see.
+    def started_from(deal)
+      @connection.external_links.accepted.for_project_level.includes(:project)
+        .where(remote_type: deal["type"], remote_id: deal["id"]).order(:id).first&.project
+    end
+
+    def answer(project, deal, skipped, created:)
+      { protocol: Link::PROTOCOL, created: created,
+        project: Link::Outbox.ref(project, "project", project.name, @connection.local_origin).merge(title: Link::ExternalLink.plain(project.name).to_s),
+        external_ref: deal, skipped_member_emails: skipped }
+    end
+
     def find_template(id)
       return if id.nil?
 

@@ -54,8 +54,9 @@ class Api::LinkV1::BaseController < ActionController::API
     end
 
     # Answers a command once per Idempotency-Key (SPEC §3.1), kept a day per
-    # connection: 201 with what the block returns, then 200 with the same
-    # answer and created: false for the same key and body; the same key with
+    # connection: 201 with what the block returns (200 when it says
+    # created: false), then 200 with the same answer and created: false for
+    # the same key and body; the same key with
     # a different body, or while the first still runs, is 409.
     def once(key)
       raise Link::Error.new("invalid_request", "Idempotency-Key is at most 255 characters.", status: 400) if key.length > Link::IdempotencyKey::MAX_LENGTH
@@ -66,8 +67,9 @@ class Api::LinkV1::BaseController < ActionController::API
 
       begin
         answer = yield
-        attempt.update!(status: 201, body: answer.to_json)
-        render json: answer, status: :created
+        status = answer[:created] == false ? 200 : 201
+        attempt.update!(status: status, body: answer.to_json)
+        render json: answer, status: status
       ensure
         attempt.delete unless attempt.status
       end

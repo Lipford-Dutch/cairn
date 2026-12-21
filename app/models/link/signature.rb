@@ -13,7 +13,10 @@ module Link::Signature
 
   module_function
 
+  # Never with an empty key: an HMAC under it is one anybody can make.
   def sign(secret, id, timestamp, body)
+    raise ArgumentError, "no signing secret" if key(secret).empty?
+
     "v1," + Base64.strict_encode64(OpenSSL::HMAC.digest("SHA256", key(secret), "#{id}.#{timestamp}.#{body.to_s.b}".b))
   end
 
@@ -28,6 +31,7 @@ module Link::Signature
   def problem(secret:, id:, timestamp:, signature:, body:, now: Time.now)
     return "timestamp_out_of_window" unless timestamp.to_s.match?(/\A\d{1,12}\z/)
     return "timestamp_out_of_window" if (now.to_i - timestamp.to_i).abs > TOLERANCE
+    return "signature_invalid" if key(secret).empty?
 
     expected = sign(secret, id, timestamp, body)
     matched = signature.to_s.split(" ").any? do |entry|

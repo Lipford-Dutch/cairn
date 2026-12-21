@@ -1,0 +1,104 @@
+<%# One agent on the Agents page: how it is set up, whether it is seen, what it
+    is doing and what waits for it, its projects, and its settings. Only its
+    owner chooses who else may start it (Member::Work). %>
+<% read_only = agent.read_only_token? %>
+<% started, queued = work.partition(&:started?) %>
+<% last_used = agent.agent_tokens.select { |token| token.revoked_at.nil? }.filter_map(&:last_used_at).max %>
+<li class="agent-card surface" id="<%= dom_id(agent) %>">
+  <div class="agent-card__head">
+    <div class="agent-card__identity">
+      <h3 class="agent-card__name"><%= agent.name %></h3>
+      <%= agent_presence_badge(agent) %>
+    </div>
+    <%= render layout: "shared/menu", locals: { label: "More actions for #{agent.name}", small: true } do %>
+      <%= button_to "Rotate token", rotate_agent_path(agent), method: :post, class: "menu__item",
+            form: { data: { turbo: false, turbo_confirm: "Rotate #{agent.name}'s token? Its current token will stop working right away." } } %>
+      <%= render "agents/revoke_button", agent: agent %>
+    <% end %>
+  </div>
+
+  <p class="agent-card__facts">
+    <span><%= read_only ? "Read-only" : "Can read and change" %><%= ", and start projects" if agent.create_project? %></span>
+    <% unless without_connector?(agent) %>
+      <span><% if last_used %>Token last used <%= local_time_tag(last_used) %><% else %>Token never used<% end %></span>
+    <% end %>
+  </p>
+
+  <dl class="agent-card__details">
+    <dt>Working on</dt>
+    <dd>
+      <% if started.any? %>
+        <ul class="agent-card__work">
+          <% started.each do |request| %>
+            <li id="<%= dom_id(request, :agents) %>">
+              <%= link_to request.title, request.path %>
+              <span class="meta"><%= request.project.name %> · <%= work_status(request) %></span>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <span class="muted">Nothing right now.</span>
+      <% end %>
+    </dd>
+
+    <dt>Queued</dt>
+    <dd>
+      <% if queued.any? %>
+        <ul class="agent-card__work">
+          <% queued.each do |request| %>
+            <li id="<%= dom_id(request, :agents) %>">
+              <%= link_to request.title, request.path %>
+              <span class="meta"><%= request.project.name %> · <%= work_status(request) %></span>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <span class="muted">Nothing waiting.</span>
+      <% end %>
+    </dd>
+
+    <dt>Projects</dt>
+    <dd>
+      <% if projects.any? %>
+        <%= safe_join(projects.map { |project| link_to(project.name, project_path(project)) }, ", ") %><%= ", and #{pluralize(hidden_projects, "project")} you are not on" if hidden_projects.positive? %>
+      <% elsif hidden_projects.positive? %>
+        <span class="muted"><%= pluralize(hidden_projects, "project") %> you are not on</span>
+      <% else %>
+        <span class="muted">None yet. Add it from a project's People page.</span>
+      <% end %>
+    </dd>
+  </dl>
+
+  <details class="agent-card__settings" id="<%= dom_id(agent, :settings) %>">
+    <summary class="agent-card__toggle">Settings</summary>
+    <div class="agent-card__settings-body">
+      <%= form_with url: agent_path(agent), method: :patch, scope: :agent, class: "form form--inline", id: dom_id(agent, :rename) do |form| %>
+        <div class="field">
+          <%= form.label :name, "Name", for: dom_id(agent, :name) %>
+          <%= form.text_field :name, value: agent.name, id: dom_id(agent, :name), required: true, maxlength: 100 %>
+        </div>
+        <%= form.submit "Rename", class: "button button--secondary" %>
+      <% end %>
+
+      <div class="agent-card__switches">
+        <%= button_to read_only ? "Let it change things" : "Make it read-only", agent_path(agent), method: :patch,
+              params: { agent: { read_only: !read_only } }, class: "button button--secondary button--small" %>
+        <%= button_to agent.create_project? ? "Stop it starting projects" : "Let it start projects", agent_path(agent), method: :patch,
+              params: { agent: { create_project: !agent.create_project? } }, class: "button button--secondary button--small" %>
+      </div>
+      <p class="hint">These take effect on its next call. Its token stays the same.</p>
+
+      <% if agent.owned_by_id == Current.member.id %>
+        <%= render "agents/starters", agent: agent %>
+      <% else %>
+        <p class="hint">Only <%= agent.owned_by.name %> chooses who else may start <%= agent.name %>.</p>
+      <% end %>
+
+      <div class="mcp-setup" id="<%= dom_id(agent, :mcp_setup) %>">
+        <p class="agent-card__label">MCP setup snippet</p>
+        <p class="hint">Paste into your MCP client's config and put the token shown when you added this agent in place of <code>&lt;YOUR_AGENT_TOKEN&gt;</code>.</p>
+        <pre class="mcp-setup__code"><code><%= mcp_setup_snippet(agent) %></code></pre>
+      </div>
+    </div>
+  </details>
+</li>

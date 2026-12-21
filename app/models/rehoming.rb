@@ -5,7 +5,8 @@
 # not be on the new one. What the old project's people chose to show others
 # does not follow: the item is hidden from clients and its share links are
 # revoked. References between it and the old project's items are dropped, and
-# a linked pull request or issue is kept in step by the new project.
+# a linked pull request or issue, or the chat message it was sent from, is
+# kept in step by the new project.
 module Rehoming
   def self.call(item, project, children: [])
     comments = item.comments.to_a
@@ -19,6 +20,7 @@ module Rehoming
     item.outgoing_item_links.delete_all
     item.incoming_item_links.delete_all
     item.github_links.update_all(project_id: project.id) if item.respond_to?(:github_links)
+    Link::ExternalLink.where(item.is_a?(Card) ? { card_id: item.id } : { todo_id: item.id }).update_all(project_id: project.id) if item.is_a?(Card) || item.is_a?(Todo)
     item.work_requests.unfinished.update_all(status: "cancelled", reason: "its item moved to another project", ended_at: now, updated_at: now)
     item.work_requests.update_all(project_id: project.id)
     [ item, *children, *comments ].each { |record| SearchEntry.refresh(record.reload) }

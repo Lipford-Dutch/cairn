@@ -1,12 +1,4 @@
-/* Agents and connectors on the profile page (M8, M9). */
-.agents {
-  margin-top: var(--space-5);
-}
-
-.agents > .hint {
-  margin-bottom: var(--space-3);
-}
-
+/* The Agents page (/agents): agents, connectors, personal access tokens. */
 .field.field--check {
   display: flex;
   align-items: center;
@@ -21,4 +13,171 @@
   border-radius: var(--radius);
   overflow-wrap: anywhere;
   user-select: all;
+}
+
+.agents-page section > .hint {
+  margin-bottom: var(--space-3);
+}
+
+.agents-page__jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.agents-page__empty {
+  margin: 0 0 var(--space-3);
+}
+
+.agents-page__form {
+  padding: var(--space-3);
+}
+
+.agent-cards {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.agent-card {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: var(--space-3);
+  scroll-margin-top: var(--space-4);
+}
+
+.agent-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.agent-card__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) 0.75rem;
+  min-width: 0;
+}
+
+.agent-card__name {
+  margin: 0;
+  font-size: var(--text-heading);
+  overflow-wrap: anywhere;
+}
+
+.agent-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-card__details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+}
+
+.agent-card__details dt {
+  font-weight: 600;
+}
+
+.agent-card__details dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-card__work {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-card__work li {
+  display: grid;
+}
+
+.agent-card__settings {
+  border-top: 1px solid var(--color-border);
+  padding-top: 0.75rem;
+}
+
+.agent-card__toggle {
+  width: fit-content;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-link);
+  cursor: pointer;
+}
+
+.agent-card__settings-body {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: 0.75rem;
+}
+
+.agent-card__switches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.agent-card__switches form {
+  margin: 0;
+}
+
+.agent-card__label {
+  margin: 0;
+  font-weight: 600;
+}
+
+.agent-card .mcp-setup {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+@media (max-width: 30rem) {
+  .agent-card__details {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .agent-card__details dd + dt {
+    margin-top: var(--space-2);
+  }
+}
+
+.agent-card .agent-starters {
+  display: grid;
+  gap: var(--space-2);
+}
+
+#agent-projects {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.agent-projects__list {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+/* Every project is chosen already, so there is no list to open. */
+#agent-projects:has(#agent_all_projects:checked) .agent-projects__choose {
+  display: none;
 }

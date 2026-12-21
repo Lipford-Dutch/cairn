@@ -67,7 +67,9 @@
               <span class="webhook__url"><%= webhook.url %></span>
               <span class="list__meta">
                 <%= webhook.events.join(", ") %> ·
-                <% if !webhook.active? %>
+                <% if !webhook.active? && webhook.paused_by_restore_at %>
+                  <span class="webhook-status webhook-status--paused">Paused by a restore · <%= local_time_tag(webhook.paused_by_restore_at) %></span>
+                <% elsif !webhook.active? %>
                   <span class="webhook-status webhook-status--paused">Paused</span>
                 <% elsif webhook.last_delivered_at.nil? %>
                   <span class="webhook-status">Not sent yet</span>
@@ -79,7 +81,7 @@
                 · <%= link_to "Deliveries", project_webhook_deliveries_path(@project, webhook) %>
               </span>
               <% if revealed["kind"] == "webhook" && revealed["id"] == webhook.id %>
-                <label class="integration-card__note" for="<%= dom_id(webhook, :secret) %>">Secret — copy it now, it is not shown again</label>
+                <label class="integration-card__note" for="<%= dom_id(webhook, :secret) %>">Secret: copy it now, it is not shown again</label>
                 <input class="input integration-card__copy secret-reveal" id="<%= dom_id(webhook, :secret) %>" type="text" readonly value="<%= revealed["secret"] %>">
               <% end %>
             </div>

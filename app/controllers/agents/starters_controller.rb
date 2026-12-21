@@ -6,15 +6,15 @@ class Agents::StartersController < ApplicationController
   def create
     member = Member.person.active.find(params.expect(starter: [ :member_id ])[:member_id])
     @agent.allow_to_start!(member, by: Current.member)
-    redirect_to profile_path(anchor: "agents"), notice: "#{member.name} may now start #{@agent.name}.", status: :see_other
+    redirect_to agents_path(anchor: helpers.dom_id(@agent)), notice: "#{member.name} may now start #{@agent.name}.", status: :see_other
   rescue ActiveRecord::RecordInvalid => error
-    redirect_to profile_path, alert: error.record.errors.full_messages.to_sentence, status: :see_other
+    redirect_to agents_path(anchor: helpers.dom_id(@agent)), alert: error.record.errors.full_messages.to_sentence, status: :see_other
   end
 
   def destroy
     member = Member.find(params[:id])
     @agent.disallow_to_start!(member, by: Current.member)
-    redirect_to profile_path(anchor: "agents"), notice: "#{member.name} may no longer start #{@agent.name}.", status: :see_other
+    redirect_to agents_path(anchor: helpers.dom_id(@agent)), notice: "#{member.name} may no longer start #{@agent.name}.", status: :see_other
   end
 
   private

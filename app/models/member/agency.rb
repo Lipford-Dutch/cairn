@@ -104,6 +104,26 @@ module Member::Agency
     end
   end
 
+  # Renames the agent, or makes its token read-only or not, in place: the
+  # token it has keeps working. Its tokens carry its name, so they follow.
+  def change_agent!(by:, name: nil, read_only: nil)
+    raise NotAllowed, "only its owner or the owner of Cairn changes an agent" unless by.manages_agent?(self)
+    raise NotAllowed, "a revoked agent cannot be changed" unless active?
+
+    transaction do
+      unless name.nil?
+        update!(name: name)
+        agent_tokens.active.update_all(name: self.name)
+      end
+      agent_tokens.active.update_all(read_only: read_only) unless read_only.nil?
+    end
+  end
+
+  # Is the token it acts through read-only?
+  def read_only_token?
+    agent_tokens.active.any?(&:read_only?)
+  end
+
   # Does this agent ask for its own work (next_work) rather than wait for a
   # connector? work_asked_at is when it last asked.
   def pulls_work?
