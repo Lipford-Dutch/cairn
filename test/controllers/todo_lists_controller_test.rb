@@ -109,4 +109,48 @@ class TodoListsControllerTest < ActionDispatch::IntegrationTest
     assert_select "button.drag-handle[data-todo-handle][data-action='keydown->todo-sortable#moveWithKeys']"
     assert_select "button.drag-handle[data-list-handle][data-action='keydown->todo-sortable#moveWithKeys']"
   end
+
+  test "to-do list pages do not run queries per to-do" do
+    list = TodoList.start(project: @alpha, by: members(:person), name: "Scale list")
+    5.times { |i| list.add_todo(by: members(:person), title: "Small #{i}", notes: "<p>Note #{i}</p>") }
+
+    small_show = count_queries { get project_todo_list_path(@alpha, list) }
+    small_index = count_queries { get project_todo_lists_path(@alpha) }
+
+    20.times { |i| list.add_todo(by: members(:person), title: "Extra #{i}", notes: "<p>Extra note #{i}</p>") }
+
+    large_show = count_queries { get project_todo_list_path(@alpha, list) }
+    large_index = count_queries { get project_todo_lists_path(@alpha) }
+
+    assert_operator large_show - small_show, :<=, 2, "show queries grew from #{small_show} to #{large_show}"
+    assert_operator large_index - small_index, :<=, 2, "index queries grew from #{small_index} to #{large_index}"
+  end
+
+  test "completed to-dos show the last 20 with Show all" do
+    list = TodoList.start(project: @alpha, by: members(:person), name: "Archive check")
+    25.times do |i|
+      todo = list.add_todo(by: members(:person), title: "Done item #{i}")
+      todo.complete!(by: members(:person))
+    end
+
+    get project_todo_list_path(@alpha, list)
+    assert_response :success
+    assert_select "#completed_todo_list_#{list.id} li.todo", 20
+    assert_select "#completed_todo_list_#{list.id} a", text: "Show all 25 completed"
+
+    get project_todo_list_path(@alpha, list, completed: "all")
+    assert_response :success
+    assert_select "details#completed_todo_list_#{list.id}[open] li.todo", 25
+    assert_select "#completed_todo_list_#{list.id} a", text: /Show all/, count: 0
+  end
+
+  private
+    def count_queries
+      count = 0
+      callback = ->(_name, _start, _finish, _id, payload) do
+        count += 1 unless payload[:cached] || payload[:name] == "SCHEMA"
+      end
+      ActiveSupport::Notifications.subscribed(callback, "sql.active_record") { yield }
+      count
+    end
 end

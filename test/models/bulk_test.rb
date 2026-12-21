@@ -58,4 +58,14 @@ class BulkTest < ActiveSupport::TestCase
     assert_raises(NotAllowed) { Todo::Bulk.new(todos: [ todos(:nails), todos(:hidden) ], by: @pat).apply("complete") }
     assert_not todos(:nails).reload.completed?
   end
+
+  test "bulk due requires a date and clear_due clears it" do
+    batch = [ todos(:nails), todos(:trim) ]
+    Todo::Bulk.new(todos: batch, by: @pat).apply("due", due_on: "2027-02-01")
+    assert_raises(ArgumentError) { Todo::Bulk.new(todos: batch, by: @pat).apply("due", due_on: "") }
+    assert batch.all? { |todo| todo.reload.due_on == Date.new(2027, 2, 1) }
+
+    Todo::Bulk.new(todos: batch, by: @pat).apply("clear_due")
+    assert batch.all? { |todo| todo.reload.due_on.nil? }
+  end
 end

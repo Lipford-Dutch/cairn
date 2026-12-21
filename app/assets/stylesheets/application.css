@@ -1325,11 +1325,30 @@ fieldset.field {
 
   .detail-layout {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-5);
+    gap: var(--space-4);
   }
 
   .detail-layout__rail {
     position: static;
+    order: -1;
+  }
+
+  .detail-layout__rail .detail-rail__facts,
+  .detail-layout__rail .todo-rail__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .detail-layout__rail .detail-rail__row {
+    padding-top: 0;
+    border-top: 0;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .detail-layout__rail .todo-rail__fact {
+    align-content: start;
+    min-width: 0;
   }
 }
 

@@ -192,4 +192,78 @@ class TodoListsTest < ApplicationSystemTestCase
       assert_selector "details", text: "2 completed to-dos"
     end
   end
+
+  test "typing a due date in the to-do rail saves once on blur with the right year" do
+    sign_in members(:person)
+    todo = todos(:nails)
+    todo.update!(due_on: nil)
+    visit project_todo_path(@alpha, todo)
+
+    before_events = Event.where(eventable: todo, action: "updated").count
+    input = find("#rail_todo_due_on")
+    input.send_keys("12242026")
+    assert_equal "2026-12-24", input.value
+    assert_nil todo.reload.due_on
+
+    # First Tab moves to the native calendar-picker button inside <input type="date">;
+    # second Tab leaves the input and triggers blur.
+    input.send_keys(:tab, :tab)
+    assert_text "2026-12-24", wait: 10
+    assert_equal Date.new(2026, 12, 24), todo.reload.due_on
+    assert_equal before_events + 1, Event.where(eventable: todo, action: "updated").count
+  end
+
+  test "to-do and list drag handles have no button chrome and do not overlap the checkbox at 390px" do
+    sign_in members(:person)
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit project_todo_lists_path(@alpha)
+
+    check = evaluate_script(<<~JS)
+      (() => {
+        const todoHandle = document.querySelector(".todo .drag-handle")
+        const listHandle = document.querySelector(".todo-list__header .drag-handle")
+        const checkbox = document.querySelector(".todo .todo__check")
+        const style = getComputedStyle(todoHandle)
+        const listStyle = getComputedStyle(listHandle)
+        const hRect = todoHandle.getBoundingClientRect()
+        const cRect = checkbox.getBoundingClientRect()
+        return {
+          bg: style.backgroundColor,
+          border: style.borderTopWidth,
+          padding: style.paddingTop,
+          listBg: listStyle.backgroundColor,
+          listBorder: listStyle.borderTopWidth,
+          handleRight: hRect.right,
+          checkLeft: cRect.left,
+          overflow: document.documentElement.scrollWidth - window.innerWidth
+        }
+      })()
+    JS
+    assert_equal "rgba(0, 0, 0, 0)", check["bg"]
+    assert_equal "0px", check["border"]
+    assert_equal "0px", check["padding"]
+    assert_equal "rgba(0, 0, 0, 0)", check["listBg"]
+    assert_equal "0px", check["listBorder"]
+    assert_operator check["handleRight"], :<=, check["checkLeft"] + 1
+    assert_operator check["overflow"], :<=, 1
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 1400)
+  end
+
+  test "bulk Clear due date asks before clearing selected to-dos" do
+    sign_in members(:person)
+    todo = todos(:nails)
+    todo.update!(due_on: Date.new(2026, 12, 24))
+    visit project_todo_list_path(@alpha, @punch)
+
+    click_on "Select"
+    within("##{ActionView::RecordIdentifier.dom_id(todo)}") { find("input.bulk-select__box").check }
+
+    dismiss_confirm { click_on "Clear due date" }
+    assert_equal Date.new(2026, 12, 24), todo.reload.due_on
+
+    accept_confirm { click_on "Clear due date" }
+    assert_text "1 to-do updated."
+    assert_nil todo.reload.due_on
+  end
 end

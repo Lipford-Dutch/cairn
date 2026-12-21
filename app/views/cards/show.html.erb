@@ -66,7 +66,7 @@
         <%= render "reactions/bar", reactable: @card, project: @project %>
         <%= render "votes/panel", votable: @card, project: @project %>
 
-        <%= render "cards/steps", card: @card, project: @project, can_change: can_change, done: done, total: total %>
+        <%= render "cards/steps", card: @card, project: @project, can_change: can_change && !@card.archived?, done: done, total: total %>
 
         <%= render "backlinks/list", item: @card, project: @project %>
 
@@ -78,10 +78,11 @@
           <dl class="detail-rail__facts">
             <div class="detail-rail__row">
               <dt>Column</dt>
-              <dd>
-                <span class="detail-rail__value" id="card-column"><%= @card.column.name %></span>
+              <dd id="card-column">
                 <% if can_change && !@card.archived? %>
                   <%= render "cards/move", card: @card, project: @project %>
+                <% else %>
+                  <span class="detail-rail__value"><%= @card.column.name %></span>
                 <% end %>
               </dd>
             </div>
@@ -94,9 +95,10 @@
                   <span class="muted">No due date</span>
                 <% end %>
                 <% if can_change && !@card.archived? %>
-                  <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, class: "rail-date-form", data: { controller: "auto-submit" } do |form| %>
+                  <%= form_with model: @card, url: project_card_path(@project, @card), method: :patch, class: "rail-date-form", data: { controller: "date-auto-submit" } do |form| %>
                     <%= form.label :due_on, "Due date", class: "visually-hidden", for: "rail_card_due_on" %>
-                    <%= form.date_field :due_on, id: "rail_card_due_on", class: "input rail-date-form__input", data: { action: "change->auto-submit#submit" } %>
+                    <%= form.date_field :due_on, id: "rail_card_due_on", class: "input rail-date-form__input",
+                          data: { date_auto_submit_target: "input", action: "blur->date-auto-submit#submit keydown.enter->date-auto-submit#submitOnEnter" } %>
                   <% end %>
                 <% end %>
               </dd>
@@ -177,7 +179,7 @@
               <dt>Labels</dt>
               <dd>
                 <%= render "labels/card_labels", card: @card, project: @project, show_empty: true %>
-                <% if can_change %>
+                <% if can_change && !@card.archived? %>
                   <%= render "labels/picker", card: @card, project: @project %>
                 <% end %>
               </dd>

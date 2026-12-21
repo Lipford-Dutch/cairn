@@ -141,6 +141,14 @@ class WorkflowToolsControllerTest < ActionDispatch::IntegrationTest
     ids = [ todos(:nails).id, todos(:trim).id ]
     post project_todo_list_todos_bulk_path(@alpha, @punch), params: { todo_ids: ids, operation: "due", due_on: "2027-03-01" }
     assert Todo.where(id: ids).all? { |todo| todo.due_on == Date.new(2027, 3, 1) }
+
+    post project_todo_list_todos_bulk_path(@alpha, @punch), params: { todo_ids: ids, operation: "due", due_on: "" }
+    assert_match(/choose a due date/i, flash[:alert])
+    assert Todo.where(id: ids).all? { |todo| todo.due_on == Date.new(2027, 3, 1) }
+
+    post project_todo_list_todos_bulk_path(@alpha, @punch), params: { todo_ids: ids, operation: "clear_due" }
+    assert Todo.where(id: ids).all? { |todo| todo.due_on.nil? }
+
     post project_todo_list_todos_bulk_path(@alpha, @punch), params: { todo_ids: ids, operation: "complete" }
     assert Todo.where(id: ids).all?(&:completed?)
   end

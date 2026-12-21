@@ -103,10 +103,86 @@ class BoardsTest < ApplicationSystemTestCase
   test "move a card from its page, without dragging" do
     sign_in members(:person)
     visit project_card_path(@project, cards(:frame_walls))
+    within("#card-column") do
+      assert_no_button "Move"
+      assert_no_selector ".detail-rail__value"
+    end
     select "Done", from: "Column"
-    click_on "Move"
     assert_text "Card moved."
-    assert_selector "#card-column", text: "Done"
+    assert_select "Column", selected: "Done"
+    assert_equal columns(:alpha_done), cards(:frame_walls).reload.column
+  end
+
+  test "typing a due date in the card rail saves once on Enter with the right year" do
+    sign_in members(:person)
+    card = cards(:frame_walls)
+    visit project_card_path(@project, card)
+
+    before_events = Event.where(eventable: card, action: "updated").count
+    input = find("#rail_card_due_on")
+    input.send_keys("12242026")
+    assert_equal "2026-12-24", input.value
+    # Before Enter or blur, nothing is saved yet.
+    assert_nil card.reload.due_on
+
+    input.send_keys(:enter)
+    assert_text "2026-12-24", wait: 10
+    assert_equal Date.new(2026, 12, 24), card.reload.due_on
+    assert_equal before_events + 1, Event.where(eventable: card, action: "updated").count
+  end
+
+  test "details rail stacks directly under the title as a two-column grid in the drawer and on narrow screens" do
+    sign_in members(:person)
+    card = cards(:frame_walls)
+
+    # Wide desktop: rail sits to the right of main content.
+    page.driver.browser.manage.window.resize_to(1440, 900)
+    visit project_card_path(@project, card)
+    wide = evaluate_script(<<~JS)
+      (() => {
+        const main = document.querySelector(".detail-layout__main").getBoundingClientRect()
+        const rail = document.querySelector(".detail-layout__rail").getBoundingClientRect()
+        return { mainRight: main.right, railLeft: rail.left }
+      })()
+    JS
+    assert_operator wide["railLeft"], :>=, wide["mainRight"] - 1
+
+    # Quick-peek drawer: rail stacks above main, directly under title, in 2 columns.
+    visit project_board_path(@project, @board)
+    click_on card.title
+    assert_selector "turbo-frame#card_drawer .detail-layout__rail"
+    drawer = evaluate_script(<<~JS)
+      (() => {
+        const frame = document.querySelector("turbo-frame#card_drawer")
+        const h1 = frame.querySelector("h1").getBoundingClientRect()
+        const rail = frame.querySelector(".detail-layout__rail").getBoundingClientRect()
+        const main = frame.querySelector(".detail-layout__main").getBoundingClientRect()
+        const cols = getComputedStyle(frame.querySelector(".detail-rail__facts")).gridTemplateColumns.trim().split(/\\s+/).length
+        return { h1Bottom: h1.bottom, railTop: rail.top, railBottom: rail.bottom, mainTop: main.top, cols }
+      })()
+    JS
+    assert_operator drawer["railTop"], :>=, drawer["h1Bottom"] - 1
+    assert_operator drawer["railBottom"], :<=, drawer["mainTop"] + 1
+    assert_equal 2, drawer["cols"]
+
+    # Narrow viewport (390px): rail stacks above main in 2 columns with no horizontal overflow.
+    page.driver.browser.manage.window.resize_to(390, 844)
+    visit project_card_path(@project, card)
+    narrow = evaluate_script(<<~JS)
+      (() => {
+        const h1 = document.querySelector("h1").getBoundingClientRect()
+        const rail = document.querySelector(".detail-layout__rail").getBoundingClientRect()
+        const main = document.querySelector(".detail-layout__main").getBoundingClientRect()
+        const cols = getComputedStyle(document.querySelector(".detail-rail__facts")).gridTemplateColumns.trim().split(/\\s+/).length
+        return { h1Bottom: h1.bottom, railTop: rail.top, railBottom: rail.bottom, mainTop: main.top, cols, overflow: document.documentElement.scrollWidth - window.innerWidth }
+      })()
+    JS
+    assert_operator narrow["railTop"], :>=, narrow["h1Bottom"] - 1
+    assert_operator narrow["railBottom"], :<=, narrow["mainTop"] + 1
+    assert_equal 2, narrow["cols"]
+    assert_operator narrow["overflow"], :<=, 1
+  ensure
+    page.driver.browser.manage.window.resize_to(1400, 1400)
   end
 
   test "remove a column, choosing where its cards go" do
