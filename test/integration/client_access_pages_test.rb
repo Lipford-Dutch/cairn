@@ -37,12 +37,21 @@ class ClientAccessPagesTest < ActionDispatch::IntegrationTest
 
   test "team pages under the project are not found for a client" do
     [ project_boards_path(@alpha), project_board_path(@alpha, boards(:alpha_board)), project_todo_lists_path(@alpha),
-      project_people_path(@alpha), project_vault_path(@alpha), project_activity_path(@alpha), project_calendar_path(@alpha),
+      project_people_path(@alpha), project_activity_path(@alpha), project_calendar_path(@alpha),
       project_check_ins_path(@alpha), project_webhooks_path(@alpha), edit_project_card_path(@alpha, @shown),
       new_project_message_path(@alpha), edit_project_path(@alpha) ].each do |path|
       get path
       assert_response :not_found, path
     end
+  end
+
+  test "Docs & Files shows a client only the docs, files and links shown to them" do
+    notes(:decisions).update!(visible_to_clients: true)
+    get project_vault_path(@alpha)
+    assert_response :success
+    assert_match "Decisions", response.body
+    assert_no_match "Spec", response.body
+    assert_select "a[href=?]", project_vault_order_path(@alpha), count: 0
   end
 
   test "a client cannot change anything, make links or manage people" do
