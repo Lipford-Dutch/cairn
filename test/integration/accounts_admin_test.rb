@@ -183,4 +183,74 @@ class AccountsAdminTest < ActionDispatch::IntegrationTest
     get file_url(old_file)
     assert_response :success
   end
+  # Round 1 review
+
+  test "two handovers racing each other leave one owner, and the database refuses a second" do
+    first = Member.find(members(:owner).id)
+    stale = Member.find(members(:owner).id)
+    first.hand_over_ownership!(to: members(:person), password: "password123")
+    assert_raises(NotAllowed) { stale.hand_over_ownership!(to: members(:teammate), password: "password123") }
+    assert_equal [ "pat@example.com" ], Member.where(owner: true).pluck(:email_address)
+
+    assert_raises(ActiveRecord::RecordNotUnique) { members(:teammate).update_column(:owner, true) }
+  end
+
+  test "changing an email makes a reset link sent to the old address useless" do
+    pat = members(:person)
+    old_token = pat.generate_token_for(:password_reset)
+    assert_equal pat, Member.find_by_token_for(:password_reset, old_token)
+
+    sign_in_as members(:owner)
+    patch member_path(pat), params: { member: { email_address: "pat.safe@example.com" } }
+    assert_redirected_to members_path
+    delete session_path
+
+    patch password_reset_path(old_token), params: { member: { password: "hijacked123", password_confirmation: "hijacked123" } }
+    assert_redirected_to new_password_reset_path
+    assert_nil Member.sign_in(email_address: "pat.safe@example.com", password: "hijacked123")
+    assert Member.sign_in(email_address: "pat.safe@example.com", password: "password123")
+  end
+
+  test "changing your email signs out your other sessions; the owner changing it signs out all of them" do
+    pat = members(:person)
+    other = pat.sessions.create!(user_agent: "Other browser")
+    sign_in_as pat
+    mine = Current.session
+    patch email_profile_path, params: { member: { email_address: "pat.new@example.com", current_password: "password123" } }
+    assert_redirected_to profile_path
+    assert_not Session.exists?(other.id)
+    assert Session.exists?(mine.id)
+    get profile_path
+    assert_response :success
+
+    sign_in_as members(:owner)
+    patch member_path(pat), params: { member: { email_address: "pat.newer@example.com" } }
+    assert_empty pat.sessions.reload
+  end
+
+  test "the owner's own address goes to their profile, not the Members page" do
+    owner = members(:owner)
+    sign_in_as owner
+    get edit_member_path(owner)
+    assert_redirected_to profile_path(anchor: "email-form")
+    patch member_path(owner), params: { member: { email_address: "olive.new@example.com" } }
+    assert_redirected_to profile_path(anchor: "email-form")
+    assert_equal "owner@example.com", owner.reload.email_address
+  end
+
+  test "a link to a card on an archived board is closed, and still revocable by the team" do
+    card = cards(:frame_walls)
+    link, token = ShareLink.issue!(shareable: card, by: members(:person))
+    card.board.archive!(by: members(:person))
+
+    assert_not link.reload.open?
+    assert_not_includes ShareLink.live, link
+    get share_path(token: token)
+    assert_response :not_found
+
+    sign_in_as members(:owner)
+    delete project_share_link_path(projects(:alpha), link, from: "admin")
+    assert_redirected_to admin_path(anchor: "public-links")
+    assert link.reload.revoked?
+  end
 end

@@ -154,4 +154,36 @@ class ClientViewTest < ActionDispatch::IntegrationTest
       assert_equal as_client[path] - [ project_path(@alpha) ], seen, "#{path} differs from a client's"
     end
   end
+  test "in a client view an agent's work cannot be cancelled or started, nor a personal note copied in" do
+    work = WorkRequest.create!(agent: members(:pats_agent), requested_by: members(:person), project: @alpha, item: @shown,
+      title: @shown.title, description: "do it", path: project_card_path(@alpha, @shown))
+    note = members(:person).personal_notes.create!(title: "Mine", body: "Private")
+    sign_in_as members(:person)
+    post project_client_view_path(@alpha)
+
+    post work_request_cancellation_path(work)
+    assert_equal "queued", work.reload.status
+    post work_requests_path, params: { item_type: "card", item_id: @shown.id, agent_id: members(:pats_agent).id }
+    assert_equal 1, WorkRequest.where(item: @shown).count
+    assert_no_difference("Note.count") { post promote_personal_note_path(note), params: { as: "note", project_id: @alpha.id } }
+
+    delete project_client_view_path(@alpha)
+    post work_request_cancellation_path(work)
+    assert_equal "cancelled", work.reload.status
+  end
+
+  test "a client view needs a project with clients, and ends at sign-out" do
+    sign_in_as members(:other)
+    post project_client_view_path(projects(:beta))
+    assert_response :not_found
+
+    sign_in_as members(:person)
+    post project_client_view_path(@alpha)
+    get project_path(@alpha)
+    assert_select "#client-view-banner"
+    delete session_path
+    sign_in_as members(:person)
+    get project_path(@alpha)
+    assert_select "#client-view-banner", count: 0
+  end
 end

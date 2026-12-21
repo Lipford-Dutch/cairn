@@ -73,5 +73,7 @@ module Authentication
       Current.session.destroy
       cookies.delete(Session::COOKIE)
       delete_legacy_session_cookie
+      # "View as client" ends with the sign-in it was switched on in.
+      session.delete(:client_view)
     end
 end

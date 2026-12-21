@@ -120,4 +120,32 @@ class ClientViewAndAccountsBrowserTest < ApplicationSystemTestCase
     assert_text "Welcome to Cairn, Jo Joiner."
     assert Member.exists?(email_address: "jo@example.com")
   end
+  test "the invitation form keeps each field usable at desktop and phone widths" do
+    sign_in members(:owner)
+    [ 1440, 390 ].each do |width|
+      page.current_window.resize_to(width, 900)
+      visit members_path
+      assert_field_fits "Project (optional)"
+      assert_field_fits "Their email (optional)"
+      assert_no_field "Role"
+      select "Alpha Build", from: "Project (optional)"
+      assert_field_fits "Role"
+      assert_field_fits "Project (optional)"
+    end
+  end
+
+  # The field is at least 10rem wide and its label sits on one line.
+  def assert_field_fits(label)
+    field = find_field(label)
+    sizes = field.evaluate_script(<<~JS)
+      (() => {
+        const label = document.querySelector(`label[for="${this.id}"]`)
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+        const line = parseFloat(getComputedStyle(label).lineHeight) || rem * 1.5
+        return { width: this.getBoundingClientRect().width / rem, labelLines: Math.round(label.getBoundingClientRect().height / line) }
+      })()
+    JS
+    assert_operator sizes["width"], :>=, 10, "#{label} is #{sizes["width"]}rem wide"
+    assert_equal 1, sizes["labelLines"], "#{label}'s label wraps"
+  end
 end

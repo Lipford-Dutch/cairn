@@ -11,6 +11,7 @@
 #   access.see_file?(blob)   # may they fetch this stored file?
 #   access.start?(agent)     # may they start this agent working by assigning it?
 #   access.comment_on?(record)  # may they comment on it? (a client may, on what they see)
+#   access.revoke_share?(link)  # may they revoke this public share link?
 #   access.client_on?(project)  # are they a client there?
 #   access.team_projects     # the projects they are on as a team member
 #   access.client_only?      # a client somewhere and on no team?
@@ -128,6 +129,16 @@ class Access
     return false if archived_board?(record)
 
     commentable_by?(record, project)
+  end
+
+  # Revoking a public link takes something away rather than changing its
+  # item, so it is allowed where change? would be, even on an archived board.
+  def revoke_share?(link)
+    item = link&.shareable
+    project = project_of(item)
+    return false unless item.present? && see?(item) && !project.archived? && !read_only_on?(project)
+
+    writer?(project)
   end
 
   # A file attached to items is seen through them (an item's formatted text,

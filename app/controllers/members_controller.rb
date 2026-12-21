@@ -45,7 +45,9 @@ class MembersController < ApplicationController
   end
 
   private
+    # Your own address is changed on your profile, with your password.
     def set_person
       @member = Member.person.active.find(params[:id])
+      redirect_to profile_path(anchor: "email-form"), status: :see_other if @member == Current.member
     end
 end

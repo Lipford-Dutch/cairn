@@ -21,7 +21,8 @@ class ProfilesController < ApplicationController
   def email
     @member = Member.find(Current.member.id)
     attributes = params.expect(member: [ :email_address, :current_password ])
-    if @member.change_email(to: attributes[:email_address], by: Current.member, current_password: attributes[:current_password])
+    if @member.change_email(to: attributes[:email_address], by: Current.member, current_password: attributes[:current_password],
+      keep: Current.session)
       redirect_to profile_path, notice: "You now sign in with #{@member.email_address}.", status: :see_other
     else
       @saved = Member.find(@member.id)

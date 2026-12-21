@@ -3,7 +3,7 @@
 # everyone else by invitation. Removing a member keeps the row so their work
 # stays attributed; they can no longer sign in.
 class Member < ApplicationRecord
-  include Member::Removal, Member::Notifications, Member::PersonalTools, Member::Account
+  include Member::Removal, Member::Notifications, Member::PersonalTools
   # Members can be @mentioned in formatted text (see FormattedText).
   include ActionText::Attachable
 
@@ -13,6 +13,8 @@ class Member < ApplicationRecord
   has_secure_password
   # After has_secure_password, whose password check it lifts for agents.
   include Member::Agency
+  # After has_secure_password too, whose password reset token it redefines.
+  include Member::Account
   include Member::Work
   has_many :sessions, dependent: :destroy
   has_many :memberships, dependent: :destroy

@@ -17,7 +17,7 @@
               <% if link.expires_at %>expires <%= local_time_tag(link.expires_at) %><% else %>never expires<% end %>
             </span>
           </span>
-          <% if access.change?(link.shareable) %>
+          <% if access.revoke_share?(link) %>
             <%= button_to "Revoke", project_share_link_path(link.project, link, from: from), method: :delete, class: "button button--secondary button--small",
                   aria: { label: "Revoke the public link to #{link.shareable.title}" },
                   form: { data: { turbo_confirm: "Revoke this link? Anyone holding it loses the page." } } %>

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_192008) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_201006) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -563,6 +563,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_192008) do
     t.index ["email_address"], name: "index_members_on_email_address", unique: true
     t.index ["kind"], name: "index_members_on_kind"
     t.index ["owned_by_id"], name: "index_members_on_owned_by_id"
+    t.index ["owner"], name: "index_members_on_one_owner", unique: true, where: "owner = 1"
   end
 
   create_table "memberships", force: :cascade do |t|

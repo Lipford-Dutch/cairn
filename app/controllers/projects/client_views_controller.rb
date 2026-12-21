@@ -4,7 +4,7 @@
 class Projects::ClientViewsController < ApplicationController
   def create
     project = access.projects.find(params[:project_id])
-    raise ActiveRecord::RecordNotFound unless access.team_on?(project) && Current.member.person?
+    raise ActiveRecord::RecordNotFound unless access.team_on?(project) && Current.member.person? && project.memberships.client.exists?
 
     session[:client_view] = { "member_id" => Current.member.id, "project_id" => project.id }
     redirect_to project_path(project), status: :see_other
