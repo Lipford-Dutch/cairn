@@ -1,14 +1,22 @@
-<%# One notification: opening it marks it read and goes to its item. %>
-<li class="inbox-item<%= " inbox-item--unread" unless notification.read? %>" id="<%= dom_id(notification) %>">
+<%# One grouped inbox row (one item, newest notification first): opening it
+    marks every notification about that item read and goes to the latest. %>
+<% notification = entry.latest %>
+<li class="inbox-item<%= " inbox-item--unread" if entry.unread? %>" id="<%= dom_id(notification) %>">
   <%= button_to read_inbox_path(notification), method: :patch, class: "inbox-item__open", form: { class: "inbox-item__form" } do %>
     <span class="inbox-item__dot" aria-hidden="true"></span>
     <span class="inbox-item__text">
-      <span class="inbox-item__title"><%= notification.title %></span>
+      <span class="inbox-item__heading">
+        <span class="inbox-item__title"><%= notification.title %></span>
+        <% if entry.count > 1 %>
+          <span class="inbox-item__count" aria-label="<%= pluralize(entry.count, "notification") %>"><%= entry.count %></span>
+        <% end %>
+      </span>
       <span class="inbox-item__body"><%= notification.body %></span>
       <span class="inbox-item__meta meta">
+        <% if entry.project %><span class="inbox-item__project"><%= entry.project.name %></span> · <% end %>
         <%= notification_kind_name(notification) %> ·
         <time datetime="<%= notification.created_at.iso8601 %>"><%= l(notification.created_at, format: :cairn) %></time>
-        <% unless notification.read? %><span class="visually-hidden">· Unread</span><% end %>
+        <% if entry.unread? %><span class="visually-hidden">· Unread</span><% end %>
       </span>
     </span>
   <% end %>

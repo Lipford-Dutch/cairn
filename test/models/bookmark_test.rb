@@ -72,4 +72,14 @@ class BookmarkTest < ActiveSupport::TestCase
     @sam.update!(removed_at: Time.current)
     assert_empty Bookmark.visible_to(@sam)
   end
+
+  test "trashed items are hidden from bookmarks and cannot be bookmarked" do
+    card = cards(:frame_walls)
+    Bookmark.add!(card, by: @pat)
+    assert_equal [ card ], Bookmark.visible_to(@pat).map(&:bookmarkable)
+
+    card.trash!(by: @pat)
+    assert_empty Bookmark.visible_to(@pat)
+    assert_raises(NotAllowed) { Bookmark.add!(card, by: @sam) }
+  end
 end

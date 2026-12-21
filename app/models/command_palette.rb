@@ -96,7 +96,7 @@ class CommandPalette
     # Cards, to-dos, messages and notes the full-text index finds.
     def searched
       Search.new(@member, query, limit: PER_GROUP * 4).results
-        .select { |result| SEARCH_KINDS.include?(result.kind) }.first(PER_GROUP * 2).map do |result|
+        .select { |result| SEARCH_KINDS.include?(result.kind) && !result.record.try(:trashed?) }.first(PER_GROUP * 2).map do |result|
           Item.new(group: "Items", kind: Bookmark.kind_name(result.record), title: result.record.title,
             detail: result.project.name, path: path_for(result.record))
         end

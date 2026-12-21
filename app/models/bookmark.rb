@@ -34,7 +34,7 @@ class Bookmark < ApplicationRecord
 
   # Bookmarks the record for the member, who must be able to see it.
   def self.add!(record, by:)
-    raise NotAllowed, "you cannot bookmark that" unless bookmarkable?(record)
+    raise NotAllowed, "you cannot bookmark that" unless bookmarkable?(record) && !record.try(:trashed?)
 
     Access.new(by).see!(record)
     find_or_create_by!(member: by, bookmarkable: record)
@@ -57,7 +57,7 @@ class Bookmark < ApplicationRecord
   def self.visible_to(member, limit: LIMIT)
     access = Access.new(member)
     where(member: member).newest_first.limit(limit).includes(:bookmarkable).to_a
-      .select { |bookmark| bookmark.bookmarkable && access.see?(bookmark.bookmarkable) }
+      .select { |bookmark| bookmark.bookmarkable && !bookmark.bookmarkable.try(:trashed?) && access.see?(bookmark.bookmarkable) }
   end
 
   def title

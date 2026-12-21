@@ -10,6 +10,7 @@ module ProjectScoped
   extend ActiveSupport::Concern
 
   included do
+    include ReadsNotifications
     class_attribute :client_actions, instance_writer: false, default: [].freeze
     before_action :set_project
   end

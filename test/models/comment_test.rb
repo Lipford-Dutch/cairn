@@ -96,4 +96,30 @@ class CommentTest < ActiveSupport::TestCase
     perform_enqueued_jobs { comment.remove(by: @pat) }
     assert_not ActiveStorage::Blob.exists?(blob.id)
   end
+
+  test "editing a comment updates its activity excerpt and deleting removes the text" do
+    comment = cards(:frame_walls).comment(by: @pat, body: "<p>The password is hunter2</p>")
+    event = Event.find_by!(comment_id: comment.id)
+    assert_equal "The password is hunter2", event.detail
+
+    assert comment.revise(by: @pat, body: "<p>Redacted note</p>")
+    assert_equal "Redacted note", event.reload.detail
+
+    comment.remove(by: @pat)
+    assert_nil event.reload.detail
+  end
+
+  test "a comment cannot be posted to an item in the trash" do
+    card = cards(:frame_walls)
+    card.trash!(by: @pat)
+    assert_raises(NotAllowed) { card.comment(by: @pat, body: "<p>Too late</p>") }
+
+    todo = todos(:nails)
+    todo.trash!(by: @pat)
+    assert_raises(NotAllowed) { todo.comment(by: @pat, body: "<p>Too late</p>") }
+
+    message = messages(:kickoff)
+    message.trash!(by: @pat)
+    assert_raises(NotAllowed) { message.comment(by: @pat, body: "<p>Too late</p>") }
+  end
 end

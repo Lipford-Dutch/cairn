@@ -12,7 +12,7 @@
 # them see (#visible_to?), and the count in the header is broadcast to the
 # member's own stream ([member, :notifications]) whenever it changes.
 class Notification < ApplicationRecord
-  KINDS = %w[ assigned mentioned commented work check_in ].freeze
+  KINDS = %w[ assigned mentioned posted commented work check_in ].freeze
   EMAIL_WAIT = 2.minutes
   # Waiting longer than this, the batch and its retries are over or lost.
   EMAIL_STALE = 15.minutes
@@ -93,12 +93,48 @@ class Notification < ApplicationRecord
     broadcast_unread_count(member)
   end
 
+  # Marks every unread notification of the member's about item read in one query.
+  def self.mark_read_for!(member, item)
+    return 0 unless member && item
+
+    updated = member.notifications.unread.merge(for_item(item)).update_all(read_at: Time.current)
+    broadcast_unread_count(member) if updated.positive?
+    updated
+  end
+
+  def self.for_item(item)
+    scope = where(subject_type: item.class.name, subject_id: item.id)
+    if item.respond_to?(:comments)
+      scope = scope.or(where(subject_type: "Comment", subject_id: Comment.where(commentable: item).select(:id)))
+    end
+    if item.is_a?(Card)
+      scope = scope.or(where(subject_type: "Step", subject_id: Step.where(card_id: item.id).select(:id)))
+    elsif item.is_a?(CheckIn)
+      answer_ids = CheckInAnswer.where(check_in_id: item.id).select(:id)
+      scope = scope.or(where(subject_type: "CheckInAnswer", subject_id: answer_ids))
+        .or(where(subject_type: "Comment", subject_id: Comment.where(commentable_type: "CheckInAnswer", commentable_id: answer_ids).select(:id)))
+    end
+    scope
+  end
+
+  def self.preload_subjects(notifications)
+    subjects = notifications.map(&:subject).compact
+    return notifications if subjects.empty?
+
+    ItemProjects.preload(subjects)
+    check_ins = subjects.grep(CheckIn)
+    ActiveRecord::Associations::Preloader.new(records: check_ins, associations: :project).call if check_ins.any?
+    notifications
+  end
+
   # How many unread notifications the member may still see, up to COUNT_LIMIT.
-  def self.unread_count(member)
+  def self.unread_count(member, access: nil)
     return 0 unless member
 
-    access = Access.new(member)
-    member.notifications.unread.recent.limit(COUNT_LIMIT).includes(:subject).count { |notification| notification.visible_to?(access) }
+    access ||= Access.new(member)
+    list = member.notifications.unread.recent.limit(COUNT_LIMIT).includes(:subject).to_a
+    preload_subjects(list)
+    list.count { |notification| notification.visible_to?(access) }
   end
 
   def self.stream(member)
@@ -122,9 +158,31 @@ class Notification < ApplicationRecord
     Notification.broadcast_unread_count(member)
   end
 
-  # Is the subject still there and seen by the member? Asked for the inbox.
+  # The top-level item a notification opens (a card for a step or comment,
+  # a check-in for an answer or its comment, otherwise the subject itself).
+  def item
+    case subject
+    when Comment
+      subject.commentable.is_a?(CheckInAnswer) ? subject.commentable.check_in : subject.commentable
+    when Step then subject.card
+    when CheckInAnswer then subject.check_in
+    else subject
+    end
+  end
+
+  def project
+    item&.project
+  end
+
+  def subject_trashed?
+    return true if subject.try(:trashed?)
+
+    item.try(:trashed?) || false
+  end
+
+  # Is the subject still there, not in the trash, and seen by the member?
   def visible_to?(access)
-    subject.present? && access.see?(subject)
+    subject.present? && !subject_trashed? && access.see?(subject)
   end
 
   # From an agent, or about work an agent did.
@@ -148,7 +206,7 @@ class Notification < ApplicationRecord
 
   # May the member still be told? Asked right before every send.
   def deliverable?
-    member.person? && member.active? && subject.present? && Access.new(member).see?(subject)
+    member.person? && member.active? && subject.present? && !subject_trashed? && Access.new(member).see?(subject)
   end
 
   # The first notification waiting for email starts the batch; later ones

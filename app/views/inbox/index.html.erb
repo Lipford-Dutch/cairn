@@ -14,10 +14,17 @@
   <% end %>
 </nav>
 
-<% if @inbox.notifications.empty? %>
+<% if @inbox.entries.empty? %>
   <p class="muted">Nothing here yet.</p>
 <% else %>
   <ul class="inbox-list" id="inbox-list">
-    <%= render partial: "inbox/notification", collection: @inbox.notifications %>
+    <%= render partial: "inbox/notification", collection: @inbox.entries, as: :entry %>
   </ul>
+<% end %>
+
+<% if @inbox.older %>
+  <p class="inbox-more">
+    <%= link_to "More", inbox_path(filter: (@inbox.filter unless @inbox.filter == "all"), before: @inbox.older),
+          class: "button button--secondary", rel: "next" %>
+  </p>
 <% end %>

@@ -31,7 +31,7 @@ class Notifier
     Array(recipients).uniq(&:id).filter_map do |member|
       next unless member.person? && member.active? && member != actor && Access.new(member).see?(message)
 
-      Notice.new(member: member, kind: "mentioned", subject: message, title: message.title, body: body, path: path)
+      Notice.new(member: member, kind: "posted", subject: message, title: message.title, body: body, path: path)
     end
   end
 
@@ -114,7 +114,8 @@ class Notifier
       mentioned = comment ? comment.mentions.pluck(:member_id) : []
       muted = Subscription.where(subscribable: item, subscribed: false).pluck(:member_id)
       subscribed = Member.where(id: Subscription.where(subscribable: item, subscribed: true).select(:member_id)).to_a
-      people = (assignees_of(item) + [ writer_of(item) ] + subscribed).compact.uniq(&:id)
+      people = (assignees_of(item) + [ writer_of(item) ] + commenters_of(item) + published_recipients_of(item) + subscribed)
+        .compact.uniq(&:id)
         .reject { |member| mentioned.include?(member.id) || muted.include?(member.id) }
       body = [ "#{actor_name} commented", source.detail ].compact.join(": ")
       people.map { |member| notice(member, :commented, body) }
@@ -159,6 +160,18 @@ class Notifier
 
     def writer_of(item)
       item.respond_to?(:author) ? item.author : item.created_by
+    end
+
+    def commenters_of(item)
+      return [] unless item.respond_to?(:comments)
+
+      Member.where(id: item.comments.select(:author_id)).to_a
+    end
+
+    def published_recipients_of(item)
+      return [] unless item.is_a?(Message)
+
+      Member.where(id: Notification.where(subject: item, kind: "posted").select(:member_id)).to_a
     end
 
     def path

@@ -19,7 +19,8 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-controller=push][data-push-key-value=?]", Cairn::Vapid.public_key
     assert_select "#devices", text: "No device gets push yet."
     assert_select "#email-off"
-    assert_select "input[type=checkbox][checked]", 10, "push and email on for every kind by default"
+    assert_select "input[type=checkbox][checked]", 12, "push and email on for every kind by default"
+    assert_select "th", text: "A new message is posted"
   end
 
   test "with damaged push keys the page says push is off, and a push is dropped, not retried" do
@@ -83,7 +84,7 @@ class NotificationSettingsControllerTest < ActionDispatch::IntegrationTest
       assigned: { push: "1", email: "0" }, mentioned: { push: "0", email: "0" }, commented: { push: "0", email: "1" },
       work: { push: "0", email: "0" } } }
     assert_redirected_to notification_settings_path
-    assert_equal [ [ "assigned", true, false ], [ "check_in", false, false ], [ "commented", false, true ], [ "mentioned", false, false ], [ "work", false, false ] ],
+    assert_equal [ [ "assigned", true, false ], [ "check_in", false, false ], [ "commented", false, true ], [ "mentioned", false, false ], [ "posted", false, false ], [ "work", false, false ] ],
       @pat.notification_preferences.order(:kind).pluck(:kind, :push, :email)
 
     get notification_settings_path

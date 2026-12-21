@@ -30,9 +30,13 @@ module ActivityHelper
     item.is_a?(Comment) ? "a comment on a #{item_kind(item.commentable)}" : KIND_NAMES.fetch(item.class.name)
   end
 
-  # "Pat moved Pour the footing to Doing", the item linked.
+  # "Pat moved Pour the footing to Doing", the item linked unless trashed.
   def event_sentence(event)
-    item = link_to(event.eventable.title, item_path_for(event.eventable), class: "event__item")
+    item = if event.eventable.try(:trashed?)
+      safe_join([ tag.span(event.eventable.title, class: "event__item event__item--trashed"), " ", tag.span("(in trash)", class: "muted") ])
+    else
+      link_to(event.eventable.title, item_path_for(event.eventable), class: "event__item")
+    end
     kind = KIND_NAMES.fetch(event.eventable_type)
     detail = event.detail
     phrase =

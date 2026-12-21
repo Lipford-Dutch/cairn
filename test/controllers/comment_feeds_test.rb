@@ -10,14 +10,21 @@ class CommentFeedsTest < ActionDispatch::IntegrationTest
   end
 
   def assert_feeds_show(commentable, title)
-    comment = commentable.comment(by: @sam, body: "<p>Thoughts #{mention(@pat)}</p>")
+    comment = nil
+    perform_enqueued_jobs do
+      comment = commentable.comment(by: @sam, body: "<p>Thoughts #{mention(@pat)}</p>")
+    end
     assert comment.persisted?, comment.errors.full_messages.to_sentence
     sign_in_as @pat
-    [ project_path(@alpha), project_activity_path(@alpha), activity_path, mentions_path ].each do |path|
+    [ project_path(@alpha), project_activity_path(@alpha), activity_path ].each do |path|
       get path
       assert_response :success, "#{commentable.class.name} on #{path}"
     end
-    assert_select ".mention-line", text: /#{Regexp.escape(title)}/
+    get mentions_path
+    assert_redirected_to inbox_path(filter: "mentions")
+    follow_redirect!
+    assert_response :success
+    assert_select ".inbox-item", text: /#{Regexp.escape(title)}/
     get activity_path
     assert_select ".event", text: /Sam Teammate commented on #{Regexp.escape(title)}/
   end
@@ -29,12 +36,16 @@ class CommentFeedsTest < ActionDispatch::IntegrationTest
   end
 
   test "a mention in a calendar event's own description" do
-    CalendarEvent.schedule(project: @alpha, by: @sam, title: "Site walk", description: "<p>#{mention(@pat)}</p>",
-      starts_at: 1.day.from_now, ends_at: 1.day.from_now + 1.hour)
+    perform_enqueued_jobs do
+      CalendarEvent.schedule(project: @alpha, by: @sam, title: "Site walk", description: "<p>#{mention(@pat)}</p>",
+        starts_at: 1.day.from_now, ends_at: 1.day.from_now + 1.hour)
+    end
     sign_in_as @pat
     get mentions_path
+    assert_redirected_to inbox_path(filter: "mentions")
+    follow_redirect!
     assert_response :success
-    assert_select ".mention-line", text: /Site walk/
+    assert_select ".inbox-item", text: /Site walk/
   end
 
   test "a check-in answer" do
