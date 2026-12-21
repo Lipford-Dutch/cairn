@@ -3,8 +3,13 @@
 <%= page_header "Jump" %>
 
 <%= form_with url: command_palette_path, method: :get, class: "command-palette__page-form" do |form| %>
+  <%= hidden_field_tag :project_id, params[:project_id] if params[:project_id].present? %>
+  <%= hidden_field_tag :create, params[:create] if params[:create].present? %>
+  <%= hidden_field_tag :target_project_id, params[:target_project_id] if params[:target_project_id].present? %>
+  <%= hidden_field_tag :board_id, params[:board_id] if params[:board_id].present? %>
+  <%= hidden_field_tag :todo_list_id, params[:todo_list_id] if params[:todo_list_id].present? %>
   <%= form.label :q, "Go, jump, or search", class: "visually-hidden" %>
-  <%= form.search_field :q, value: @palette.query, placeholder: "Go, jump, or search…", class: "input", autofocus: true %>
+  <%= form.search_field :q, value: @palette.query, placeholder: "Jump, create, or search…", class: "input", autofocus: true %>
   <%= form.submit "Go", name: nil, class: "button" %>
 <% end %>
 

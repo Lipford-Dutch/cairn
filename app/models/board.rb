@@ -36,7 +36,12 @@ class Board < ApplicationRecord
     attrs = {}
     attrs[:name] = name unless name == :keep
     attrs[:finishing_column_id] = finishing_column_id.presence unless finishing_column_id == :keep
-    update(attrs).tap { |saved| announce_change if saved }
+    previous_finishing_id = finishing_column&.id
+    saved = transaction do
+      update(attrs).tap { |ok| refresh_finishing_search_entries(previous_finishing_id) if ok }
+    end
+    announce_change if saved
+    saved
   end
 
   def rename(by:, name:)
@@ -45,9 +50,19 @@ class Board < ApplicationRecord
 
   def add_column(by:, name:)
     check_change!(by)
+    previous_finishing_id = finishing_column&.id
     transaction do
-      columns.create(name: name, position: Column.next_position(board_id: id))
+      columns.create(name: name, position: Column.next_position(board_id: id)).tap do |column|
+        refresh_finishing_search_entries(previous_finishing_id) if column.persisted?
+      end
     end.tap { |column| announce_change if column.persisted? }
+  end
+
+  def refresh_finishing_search_entries(previous_finishing_id)
+    current_finishing_id = columns.reset.then { finishing_column&.id }
+    return if previous_finishing_id == current_finishing_id
+
+    SearchEntry.refresh_cards_in_columns([ previous_finishing_id, current_finishing_id ])
   end
 
   def changeable?(access)

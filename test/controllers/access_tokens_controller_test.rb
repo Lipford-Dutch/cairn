@@ -4,7 +4,7 @@ class AccessTokensControllerTest < ActionDispatch::IntegrationTest
   setup { sign_in_as members(:person) }
 
   test "anyone signed in makes their own, shown once, with what to paste" do
-    get connect_path
+    get agents_path
     assert_select "input[name='access_token[scopes][]'][value=write][checked]"
     assert_select "input[name='access_token[scopes][]'][value=start_agents]:not([checked])"
     assert_select "input[name='access_token[scopes][]'][value=manage]:not([checked])"
@@ -16,14 +16,14 @@ class AccessTokensControllerTest < ActionDispatch::IntegrationTest
     assert_equal members(:person), AccessToken.authenticate(secret).member
     %w[ claude codex mcpServers CAIRN_TOKEN curl ].each { |word| assert_match(/#{word}/, css_select("#token-snippets").to_s) }
 
-    get connect_path
+    get agents_path
     assert_select "#access-tokens", /n8n/
     assert_not_includes response.body, secret
   end
 
   test "one with no name or no scopes" do
     post access_tokens_path, params: { access_token: { name: "" } }
-    assert_redirected_to connect_path
+    assert_redirected_to agents_path(anchor: "access-tokens")
     post access_tokens_path, params: { access_token: { name: "reader" } }
     assert_response :created
     assert_equal [ "read" ], AccessToken.last.granted_scopes
@@ -43,7 +43,7 @@ class AccessTokensControllerTest < ActionDispatch::IntegrationTest
     assert_nil AccessToken.authenticate(secret)
     renewed = css_select("#access-token").text
     delete access_token_path(AccessToken.authenticate(renewed))
-    assert_redirected_to connect_path
+    assert_redirected_to agents_path(anchor: "access-tokens")
     assert_nil AccessToken.authenticate(renewed)
   end
 
@@ -55,7 +55,7 @@ class AccessTokensControllerTest < ActionDispatch::IntegrationTest
 
   test "a person who is not signed in is asked to" do
     reset!
-    get connect_path
+    get agents_path
     assert_redirected_to new_session_path
   end
 

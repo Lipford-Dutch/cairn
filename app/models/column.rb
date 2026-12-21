@@ -24,16 +24,23 @@ class Column < ApplicationRecord
 
   def rename(by:, name:)
     board.check_change!(by)
-    update(name: name).tap { |saved| board.announce_change if saved }
+    previous_finishing_id = board.finishing_column&.id
+    saved = transaction do
+      update(name: name).tap { |ok| board.refresh_finishing_search_entries(previous_finishing_id) if ok }
+    end
+    board.announce_change if saved
+    saved
   end
 
   # Moves the column to this place on its board (0 is first).
   def move_to(position, by:)
     board.check_change!(by)
+    previous_finishing_id = board.finishing_column&.id
     transaction do
       ids = Column.where(board_id: board_id).where.not(id: id).ordered.ids
       ids.insert(position.to_i.clamp(0, ids.size), id)
       Column.write_order(ids, board_id: board_id)
+      board.refresh_finishing_search_entries(previous_finishing_id)
     end
     board.announce_change
   end

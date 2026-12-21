@@ -89,8 +89,8 @@ class AgentWorkVisibilityTest < ActionDispatch::IntegrationTest
   test "an agent refused a new project is told its owner has not allowed it, and where that is set" do
     post "/api/projects", headers: bearer(@token), params: { name: "Mine" }, as: :json
     assert_response :forbidden
-    assert_equal "Your owner, Pat Person, has not let you start or manage projects; they can turn that on under " \
-      "Your agents on their profile (Let it start projects)", response.parsed_body["error"]
+    assert_equal "Your owner, Pat Person, has not let you start or manage projects; they can allow it on " \
+      "their Agents page (Let it start projects)", response.parsed_body["error"]
 
     text = tool_raw("manage_project", action: "create_project", name: "Mine")["content"].first["text"]
     assert_match(/\ANot allowed: your owner, Pat Person, has not let you start/, text)

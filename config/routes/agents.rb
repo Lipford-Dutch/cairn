@@ -1,12 +1,13 @@
 # Routes for agents (M8) and tokens (v0.5). Drawn from config/routes.rb. People
-# manage their agents on their profile and their tokens at /connect; programs call /api and /mcp with a bearer token
+# manage their agents, connectors and tokens at /agents (/connect was the old
+# address of the tokens); programs call /api and /mcp with a bearer token
 # (docs/AGENTS-API.md). The API's shallow routes find every record through
 # the agent's Access, and test/integration/api_isolation_test.rb covers them.
-resources :agents, only: %i[ create update destroy ] do
+resources :agents, only: %i[ index create update destroy ] do
   post :rotate, on: :member
 end
 
-resource :connect, only: :show, controller: "connect"
+get "connect" => redirect("/agents#access-tokens"), as: :connect
 resources :access_tokens, only: %i[ create destroy ] do
   post :rotate, on: :member
 end

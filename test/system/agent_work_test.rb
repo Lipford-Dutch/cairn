@@ -45,9 +45,9 @@ class AgentWorkTest < ApplicationSystemTestCase
     assert_selector "#agent-work .connector-presence--online", text: "Pulling, asked Just now"
   end
 
-  test "the profile's connector and agent hints link to the docs site" do
+  test "the Agents page's connector and agent hints link to the docs site" do
     sign_in members(:person)
-    visit profile_path
+    visit agents_path
     assert_link "Starting agent work", href: "https://lipford-dutch.github.io/cairn/STARTING-AGENT-WORK/"
     assert_link "Connect an agent", href: "https://lipford-dutch.github.io/cairn/CONNECT-AN-AGENT/"
     assert_no_text "docs/STARTING-AGENT-WORK.md"

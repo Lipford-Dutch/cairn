@@ -13,6 +13,10 @@ class WorkRequestsHelperTest < ActionView::TestCase
 
   test "an agent with no connector and no pulling is waiting for a connector" do
     assert_equal "Queued, waiting for a connector", work_status(@request)
+    assert_dom_equal %(<span class="connector-presence connector-presence--none"><span>No connector · Never used</span></span>),
+      agent_presence_badge(@agent)
+
+    ConnectorToken.issue!(@agent.owned_by, name: "Laptop", by: @agent.owned_by)
     assert_dom_equal %(<span class="connector-presence connector-presence--offline"><span class="connector-presence__dot" aria-hidden="true"></span>Connector offline</span>),
       agent_presence_badge(@agent)
   end

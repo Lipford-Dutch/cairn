@@ -19,12 +19,12 @@ class AgentWorkPagesTest < ActionDispatch::IntegrationTest
     record = ConnectorToken.authenticate(token)
     assert_equal @pat, record.member
 
-    get profile_path
+    get agents_path
     assert_select "#connectors", text: /Laptop/
     assert_not_includes response.body, token
 
     delete connector_token_path(record)
-    assert_redirected_to profile_path
+    assert_redirected_to agents_path(anchor: "connectors")
     assert_nil ConnectorToken.authenticate(token)
   end
 
@@ -38,11 +38,11 @@ class AgentWorkPagesTest < ActionDispatch::IntegrationTest
 
   test "an agent's owner allows and stops someone starting it; no one else can" do
     sign_in_as @pat
-    get profile_path
+    get agents_path
     assert_select "##{ActionView::RecordIdentifier.dom_id(@agent, :starters)} select option", text: "Sam Teammate"
 
     post agent_starters_path(@agent), params: { starter: { member_id: @sam.id } }
-    assert_redirected_to profile_path(anchor: "agents")
+    assert_redirected_to agents_path(anchor: ActionView::RecordIdentifier.dom_id(@agent))
     assert Access.new(@sam).start?(@agent)
 
     delete agent_starter_path(@agent, @sam)

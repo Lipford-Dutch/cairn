@@ -25,7 +25,9 @@ module WorkRequestsHelper
   end
 
   # An agent's owner's connector, or for an agent that asks for its own work
-  # (next_work), when it last asked.
+  # (next_work), when it last asked. An agent whose owner has no connector at
+  # all works only through MCP and the API: that is not "offline", so it says
+  # so plainly, with when its token was last used.
   def agent_presence_badge(agent)
     if (token = agent.online_connector)
       presence_badge(true, online_label(token))
@@ -33,9 +35,19 @@ module WorkRequestsHelper
       # One span, so the badge's flex gap does not split the words from the time.
       label = tag.span(safe_join([ "Pulling, asked ", local_time_tag(agent.work_asked_at) ]))
       presence_badge(agent.work_asked_at > PULLING_FRESH.ago, label)
+    elsif without_connector?(agent)
+      last = agent.agent_tokens.select { |agent_token| agent_token.revoked_at.nil? }.filter_map(&:last_used_at).max
+      tag.span(class: "connector-presence connector-presence--none") do
+        tag.span(safe_join([ "No connector · ", (last ? safe_join([ "Last active ", local_time_tag(last) ]) : "Never used") ]))
+      end
     else
       presence_badge(false, "Connector offline")
     end
+  end
+
+  # Neither pulls its own work nor has an owner with a connector token.
+  def without_connector?(agent)
+    !agent.pulls_work? && !ConnectorToken.active.exists?(member_id: agent.owned_by_id)
   end
 
   def cairn_base_url

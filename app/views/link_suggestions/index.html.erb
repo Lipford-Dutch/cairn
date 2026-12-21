@@ -1,0 +1,6 @@
+<% @items.each do |item| %>
+  <lexxy-prompt-item search="<%= item.title %>">
+    <template type="menu"><span class="link-prompt__title"><%= item.title %></span><span class="link-prompt__kind"><%= item.kind %></span></template>
+    <template type="editor">[[<%= item.title %>]]</template>
+  </lexxy-prompt-item>
+<% end %>

@@ -94,8 +94,8 @@ class ClientAccountsBrowserTest < ApplicationSystemTestCase
 
     visit profile_path
     assert_selector "h2", text: "Password"
-    assert_no_text "Connect a program"
-    assert_no_selector "h2", text: "Connect"
+    assert_no_selector "#account-menu a", text: "Agents", visible: :all
+    assert_no_selector "h2", text: "Your agents"
   end
 
   test "a new message offers only the team to notify" do

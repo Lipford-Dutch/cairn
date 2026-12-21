@@ -212,12 +212,21 @@ module Cairn
     end
 
     # Full-text search through the same Search the web page uses (M11):
-    # only what the agent can see, optionally in one project or of one kind.
-    def search(query, project_id: nil, kind: nil)
+    # only what the agent can see, optionally in one project, of one kind,
+    # open or done, and paged.
+    def search(query, project_id: nil, kind: nil, status: nil, page: nil)
       search = Search.new(agent, Input.text("q", query).to_s,
-        project_id: Input.id("project_id", project_id), kind: Input.choice("kind", kind, Search::KINDS))
+        project_id: Input.id("project_id", project_id),
+        kind: Input.choice("kind", kind, Search::KINDS),
+        status: Input.choice("status", status, Search::STATUSES),
+        page: Input.integer("page", page, min: 1, cap: Search::MAX_PAGE))
       raise Invalid, search.error if search.error
-      { query: search.query, results: search.results.map { |result| Shapes.search_result(result) } }
+      {
+        query: search.query,
+        page: search.page,
+        has_more: search.more?,
+        results: search.results.map { |result| Shapes.search_result(result) }
+      }
     end
 
     def list_check_ins(project_id)
