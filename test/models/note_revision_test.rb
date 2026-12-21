@@ -1,6 +1,9 @@
 require "test_helper"
+require Rails.root.join("db/migrate/20261221181353_hold_files_named_in_note_revisions")
 
 class NoteRevisionTest < ActiveSupport::TestCase
+  include UploadTestHelper
+
   setup do
     @pat = members(:person)
     @sam = members(:teammate)
@@ -60,6 +63,46 @@ class NoteRevisionTest < ActiveSupport::TestCase
     assert_difference -> { @note.revisions.count } do
       @note.revise(by: agent, body: "<p>Agent was here</p>")
     end
+  end
+
+  test "a file edited out of a doc is kept while a version names it, and restoring brings it back" do
+    blob = upload_file("photo.png", by: @pat)
+    assert @note.revise(by: @pat, body: "<p>See photo</p>#{embed(blob)}")
+    blob.update_column(:created_at, 2.days.ago)
+    assert @note.revise(by: @sam, body: "<p>See photo</p>")
+
+    PurgeUnattachedFilesJob.perform_now
+    assert ActiveStorage::Blob.exists?(blob.id), "the file a version names was purged"
+    assert Access.new(@sam).see_file?(blob)
+    assert_not Access.new(members(:other)).see_file?(blob)
+
+    assert @note.revisions.last.restore!(by: @sam), @note.errors.full_messages.to_sentence
+    assert_equal [ blob ], @note.reload.body.body.attachables.grep(ActiveStorage::Blob)
+  end
+
+  test "a file is let go once neither the doc nor any version names it" do
+    blob = upload_file("photo.png", by: @pat)
+    @note.revise(by: @pat, body: "<p>See photo</p>#{embed(blob)}")
+    blob.update_column(:created_at, 2.days.ago)
+    @note.revise(by: @pat, body: "<p>No photo</p>")
+    @note.revisions.destroy_all
+
+    PurgeUnattachedFilesJob.perform_now
+    assert_not ActiveStorage::Blob.exists?(blob.id)
+  end
+
+  test "the migration makes versions kept before hold the files they name" do
+    blob = upload_file("photo.png", by: @pat)
+    @note.revise(by: @pat, body: "<p>See photo</p>#{embed(blob)}")
+    @note.revise(by: @pat, body: "<p>Still here</p>#{embed(blob)}")
+    ActiveStorage::Attachment.where(record_type: "NoteRevision").delete_all
+    blob.update_column(:created_at, 2.days.ago)
+    @note.revise(by: @pat, body: "<p>Gone</p>")
+
+    ActiveRecord::Migration.suppress_messages { HoldFilesNamedInNoteRevisions.new.up }
+    assert_equal [ blob ] * 2, @note.revisions.where("body_html LIKE '%photo%' OR body_html LIKE '%attachment%'").flat_map { |r| r.files.blobs }
+    PurgeUnattachedFilesJob.perform_now
+    assert ActiveStorage::Blob.exists?(blob.id)
   end
 
   test "the diff marks kept, removed and added lines" do
