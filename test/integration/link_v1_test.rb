@@ -285,6 +285,25 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     assert_empty connection.external_links
   end
 
+  test "a connection whose signing secret cannot be read accepts no pushed event, even one signed with an empty key" do
+    connection, token = link_connection
+    other = ActiveSupport::MessageEncryptor.new(SecureRandom.random_bytes(ActiveSupport::MessageEncryptor.key_len))
+    connection.update_columns(incoming_signing_secret_ciphertext: other.encrypt_and_sign(Link::Credentials.new_signing_secret))
+    assert_nil connection.reload.incoming_signing_secret
+
+    created = link_fixture("valid/rapport-cairn-events/rapport-link-created.json")
+    created["links"] = [ { "app" => "cairn", "type" => "project", "id" => projects(:alpha).id.to_s, "url" => "#{CAIRN_ORIGIN}/projects/#{projects(:alpha).id}" } ]
+    timestamp = Time.current.to_i
+    forged = "v1," + Base64.strict_encode64(OpenSSL::HMAC.digest("SHA256", "", "#{created["id"]}.#{timestamp}.#{created.to_json}"))
+    push(token, nil, created, timestamp: timestamp, signature: forged)
+    assert_link_error "signature_invalid", :unauthorized
+    assert_empty connection.external_links
+
+    assert_equal "signature_invalid", Link::Signature.problem(secret: "", id: created["id"], timestamp: timestamp, signature: forged, body: created.to_json)
+    assert_equal "signature_invalid", Link::Signature.problem(secret: "whsec_", id: created["id"], timestamp: timestamp, signature: forged, body: created.to_json)
+    assert_raises(ArgumentError) { Link::Signature.sign("whsec_", created["id"], timestamp, created.to_json) }
+  end
+
   test "an event caused by one of Cairn's own is recorded but not acted on" do
     connection, token, secret = link_connection
     link = link_deal(connection, projects(:alpha), title: "Untouched")

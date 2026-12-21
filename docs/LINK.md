@@ -59,12 +59,14 @@ for codes; it takes at most ten attempts a minute from one address.
 | `items:write` | Add a card or to-do to a linked project when a person there clicks **Send to Cairn…** on a message (a chat) |
 
 A connected app sees only projects linked to it: one it started, or one a
-person linked to its records, here or in that app. A link made in that app
+person linked to its records, here or in that app; and, of a project it is not
+linked to, only a card or to-do sent from it. A link made in that app
 (its `link.created` event tells Cairn) waits on the project's page until a
 team member who may change the project accepts it; until then the app gets
 no previews, events or items from it. **Decline** takes it away and tells the
 app. A preview of anything else is the same `null` as a record
-that does not exist. A chat sees projects, cards and to-dos.
+that does not exist. A chat sees projects, cards and to-dos. A connection
+whose signing secret can no longer be read accepts no pushed event.
 
 ## Events
 
@@ -161,8 +163,9 @@ chat's messages are never part of it.
   destroys the credentials. Links become plain addresses.
 - **Forget locally** stops on this side only, without telling the other app.
 
-`bin/cairn restore` pauses every connection, and every outbound webhook, before
-Cairn serves a request, so a restored copy can never post as the live install.
+`bin/cairn restore` pauses every active connection, and every active outbound
+webhook, before Cairn serves a request (one already paused keeps its reason,
+so resuming what the restore paused never resumes it), so a restored copy can never post as the live install.
 The Connected apps screen and each project's Integrations page say so on each
 one, and **Admin** lists them all under "Paused by a restore". On the live
 install, **Resume all** there. On a copy (staging, a test restore), **Forget

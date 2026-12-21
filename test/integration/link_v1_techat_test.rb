@@ -330,6 +330,34 @@ class LinkV1TechatTest < ActionDispatch::IntegrationTest
     assert_equal [ "link.deleted" ], @connection.events.pluck(:event_type)
   end
 
+  test "a link a CRM made on a card waits on the project page even with no chat to link and no project link" do
+    @connection.pause!(by: members(:owner))
+    @room.destroy!
+    rapport, = link_connection
+    card = cards(:frame_walls)
+    link = rapport.external_links.create!(project: @alpha, card: card, remote_app: "rapport", remote_type: "deal", remote_id: "42",
+      remote_url: "https://crm.example.com/deals/42", title: "Website rebuild", pending: true)
+    sign_in_as members(:person)
+    get project_path(@alpha)
+    assert_select ".linked-record--waiting", text: /Rapport linked its deal/
+    assert_select "form[action=?]", project_linked_record_acceptance_path(@alpha, link)
+
+    rapport.forget_locally!(by: members(:owner))
+    get project_path(@alpha)
+    assert_select ".linked-records", count: 0
+  end
+
+  test "a waiting link is never previewed from the other app before it is accepted" do
+    @room.update!(pending: true, preview_fetched_at: nil)
+    sign_in_as members(:person)
+    with_fake_peer(->(_sent) { flunk "no preview is asked for a waiting link" }) do |requests|
+      get project_linked_records_path(@alpha)
+      assert_response :ok
+      assert_empty requests
+    end
+    assert_includes response.body, "Techat linked its room"
+  end
+
   test "a paused chat shows no Open project chat and no Unlink, only the room's address" do
     @room.update!(preview_fetched_at: Time.current, status: "Active")
     @connection.pause!(by: members(:owner))

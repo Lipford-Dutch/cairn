@@ -40,10 +40,12 @@ class Link::Connection < ApplicationRecord
     find_by(incoming_token_digest: Link::Credentials.digest(token))
   end
 
-  # Restoring a backup pauses every connection that is not revoked before the
-  # app serves a request (SPEC §6.3), so a restored copy never acts as the live install.
+  # Restoring a backup pauses every active connection before the app serves a
+  # request (SPEC §6.3), so a restored copy never acts as the live install.
+  # One already paused (by the owner, or after failed deliveries) keeps its
+  # reason, so resuming what the restore paused never resumes it.
   def self.pause_all_for_restore!(now: Time.current)
-    not_revoked.update_all(status: "paused", status_reason: "restore", paused_at: now, updated_at: now)
+    active.update_all(status: "paused", status_reason: "restore", paused_at: now, updated_at: now)
   end
 
   %w[ active paused revoked ].each do |state|

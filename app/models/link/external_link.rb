@@ -27,8 +27,8 @@ class Link::ExternalLink < ApplicationRecord
   scope :for_project_level, -> { where(card_id: nil, todo_id: nil) }
   scope :accepted, -> { where(pending: false) }
   scope :pending, -> { where(pending: true) }
-  # What a project's header shows: its own links (not its cards' or to-dos'), oldest first.
-  scope :linked_to, ->(project) { for_project_level.where(project: project).includes(:connection).order(:id) }
+  # What a project's header shows: its own accepted links (not its cards' or to-dos'), oldest first.
+  scope :linked_to, ->(project) { accepted.for_project_level.where(project: project).includes(:connection).order(:id) }
   # What a card's or to-do's page shows: the accepted links made on it, oldest first.
   scope :on_item, ->(item) { accepted.where(item.is_a?(Card) ? { card: item } : { todo: item }).includes(:connection).order(:id) }
   # Links waiting for the project's team, on the project or anything in it.
@@ -53,11 +53,12 @@ class Link::ExternalLink < ApplicationRecord
     update!(pending: false)
   end
 
-  # Or declines it: the link goes, and the app is told with link.deleted.
+  # Or declines it: the link goes, and the app is told with link.deleted,
+  # without the title of a record it was never shown or who declined.
   def decline!(by:)
     check_team!(by)
     transaction do
-      Link::Outbox.link_changed(self, "link.deleted", by: by) unless connection.revoked?
+      Link::Outbox.link_changed(self, "link.deleted", by: nil, untitled: true) unless connection.revoked?
       destroy!
     end
   end

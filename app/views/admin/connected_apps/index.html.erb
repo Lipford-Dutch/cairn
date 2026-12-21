@@ -33,7 +33,7 @@
             <div class="ops-facts__row"><dt>Version</dt><dd class="tabular-nums"><%= connection.peer_version %></dd></div>
             <div class="ops-facts__row"><dt>It may here</dt><dd><%= connection.scopes_granted_to_peer.to_sentence.presence || "Nothing" %></dd></div>
             <div class="ops-facts__row"><dt>Cairn may there</dt><dd><%= connection.scopes_granted_by_peer.to_sentence.presence || "Nothing" %></dd></div>
-            <div class="ops-facts__row"><dt>Linked projects</dt><dd class="tabular-nums"><%= connection.external_links.accepted.distinct.count(:project_id) %></dd></div>
+            <div class="ops-facts__row"><dt>Linked projects</dt><dd class="tabular-nums"><%= connection.external_links.accepted.for_project_level.distinct.count(:project_id) %></dd></div>
             <% if (waiting = connection.external_links.pending.count).positive? %>
               <div class="ops-facts__row"><dt>Links waiting</dt><dd><%= pluralize(waiting, "link") %> it made, waiting for a project's team to accept</dd></div>
             <% end %>

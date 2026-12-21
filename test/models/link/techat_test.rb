@@ -198,7 +198,8 @@ class Link::TechatTest < ActiveSupport::TestCase
       "links" => [ { "app" => "cairn", "type" => "todo", "id" => todo.id.to_s, "url" => "#{CAIRN_ORIGIN}/projects/#{@alpha.id}/todos/#{todo.id}" } ])
 
     [ created, on_todo ].each { |envelope| receive(envelope) }
-    room = Link::ExternalLink.linked_to(@alpha).sole
+    assert_empty Link::ExternalLink.linked_to(@alpha), "nothing is linked until the team accepts"
+    room = Link::ExternalLink.awaiting(@alpha).for_project_level.sole
     assert_equal [ "techat", "room", "14", false, true ], room.values_at(:remote_app, :remote_type, :remote_id, :visible_to_clients, :pending)
     assert_equal 2, Link::ExternalLink.awaiting(@alpha).count, "both wait for the team"
     assert_empty Link::ExternalLink.on_item(todo)
@@ -252,6 +253,9 @@ class Link::TechatTest < ActiveSupport::TestCase
     assert_empty Link::ExternalLink.linked_to(@alpha)
     deleted = events_of("link.deleted").sole
     assert Link::Schema.valid?("cairn-techat-events", deleted), deleted.to_json
+    assert_nil deleted["actor"], "the chat is not told who declined"
+    assert_not deleted["subject"].key?("title"), "nor the title of a project it was never shown"
+    assert_not_includes deleted.to_json, @alpha.name
 
     receive(created.merge("id" => "evt_01JF91A00000000000000AGAIN"))
     waiting = Link::ExternalLink.awaiting(@alpha).sole
@@ -260,6 +264,23 @@ class Link::TechatTest < ActiveSupport::TestCase
       assert_equal waiting, Link::RoomLink.new(@alpha, by: @pat).link!(url)
     end
     assert_not waiting.reload.pending?
+  end
+
+  test "a link on one card opens that card to previews, not its project or anything else in it" do
+    beta, card = projects(:beta), cards(:frame_walls)
+    @connection.external_links.create!(project: @alpha, card: card, remote_app: "techat", remote_type: "message", remote_id: "msg_904",
+      remote_url: "#{TECHAT_ORIGIN}/rooms/14/messages/msg_904", title: "Safari thread")
+    @room.destroy!
+    Card::Transfer.new(card: card, column: columns(:beta_todo), by: members(:owner)).call
+    assert_equal beta, card.reload.project
+
+    previews = Link::Previews.new(@connection, origin: CAIRN_ORIGIN)
+    refs = [ { "type" => "project", "id" => beta.id.to_s }, { "type" => "card", "id" => cards(:beta_card).id.to_s },
+             { "type" => "card", "id" => card.id.to_s }, { "type" => "project", "id" => @alpha.id.to_s } ]
+    assert_equal [ nil, nil, "card", nil ], previews.answer(refs)[:previews].map { |item| item[:preview]&.dig(:type) }
+
+    cards(:beta_card).move_to(columns(:beta_todo), position: 1, by: members(:owner))
+    assert_empty @connection.events, "nor does it hear the project's events"
   end
 
   test "a chat event outside the profile is refused" do

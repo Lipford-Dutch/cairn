@@ -11,8 +11,8 @@ require "open3"
 # safety copy of it is written first, to safety/ in the data folder.
 #
 # In the same step as the data is put back, before the app serves a request
-# or runs a job, every Link v1 connection that is not revoked is paused, and
-# so is every outbound webhook (Link v1 SPEC §6.3), so a restored copy can
+# or runs a job, every active Link v1 connection is paused, and so is every
+# active outbound webhook (Link v1 SPEC §6.3), so a restored copy can
 # never post as the live install. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
 #

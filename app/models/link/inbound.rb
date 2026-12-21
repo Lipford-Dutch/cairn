@@ -20,7 +20,11 @@ class Link::Inbound
   def receive(raw_body, id:, timestamp:, signature:)
     raise Link::Error.new("scope_missing", "This connection may not push events here.", status: 403) unless @connection.granted_to_peer?("events:write")
 
-    problem = Link::Signature.problem(secret: @connection.incoming_signing_secret.to_s, id: id, timestamp: timestamp,
+    # A secret that can no longer be read (SECRET_KEY_BASE changed) checks nothing.
+    secret = @connection.incoming_signing_secret
+    raise Link::Error.new("signature_invalid", "No v1 signature in webhook-signature matches the body.", status: 401) if secret.blank?
+
+    problem = Link::Signature.problem(secret: secret, id: id, timestamp: timestamp,
       signature: signature, body: raw_body, now: @now)
     if problem == "timestamp_out_of_window"
       raise Link::Error.new(problem, "webhook-timestamp must be Unix seconds within 300 seconds of now.", status: 401)

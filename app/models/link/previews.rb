@@ -1,9 +1,11 @@
 # Answers a peer's batch of preview refs (SPEC §7, §12.5): for each, in
 # order, a plain-text badge (title, status, progress, canonical URL, time) or
 # null. A connection sees only projects linked to it (a project started from
-# one of its records, or one a person linked and Cairn's team accepted), and the cards, to-do lists and
-# to-dos in them, as its profile names them (a chat sees projects, cards and
-# to-dos); anything else, and anything that does not exist, is null alike.
+# one of its records, or one a person linked and Cairn's team accepted), and
+# the cards, to-do lists and to-dos in them, as its profile names them (a chat
+# sees projects, cards and to-dos), plus a card or to-do linked on its own
+# (one sent from it); anything else, and anything that does not exist, is
+# null alike.
 class Link::Previews
   CACHE_SECONDS = 300
   PATHS = {
@@ -51,11 +53,19 @@ class Link::Previews
       when "todo_list" then TodoList.find_by(id: id)
       when "todo" then Todo.not_trashed.find_by(id: id)
       end
-      record if record && linked?(record.is_a?(Project) ? record : record.project)
+      record if record && linked?(record)
     end
 
-    def linked?(project)
-      !project.template? && @connection.external_links.accepted.exists?(project: project)
+    # A project is linked by an accepted link on the project itself; then
+    # everything in it may be previewed. A link on one card or to-do (the
+    # message it was sent from) opens that card or to-do and nothing else.
+    def linked?(record)
+      project = record.is_a?(Project) ? record : record.project
+      return false if project.template?
+
+      links = @connection.external_links.accepted
+      links.for_project_level.exists?(project: project) ||
+        (record.is_a?(Card) && links.exists?(card: record)) || (record.is_a?(Todo) && links.exists?(todo: record))
     end
 
     def badge(record)
