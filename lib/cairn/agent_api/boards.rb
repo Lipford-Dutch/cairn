@@ -8,9 +8,26 @@ module Cairn
         Shapes.board_detail(board)
       end
 
-      def rename_board(board_id:, name:)
+      def rename_board(board_id:, name: :keep, finishing_column_id: :keep)
         board = find("board", board_id)
-        board.rename(by: agent, name: Input.text("name", name, required: true)) || invalid!(board)
+        changes = {}
+        changes[:name] = Input.text("name", name, required: true) unless name == :keep
+        changes[:finishing_column_id] = Input.id("finishing_column_id", finishing_column_id) unless finishing_column_id == :keep
+        raise Invalid, "give name or finishing_column_id" if changes.empty?
+
+        board.revise(by: agent, **changes) || invalid!(board)
+        Shapes.board_detail(board)
+      end
+
+      def archive_board(board_id:)
+        board = find("board", board_id)
+        board.archive!(by: agent)
+        Shapes.board_detail(board)
+      end
+
+      def restore_board(board_id:)
+        board = find("board", board_id)
+        board.restore!(by: agent)
         Shapes.board_detail(board)
       end
 
@@ -57,15 +74,26 @@ module Cairn
       end
 
       # Puts a board or to-do list on the project's hill chart: 0 to 49 is
-      # still being figured out, 50 to 100 is being done.
-      def move_on_hill(project_id:, type:, id:, position:)
+      # still being figured out, 50 to 100 is being done. hidden: true takes it
+      # off the chart; hidden: false puts it back.
+      def move_on_hill(project_id:, type:, id:, position: nil, hidden: nil)
         project = find("project", project_id)
         type = Input.choice("type", type, %w[ board todo_list ]) or raise Invalid, "type is required"
-        place = Input.integer("position", position, required: true, min: 0, cap: 100)
-        trackable = HillChart.new(project).find_trackable("#{type}-#{Input.id("id", id, required: true)}")
-        point = HillChartPoint.place(trackable: trackable, by: agent, position: place)
+        hide = Input.boolean("hidden", hidden)
+        place = Input.integer("position", position, required: hide.nil?, min: 0, cap: 100)
+        chart = HillChart.new(project)
+        trackable = chart.find_trackable("#{type}-#{Input.id("id", id, required: true)}")
+        point = if hide == true
+          chart.hide(trackable, by: agent)
+        elsif hide == false && place.nil?
+          chart.show(trackable, by: agent)
+        else
+          HillChartPoint.place(trackable: trackable, by: agent, position: place).tap do |placed|
+            placed.update!(hidden: false) if placed.persisted? && placed.hidden? && hide != true
+          end
+        end
         invalid!(point) if point.errors.any?
-        { type: type, id: trackable.id, name: trackable.name, position: point.position }
+        { type: type, id: trackable.id, name: trackable.name, position: point.position, hidden: point.hidden? }
       end
 
       private

@@ -35,6 +35,8 @@ class Todo::Transfer
 
       from = todo.todo_list
       Todo.transaction do
+        todo.lock!
+        refuse_trashed!
         position = todo.completed? ? nil : Todo.next_position(todo_list_id: todo_list.id)
         todo.update_columns(todo_list_id: todo_list.id, todo_group_id: nil, position: position, updated_at: Time.current)
         Todo.write_order(Todo.open.where(todo_list_id: from.id).ordered.ids, todo_list_id: from.id)
@@ -47,9 +49,16 @@ class Todo::Transfer
       todo.reload
     end
 
+    def refuse_trashed!
+      raise ArgumentError, "a to-do in the trash cannot be moved or duplicated" if todo.reload.trashed?
+    end
+
     def duplicate
-      assignee_ids = todo.assignees.ids & todo_list.project.members.active.ids
-      copy = todo_list.add_todo(by: by, title: todo.title, notes: todo.formatted_text&.body&.to_html,
+      refuse_trashed!
+      team_member_ids = Member.active.where(id: todo_list.project.memberships.team.select(:member_id)).ids
+      assignee_ids = todo.assignees.ids & team_member_ids
+      notes = same_project? ? todo.formatted_text&.body&.to_html : Rehoming.copy_formatted_text(todo.formatted_text, by: by)
+      copy = todo_list.add_todo(by: by, title: todo.title, notes: notes,
         due_on: todo.due_on, assignee_ids: assignee_ids, recurrence_rule: todo.recurrence_rule)
       raise ActiveRecord::RecordInvalid, copy unless copy.persisted?
 

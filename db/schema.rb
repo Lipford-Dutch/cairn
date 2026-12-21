@@ -91,7 +91,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
     t.string "name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "finishing_column_id"
+    t.datetime "archived_at"
+    t.index ["archived_at"], name: "index_boards_on_archived_at"
     t.index ["created_by_id"], name: "index_boards_on_created_by_id"
+    t.index ["finishing_column_id"], name: "index_boards_on_finishing_column_id"
     t.index ["project_id"], name: "index_boards_on_project_id"
   end
 
@@ -344,6 +348,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
     t.integer "updated_by_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "hidden", default: false, null: false
     t.index ["project_id"], name: "index_hill_chart_points_on_project_id"
     t.index ["trackable_type", "trackable_id"], name: "index_hill_chart_points_on_trackable", unique: true
     t.index ["updated_by_id"], name: "index_hill_chart_points_on_updated_by_id"
@@ -986,6 +991,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_181752) do
   add_foreign_key "agent_starters", "members", column: "agent_id"
   add_foreign_key "ballots", "members"
   add_foreign_key "ballots", "votes"
+  add_foreign_key "boards", "columns", column: "finishing_column_id", on_delete: :nullify
   add_foreign_key "boards", "members", column: "created_by_id"
   add_foreign_key "boards", "projects"
   add_foreign_key "bookmarks", "members"

@@ -25,9 +25,10 @@ class Cards::TransfersController < ApplicationController
       params.expect(transfer: [ :column_id, :mode ])
     end
 
-    # Every board, with its columns, in a project the member can change.
+    # Every active board, with its columns, in a project the member can change
+    # where the Boards tool is turned on.
     def destination_boards
-      projects = access.projects.where(archived_at: nil).by_name.select { |project| access.change?(project) }
-      Board.where(project: projects).includes(:project, :columns).sort_by { |board| [ board.project.name.downcase, board.name.downcase ] }
+      projects = access.projects.where(archived_at: nil).by_name.select { |project| access.change?(project) && project.tool_enabled?(:boards) }
+      Board.active.where(project: projects).includes(:project, :columns).sort_by { |board| [ board.project.name.downcase, board.name.downcase ] }
     end
 end

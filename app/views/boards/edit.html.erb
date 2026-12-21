@@ -1,6 +1,22 @@
-<% content_for :title, "Rename #{@board.name}" %>
+<% content_for :title, "Edit #{@board.name_was}" %>
 
 <div class="page page--narrow">
-  <%= page_header "Rename board", crumbs: project_crumbs(@project, [ @board.name_was, project_board_path(@project, @board) ]) %>
-  <%= render "form", board: @board, submit: "Save board" %>
+  <%= page_header "Edit board", crumbs: project_crumbs(@project, [ @board.name_was, project_board_path(@project, @board) ]) %>
+
+  <% if @board.archived? %>
+    <p class="flash flash--alert">This board is archived and read-only.</p>
+    <div class="project-settings__trash">
+      <%= button_to "Restore board", project_board_archive_path(@project, @board), method: :delete, class: "button" %>
+    </div>
+  <% else %>
+    <%= render "form", board: @board, submit: "Save board" %>
+
+    <section class="project-settings__trash" aria-labelledby="archive-board-heading">
+      <h2 id="archive-board-heading">Archive board</h2>
+      <p class="hint">Archived boards leave the Project Hub, hill chart, What is next and move destinations, and become read-only until restored.</p>
+      <%= button_to "Archive board", project_board_archive_path(@project, @board), method: :post,
+            class: "button button--secondary",
+            form: { data: { turbo_confirm: "Archive \"#{@board.name}\"? It becomes read-only until restored." } } %>
+    </section>
+  <% end %>
 </div>

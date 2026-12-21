@@ -75,6 +75,8 @@ module Trashable
     def check_trash_access!(by)
       if is_a?(Todo)
         todo_list.check_change!(by)
+      elsif is_a?(Card)
+        board.check_change!(by)
       else
         Access.new(by).change!(self)
       end

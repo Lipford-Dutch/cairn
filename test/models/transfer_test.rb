@@ -149,4 +149,46 @@ class TransferTest < ActiveSupport::TestCase
     Todo::Transfer.new(todo: todos(:paint), todo_list: @gamma_list, by: @pat).call
     assert_empty note.outgoing_item_links.reload
   end
+
+  test "duplicating a card with a file into another project copies the file" do
+    blob = ActiveStorage::Blob.create_and_upload!(
+      io: StringIO.new("hello png bytes"),
+      filename: "plan.txt",
+      content_type: "text/plain",
+      metadata: { Upload::UPLOADER_KEY => @pat.id }
+    )
+    card = cards(:frame_walls)
+    attachment_html = ActionText::Attachment.from_attachable(blob).to_html
+    assert card.revise(by: @pat, description: "<p>See file</p>#{attachment_html}")
+
+    copy = Card::Transfer.new(card: card, column: @gamma_board.columns.first, by: @pat, mode: "duplicate").call
+    assert copy.persisted?
+    copied_blobs = copy.formatted_text.body.attachables.grep(ActiveStorage::Blob)
+    assert_equal 1, copied_blobs.size
+    assert_not_equal blob.id, copied_blobs.first.id
+    assert_equal "plan.txt", copied_blobs.first.filename.to_s
+    assert_equal "hello png bytes", copied_blobs.first.download
+  end
+
+  test "duplicating a to-do with a file into another project copies the file and drops client-only destination assignees" do
+    blob = ActiveStorage::Blob.create_and_upload!(
+      io: StringIO.new("todo file bytes"),
+      filename: "spec.txt",
+      content_type: "text/plain",
+      metadata: { Upload::UPLOADER_KEY => @pat.id }
+    )
+    # Sam is a team member on Alpha, but only a client on Gamma.
+    Membership.create!(project: @gamma, member: @sam, role: "client")
+    todo = todos(:paint)
+    attachment_html = ActionText::Attachment.from_attachable(blob).to_html
+    assert todo.revise(by: @pat, notes: "<p>Notes</p>#{attachment_html}", assignee_ids: [ @pat.id, @sam.id ])
+
+    copy = Todo::Transfer.new(todo: todo, todo_list: @gamma_list, by: @pat, mode: "duplicate").call
+    assert copy.persisted?
+    assert_equal [ @pat ], copy.assignees.to_a
+    copied_blobs = copy.formatted_text.body.attachables.grep(ActiveStorage::Blob)
+    assert_equal 1, copied_blobs.size
+    assert_not_equal blob.id, copied_blobs.first.id
+    assert_equal "todo file bytes", copied_blobs.first.download
+  end
 end
