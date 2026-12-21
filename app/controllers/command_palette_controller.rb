@@ -3,6 +3,14 @@
 # with a field, so it works without JavaScript.
 class CommandPaletteController < ApplicationController
   def show
-    @palette = CommandPalette.new(Current.member, params[:q])
+    @palette = CommandPalette.new(
+      Current.member,
+      params[:q],
+      project_id: params[:project_id],
+      create: params[:create],
+      target_project_id: params[:target_project_id],
+      board_id: params[:board_id],
+      todo_list_id: params[:todo_list_id]
+    )
   end
 end

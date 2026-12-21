@@ -11,13 +11,15 @@ class CommandPaletteTest < ActiveSupport::TestCase
     CommandPalette.new(member, query).items.map(&:title)
   end
 
-  test "with nothing typed it offers the actions, pinned and recent projects and bookmarks" do
+  test "with nothing typed it offers create actions, navigation actions, pinned and recent projects and bookmarks" do
     projects(:alpha).pin!(by: @pat)
     Bookmark.add!(cards(:frame_walls), by: @pat)
     palette = CommandPalette.new(@pat, "")
 
-    assert_equal [ "Actions", "Pinned", "Bookmarks" ], palette.groups.keys
+    assert_equal [ "Create", "Actions", "Pinned", "Bookmarks" ], palette.groups.keys
+    assert_equal CommandPalette::CREATE_ACTIONS.map(&:first), palette.groups["Create"].map(&:title)
     assert_equal CommandPalette::ACTIONS.map(&:first), palette.groups["Actions"].map(&:title)
+    assert_includes palette.groups["Actions"].map(&:title), "Calendar"
     assert_equal [ "Alpha Build" ], palette.groups["Pinned"].map(&:title)
     assert_equal [ "Frame the walls" ], palette.groups["Bookmarks"].map(&:title)
     assert_equal "/projects/#{projects(:alpha).id}", palette.groups["Pinned"].first.path
@@ -91,5 +93,50 @@ class CommandPaletteTest < ActiveSupport::TestCase
     card.trash!(by: @pat)
     assert_not_includes titles(""), "UniqueTrashedCard"
     assert_not_includes titles("UniqueTrashedCard"), "UniqueTrashedCard"
+  end
+
+  test "quick-create asks for the project with the current project first, then board or list" do
+    second = Project.start(by: @pat, name: "Zeta Garage")
+    second.pin!(by: @pat)
+
+    doc_palette = CommandPalette.new(@pat, "", create: "doc", project_id: projects(:alpha).id)
+    assert_equal [ "Alpha Build", "Zeta Garage" ], doc_palette.items.map(&:title)
+    assert_equal "Current project", doc_palette.items.first.detail
+    assert_equal "/projects/#{projects(:alpha).id}/notes/new", doc_palette.items.first.path
+    assert_not doc_palette.items.first.step
+
+    message_palette = CommandPalette.new(@pat, "", create: "message", project_id: second.id)
+    assert_equal [ "Zeta Garage", "Alpha Build" ], message_palette.items.map(&:title)
+    assert_equal "/projects/#{second.id}/messages/new", message_palette.items.first.path
+
+    card_projects = CommandPalette.new(@pat, "", create: "card", project_id: projects(:alpha).id)
+    assert card_projects.items.first.step
+    card_boards = CommandPalette.new(@pat, "", create: "card", project_id: projects(:alpha).id, target_project_id: projects(:alpha).id)
+    assert_equal [ "Build Board" ], card_boards.items.map(&:title)
+    assert card_boards.items.first.step
+
+    card_form = CommandPalette.new(@pat, "", create: "card", project_id: projects(:alpha).id,
+      target_project_id: projects(:alpha).id, board_id: boards(:alpha_board).id)
+    assert card_form.form?
+    assert_equal boards(:alpha_board), card_form.target_board
+
+    todo_lists = CommandPalette.new(@pat, "", create: "todo", project_id: projects(:alpha).id, target_project_id: projects(:alpha).id)
+    assert_includes todo_lists.items.map(&:title), "Punch list"
+    todo_form = CommandPalette.new(@pat, "", create: "todo", project_id: projects(:alpha).id,
+      target_project_id: projects(:alpha).id, todo_list_id: todo_lists(:punch).id)
+    assert todo_form.form?
+    assert_equal todo_lists(:punch), todo_form.target_todo_list
+  end
+
+  test "clients are not offered quick-create actions and cannot target projects they cannot change" do
+    client = Member.create!(name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    Membership.create!(project: projects(:alpha), member: client, role: "client")
+
+    palette = CommandPalette.new(client, "")
+    assert_nil palette.groups["Create"]
+
+    create_palette = CommandPalette.new(client, "", create: "card", target_project_id: projects(:alpha).id, board_id: boards(:alpha_board).id)
+    assert_empty create_palette.items
+    assert_not create_palette.form?
   end
 end

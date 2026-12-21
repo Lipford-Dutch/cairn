@@ -210,6 +210,35 @@ class SearchTest < ActiveSupport::TestCase
     assert_equal 5, found(@pat, "grout", status: "bogus").size
   end
 
+  test "renaming or reordering a column, or changing the finishing column, refreshes card done status in search" do
+    board = Board.start(project: projects(:alpha), by: @pat, name: "Roofing")
+    todo_col, doing_col, done_col = board.columns.ordered.to_a
+    card_a = todo_col.add_card(by: @pat, title: "Shingle alpha")
+    card_b = doing_col.add_card(by: @pat, title: "Shingle beta")
+    card_c = done_col.add_card(by: @pat, title: "Shingle gamma")
+
+    assert_equal [ card_a, card_b ].to_set, found(@pat, "shingle", status: "open").to_set
+    assert_equal [ card_c ], found(@pat, "shingle", status: "done")
+
+    # Renaming the Done column to a non-terminal name and another column to Done shifts done status.
+    done_col.rename(by: @pat, name: "Shipped")
+    doing_col.rename(by: @pat, name: "Done")
+    assert_equal [ card_a, card_c ].to_set, found(@pat, "shingle", status: "open").to_set
+    assert_equal [ card_b ], found(@pat, "shingle", status: "done")
+
+    # With no terminal-named column, reordering columns changes which last column is done.
+    doing_col.rename(by: @pat, name: "Working")
+    assert_equal [ card_c ], found(@pat, "shingle", status: "done")
+    todo_col.move_to(2, by: @pat)
+    assert_equal [ card_b, card_c ].to_set, found(@pat, "shingle", status: "open").to_set
+    assert_equal [ card_a ], found(@pat, "shingle", status: "done")
+
+    # Setting an explicit finishing column on the board refreshes both old and new columns.
+    board.revise(by: @pat, finishing_column_id: doing_col.id)
+    assert_equal [ card_a, card_c ].to_set, found(@pat, "shingle", status: "open").to_set
+    assert_equal [ card_b ], found(@pat, "shingle", status: "done")
+  end
+
   test "check-in answers are a kind of their own" do
     check_in = CheckIn.start(project: projects(:alpha), by: @pat, question: "What is blocking you?")
     answer = check_in.answer(by: @pat, body: "<p>Waiting on the joist hangers</p>")
