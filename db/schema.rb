@@ -161,6 +161,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_201006) do
     t.index ["member_id"], name: "index_card_assignments_on_member_id"
   end
 
+  create_table "card_dependencies", force: :cascade do |t|
+    t.integer "card_id", null: false
+    t.integer "blocker_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["blocker_id"], name: "index_card_dependencies_on_blocker_id"
+    t.index ["card_id", "blocker_id"], name: "index_card_dependencies_on_card_id_and_blocker_id", unique: true
+    t.check_constraint "card_id <> blocker_id", name: "card_dependencies_not_itself"
+  end
+
   create_table "card_labels", force: :cascade do |t|
     t.integer "card_id", null: false
     t.integer "label_id", null: false
@@ -1027,6 +1037,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_201006) do
   add_foreign_key "calendar_feeds", "projects"
   add_foreign_key "card_assignments", "cards"
   add_foreign_key "card_assignments", "members"
+  add_foreign_key "card_dependencies", "cards", column: "blocker_id", on_delete: :cascade
+  add_foreign_key "card_dependencies", "cards", on_delete: :cascade
   add_foreign_key "card_labels", "cards"
   add_foreign_key "card_labels", "labels"
   add_foreign_key "cards", "boards"
