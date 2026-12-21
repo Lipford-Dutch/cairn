@@ -41,4 +41,19 @@ class CheckInsSystemTest < ApplicationSystemTestCase
       assert_selector ".reactions-bar__btn--active", text: "🎉"
     end
   end
+
+  test "a long-running check-in shows its last eight rounds, then Earlier" do
+    check_in = CheckIn.start(project: @alpha, by: @pat, question: "Anything stuck?", frequency: "monthly", day_of_month: 31)
+    (1..9).each { |month| check_in.answer(by: @pat, body: "<p>Month #{month}</p>", asked_on: Date.new(2026, month, 28)) }
+    sign_in @pat
+    visit project_check_in_path(@alpha, check_in)
+    assert_text "Monthly on the 31st (or the month's last day)"
+    assert_selector ".check-in-round", count: 8
+    assert_no_text "Month 1\n"
+    click_on "Earlier"
+    assert_selector ".check-in-round", count: 1
+    assert_selector "#round-2026-01-28", text: "Month 1"
+    click_on "Latest"
+    assert_selector ".check-in-round", count: 8
+  end
 end

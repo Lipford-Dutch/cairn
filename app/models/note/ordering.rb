@@ -1,6 +1,8 @@
-# A project's published notes are kept in an order its members choose. A note
-# joins the end of the list when it is written, or when its draft is published.
-# Positions are whole numbers, renumbered from 0 on every move.
+# A published note (a doc) has a place in its Docs & Files folder, among the
+# folder's docs, files and links (Vault). It joins the end of its folder when
+# it is written, or when its draft is published. Moving it renumbers that one
+# folder from 0, the same order the Docs & Files page saves; there is no
+# second, project-wide list of notes to disagree with it.
 module Note::Ordering
   extend ActiveSupport::Concern
 
@@ -11,41 +13,42 @@ module Note::Ordering
     before_save :place_at_end, if: -> { published_at_changed? && published_at_was.nil? }
   end
 
-  # Moves a published note one place up or down. At either end it stays put.
+  # Moves a published note one place up or down in its folder. At either end
+  # it stays put.
   def move!(direction, by:)
-    Access.new(by).change!(self)
     raise ArgumentError, "direction must be up or down" unless DIRECTIONS.include?(direction.to_s)
-    raise NotAllowed, "a draft has no place in the list" if draft?
 
-    transaction do
-      notes = project.notes.published.ordered.to_a
-      from = notes.index(self)
+    reorder_in_folder!(by) do |items|
+      from = items.index(self)
       to = direction.to_s == "up" ? from - 1 : from + 1
-      next unless to.between?(0, notes.size - 1)
-
-      notes[from], notes[to] = notes[to], notes[from]
-      notes.each_with_index { |note, index| note.update_column(:position, index) unless note.position == index }
+      items[from], items[to] = items[to], items[from] if to.between?(0, items.size - 1)
+      items
     end
-    reload
   end
 
-  # Moves a published note to an exact zero-based index in the project's list.
+  # Moves a published note to an exact zero-based index in its folder.
   def move_to!(position, by:)
-    Access.new(by).change!(self)
-    raise NotAllowed, "a draft has no place in the list" if draft?
-
     target = Integer(position)
-    transaction do
-      notes = project.notes.published.ordered.to_a
-      notes.delete(self)
-      notes.insert(target.clamp(0, notes.size), self)
-      notes.each_with_index { |note, index| note.update_column(:position, index) unless note.position == index }
+    reorder_in_folder!(by) do |items|
+      items.delete(self)
+      items.insert(target.clamp(0, items.size), self)
     end
-    reload
   end
 
   private
     def place_at_end
-      self.position = (project.notes.published.where.not(id: id).maximum(:position) || -1) + 1
+      self.position = Vault.next_position(project, folder)
+    end
+
+    def reorder_in_folder!(by)
+      Access.new(by).change!(self)
+      raise NotAllowed, "a draft has no place in the list" if draft?
+
+      transaction do
+        items = Vault.new(project, by, folder: folder).items.reject { |item| item.try(:draft?) }
+        items = yield(items.map { |item| item == self ? self : item })
+        items.each_with_index { |item, index| item.update_column(:position, index) unless item.position == index }
+      end
+      reload
     end
 end

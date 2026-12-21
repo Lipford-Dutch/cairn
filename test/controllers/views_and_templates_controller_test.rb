@@ -153,13 +153,14 @@ class ViewsAndTemplatesControllerTest < ActionDispatch::IntegrationTest
     get edit_project_path(@project)
     assert_select "#project-tools input[type=checkbox][checked]", Project::TOOLS.size
 
+    assert_select "#project-tools input[value=notes]", count: 0
     patch project_path(@project), params: { project: { name: @project.name, enabled_tools: [ "", "notes", "boards" ] } }
     assert_redirected_to project_path(@project)
-    assert_equal %w[ boards notes ], @project.reload.enabled_tools
+    assert_equal %w[ boards vault ], @project.reload.enabled_tools
 
     get project_path(@project)
     tools = css_select(".project-tools-menu__item .project-tools-menu__label").map { |item| item.text.squish }
-    assert_equal [ "Overview", "Boards", "Notes", "Hill chart", "Activity", "People" ], tools
+    assert_equal [ "Overview", "Boards", "Docs & Files", "Hill chart", "Activity", "People" ], tools
     assert_select "#project-todo_lists", count: 0
     assert_select "#project-boards"
 

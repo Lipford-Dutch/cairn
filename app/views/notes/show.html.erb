@@ -2,7 +2,7 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
 
 <article class="page page--reading writing" id="<%= dom_id(@note) %>">
-  <%= page_header @note.title, crumbs: project_crumbs(@project, [ "Notes", project_notes_path(@project) ]) do %>
+  <%= page_header @note.title, crumbs: project_crumbs(@project, [ "Docs & Files", project_vault_path(@project) ]) do %>
     <%= render "subscriptions/toggle", subscribable: @note, project: @project unless @note.draft? %>
     <% if access.change?(@note) %>
       <%= link_to "Edit", edit_project_note_path(@project, @note), class: "button button--secondary" %>
@@ -12,7 +12,7 @@
       <% if access.change?(@note) %>
         <div class="menu__rule" role="separator"></div>
         <%= button_to project_trash_item_path(@project, "note", @note), class: "menu__item menu__item--danger",
-              form: { data: { turbo_confirm: "Move this note to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
+              form: { data: { turbo_confirm: "Move this doc to trash? It can be restored for 30 days." } } do %><%= icon "trash-2" %>Move to trash<% end %>
       <% end %>
     <% end %>
   <% end %>

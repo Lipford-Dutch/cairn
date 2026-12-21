@@ -16,6 +16,9 @@ class TodoList < ApplicationRecord
 
   validates :name, presence: true, length: { maximum: 100 }
 
+  # Whether a client may find its to-dos is kept in the search index.
+  after_save { SearchEntry.refresh_dependents(self) if saved_change_to_visible_to_clients? }
+
   # The stream a page showing a project's lists listens on.
   def self.stream(project)
     [ project, :todo_lists ]

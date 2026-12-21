@@ -74,7 +74,19 @@
         </section>
       <% end %>
     <% else %>
-      <p class="muted">No answers posted yet.</p>
+      <p class="muted"><%= @before ? "No earlier answers." : "No answers posted yet." %></p>
+    <% end %>
+
+    <% if @earlier || @before %>
+      <nav class="check-in-digest__pages" aria-label="Earlier rounds">
+        <% if @before %>
+          <%= link_to "Latest", project_check_in_path(@project, @check_in), class: "button button--secondary" %>
+        <% end %>
+        <% if @earlier %>
+          <%= link_to "Earlier", project_check_in_path(@project, @check_in, before: @earlier.iso8601),
+                class: "button button--secondary", rel: "next", id: "check-in-earlier" %>
+        <% end %>
+      </nav>
     <% end %>
   </section>
 </article>

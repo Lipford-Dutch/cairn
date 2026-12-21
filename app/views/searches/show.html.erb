@@ -5,7 +5,7 @@
 <%= form_with url: search_path, method: :get, class: "search-form", id: "search-form" do |form| %>
   <div class="search-form__query">
     <%= form.label :q, "Look for", class: "visually-hidden" %>
-    <%= form.search_field :q, value: @search.query, placeholder: "Words from a card, to-do, message, note or comment", autofocus: @search.query.blank? %>
+    <%= form.search_field :q, value: @search.query, placeholder: "Words from a card, to-do, message, doc or comment", autofocus: @search.query.blank? %>
     <%= form.submit "Search", name: nil, class: "button" %>
   </div>
   <div class="search-form__filters">
@@ -24,6 +24,17 @@
         <% end %>
       </div>
     </fieldset>
+    <fieldset class="search-form__kind search-form__status">
+      <legend class="visually-hidden">Open or done</legend>
+      <div class="segmented">
+        <% [ [ "", "All" ], [ "open", "Open" ], [ "done", "Done" ] ].each do |value, label| %>
+          <label class="segmented__option">
+            <%= form.radio_button :status, value, checked: @search.status.to_s == value, class: "visually-hidden" %>
+            <%= label %>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
     <div class="search-form__project">
       <%= form.label :project_id, "Project", class: "search-form__filter-label" %>
       <%= form.select :project_id, options_from_collection_for_select(@search.projects, :id, :name, @search.project_id),
@@ -36,9 +47,17 @@
   <p class="flash flash--alert" id="search-error" role="alert"><%= @search.error %>.</p>
 <% elsif @search.query.present? %>
   <% results = @search.results %>
+  <% first = (@search.page - 1) * Search::LIMIT + 1 %>
   <p class="search-count meta" id="search-count" role="status">
-    <%= results.empty? ? "Nothing found." : pluralize(results.size, "result") %>
-    <%= "Showing the best #{Search::LIMIT}; add words to narrow it." if results.size >= Search::LIMIT %>
+    <% if results.empty? %>
+      <%= @search.page > 1 ? "No more results." : "Nothing found." %>
+    <% elsif @search.page == 1 && !@search.more? %>
+      <%= pluralize(results.size, "result") %>.
+    <% elsif @search.page == 1 %>
+      The best <%= results.size %> results. Add words to narrow them, or see more below.
+    <% else %>
+      Results <%= first %> to <%= first + results.size - 1 %>.<%= " Add words to narrow them, or see more below." if @search.more? %>
+    <% end %>
   </p>
   <ol class="search-results" id="search-results">
     <% results.each do |result| %>
@@ -46,8 +65,9 @@
         <p class="search-result__meta meta">
           <span class="search-result__kind"><%= search_kind_name(result.kind) %></span> ·
           <%= result.project.name %>
-          <% if result.record.is_a?(Step) %> · on <%= result.parent.title %><% end %>
+          <% if result.record.is_a?(Step) || result.record.is_a?(CheckInAnswer) %> · on <%= result.parent.title %><% end %>
           <% if result.record.try(:draft?) %> · <span class="search-result__draft">Draft</span><% end %>
+          <% if result.project.archived? %> · <span class="search-result__archived">Archived project</span><% end %>
           <% if result.record.respond_to?(:updated_at) && result.record.updated_at %>
             · <time datetime="<%= result.record.updated_at.iso8601 %>"><%= l(result.record.updated_at, format: :cairn) %></time>
           <% end %>
@@ -59,4 +79,17 @@
       </li>
     <% end %>
   </ol>
+  <% page_path = ->(page) { search_path(q: @search.query, kind: @search.kind, project_id: @search.project_id, status: @search.status, page: page) } %>
+  <% if @search.page > 1 || @search.more? %>
+    <nav class="search-pages" aria-label="More results">
+      <% if @search.page > 1 %>
+        <%= link_to "Previous results", page_path.call(@search.page - 1),
+              class: "button button--secondary", rel: "prev" %>
+      <% end %>
+      <% if @search.more? %>
+        <%= link_to "More results", page_path.call(@search.page + 1),
+              class: "button button--secondary", rel: "next", id: "search-more" %>
+      <% end %>
+    </nav>
+  <% end %>
 <% end %>

@@ -5,9 +5,11 @@
 <% author = vault_item_author(item) %>
 <% excerpt = vault_item_excerpt(item) %>
 <% comments_count = item.comments.size %>
-<li class="vault-item vault-item--<%= kind %>" id="<%= dom_id(item) %>" data-vault-target="entry"
-    data-filter-text="<%= vault_filter_text(item) %>" <% if local_assigns[:movable] %>data-key="<%= Vault.key_for(item) %>"<% end %>>
-  <% if local_assigns[:movable] %>
+<% draft = item.try(:draft?) %>
+<% movable = local_assigns[:movable] && !draft %>
+<li class="vault-item vault-item--<%= kind %><%= " vault-item--draft" if draft %>" id="<%= dom_id(item) %>" data-vault-target="entry"
+    data-filter-text="<%= vault_filter_text(item) %>" <% if movable %>data-key="<%= Vault.key_for(item) %>"<% end %>>
+  <% if movable %>
     <button type="button" class="drag-handle vault-item__handle" data-vault-handle data-action="keydown->vault#moveWithKeys"
             aria-label="Move <%= item.title %>" title="Move <%= item.title %>"><%= icon "grip-vertical" %></button>
   <% end %>
@@ -44,6 +46,7 @@
   <div class="vault-item__body">
     <%= link_to item.title, polymorphic_path([ project, item ]), class: "item-title vault-item__title" %>
     <span class="vault-item__meta">
+      <% if draft %><span class="badge badge--draft">Draft</span><% end %>
       <% if author %><%= member_avatar(author, size: :xs) %><span><%= member_label(author) %></span> · <% end %>
       <time class="tabular-nums" datetime="<%= vault_item_time(item).iso8601 %>"><%= l(vault_item_time(item), format: :cairn) %></time>
       <% if item.is_a?(ProjectFile) %><span class="vault-item__meta-size"> · <%= number_to_human_size(item.byte_size) %></span><% end %>
@@ -54,7 +57,7 @@
     <% if excerpt %><span class="vault-item__excerpt"><%= excerpt %></span><% end %>
   </div>
 
-  <% if can_change %>
+  <% if can_change && !draft %>
     <%= render layout: "shared/menu", locals: { label: "Actions for #{item.title}", small: true, class: "vault-item__menu" } do %>
       <%= link_to polymorphic_path([ :edit, project, item ]), class: "menu__item" do %><%= icon "pencil" %>Edit<% end %>
       <%= render "vault/move_form", project: project, item: item %>

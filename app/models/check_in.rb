@@ -22,6 +22,7 @@ class CheckIn < ApplicationRecord
   validates :question, presence: true, length: { maximum: 240 }
   validates :frequency, inclusion: { in: FREQUENCIES }
   validates :ask_time, format: { with: ASK_TIME_FORMAT, message: "must be HH:MM (24-hour)" }
+  validates :day_of_month, numericality: { only_integer: true, in: 1..31 }, allow_nil: true
   validate :valid_timezone
   validate :valid_days_of_week
 
@@ -35,7 +36,20 @@ class CheckIn < ApplicationRecord
       .where("check_ins.next_ask_on IS NOT NULL AND check_ins.next_ask_on <= ?", Date.current + 1.day)
   }
 
-  def self.start(project:, by:, question:, frequency: "weekly", days_of_week: "1", ask_time: "09:00", timezone: "UTC", participant_ids: nil)
+  # The install's own zone (CAIRN_TIME_ZONE), as the zone list names it.
+  def self.default_timezone
+    zone = Time.zone
+    ActiveSupport::TimeZone.all.find { |each| each.tzinfo.name == zone.tzinfo.name }&.name || zone.name
+  end
+
+  # The zones offered in the form, with this check-in's own if it is not one.
+  def self.timezone_names(including: nil)
+    names = ActiveSupport::TimeZone.all.map(&:name)
+    including.present? && !names.include?(including) ? names + [ including ] : names
+  end
+
+  def self.start(project:, by:, question:, frequency: "weekly", days_of_week: "1", ask_time: "09:00", timezone: nil,
+                 day_of_month: nil, participant_ids: nil)
     Access.new(by).change!(project)
     check_in = project.check_ins.new(
       created_by: by,
@@ -43,9 +57,10 @@ class CheckIn < ApplicationRecord
       frequency: frequency,
       days_of_week: days_of_week.presence || "1",
       ask_time: ask_time,
-      timezone: timezone
+      timezone: timezone.presence || default_timezone,
+      day_of_month: day_of_month.presence
     )
-    check_in.next_ask_on = Scheduler.new(check_in).next_ask_on if check_in.valid?
+    check_in.schedule_first_ask if check_in.valid?
     transaction do
       if check_in.save
         ids = participant_ids.nil? ? eligible_members(project).map(&:id) : participant_ids
@@ -63,10 +78,11 @@ class CheckIn < ApplicationRecord
 
   def revise(by:, participant_ids: nil, **attributes)
     Access.new(by).change!(self)
-    allowed = attributes.slice(:question, :frequency, :days_of_week, :ask_time, :timezone, :paused)
+    allowed = attributes.slice(:question, :frequency, :days_of_week, :ask_time, :timezone, :day_of_month, :paused)
+    allowed[:day_of_month] = allowed[:day_of_month].presence if allowed.key?(:day_of_month)
     assign_attributes(allowed)
-    schedule_changed = (changed & %w[ frequency days_of_week ask_time timezone paused ]).any?
-    self.next_ask_on = Scheduler.new(self).next_ask_on if !paused? && (schedule_changed || next_ask_on.nil?) && valid?
+    schedule_changed = (changed & %w[ frequency days_of_week ask_time timezone day_of_month paused ]).any?
+    schedule_first_ask if !paused? && (schedule_changed || next_ask_on.nil?) && valid?
 
     transaction do
       return false unless save
@@ -84,7 +100,7 @@ class CheckIn < ApplicationRecord
   def resume!(by:)
     Access.new(by).change!(self)
     self.paused = false
-    self.next_ask_on = Scheduler.new(self).next_ask_on
+    schedule_first_ask
     save!
   end
 
@@ -128,6 +144,13 @@ class CheckIn < ApplicationRecord
     asked_on
   end
 
+  # Sets the next round from now; a monthly check-in with no day yet keeps
+  # the day of that first round.
+  def schedule_first_ask
+    self.next_ask_on = Scheduler.new(self).next_ask_on
+    self.day_of_month ||= next_ask_on.day if frequency == "monthly"
+  end
+
   def title
     question
   end
@@ -168,8 +191,15 @@ class CheckIn < ApplicationRecord
     when "weekdays" then "Weekdays at #{ask_time}"
     when "weekly" then "Every #{days.presence || "Mon"} at #{ask_time}"
     when "biweekly" then "Every 2 weeks on #{days.presence || "Mon"} at #{ask_time}"
-    when "monthly" then "Monthly at #{ask_time}"
+    when "monthly" then "Monthly on the #{monthly_day_label} at #{ask_time}"
     end
+  end
+
+  # "15th", or "31st (or the month's last day)" for a day not every month has.
+  def monthly_day_label
+    return "same day" unless day_of_month
+
+    day_of_month >= 29 ? "#{day_of_month.ordinalize} (or the month's last day)" : day_of_month.ordinalize
   end
 
   def sync_participants!(ids)
