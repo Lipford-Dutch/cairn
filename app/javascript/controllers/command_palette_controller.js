@@ -125,6 +125,7 @@ export default class extends Controller {
 
   back(event) {
     event.preventDefault()
+    clearTimeout(this.timer)
     const link = event.currentTarget
     this.stepUrl = link.dataset.paletteRoot === "true" ? null : link.getAttribute("href")
     this.inputTarget.value = ""
@@ -138,6 +139,7 @@ export default class extends Controller {
   }
 
   enterStep(href) {
+    clearTimeout(this.timer)
     this.stepUrl = href
     this.inputTarget.value = ""
     this.load()

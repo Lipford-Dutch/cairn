@@ -62,9 +62,13 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
     fill_in "command-palette-q", with: "new to-do"
+    assert_selector "dialog.command-palette [role=option]", text: "New to-do"
     find("dialog.command-palette [role=option]", text: "New to-do").click
+    assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
+    assert_selector ".command-palette__step-title", text: "New to-do · Alpha Build · Choose a to-do list"
     find("dialog.command-palette [role=option]", text: "Punch list").click
+    assert_selector ".command-palette__step-title", text: "New to-do · Alpha Build · Punch list"
     fill_in "To-do", with: "Buy door hinges"
     click_on "Add to-do"
     assert_no_selector "dialog.command-palette[open]"
@@ -75,7 +79,9 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
     fill_in "command-palette-q", with: "new doc"
+    assert_selector "dialog.command-palette [role=option]", text: "New doc"
     find("dialog.command-palette [role=option]", text: "New doc").click
+    assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
     assert_current_path new_project_note_path(@project)
     assert_selector "h1", text: "New doc"
@@ -84,6 +90,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
     fill_in "command-palette-q", with: "calendar"
+    assert_selector "dialog.command-palette [role=option]", text: "Calendar"
     find("dialog.command-palette [role=option]", text: "Calendar").click
     assert_current_path calendar_path
   end
