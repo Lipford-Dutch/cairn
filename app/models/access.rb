@@ -90,6 +90,7 @@ class Access
   def change?(record)
     project = project_of(record)
     return false unless see?(record) && !project.archived? && !@member.read_only?
+    return false if archived_board?(record)
     return record.author_id == @member.id && commentable_by?(record.commentable, project) if comment?(record)
 
     writer?(project)
@@ -99,6 +100,7 @@ class Access
   def comment_on?(record)
     project = project_of(record)
     return false unless see?(record) && !project.archived? && !@member.read_only?
+    return false if archived_board?(record)
 
     commentable_by?(record, project)
   end
@@ -203,6 +205,12 @@ class Access
 
     def project_of(record)
       record.is_a?(Project) ? record : record&.project
+    end
+
+    def archived_board?(record)
+      target = comment?(record) ? record.commentable : record
+      board = target.is_a?(Board) ? target : target.try(:board)
+      board.is_a?(Board) && board.archived?
     end
 
     def comment?(record)

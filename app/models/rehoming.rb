@@ -24,6 +24,32 @@ module Rehoming
     [ item, *children, *comments ].each { |record| SearchEntry.refresh(record.reload) }
   end
 
+  # Copies formatted text for a duplicate in another project: each stored file
+  # gets its own blob uploaded by `by` so Upload.allowed_on? accepts it there
+  # and deleting the original never takes the copy's file with it.
+  def self.copy_formatted_text(rich_text, by:)
+    body = rich_text&.body
+    return nil if body.blank?
+
+    copied = {}
+    body.fragment.update do |source|
+      source.css(ActionText::Attachment.tag_name).each do |node|
+        attachable = ActionText::Attachable.from_node(node)
+        next unless attachable.is_a?(ActiveStorage::Blob)
+
+        replacement = copied[attachable.id] ||= attachable.open do |io|
+          ActiveStorage::Blob.create_and_upload!(
+            io: io,
+            filename: attachable.filename,
+            content_type: attachable.content_type,
+            metadata: { Upload::UPLOADER_KEY => by.id }
+          )
+        end
+        node["sgid"] = replacement.attachable_sgid
+      end
+    end.to_html
+  end
+
   def self.stop_showing(item, project, now)
     item.update_columns(visible_to_clients: false) if item.has_attribute?(:visible_to_clients)
     return unless item.respond_to?(:share_links)

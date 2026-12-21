@@ -4,7 +4,7 @@
       description: "Every project you are on: each board's columns with their card counts, and the next unticked step of each card in progress." do %>
   <span class="meta" id="overview-summary">
     <%= pluralize(@rows.size, "project") %> ·
-    <%= pluralize(@rows.sum { |row| row.boards.sum { |line| line.cards.size + line.more } }, "card") %> in progress
+    <%= pluralize(@rows.sum(&:in_progress_count), "card") %> in progress
   </span>
 <% end %>
 
@@ -58,12 +58,36 @@
       <div class="next-row__project">
         <%= link_to row.project.name, row.project, class: "item-title next-row__name" %>
         <% if row.pinned %><span class="kind">Pinned</span><% end %>
+        <% if row.overdue_cards > 0 && row.overdue_board %>
+          <span class="next-row__todos">
+            <%= link_to "#{pluralize(row.overdue_cards, "overdue card")}",
+                  project_board_path(row.project, row.overdue_board, overdue: 1),
+                  class: "due due--overdue next-row__overdue-link" %>
+          </span>
+        <% end %>
+        <% if row.held_cards > 0 %>
+          <span class="muted next-row__todos"><span class="hold-note"><%= icon "circle-pause" %><%= pluralize(row.held_cards, "card") %> on hold</span></span>
+        <% end %>
         <% if row.open_todos > 0 %>
           <span class="muted next-row__todos"><%= pluralize(row.open_todos, "open to-do") %><% if row.overdue_todos > 0 %>, <span class="due due--overdue"><%= row.overdue_todos %> overdue</span><% end %><% if row.held_todos > 0 %>, <span class="hold-note"><%= icon "circle-pause" %><%= row.held_todos %> on hold</span><% end %></span>
         <% end %>
       </div>
 
       <div class="next-row__boards">
+        <% if @filter == "overdue" && row.overdue_items.any? %>
+          <ul class="next-overdue" aria-label="Overdue items in <%= row.project.name %>">
+            <% row.overdue_items.each do |item| %>
+              <li class="next-card">
+                <%= link_to item.title,
+                      item.kind == :card ? project_card_path(row.project, item.record) : project_todo_path(row.project, item.record),
+                      class: "item-title next-card__title" %>
+                <span class="next-card__meta muted"><%= item.context %></span>
+                <%= due_label(item.due_on) %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+
         <% if row.boards.none? %>
           <span class="muted">No boards.</span>
         <% end %>
@@ -71,6 +95,11 @@
           <div class="next-board" id="next_<%= dom_id(line.board) %>">
             <div class="next-board__head">
               <%= link_to line.board.name, project_board_path(row.project, line.board), class: "item-title next-board__name" %>
+              <% if line.overdue_count > 0 %>
+                <%= link_to "#{line.overdue_count} overdue",
+                      project_board_path(row.project, line.board, overdue: 1),
+                      class: "due due--overdue next-board__overdue" %>
+              <% end %>
               <ul class="next-columns" aria-label="Cards in each column of <%= line.board.name %>">
                 <% line.columns.each do |count| %>
                   <li class="next-column next-column--<%= count.stage.to_s.dasherize %><%= " next-column--empty" if count.count.zero? %>">
@@ -100,6 +129,20 @@
                 <% if line.more > 0 %>
                   <li class="next-card muted"><%= link_to "and #{line.more} more in progress", project_board_path(row.project, line.board) %></li>
                 <% end %>
+              </ul>
+            <% elsif line.waiting_card %>
+              <% card_line = line.waiting_card %>
+              <ul class="next-cards next-cards--waiting">
+                <li class="next-card" id="next_<%= dom_id(card_line.card) %>">
+                  <span class="muted next-card__waiting">Up next:</span>
+                  <%= link_to card_line.card.title, project_card_path(row.project, card_line.card), class: "item-title next-card__title" %>
+                  <%= on_hold_note(card_line.card, reason: true) %>
+                  <% meta = [ card_line.column.name,
+                              ("#{card_line.done} of #{card_line.total} steps" if card_line.total > 0),
+                              card_line.card.assignees.map { |member| member_label(member) }.to_sentence.presence ].compact %>
+                  <% if meta.any? %><span class="next-card__meta muted"><%= meta.join(" · ") %></span><% end %>
+                  <%= due_label(card_line.card.due_on) %>
+                </li>
               </ul>
             <% end %>
           </div>

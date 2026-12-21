@@ -6,7 +6,8 @@ class BoardsController < ApplicationController
 
   # The project's Boards tab.
   def index
-    @boards = Board.where(project: @project).by_name
+    @boards = Board.active.where(project: @project).by_name
+    @archived_boards = Board.archived.where(project: @project).by_name
   end
 
   VIEWS = %w[ board table calendar ].freeze
@@ -42,12 +43,13 @@ class BoardsController < ApplicationController
   end
 
   def edit
-    access.change!(@board)
+    access.change?(@project) ? true : access.change!(@board)
   end
 
   def update
-    if @board.rename(by: Current.member, name: params.expect(board: [ :name ])[:name])
-      redirect_to project_board_path(@project, @board), notice: "Board renamed."
+    board_params = params.expect(board: [ :name, :finishing_column_id ]).to_h.symbolize_keys
+    if @board.revise(by: Current.member, **board_params)
+      redirect_to project_board_path(@project, @board), notice: "Board saved."
     else
       render :edit, status: :unprocessable_entity
     end

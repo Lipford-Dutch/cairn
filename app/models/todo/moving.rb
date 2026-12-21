@@ -21,6 +21,9 @@ module Todo::Moving
     raise NotAllowed, "that group is on another list" if group && group.todo_list_id != to.id
 
     transaction do
+      lock!
+      raise ArgumentError, "a to-do in the trash cannot be moved" if trashed?
+
       if completed?
         update!(todo_list: to, todo_group: group)
       else

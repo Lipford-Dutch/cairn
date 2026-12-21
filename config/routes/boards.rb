@@ -3,6 +3,7 @@
 resources :projects, only: [] do
   resources :boards, only: %i[ index new create show edit update ] do
     resources :columns, only: :create, module: :boards
+    resource :archive, only: %i[ create destroy ], module: :boards
   end
 
   resources :columns, only: %i[ update destroy ] do

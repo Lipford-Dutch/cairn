@@ -44,6 +44,25 @@ class AssignmentsTest < ActiveSupport::TestCase
     assert_not_includes records_for(@pat), card
   end
 
+  test "Mine uses the board's finishing column rule and excludes archived boards" do
+    board = boards(:alpha_board)
+    shipped = board.add_column(by: @pat, name: "Shipped")
+    card = cards(:pour_footing)
+    card.move_to(columns(:alpha_done), position: 0, by: @pat)
+    assert_not_includes records_for(@pat), card
+
+    assert board.revise(by: @pat, finishing_column_id: shipped.id)
+    assert_includes records_for(@pat), card
+    card.move_to(shipped, position: 0, by: @pat)
+    assert_not_includes records_for(@pat), card
+
+    card.move_to(columns(:alpha_doing), position: 0, by: @pat)
+    assert_includes records_for(@pat), card
+    board.archive!(by: @pat)
+    assert_not_includes records_for(@pat), card
+    assert_not_includes records_for(@pat), steps(:studs)
+  end
+
   test "a step on an archived card, or a to-do on an archived list, is not listed" do
     cards(:frame_walls).archive!(by: @pat)
     todo_lists(:punch).archive!(by: @pat)

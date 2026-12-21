@@ -84,20 +84,46 @@ th[aria-sort="descending"] .board-table__sort { color: var(--color-text); }
 .hill-chart__dot--coral { fill: var(--label-coral-dot); background-color: var(--label-coral-dot); }
 .hill-chart__dot--plum { fill: var(--label-plum-dot); background-color: var(--label-plum-dot); }
 
+.hill-chart__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .hill-chart__form {
   display: grid;
   grid-template-columns: auto minmax(8rem, 1fr) minmax(8rem, 2fr) 8.5rem auto;
   align-items: center;
   gap: var(--space-3);
   margin: 0;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
+.hill-chart__remove { flex-shrink: 0; }
 .hill-chart__swatch { width: 0.75rem; height: 0.75rem; border-radius: var(--radius-full); }
 .hill-chart__name { display: grid; }
 .hill-chart__range { width: 100%; accent-color: var(--color-accent); }
 .hill-chart__color { padding-block: var(--space-1); }
 
+.hill-chart__hidden {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.hill-chart__hidden h2 {
+  margin: 0;
+}
+
+.hill-chart__hidden-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 @media (max-width: 40rem) {
+  .hill-chart__row { flex-wrap: wrap; }
   .hill-chart__form { grid-template-columns: auto 1fr; }
   .hill-chart__range,
   .hill-chart__phase-label,

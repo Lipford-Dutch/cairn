@@ -1,6 +1,7 @@
-# A project's hill chart: every active to-do list and board, each at its point
-# on the hill (at the bottom left until someone moves it). Seen by whoever sees
-# the project; moved by whoever may change it.
+# A project's hill chart: active to-do lists and boards (when their tool is
+# enabled), each at its point on the hill (at the bottom left until someone
+# moves it). Entries can be taken off the chart (hidden) and put back. Seen by
+# whoever sees the project; changed by whoever may change it.
 class HillChart
   # The drawing: a bell curve across a WIDTH x HEIGHT box with a margin.
   WIDTH = 1000
@@ -26,6 +27,10 @@ class HillChart
       point&.previous_position
     end
 
+    def hidden?
+      point&.hidden? || false
+    end
+
     def label
       trackable.name
     end
@@ -41,22 +46,52 @@ class HillChart
     @project = project
   end
 
-  def entries
-    @entries ||= begin
-      trackables = TodoList.where(project: project).active.ordered.to_a + Board.where(project: project).by_name.to_a
+  def all_entries
+    @all_entries ||= begin
+      trackables = []
+      trackables.concat(TodoList.where(project: project).active.ordered.to_a) if project.tool_enabled?(:todos)
+      trackables.concat(Board.where(project: project).active.by_name.to_a) if project.tool_enabled?(:boards)
       points = HillChartPoint.where(project: project).includes(:snapshots).index_by { |point| [ point.trackable_type, point.trackable_id ] }
       trackables.map { |trackable| Entry.new(trackable: trackable, point: points[[ trackable.class.name, trackable.id ]]) }
     end
   end
 
-  # Finds a list or board of this project from a key such as "board-3".
+  def entries
+    @entries ||= all_entries.reject(&:hidden?)
+  end
+
+  def hidden_entries
+    @hidden_entries ||= all_entries.select(&:hidden?)
+  end
+
+  # Finds an active list or board of this project from a key such as "board-3".
   def find_trackable(key)
     type, id = key.to_s.split("-", 2)
     case type
-    when "todo_list" then TodoList.where(project: project).active.find(id)
-    when "board" then Board.where(project: project).find(id)
+    when "todo_list"
+      raise ActiveRecord::RecordNotFound unless project.tool_enabled?(:todos)
+
+      TodoList.where(project: project).active.find(id)
+    when "board"
+      raise ActiveRecord::RecordNotFound unless project.tool_enabled?(:boards)
+
+      Board.where(project: project).active.find(id)
     else raise ActiveRecord::RecordNotFound
     end
+  end
+
+  def hide(trackable, by:)
+    Access.new(by).change!(trackable)
+    point = HillChartPoint.find_or_initialize_by(trackable: trackable) { |new_point| new_point.project = project }
+    point.update!(hidden: true, updated_by: by)
+    point
+  end
+
+  def show(trackable, by:)
+    Access.new(by).change!(trackable)
+    point = HillChartPoint.find_or_initialize_by(trackable: trackable) { |new_point| new_point.project = project }
+    point.update!(hidden: false, updated_by: by)
+    point
   end
 
   def self.x_for(position)

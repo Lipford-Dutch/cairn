@@ -77,4 +77,37 @@ class TrashControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
     assert_not card.reload.trashed?
   end
+
+  test "trash rows show where cards and to-dos came from and hide actions when their list or board is archived" do
+    sign_in_as members(:person)
+    alpha = projects(:alpha)
+    card = cards(:frame_walls)
+    todo = todos(:nails)
+
+    card.trash!(by: members(:person))
+    todo.trash!(by: members(:person))
+
+    get project_trash_path(alpha)
+    assert_response :success
+    assert_select "#trash_card_#{card.id} .trash-row__meta", text: /on Build Board · To do/
+    assert_select "#trash_todo_#{todo.id} .trash-row__meta", text: /on Punch list/
+    assert_select "#trash_todo_#{todo.id} button", text: "Restore"
+
+    todo_lists(:punch).archive!(by: members(:person))
+    boards(:alpha_board).archive!(by: members(:person))
+
+    get project_trash_path(alpha)
+    assert_response :success
+    assert_select "#trash_todo_#{todo.id} .trash-row__archived", text: "Its list is archived"
+    assert_select "#trash_todo_#{todo.id} button", count: 0
+    assert_select "#trash_card_#{card.id} .trash-row__archived", text: "Its board is archived"
+    assert_select "#trash_card_#{card.id} button", count: 0
+
+    patch project_restore_trash_item_path(alpha, "todo", todo)
+    assert_response :forbidden
+    delete project_purge_trash_item_path(alpha, "todo", todo)
+    assert_response :forbidden
+    patch project_restore_trash_item_path(alpha, "card", card)
+    assert_response :forbidden
+  end
 end

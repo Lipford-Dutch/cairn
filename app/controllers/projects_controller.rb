@@ -96,14 +96,15 @@ class ProjectsController < ApplicationController
     end
 
     def load_board_previews
-      boards = Board.where(project: @project).by_name.includes(:columns).to_a
+      boards = Board.active.where(project: @project).by_name.includes(:columns).to_a
       return [] if boards.empty?
 
       counts = Card.active.where(board_id: boards.map(&:id)).group(:board_id, :column_id).count
       boards.map do |board|
-        done_column_ids = board.columns.select { |column| Column::TERMINAL_NAMES.include?(column.name.to_s.downcase) }.map(&:id)
-        total = board.columns.sum { |column| counts[[ board.id, column.id ]].to_i }
-        done = done_column_ids.sum { |column_id| counts[[ board.id, column_id ]].to_i }
+        cols = board.columns.to_a
+        finishing = cols.size > 1 ? board.finishing_column(cols) : nil
+        total = cols.sum { |column| counts[[ board.id, column.id ]].to_i }
+        done = finishing ? counts[[ board.id, finishing.id ]].to_i : 0
         BoardPreview.new(board: board, open_count: total - done, done_count: done, total_count: total)
       end
     end
