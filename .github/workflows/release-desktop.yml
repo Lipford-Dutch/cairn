@@ -77,12 +77,27 @@ jobs:
 
           cd "$RES_DIR/app"
           "$RUBY_BIN/ruby" --version
-          "$RUBY_BIN/bundle" config set --local deployment 'true'
-          "$RUBY_BIN/bundle" config set --local path 'vendor/bundle'
-          "$RUBY_BIN/bundle" config set --local without 'development test'
-          "$RUBY_BIN/bundle" install --jobs 4 --retry 3
+          "$RUBY_BIN/ruby" scripts/desktop-gems.rb
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
           rm -rf tmp/cache log/* storage/*.sqlite3*
+
+      # The staged app links nothing outside the bundle and the system, and its
+      # server starts and runs jobs with Homebrew unreadable, as on a Mac that
+      # never had it. Each step runs whatever the one before did.
+      - name: Check the bundle's links
+        timeout-minutes: 10
+        env:
+          PATH: /usr/bin:/bin:/usr/sbin:/sbin
+        run: /bin/bash scripts/desktop-links.sh desktop/src-tauri/resources
+
+      - name: Start the bundled server and run its jobs, with Homebrew unreadable
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        env:
+          PATH: /usr/bin:/bin:/usr/sbin:/sbin
+        run: |
+          sandbox-exec -p '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local/opt") (subpath "/usr/local/Cellar"))' \
+            /bin/bash scripts/desktop-smoke.sh desktop/src-tauri/resources
 
       - name: Build Cairn.app (Tauri v2)
         working-directory: desktop
@@ -303,17 +318,19 @@ jobs:
           ruby --version
           bundle lock --add-platform x64-mingw-ucrt
           if ($LASTEXITCODE -ne 0) { throw "bundle lock failed" }
-          bundle config set --local deployment "true"
-          bundle config set --local path "vendor/bundle"
-          bundle config set --local without "development test"
-          bundle install --jobs 4 --retry 3
-          if ($LASTEXITCODE -ne 0) { throw "bundle install failed" }
+          ruby scripts\desktop-gems.rb (Join-Path $rubyDir "bin\ruby.exe")
+          if ($LASTEXITCODE -ne 0) { throw "desktop-gems failed" }
           $env:SECRET_KEY_BASE_DUMMY = "1"
           $env:RAILS_ENV = "production"
           ruby bin\rails assets:precompile
           if ($LASTEXITCODE -ne 0) { throw "assets:precompile failed" }
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
           Pop-Location
+
+      - name: Start the bundled server and run its jobs
+        timeout-minutes: 10
+        shell: bash
+        run: bash scripts/desktop-smoke.sh desktop/src-tauri/resources
 
       - name: Build Cairn Windows NSIS installer (Tauri v2)
         working-directory: desktop
@@ -460,12 +477,17 @@ jobs:
 
           cd "$RES_DIR/app"
           "$RUBY_BIN/ruby" --version
-          "$RUBY_BIN/bundle" config set --local deployment 'true'
-          "$RUBY_BIN/bundle" config set --local path 'vendor/bundle'
-          "$RUBY_BIN/bundle" config set --local without 'development test'
-          "$RUBY_BIN/bundle" install --jobs 4 --retry 3
+          "$RUBY_BIN/ruby" scripts/desktop-gems.rb
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
           rm -rf tmp/cache log/* storage/*.sqlite3*
+
+      - name: Check the bundle's links, then start its server and run its jobs
+        timeout-minutes: 10
+        run: |
+          status=0
+          bash scripts/desktop-links.sh desktop/src-tauri/resources || status=1
+          bash scripts/desktop-smoke.sh desktop/src-tauri/resources || status=1
+          exit "$status"
 
       - name: Build Cairn Linux AppImage & deb (Tauri v2)
         working-directory: desktop

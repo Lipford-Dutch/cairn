@@ -10,7 +10,7 @@ module Cairn
           name: Input.text("name", name, required: true),
           milestone_id: Input.id("milestone_id", milestone_id))
         invalid!(list) unless list.persisted?
-        Shapes.todo_list_detail(list)
+        Shapes.todo_list_detail(list, access: access)
       end
 
       def update_todo_list(todo_list_id:, **changes)
@@ -22,19 +22,19 @@ module Cairn
         position = Input.position("position", changes[:position])
         list.revise(by: agent, **details) || invalid!(list) if details.any?
         list.move_to(position, by: agent) if position
-        Shapes.todo_list_detail(list.reload)
+        Shapes.todo_list_detail(list.reload, access: access)
       end
 
       def archive_todo_list(todo_list_id:)
         list = find("todo_list", todo_list_id)
         list.archive!(by: agent)
-        Shapes.todo_list_detail(list.reload)
+        Shapes.todo_list_detail(list.reload, access: access)
       end
 
       def restore_todo_list(todo_list_id:)
         list = find("todo_list", todo_list_id)
         list.restore!(by: agent)
-        Shapes.todo_list_detail(list.reload)
+        Shapes.todo_list_detail(list.reload, access: access)
       end
 
       def create_todo_group(todo_list_id:, name:)
@@ -62,7 +62,7 @@ module Cairn
         todo, list = find("todo", todo_id), find("todo_list", todo_list_id)
         mode = Input.choice("mode", mode, Todo::Transfer::MODES) || "move"
         result = refusing { Todo::Transfer.new(todo: todo, todo_list: list, by: agent, mode: mode).call }
-        Shapes.todo(Todo.find(result.id))
+        Shapes.todo(Todo.find(result.id), access: access)
       end
 
       # One change to many to-dos on a list: all of them or none.

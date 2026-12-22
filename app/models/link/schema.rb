@@ -7,6 +7,9 @@ require "json_schemer"
 #   Link::Schema.errors("connection", document)  # => [ "sentence", ... ]
 module Link::Schema
   DIR = Rails.root.join("config/link_v1/schemas")
+  # A JSONSchemer schema resolves its $refs as it is first used, and two
+  # threads doing that at once can leave it wrong for good: one at a time.
+  LOCK = Monitor.new
 
   module_function
 
@@ -16,7 +19,7 @@ module Link::Schema
 
   # Up to three short sentences on what is wrong, for an invalid_request message.
   def errors(name, document)
-    found = schemer(name).validate(document).first(3).map { |error| error["error"].to_s.truncate(150) }
+    found = LOCK.synchronize { schemer(name).validate(document).first(3) }.map { |error| error["error"].to_s.truncate(150) }
     found.empty? ? rule_errors(document) : found
   end
 

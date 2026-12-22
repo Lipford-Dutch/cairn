@@ -32,7 +32,8 @@
       <% has_notes = indicators ? indicators.notes?(todo) : todo.notes.present? %>
       <% if has_notes %><span class="todo__notes">Has notes</span><% end %>
       <% todo.assignees.each do |member| %><%= member_chip(member) %><% end %>
-      <% if indicators %>
+      <% if access.client_on?(project) %><%# Agent work is the team's. %>
+      <% elsif indicators %>
         <% indicators.work_requests(todo).each do |request| %><%= work_chip(request) %><% end %>
       <% else %>
         <% todo.agent_work.each do |_agent, requests| %>

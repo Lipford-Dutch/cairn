@@ -56,14 +56,14 @@ class CommentsTest < ApplicationSystemTestCase
   test "a file dropped on a card's description and one pasted into a comment" do
     sign_in members(:person)
     visit edit_project_card_path(@project, cards(:frame_walls))
-    hand_file_to(find("lexxy-editor .lexxy-editor__content"), "notes.txt", "drop")
+    hand_file_to(ready_content, "notes.txt", "drop")
     assert_uploaded
     click_on "Save"
     assert_text "Card saved."
     within(".card-description") { assert_link "notes.txt", href: %r{\A(http://[^/]+)?/files/} }
 
     within(".comment-form") do
-      hand_file_to(find("lexxy-editor .lexxy-editor__content"), "photo.png", "paste")
+      hand_file_to(ready_content, "photo.png", "paste")
       assert_uploaded
       click_on "Post"
     end

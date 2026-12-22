@@ -167,6 +167,25 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     assert_equal "Card saved.", flash[:notice]
   end
 
+  test "nor does deleting a comment, removing a link, cancelling work or running it again there" do
+    sign_in_as @pat
+    card, drawer = cards(:frame_walls), { "Turbo-Frame" => "card_drawer" }
+    request = assign_agent(card)
+    comment = card.comment(by: @pat, body: "Mind the header")
+    link = GithubLink.add(card: card, url: "https://github.com/Lipford-Dutch/cairn/pull/53", by: @pat)
+
+    quiet = lambda do |&action|
+      action.call
+      assert_response :see_other
+      assert_nil flash[:notice]
+      assert_nil flash[:alert]
+    end
+    quiet.() { delete project_comment_path(@alpha, comment), headers: drawer }
+    quiet.() { delete project_card_github_link_path(@alpha, card, link), headers: drawer }
+    quiet.() { post work_request_cancellation_path(request), headers: drawer }
+    quiet.() { post project_work_requests_rerun_path(@alpha), params: { item_type: "card", item_id: card.id, agent_id: request.agent_id }, headers: drawer }
+  end
+
   test "the card and to-do list rails show one milestone control" do
     sign_in_as @pat
     milestone = @alpha.milestones.create!(name: "v0.5 Launch", created_by: @pat)

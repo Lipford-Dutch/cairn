@@ -38,19 +38,23 @@ module Cairn
           members: project.members.active.includes(:owned_by).by_name.map { |member| member(member) },
           milestones: milestones.map { |m| milestone(m, progress: milestone_progress[m.id]) },
           boards: boards.map { |board| board(board, client: client) },
-          todo_lists: lists.map { |list| todo_list(list) },
+          todo_lists: lists.map { |list| todo_list(list, access: access) },
           messages: messages.map { |message| { id: message.id, title: message.title, author: member(message.author), published_at: message.published_at } },
           notes: notes.map { |note| { id: note.id, title: note.title } }
         )
       end
 
+      # A client's pages name only the columns their cards are in.
       def board(board, client: false)
+        columns = client ? board.columns.select { |column| column.active_cards.any?(&:visible_to_clients?) } : board.columns
+        finishing = board.finishing_column
         {
-          id: board.id, name: board.name, archived: board.archived?, finishing_column_id: board.finishing_column&.id,
-          columns: board.columns.map do |column|
+          id: board.id, name: board.name, archived: board.archived?,
+          finishing_column_id: (finishing.id if finishing && (!client || columns.include?(finishing))),
+          columns: columns.map do |column|
             cards = client ? column.active_cards.select(&:visible_to_clients?) : column.active_cards
             { id: column.id, name: column.name, position: column.position,
-              cards: cards.map { |card| card_tile(card) } }
+              cards: cards.map { |card| card_tile(card).merge(client ? { milestone_id: nil } : {}) } }
           end
         }
       end
@@ -82,6 +86,14 @@ module Cairn
         { id: milestone.id, name: milestone.name, due_on: milestone.due_on }
       end
 
+      # The milestone a card or a to-do list is on. Milestones are the team's:
+      # a client is told of none.
+      def milestone_of(record, access:, only_id: false)
+        shown = !access.client_on?(record.project)
+        id = { milestone_id: (record.milestone_id if shown) }
+        only_id ? id : id.merge(milestone: (milestone_ref(record.milestone) if shown))
+      end
+
       def milestone(milestone, progress: nil)
         prog = progress || milestone.progress
         {
@@ -95,13 +107,13 @@ module Cairn
         }
       end
 
-      def milestone_detail(milestone)
+      def milestone_detail(milestone, access:)
         cards = milestone.cards.active.joins(:board).where(boards: { archived_at: nil })
           .includes(:column, board: :project)
         lists = milestone.todo_lists.active.ordered.includes(:todos)
         milestone(milestone).merge(
-          cards: cards.map { |card| card_summary(card) },
-          todo_lists: lists.map { |list| todo_list(list) }
+          cards: cards.map { |card| card_summary(card, access: access) },
+          todo_lists: lists.map { |list| todo_list(list, access: access) }
         )
       end
 
@@ -109,9 +121,9 @@ module Cairn
         { type: "todo_group", id: group.id, todo_list_id: group.todo_list_id, name: group.name, position: group.position }
       end
 
-      def todo_list_line(list)
+      def todo_list_line(list, access:)
         { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
-          milestone_id: list.milestone_id, lock_version: lock_version(list), **at(url_helpers.project_todo_list_path(list.project, list)) }
+          **milestone_of(list, access: access, only_id: true), lock_version: lock_version(list), **at(url_helpers.project_todo_list_path(list.project, list)) }
       end
 
       def folder(folder)
@@ -173,18 +185,18 @@ module Cairn
         comments.any? ? "#{text}\n## Comments\n\n#{comments.join("\n\n")}\n" : text
       end
 
-      def todo_list(list)
+      def todo_list(list, access:)
         done, total = list.progress.done, list.progress.total
-        { id: list.id, name: list.name, milestone_id: list.milestone_id, done: done, total: total,
+        { id: list.id, name: list.name, **milestone_of(list, access: access, only_id: true), done: done, total: total,
           open_todos: list.open_todos.map { |todo| { id: todo.id, title: todo.title, due_on: todo.due_on } } }
       end
 
       # A to-do list with every to-do on it, open ones in order then completed
       # ones, most recently completed first.
-      def todo_list_detail(list)
+      def todo_list_detail(list, access:)
         list.todos.includes(:completed_by).load
         { type: "todo_list", id: list.id, name: list.name, project: project(list.project), archived: list.archived?,
-          milestone_id: list.milestone_id, milestone: milestone_ref(list.milestone),
+          **milestone_of(list, access: access),
           lock_version: lock_version(list), groups: list.todo_groups.map { |group| { id: group.id, name: group.name } },
           done: list.progress.done, total: list.progress.total,
           open_todos: list.open_todos.map { |todo| todo_line(todo) },
@@ -199,19 +211,20 @@ module Cairn
 
       # One card with everything an agent needs to work on it, including the
       # board's columns, so it can be moved. A client is told only of the cards
-      # around it that are shown to clients.
+      # around it that are shown to clients, and of the column it is in.
       def card(card, access:)
-        card_summary(card).merge(
+        columns = access.client_on?(card.project) ? [ card.column ] : card.board.columns
+        card_summary(card, access: access).merge(
           description: text(card.description),
-          milestone: milestone_ref(card.milestone),
+          milestone: milestone_of(card, access: access)[:milestone],
           recurrence_rule: card.recurrence_rule, on_hold: card.on_hold?, on_hold_reason: card.on_hold_reason,
           board: { id: card.board_id, name: card.board.name },
-          columns: card.board.columns.map { |column| { id: column.id, name: column.name } },
+          columns: columns.map { |column| { id: column.id, name: column.name } },
           assignees: card.assignees.includes(:owned_by).map { |member| member(member) },
           labels: labels(card),
           steps: card.steps.includes(:assignee).map { |step| step(step) },
           **dependencies(card, access: access),
-          work: agent_work(card),
+          work: agent_work(card, access: access),
           comments: comments(card),
           attachments: attachments(card, card.comments)
         )
@@ -239,16 +252,19 @@ module Cairn
           steps_done: done, steps_total: total }
       end
 
-      def card_summary(card)
+      def card_summary(card, access:)
         { type: "card", id: card.id, title: card.title, project: project(card.project),
           column: { id: card.column_id, name: card.column.name }, position: card.position,
-          due_on: card.due_on, priority: card.priority, milestone_id: card.milestone_id, archived: card.archived?, lock_version: lock_version(card), **at(url_helpers.project_card_path(card.project, card)) }
+          due_on: card.due_on, priority: card.priority, **milestone_of(card, access: access, only_id: true), archived: card.archived?, lock_version: lock_version(card), **at(url_helpers.project_card_path(card.project, card)) }
       end
 
       # The agent work on a card or to-do, as its page shows it: for each agent
       # assigned, what is unfinished and the latest since it was assigned. The
-      # whole request is read with read_work.
-      def agent_work(item)
+      # whole request is read with read_work. It is the team's: a client is
+      # told of none, as on the page.
+      def agent_work(item, access:)
+        return [] if access.client_on?(item.project)
+
         item.agent_work.flat_map do |agent, requests|
           requests.map do |request|
             { id: request.id, status: request.status, agent: member(agent),
@@ -264,13 +280,13 @@ module Cairn
           due_on: step.due_on, assignee: step.assignee && member(step.assignee) }
       end
 
-      def todo(todo)
+      def todo(todo, access:)
         todo_summary(todo).merge(
           notes: text(todo.notes),
           todo_group_id: todo.todo_group_id, recurrence_rule: todo.recurrence_rule, on_hold: todo.on_hold?, on_hold_reason: todo.on_hold_reason,
           assignees: todo.assignees.includes(:owned_by).map { |member| member(member) },
           completed_by: todo.completed_by && member(todo.completed_by),
-          work: agent_work(todo),
+          work: agent_work(todo, access: access),
           comments: comments(todo),
           attachments: attachments(todo, todo.comments)
         )
@@ -462,6 +478,7 @@ module Cairn
         source = text.to_s.strip
         return "" if source.empty?
 
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         rendered = Timeout.timeout(Shapes.markdown_time_limit) do
           root, = MarkdownParser.parse(source, MARKDOWN_OPTIONS)
           Kramdown::Converter::Html.convert(root, MARKDOWN_OPTIONS).first
@@ -473,8 +490,14 @@ module Cairn
           end
         end
         fragment.scrub!(FormattedText::Scrubber.new).to_html.strip
-      rescue Timeout::Error
-        raise Invalid, "the text took too long to read as Markdown; send it shorter, or in parts"
+      rescue StandardError => error
+        # Cut off part way, the reader can end in an error of its own.
+        if error.is_a?(Timeout::Error) || (started && Process.clock_gettime(Process::CLOCK_MONOTONIC) - started >= Shapes.markdown_time_limit)
+          raise Invalid, "the text took too long to read as Markdown; send it shorter, or in parts"
+        end
+        raise unless error.is_a?(Kramdown::Error)
+
+        raise Invalid, "the text could not be read as Markdown; its lists or quotes may be nested too deep"
       end
 
       private

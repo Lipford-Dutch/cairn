@@ -36,6 +36,28 @@ class CardDependenciesApiTest < ActionDispatch::IntegrationTest
     assert_empty response.parsed_body["blocked_by"]
   end
 
+  test "changing what blocks a card changes its lock_version, however it is done" do
+    version = -> { get("/api/cards/#{@doors.id}", headers: @headers) && response.parsed_body["lock_version"] }
+    read = version.()
+
+    patch "/api/cards/#{@doors.id}", params: { blocked_by_ids: [ @walls.id ] }, as: :json, headers: @headers
+    assert_response :ok
+    assert_operator version.(), :>, read
+    patch "/api/cards/#{@doors.id}", params: { blocked_by_ids: [], lock_version: read }, as: :json, headers: @headers
+    assert_response :precondition_failed
+    assert_equal [ @walls ], @doors.reload.blockers.to_a, "a write from before the change is refused"
+
+    read = version.()
+    patch "/api/cards/#{@doors.id}", params: { blocked_by_ids: [ @walls.id ] }, as: :json, headers: @headers
+    assert_equal read, version.(), "the same blockers are no change"
+
+    @doors.remove_blocker(@walls, by: @pat)
+    assert_operator version.(), :>, read
+    read = version.()
+    @doors.add_blocker(@footing, by: @pat)
+    assert_operator version.(), :>, read
+  end
+
   test "a loop, itself or another project's card is refused" do
     @doors.add_blocker(@walls, by: @pat)
 

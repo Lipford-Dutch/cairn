@@ -13,7 +13,7 @@ class StepsController < ApplicationController
 
   def destroy
     @step.remove(by: Current.member)
-    redirect_to card_path, notice: "Step removed.", status: :see_other
+    redirect_to card_path, notice: page_notice("Step removed."), status: :see_other
   end
 
   private

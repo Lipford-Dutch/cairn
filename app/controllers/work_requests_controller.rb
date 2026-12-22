@@ -11,7 +11,7 @@ class WorkRequestsController < ApplicationController
     item = scope.call(access.projects.select(:id)).find(params[:item_id])
     agent = item.assignees.agent.find(params[:agent_id])
     item.start_agent!(agent, by: Current.member)
-    redirect_to item.work_path, notice: "#{agent.name} is asked to start.", status: :see_other
+    redirect_to item.work_path, notice: page_notice("#{agent.name} is asked to start."), status: :see_other
   rescue WorkRequest::Conflict => error
     redirect_to item.work_path, alert: "Not started: #{error.message}.", status: :see_other
   end

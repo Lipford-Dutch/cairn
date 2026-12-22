@@ -15,6 +15,7 @@ require "open3"
 # active outbound webhook (Link v1 SPEC §6.3), so a restored copy can
 # never post as the live install. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
+# Sessions from before they had tokens are ended either way.
 #
 # The database is copied in with SQLite's backup API, page by page under
 # SQLite's own locks, so a running app sees the restored data rather than a
@@ -56,6 +57,7 @@ module Cairn
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
         put_back(dir)
+        end_numbered_sessions
         paused = pause_outbound unless @keep_connections
         { manifest: manifest, safety_copy: safety, paused: paused }
       end
@@ -120,6 +122,8 @@ module Cairn
         manifest = JSON.parse(File.read(manifest_path))
         raise Refused, "that is not a Cairn backup (its manifest is not a JSON object)" unless manifest.is_a?(Hash)
         raise Refused, "that backup is format #{manifest["format"]}; this Cairn reads format #{Backup::FORMAT}" unless manifest["format"] == Backup::FORMAT
+        files = File.join(dir, Backup::FILES)
+        raise Refused, "that is not a Cairn backup (its #{Backup::FILES} is not a folder)" if File.exist?(files) && !File.directory?(files)
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE), readonly: true)
         result = db.get_first_value("PRAGMA integrity_check")
         raise Refused, "the backup's database is damaged: #{result}" unless result == "ok"
@@ -138,6 +142,14 @@ module Cairn
         tables = db.execute("SELECT name FROM sqlite_master WHERE type = 'table'").flatten
         missing = CAIRN_TABLES - tables
         raise Refused, "the backup's database is not Cairn's (it has no #{missing.join(", ")} table)" if missing.any?
+
+        newest = db.get_first_value("SELECT MAX(version) FROM schema_migrations").to_s
+        raise Refused, "the backup's database is not Cairn's (it was never set up)" if newest.empty?
+        raise Refused, "that backup was made by a newer Cairn than this one (#{Cairn::VERSION}); update Cairn first" if newest.to_i > newest_known
+      end
+
+      def newest_known
+        ActiveRecord::Base.connection_pool.migration_context.migrations.last.version
       end
 
       def existing_data?
@@ -154,6 +166,21 @@ module Cairn
         path.to_s
       end
 
+      # Ends the sessions a backup from before sessions.token holds: their
+      # cookies are their numbers, and since it was made a number may have been
+      # given to another browser, which would then be signed in as someone else.
+      def end_numbered_sessions
+        connection = ActiveRecord::Base.connection
+        return unless connection.table_exists?(:sessions)
+
+        numbered = "SELECT id FROM sessions"
+        numbered += " WHERE token IS NULL" if connection.column_exists?(:sessions, :token)
+        if connection.table_exists?(:push_subscriptions)
+          connection.execute("DELETE FROM push_subscriptions WHERE session_id IN (#{numbered})")
+        end
+        connection.execute("DELETE FROM sessions WHERE id IN (#{numbered})")
+      end
+
       # Pauses what would post to other apps: Link v1 connections (status
       # paused, reason restore) and outbound webhooks (paused_by_restore_at),
       # so each says why and /admin can resume them all. Tables an older backup
@@ -162,10 +189,11 @@ module Cairn
         connection = ActiveRecord::Base.connection
         connections = connection.table_exists?(:link_connections) ? Link::Connection.pause_all_for_restore!(now: @now) : 0
         webhooks = if connection.table_exists?(:webhooks)
-          paused = { active: false, updated_at: @now }
-          # A backup from before the column paused webhooks without saying why.
-          paused[:paused_by_restore_at] = @now if connection.column_exists?(:webhooks, :paused_by_restore_at)
-          Webhook.active.update_all(paused)
+          # An older backup has no column to say why: its migration, which runs
+          # when Cairn starts, finds it here already.
+          connection.add_column(:webhooks, :paused_by_restore_at, :datetime, if_not_exists: true)
+          Webhook.reset_column_information
+          Webhook.active.update_all(active: false, updated_at: @now, paused_by_restore_at: @now)
         else
           0
         end

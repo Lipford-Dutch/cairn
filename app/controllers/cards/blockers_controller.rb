@@ -13,7 +13,7 @@ class Cards::BlockersController < ApplicationController
     blocker = Card.in_project(@project).not_trashed.find(params[:blocker_id])
     link = @card.add_blocker(blocker, by: Current.member)
     if link.persisted?
-      redirect_to project_card_path(@project, @card), notice: "Blocked by #{blocker.title}.", status: :see_other
+      redirect_to project_card_path(@project, @card), notice: page_notice("Blocked by #{blocker.title}."), status: :see_other
     else
       redirect_to project_card_path(@project, @card), alert: "#{link.errors.full_messages.to_sentence}.", status: :see_other
     end
@@ -21,7 +21,7 @@ class Cards::BlockersController < ApplicationController
 
   def destroy
     @card.remove_blocker(Card.in_project(@project).find(params[:id]), by: Current.member)
-    redirect_to project_card_path(@project, @card), notice: "No longer blocked by that card.", status: :see_other
+    redirect_to project_card_path(@project, @card), notice: page_notice("No longer blocked by that card."), status: :see_other
   end
 
   private

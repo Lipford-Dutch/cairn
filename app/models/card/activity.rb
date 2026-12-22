@@ -40,8 +40,8 @@ module Card::Activity
         super.tap do |saved|
           after = card_assignments.reload.pluck(:member_id)
           added = after - before
-          # The assignees are part of what a reader read (the API's lock_version).
-          touch if saved && after.sort != before.sort
+          # The assignees and blockers are part of what a reader read (the API's lock_version).
+          touch if saved && (after.sort != before.sort || (waited_on && blocker_links.pluck(:blocker_id).sort != waited_on.sort))
           Member.where(id: added).each { |member| Event.record(:assigned, item: self, by: by, assignee: member) } if saved
           changed = attributes.keys & %i[ title description due_on priority recurrence_rule on_hold ]
           Event.record(:updated, item: self, by: by, detail: changed.join(", ")) if saved && changed.any?
@@ -52,13 +52,23 @@ module Card::Activity
 
     def add_blocker(blocker, by:)
       transaction do
-        super.tap { |link| Event.record(:blocked, item: self, by: by, blocker: blocker) if link.previously_new_record? }
+        super.tap do |link|
+          next unless link.previously_new_record?
+
+          touch
+          Event.record(:blocked, item: self, by: by, blocker: blocker)
+        end
       end
     end
 
     def remove_blocker(blocker, by:)
       transaction do
-        super.tap { |removed| Event.record(:unblocked, item: self, by: by, blocker: blocker) if removed }
+        super.tap do |removed|
+          next unless removed
+
+          touch
+          Event.record(:unblocked, item: self, by: by, blocker: blocker)
+        end
       end
     end
 

@@ -53,7 +53,8 @@ module Cairn
           when Comment
             on = record.commentable
             on.present? && !on.try(:trashed?) && access.see?(on)
-          when WorkRequest then record.item.nil? ? access.team_on?(record.project) : access.see?(record.item)
+          # What was asked of an agent is the team's, on a card a client sees too.
+          when WorkRequest then access.team_on?(record.project) && (record.item.nil? || access.see?(record.item))
           when GithubLink then access.see?(record.card)
           else access.see?(record)
           end

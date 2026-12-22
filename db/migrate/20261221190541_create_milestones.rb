@@ -11,7 +11,15 @@ class CreateMilestones < ActiveRecord::Migration[8.1]
 
     add_index :milestones, [ :project_id, :due_on, :id ]
 
-    add_reference :cards, :milestone, null: true, foreign_key: { on_delete: :nullify }
-    add_reference :todo_lists, :milestone, null: true, foreign_key: { on_delete: :nullify }
+    # Not add_reference with a foreign key: on SQLite that makes the table
+    # again, and dropping the old one deletes the rows elsewhere that go when
+    # a card does (link_external_links).
+    %i[ cards todo_lists ].each do |table|
+      reversible do |dir|
+        dir.up { execute "ALTER TABLE #{table} ADD COLUMN milestone_id integer REFERENCES milestones (id) ON DELETE SET NULL" }
+        dir.down { remove_reference table, :milestone, foreign_key: true }
+      end
+      add_index table, :milestone_id
+    end
   end
 end

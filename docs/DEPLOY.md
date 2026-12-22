@@ -380,7 +380,7 @@ resume them all from **Admin** ("Paused by a restore", **Resume all**) once
 you know this is the live install, or add `--keep-connections` to keep
 them as they were (`docs/LINK.md`). Cairn brings an older backup's
 database up to date as it starts. Everyone stays signed in as they were when
-the backup was made.
+the backup was made, except that one made before 0.6.0 signs everyone out.
 
 To get a safety copy back out of the volume:
 
@@ -584,7 +584,7 @@ docker compose exec -T cairn bin/cairn agent add --owner EMAIL --name NAME
 docker compose exec -T cairn bin/cairn agent revoke ID
 ```
 
-   Connector tokens are made and revoked on each person's profile page, under
+   Connector tokens are made and revoked on the **Agents** page, under
    **Your connectors**. The MCP server now introduces itself as `cairn`; a
    client that registered it as `pmb` keeps working under whatever local name
    it was given.

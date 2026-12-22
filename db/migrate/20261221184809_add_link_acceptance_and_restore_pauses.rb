@@ -6,7 +6,8 @@
 class AddLinkAcceptanceAndRestorePauses < ActiveRecord::Migration[8.1]
   def change
     add_column :link_external_links, :pending, :boolean, default: false, null: false
-    add_column :webhooks, :paused_by_restore_at, :datetime
+    # Restoring an older backup adds it first (Cairn::Restore).
+    add_column :webhooks, :paused_by_restore_at, :datetime, if_not_exists: true
     add_column :events, :link_connection_id, :integer
   end
 end

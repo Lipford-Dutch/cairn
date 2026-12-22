@@ -53,7 +53,10 @@ module AgentTestHelper
 
   # A personal access token for a person, with these scopes besides read.
   def personal_token(person, *scopes, name: "Test token")
-    AccessToken.issue_personal!(person, name: name, scopes: scopes, by: Member.find(person.id)).last
+    # Stored directly: a client account keeps one made before it was one.
+    secret = AccessToken::PERSONAL_PREFIX + SecureRandom.base58(43)
+    AccessToken.create!(member: person, name: name, scopes: AccessToken.normalize_scopes(scopes), digest: AccessToken.digest_of(secret))
+    secret
   end
 
   # One of everything the API names by id in a path, by the path's word for

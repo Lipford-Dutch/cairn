@@ -7,7 +7,8 @@ server (for example, `https://cairn.kodade.com`).
 
 > **Platform notes:** The macOS build is for **Apple silicon (arm64)** only;
 > there is no Intel macOS build. The desktop app does not have an auto-updater
-> yet.
+> yet. The Linux packages need glibc 2.39 or newer (Ubuntu 24.04, Debian 13,
+> Fedora 40 and later).
 
 ## Modes
 
@@ -18,7 +19,7 @@ On first launch, Cairn starts in **Local Workspace** mode with zero setup:
 - Launches the bundled portable Ruby 3.4 and Cairn Rails server on a stable
   loopback port (`127.0.0.1`), saved in `local-port` inside the app data folder
   and reused on every launch while it is free (if another program takes that
-  port, Cairn picks a new one and shows a status line).
+  port, Cairn picks a new one and says so while it starts).
 - Stores its SQLite database, uploaded files, nightly backups, `local-port`,
   and `secret_key_base` in the platform app data directory.
 - Watches the local server while it runs; if it stops unexpectedly, Cairn shows
@@ -27,6 +28,10 @@ On first launch, Cairn starts in **Local Workspace** mode with zero setup:
 - Trims `desktop.log` to the last 5 MB on startup, runs Rails at log level
   `warn`, and asks the local server to stop cleanly (`SIGTERM`, waiting up to
   10 seconds before killing) when you quit the app or switch to a remote server.
+  Ending the app with a signal (`SIGTERM`, `SIGINT`, `SIGHUP`) quits the same way.
+- Stops a local server left behind by an app that crashed or was killed, before
+  it starts another on the same data.
+- Runs once: opening Cairn again brings the open window to the front.
 
 ### Remote Server profiles
 
@@ -83,7 +88,8 @@ the platform app config directory.
 Local Workspace runs the same built-in nightly backup job as Docker:
 
 - Once a day, Cairn writes a `.tar.gz` archive (SQLite snapshot, stored files,
-  and push keys) into `data/backups/` and keeps the last 14 backups.
+  and push keys) into `data/backups/` and keeps the last 14 backups. When the
+  app was closed that night, it writes one within 15 minutes of being opened.
 - Open **Admin** inside Cairn to see when the last nightly backup ran and its
   size, or click **Download backup** to save a fresh `.tar.gz` archive
   immediately.

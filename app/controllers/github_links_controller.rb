@@ -12,7 +12,7 @@ class GithubLinksController < ApplicationController
 
   def destroy
     @card.github_links.find(params[:id]).remove(by: Current.member)
-    redirect_to project_card_path(@project, @card, anchor: "github-links"), notice: "Link removed.", status: :see_other
+    redirect_to project_card_path(@project, @card, anchor: "github-links"), notice: page_notice("Link removed."), status: :see_other
   end
 
   private

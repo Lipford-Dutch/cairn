@@ -42,12 +42,17 @@ class Event < ApplicationRecord
   # the card a "blocked" or "unblocked" one names.
   def self.record(action, item:, by:, detail: nil, work_request: nil, assignee: nil, blocker: nil)
     create!(project: item.project, actor: by, action: action.to_s, eventable: item, work_request: work_request, assignee: assignee, blocker: blocker,
-      detail: detail.to_s.squish.truncate(160).presence, token: token_of(by))
+      detail: short(detail).presence, token: token_of(by))
   end
 
   # May the reader see everything the event names? One about two cards is
-  # shown only to someone who may see both.
+  # shown only to someone who may see both, one about an agent's work only to
+  # the team, and one that names what a client's pages do not is not for a
+  # client (Event::ClientSight).
   def seen_by?(access)
+    return false if work_request_id && !access.team_on?(project)
+    return false if access.client_on?(project) && !access.client_sight(project).show?(self)
+
     access.see?(eventable) && (blocker_id.nil? || access.see?(blocker))
   end
 
@@ -56,6 +61,11 @@ class Event < ApplicationRecord
   # "via Techat"); nil when they acted themselves, or an agent did.
   def via
     token&.personal? ? token.name : link_connection&.name
+  end
+
+  # As kept in detail.
+  def self.short(text)
+    text.to_s.squish.truncate(160)
   end
 
   def self.token_of(by)

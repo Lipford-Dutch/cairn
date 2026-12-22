@@ -77,6 +77,211 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_empty @doors.reload.blockers
   end
 
+  test "the board shows a save whose form left the drawer before it was done" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:submit-start", (event) => {
+        if (event.target.method === "post") setTimeout(() => event.target.remove())
+      })
+      const fetchNow = window.fetch
+      window.fetch = async (input, options) => {
+        if (/post/i.test(options?.method)) await new Promise((done) => setTimeout(done, 300))
+        return fetchNow(input, options)
+      }
+    JS
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      fill_in "Find a card in this project", with: "pour"
+      click_on "Pour the footing"
+      assert_selector "#card-blocked-by a", text: "Pour the footing"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".blocked-note" }
+    assert_no_selector ".flash", text: "Blocked by", visible: :all
+  end
+
+  test "the live refresh a save causes does not swallow one asked for just before it" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    # Both come within Turbo's debounce, the page's own last.
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:submit-end", (event) => {
+        const own = Array.from(window.Turbo.session.recentRequests).at(-1)
+        if (event.target.method === "post") setTimeout(() => window.Turbo.renderStreamMessage(`<turbo-stream action="refresh" request-id="${own}"></turbo-stream>`), 50)
+      })
+    JS
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      fill_in "Find a card in this project", with: "pour"
+      click_on "Pour the footing"
+      assert_selector "#card-blocked-by a", text: "Pour the footing"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".blocked-note" }
+  end
+
+  test "the board shows a save that a search in the drawer cut off" do
+    open_drawer_with_slow_saves(answer_after: 500)
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      select "High", from: "Priority"
+      fill_in "Find a card in this project", with: "pour"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
+  test "the board shows a save that a quicker one cut off before the server had it" do
+    open_drawer_with_slow_saves(send_after: 1500, only_first: true)
+    within("#card-drawer") do
+      select "High", from: "Priority"
+      select "Done", from: "Column"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+    assert_selector "#column_#{columns(:alpha_done).id} #card_#{@doors.id}"
+  end
+
+  test "the board shows a save made while it was being refreshed, with the drawer closed meanwhile" do
+    open_drawer_with_slow_saves
+    page.execute_script(<<~JS)
+      const send = window.fetch
+      window.fetch = async (input, options) => {
+        const answer = await send(input, options)
+        if (new URL(input.url || input, location.href).pathname === location.pathname) await new Promise((done) => setTimeout(done, 1500))
+        return answer
+      }
+      window.Turbo.session.refresh(document.baseURI)
+      document.addEventListener("turbo:submit-end", () => document.querySelector("[data-action*='card-drawer#close']").click(), { once: true })
+    JS
+    sleep 0.4 # Turbo starts it after 150 ms
+    within("#card-drawer") { select "High", from: "Priority" }
+    assert_no_selector "#card-drawer"
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
+  test "a save cut off as the connection drops keeps the page, and the board catches up once back online" do
+    open_drawer_with_slow_saves(send_after: 1500, only_first: true)
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => window.connected ?? true })
+      const send = window.fetch
+      window.fetch = (...request) => navigator.onLine ? send(...request) : Promise.reject(new TypeError("Failed to fetch"))
+      window.refreshes = 0
+      document.addEventListener("turbo:visit", () => window.refreshes++)
+    JS
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      select "High", from: "Priority"
+      page.execute_script("window.connected = false")
+      fill_in "Find a card in this project", with: "pour"
+    end
+    sleep 2
+    assert_equal 0, page.evaluate_script("window.refreshes")
+    page.execute_script("window.connected = true; window.dispatchEvent(new Event('online'))")
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+    browser_console_log # reads it empty: the refused requests are not the next test's
+  end
+
+  test "with no network, the board of a Cairn on this machine still shows a save" do
+    open_drawer_with_slow_saves
+    page.execute_script("Object.defineProperty(navigator, 'onLine', { get: () => false })")
+    within("#card-drawer") { select "High", from: "Priority" }
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
+  test "a card opened while Back brings the board keeps what is typed in it" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    page.execute_script(<<~JS)
+      window.Turbo.cache.clear()
+      const send = window.fetch
+      window.fetch = async (input, options) => {
+        const answer = await send(input, options)
+        if (new URL(input.url || input, location.href).pathname === location.pathname) await new Promise((done) => setTimeout(done, 1500))
+        return answer
+      }
+      document.addEventListener("turbo:render", () => window.cameBack = true)
+    JS
+    page.go_back
+    assert_no_selector "#card-drawer"
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      assert_selector "a:focus", text: "Open full page" # where the drawer puts it first
+      find("#new_step_title").send_keys("Half a step")
+    end
+    page.document.synchronize(5) { raise Capybara::ExpectationNotMet, "not back yet" unless page.evaluate_script("window.cameBack") }
+    sleep 0.5
+    within("#card-drawer") { assert_equal "Half a step", find("#new_step_title").value }
+  end
+
+  test "Back to close the drawer keeps what the board has shown since" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    # The copy Back shows must not say it is connected before it is.
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:before-cache", () => document.querySelectorAll("turbo-cable-stream-source").forEach((source) => source.removeAttribute("connected")))
+    JS
+    within(".breadcrumb") { click_on @project.name }
+    assert_selector ".page-heading h1", text: @project.name
+    page.go_back
+    assert_selector "#card_#{@doors.id}"
+    assert_selector "turbo-cable-stream-source[connected]", visible: :all
+    @doors.revise(by: members(:teammate), priority: "high")
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+    click_on "Hang the doors"
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    page.go_back
+    assert_no_selector "#card-drawer"
+    sleep 0.5
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
+  test "a card opens in the drawer again after pointing at Open full page" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer") { find("a", text: "Open full page").hover }
+    sleep 0.5 # longer than Turbo waits before it fetches a link ahead
+    page.execute_script("document.querySelector('#card-drawer [data-action*=\"card-drawer#close\"]').click()")
+    assert_no_selector "#card-drawer"
+    page.execute_script("document.querySelector('#card_#{@doors.id} a').click()")
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+  end
+
+  test "Back comes back to the board after a card was opened in the drawer" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    find("#card-drawer").send_keys(:escape)
+    assert_no_selector "#card-drawer"
+    within(".breadcrumb") { click_on @project.name }
+    assert_selector ".page-heading h1", text: @project.name
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_selector "#card_#{@doors.id}"
+
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      assert_selector "h1", text: "Hang the doors"
+      click_on "Open full page"
+    end
+    assert_current_path project_card_path(@project, @doors)
+    page.go_back
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    assert_selector "#card_#{@doors.id}"
+    page.go_back
+    assert_no_selector "#card-drawer"
+    assert_selector "h1", text: @board.name
+    page.go_forward
+    within("#card-drawer") do
+      assert_selector "h1", text: "Hang the doors"
+      select "High", from: "Priority"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
   test "the search offers no card that would close a loop, and the move form warns about links" do
     @doors.add_blocker(@walls, by: @pat)
     sign_in @pat
@@ -124,4 +329,27 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_no_selector "#card-blocked-by"
     assert_no_text "Pour the footing"
   end
+
+  private
+    # Saves reach the server send_after ms late and answer answer_after ms late,
+    # and one the page gives up on is saved all the same, as on a slow network.
+    def open_drawer_with_slow_saves(send_after: 0, answer_after: 0, only_first: false)
+      sign_in @pat
+      visit project_board_path(@project, @board)
+      page.execute_script(<<~JS)
+        const fetchNow = window.fetch
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+        let saves = 0
+        window.fetch = (input, options) => {
+          if (!/post|patch/i.test(options?.method) || (#{only_first} && saves++)) return fetchNow(input, options)
+          return new Promise((answer, fail) => {
+            options.signal?.addEventListener("abort", () => fail(new DOMException("Cut off", "AbortError")))
+            wait(#{send_after}).then(() => fetchNow(input, { ...options, signal: undefined }))
+              .then(async (response) => { await wait(#{answer_after}); answer(response) })
+          })
+        }
+      JS
+      click_on "Hang the doors"
+      within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    end
 end

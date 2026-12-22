@@ -35,6 +35,7 @@ class AccessToken < ApplicationRecord
       unless by == person && person.active? && person.person? && by.access_token.nil?
         raise NotAllowed, "only its person makes a personal access token"
       end
+      raise NotAllowed, "a client account makes no tokens" if Access.new(person).client_only?
 
       token = PERSONAL_PREFIX + SecureRandom.base58(43)
       record = create!(member: person, name: name, scopes: normalize_scopes(scopes), digest: digest_of(token))

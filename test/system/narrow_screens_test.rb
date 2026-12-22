@@ -66,12 +66,19 @@ class NarrowScreensTest < ApplicationSystemTestCase
     end
 
     # The page scrolls no wider than the window; on failure, names the elements
-    # that stick out past its right edge.
+    # that stick out past its right edge. The composer folds its toolbar a frame
+    # after it is drawn, which a busy machine can take its time over.
     def assert_fits(path)
       visit path
       assert_selector "body"
-      widths = page.evaluate_script("[document.documentElement.scrollWidth, window.innerWidth]")
-      return assert_operator(widths[0], :<=, widths[1]) if widths[0] <= widths[1]
+      widths = nil
+      give_up = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+      loop do
+        widths = page.evaluate_script("[document.documentElement.scrollWidth, window.innerWidth]")
+        return assert_operator(widths[0], :<=, widths[1]) if widths[0] <= widths[1]
+        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > give_up
+        sleep 0.05
+      end
 
       culprits = page.evaluate_script(<<~JS)
         Array.from(document.querySelectorAll("body *"))

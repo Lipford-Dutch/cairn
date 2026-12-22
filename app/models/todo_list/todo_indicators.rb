@@ -21,7 +21,7 @@ class TodoList::TodoIndicators
     return {} if agent_todos.empty?
 
     todo_ids = agent_todos.map(&:id)
-    assignments_by_todo = Assignment.where(todo_id: todo_ids).group_by(&:todo_id)
+    assignments_by_todo = Todo::Assignment.where(todo_id: todo_ids).group_by(&:todo_id)
     requests_by_key = WorkRequest
       .where(item_type: "Todo", item_id: todo_ids)
       .order(:id)

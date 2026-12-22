@@ -18,6 +18,21 @@ module ClearStorageForTestServer
 end
 Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageForTestServer)
 
+# On macOS a Chrome window, even headless, is never narrower than 500, so a
+# phone-width test would check a wider page than it says. Where the window
+# stays too wide, set the page's own size instead.
+module RealWindowSize
+  def resize_to(width, height)
+    @bridge.send_command(cmd: "Emulation.clearDeviceMetricsOverride", params: {})
+    super.tap do
+      next if @bridge.execute_script("return window.innerWidth") <= width
+
+      @bridge.send_command(cmd: "Emulation.setDeviceMetricsOverride", params: { width: width, height: height, deviceScaleFactor: 0, mobile: false })
+    end
+  end
+end
+Selenium::WebDriver::Window.prepend(RealWindowSize)
+
 # Every signed-in page holds an Action Cable socket for the inbox's unread
 # count (v0.2), so a test process ends with Action Cable's event loop and
 # worker pool still running, and Ruby's exit can wait on them for good (a
@@ -31,6 +46,11 @@ module CableShutdown
 end
 ActiveSupport::TestCase.parallelize_teardown { CableShutdown.call }
 Minitest.after_run { CableShutdown.call }
+
+# Capybara's own 2 seconds is short for a page fetched and morphed on a busy
+# machine, and a CI runner can take several to answer one request. An
+# assertion that holds sooner does not wait.
+Capybara.default_max_wait_time = ENV["CI"].present? ? 15 : 5
 
 # Headless Chrome. CHROME_BIN and CHROMEDRIVER_PATH point at a local Chrome and
 # driver when set (scripts/accept.sh sets them for a system Chromium);
@@ -133,7 +153,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   # Types into an editor the way a person does, keys and all.
   def type_in(editor, *keys)
-    editor.find(".lexxy-editor__content").send_keys(*keys)
+    ready_content(editor).send_keys(*keys)
+  end
+
+  # Where an editor is typed in, once it takes input: that is a frame after it
+  # is drawn, and what comes before is lost.
+  def ready_content(editor = find("lexxy-editor"))
+    editor.find(".lexxy-editor__content[data-lexical-editor]")
   end
 
   # The HTML an editor will submit.
@@ -142,11 +168,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   # Waits until an editor holds this many uploaded files (an attachment gets
-  # its sgid once the server has the file).
+  # its sgid once the server has the file) and lets its form be sent, which is
+  # a frame later.
   def assert_uploaded(count = 1, editor: find("lexxy-editor"))
     page.document.synchronize(10) do
       found = editor_value(editor).scan(/<action-text-attachment[^>]*\bsgid=/).size
       raise Capybara::ExpectationNotMet, "#{found} of #{count} files uploaded" unless found == count
+      raise Capybara::ExpectationNotMet, "the editor holds its form back" unless editor.evaluate_script("this.validity.valid")
     end
   end
 

@@ -3,14 +3,14 @@ module SessionTestHelper
     Current.session = member.sessions.create!
 
     ActionDispatch::TestRequest.create.cookie_jar.tap do |cookie_jar|
-      cookie_jar.signed[:cairn_session_id] = Current.session.id
+      cookie_jar.signed[:cairn_session_id] = Current.session.cookie_value
       cookies["cairn_session_id"] = cookie_jar[:cairn_session_id]
     end
   end
 
   # A browser signed in before v0.5, holding the old cookie name only.
   def sign_in_with_legacy_cookie_as(member)
-    Current.session = member.sessions.create!
+    Current.session = member.sessions.create!.tap { |session| session.update_column(:token, nil) }
     set_signed_cookie(Session::LEGACY_COOKIE, Current.session.id)
   end
 

@@ -54,16 +54,18 @@ class Link::Client
   private
     def request(request, timeout:)
       uri = URI.parse(@base)
-      address = Link::Address.resolve!(uri.host, allow_private: @allow_private)
-      http = Net::HTTP.new(uri.host, uri.port, nil)
-      http.ipaddr = address
-      http.use_ssl = uri.scheme == "https"
-      http.open_timeout = http.read_timeout = http.write_timeout = timeout
-      http.ssl_timeout = timeout if http.use_ssl?
+      addresses = Link::Address.resolve!(uri.host, allow_private: @allow_private)
       request["Accept"] = "application/json"
       request["User-Agent"] = "Cairn/#{Cairn::VERSION} (link/v1)"
       request["Authorization"] = "Bearer #{@token}" if @token
-      read(http, request)
+      Webhook::Address.reach(addresses) do |address|
+        http = Net::HTTP.new(uri.host, uri.port, nil)
+        http.ipaddr = address
+        http.use_ssl = uri.scheme == "https"
+        http.open_timeout = http.read_timeout = http.write_timeout = timeout
+        http.ssl_timeout = timeout if http.use_ssl?
+        read(http, request)
+      end
     rescue Link::Address::Refused => error
       raise Failed, "Refused: #{error.message}"
     rescue URI::InvalidURIError, SocketError, SystemCallError, IOError, OpenSSL::SSL::SSLError, Timeout::Error => error

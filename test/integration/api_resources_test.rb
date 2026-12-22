@@ -84,6 +84,7 @@ class ApiResourcesTest < ActionDispatch::IntegrationTest
     todo = call(:post, "todo_lists/#{list["id"]}/todos", { title: "Tap", todo_group_id: group["id"], recurrence_rule: "daily" }, status: :created)
     assert_equal [ group["id"], "daily" ], todo.values_at("todo_group_id", "recurrence_rule")
     assert_nil call(:patch, "todos/#{todo["id"]}", { todo_group_id: nil, position: 0 })["todo_group_id"]
+    call(:post, "todo_lists/#{list["id"]}/todos", { title: "Tap", todo_group_id: 999_999 }, status: :unprocessable_entity)
     call :delete, "todo_groups/#{group["id"]}"
     moved = call(:post, "todos/#{todo["id"]}/transfer", { todo_list_id: todo_lists(:later).id })
     assert_equal todo_lists(:later).id, moved.dig("todo_list", "id")

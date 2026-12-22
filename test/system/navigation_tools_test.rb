@@ -27,6 +27,13 @@ class NavigationToolsTest < ApplicationSystemTestCase
     end
     find("#command-palette-q").send_keys(:arrow_down)
     assert_selector "a[role=option][aria-selected=true]", text: "Build Board"
+    # Matches that arrive late keep the one moved to.
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0], frame = document.querySelector("dialog.command-palette turbo-frame")
+      frame.addEventListener("turbo:frame-load", () => setTimeout(done), { once: true })
+      frame.reload()
+    JS
+    assert_selector "a[role=option][aria-selected=true]", text: "Build Board"
     find("#command-palette-q").send_keys(:enter)
 
     assert_selector "h1", text: "Build Board"

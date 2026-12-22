@@ -15,8 +15,8 @@ module Cairn
         page = { limit: limit, cursor: cursor }
         case type
         when "boards" then Page.of(Board.where(project: project), **page) { |board| Shapes.board_line(board) }
-        when "cards" then Page.of(Card.not_trashed.in_project(project), keep: seen, **page) { |card| Shapes.card_summary(card) }
-        when "todo_lists" then Page.of(TodoList.where(project: project), keep: seen, **page) { |list| Shapes.todo_list_line(list) }
+        when "cards" then Page.of(Card.not_trashed.in_project(project), keep: seen, **page) { |card| Shapes.card_summary(card, access: access) }
+        when "todo_lists" then Page.of(TodoList.where(project: project), keep: seen, **page) { |list| Shapes.todo_list_line(list, access: access) }
         when "todos" then Page.of(Todo.not_trashed.in_project(project), keep: seen, **page) { |todo| Shapes.todo_summary(todo) }
         when "messages" then list_writings(project.messages, page)
         when "notes" then list_writings(project.notes, page)

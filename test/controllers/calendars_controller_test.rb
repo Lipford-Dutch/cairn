@@ -9,6 +9,15 @@ class CalendarsControllerTest < ActionDispatch::IntegrationTest
     @quinn = members(:other)
   end
 
+  test "a time zone cookie that is not text, or no zone, falls back to Cairn's zone" do
+    sign_in_as @pat
+    signed_in = cookies.to_hash.map { |name, value| "#{name}=#{value}" }.join("; ")
+    [ "%FF%FE", "%C3%28", "No/Where" ].each do |sent|
+      get calendar_path, headers: { "Cookie" => "#{signed_in}; cairn_time_zone=#{sent}" }
+      assert_response :success, sent
+    end
+  end
+
   test "global calendar renders grid and agenda views and respects project isolation" do
     CalendarEvent.schedule(
       project: @alpha, by: @pat, title: "Alpha Standup",

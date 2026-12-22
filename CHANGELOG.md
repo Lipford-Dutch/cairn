@@ -247,6 +247,52 @@ The fixes and additions below came out of a review of the whole app on
   to 5 MB, stops the server cleanly on quit, and adds **Workspace → Reset
   local owner password…**. The installed web app shows a plain "You're
   offline" page when a page cannot be fetched.
+- **The desktop apps start on any computer.** The macOS app needed an OpenSSL
+  installed by Homebrew and would not start without it; it now carries all it
+  uses (#125). Jobs (reminders, webhooks, nightly backups) run on Windows too,
+  where they did not (#126). Opening Cairn twice shows the open window instead
+  of starting a second server on the same data; a server left behind by a
+  crash, of this version or 0.5.0, is stopped at the next start; ending the app
+  with a signal stops its server; and opened again while it is still quitting,
+  it waits and opens (#162).
+- **Webhooks, push notifications and connected apps try IPv4 when IPv6 does
+  not get through.** On a computer with an IPv6 address but no route out (as
+  Tailscale can leave it), anything sent to a host with both failed (#149).
+- **Fixed before release, from a review of it.** A connected app gets Link v1's
+  own answers (401, 404, 422 and so on) instead of a 500, and several requests
+  at once just after a start no longer break "Start project". Changing what
+  blocks a card changes its `lock_version`. Restoring a backup from an older
+  Cairn lists the webhooks it paused, and one from a newer Cairn is refused
+  before anything is touched. Markdown nested too deep is a 422, webhooks
+  cannot be sent to more ways of writing a private IPv6 address, and a broken
+  time zone cookie or an oddly shaped GitHub delivery is no longer an error.
+- **Quick hands.** Two quick changes in the card drawer both show on the board
+  behind it (#153, #164, #169, #173, #174), and the command palette keeps the match you
+  moved to when results arrive late (#154). Edit on a comment in the drawer
+  opens its page (#170), Back comes back to the board after the drawer was open
+  (#176, #178), and a card no longer opens there as "Content missing" (#177).
+- **Clients and the API.** A client's own token no longer reads what the team
+  asked of an agent, that an agent works on a card or to-do, milestone names,
+  or the names of columns with nothing shown to them; the first is in 0.5.0
+  too. Their pages no longer show the state of an agent's work on a to-do
+  (#157), nor their activity a hidden column, a deleted step (#165) or a
+  person who is not on the project (#171). A client-only account can no
+  longer make tokens or agents by a hand-made request.
+- **A browser signed out by a restore stays signed out.** The sign-in cookie
+  held a number that a restore could give out again, and a browser that still
+  had it was then signed in as someone else; in 0.5.0 too (#156, #168). It
+  now holds a random token, and restoring a backup made before this version
+  signs everyone out. Browsers signed in before the upgrade stay signed in, so if
+  you ever restored a backup in place on an earlier version, have everyone
+  sign out in every browser and on every device once after the upgrade, or
+  end all of a person's sessions with `bin/cairn user passwd --email EMAIL`.
+- **Also from that review.** Connected apps go to the new owner when ownership
+  is handed over, an event a connected app sent that could not be applied can
+  be sent again, a night without a backup (a desktop app that was closed) is
+  made up for within 15 minutes, and an `Idempotency-Key` that is not plain
+  ASCII or an id too large is refused instead of a 500. An install that ran
+  `main` before this release and upgraded over the milestones change lost the
+  "Sent from" links on its cards; upgrading from 0.5.0 loses nothing.
 - **Kept out of the server log.** Share links, calendar feeds, invitations and
   password reset links no longer appear in the server's request log.
 

@@ -34,7 +34,7 @@ class FilesTest < ActionDispatch::IntegrationTest
   test "a removed member cannot fetch the file" do
     session = members(:removed).sessions.create!
     jar = ActionDispatch::TestRequest.create.cookie_jar
-    jar.signed[:cairn_session_id] = session.id
+    jar.signed[:cairn_session_id] = session.cookie_value
     cookies["cairn_session_id"] = jar[:cairn_session_id]
     get file_url(@blob)
     assert_response :not_found

@@ -154,6 +154,28 @@ class BoardLiveTest < ApplicationSystemTestCase
     end
   end
 
+  test "a refresh while Turbo has the drawer's contents out of the page is no error" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    assert_selector "#card-drawer h1", text: "Frame the walls"
+    errors = page.evaluate_async_script(<<~JS)
+      const done = arguments[0], errors = []
+      window.addEventListener("error", (event) => errors.push(event.message))
+      window.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason)))
+      const frame = document.getElementById("card_drawer")
+      frame.remove()
+      document.dispatchEvent(new Event("turbo:morph"))
+      document.querySelector("[data-controller~=card-drawer]").remove()
+      setTimeout(() => {
+        frame.dispatchEvent(new Event("turbo:frame-load"))
+        document.dispatchEvent(new Event("turbo:morph"))
+        setTimeout(() => done(errors), 200)
+      }, 100)
+    JS
+    assert_empty errors
+  end
+
   test "an open drawer whose card goes to the trash says so and keeps what was typed" do
     sign_in members(:person)
     visit project_board_path(@project, @board)

@@ -81,7 +81,8 @@ class ShellConsistencyTest < ApplicationSystemTestCase
     gaps.each { |gap| assert_operator gap, :<, 2, "a card holds empty space below its contents" }
   end
 
-  test "B27, B43: Ctrl+K makes a link in the editor and opens the palette elsewhere; the hints say Ctrl" do
+  test "B27, B43: Ctrl+K makes a link in the editor and opens the palette elsewhere; the hints name this computer's key" do
+    mac = page.evaluate_script("/Mac/.test(navigator.platform)")
     sign_in @pat
     visit new_project_message_path(@project)
     editor = find("lexxy-editor [contenteditable=true]", match: :first)
@@ -94,8 +95,8 @@ class ShellConsistencyTest < ApplicationSystemTestCase
     find("body").send_keys([ :control, "k" ])
     assert_selector "dialog.command-palette[open]"
     within("dialog.command-palette") do
-      assert_selector ".command-palette__help kbd", text: "Ctrl", visible: :all
-      assert_no_selector ".command-palette__help kbd", text: "⌘", visible: :all
+      assert_selector ".command-palette__help kbd", text: mac ? "⌘" : "Ctrl", visible: :all
+      assert_no_selector ".command-palette__help kbd", text: mac ? "Ctrl" : "⌘", visible: :all
     end
     find("#command-palette-q").send_keys(:escape)
     assert_no_selector "dialog.command-palette[open]"
@@ -103,7 +104,7 @@ class ShellConsistencyTest < ApplicationSystemTestCase
     find("body").send_keys("?")
     within("#keyboard-shortcuts-dialog") do
       row = find(".shortcuts-list__row", text: "Command palette")
-      assert_selector "kbd", text: "Ctrl K"
+      assert_selector "kbd", text: mac ? "⌘K" : "Ctrl K"
       assert row.has_selector?("kbd", text: "/")
     end
   end
@@ -157,6 +158,19 @@ class ShellConsistencyTest < ApplicationSystemTestCase
     assert_selector "h1", text: @board.name
     assert_no_text "Card saved."
     assert_no_text "Card moved."
+  end
+
+  test "Edit on a comment in the quick-peek drawer opens its page" do
+    comment = cards(:frame_walls).comment(by: @pat, body: "Mind the header")
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    within("#card-drawer") do
+      find(".comment__menu > summary").click
+      find(".comment__menu a", text: "Edit").click
+    end
+    assert_current_path edit_project_comment_path(@project, comment)
+    assert_no_text "Content missing"
   end
 
   test "D18: the hill chart's words stay readable on a phone" do

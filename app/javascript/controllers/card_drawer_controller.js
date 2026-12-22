@@ -17,10 +17,13 @@ const PREVIOUS_KEYS = [ "k", "ArrowUp" ]
 export default class extends Controller {
   static targets = [ "drawer", "backdrop", "frame" ]
 
-  connect() {
+  // Before connect: Stimulus tells of the targets first.
+  initialize() {
     this.previousFocus = null
     this.cardId = null
-    this.boardStale = false
+    // How many saves there were, how many the last refresh asked for has in
+    // it, and how many the board shows.
+    this.saves = this.asked = this.shown = 0
     this.onKeydown = (event) => {
       if (!this.isOpen) return
       if (event.key === "Escape") {
@@ -32,57 +35,103 @@ export default class extends Controller {
       }
     }
     // What is being saved comes back newer than a refresh asked for before it.
-    this.onSubmitStart = () => this.cardRequest?.abort()
+    // Each is kept with the id its live refresh will carry, which Turbo gives
+    // the request just after this event.
+    this.saving = new Map()
+    this.onSubmitStart = (event) => {
+      const submission = event.detail.formSubmission
+      if (submission.formElement.method === "get") return // looking for a card changes nothing
+      this.saving.set(submission, null)
+      queueMicrotask(() => {
+        if (this.saving.has(submission)) this.saving.set(submission, Array.from(Turbo.session.recentRequests).at(-1))
+      })
+      this.cardRequest?.abort()
+    }
+    // On the document: a form that left the page while it was being saved (a
+    // later search answer took its place) ends there, not in the drawer.
     this.onSubmitEnd = (event) => {
-      if (event.target.method === "get") return // looking for a card changes nothing
-      if (!event.detail.success || this.leavesPage(event.target)) return
-      this.boardStale = true
-      this.refreshBoard()
+      const submission = event.detail.formSubmission
+      if (!this.saving.has(submission)) return
+      const requestId = this.saving.get(submission)
+      this.saving.delete(submission)
+      // Neither true nor false when another form in the drawer cut it off.
+      // The server saves it all the same, now or later (onLiveRefresh).
+      if (event.detail.success === false || this.leavesPage(submission.formElement)) return
+      if (event.detail.success === undefined && requestId) this.cutOff.add(requestId)
+      this.boardChanged()
+    }
+    this.onOnline = () => { if (this.boardStale) this.refreshBoard() }
+    // The live refresh of a save that was cut off says that it is done now.
+    this.cutOff = new Set()
+    this.onLiveRefresh = (event) => {
+      const stream = event.detail.newStream
+      if (stream.action === "refresh" && this.cutOff.delete(stream.requestId)) this.boardChanged()
     }
     this.onMorph = () => {
-      this.boardStale = false
+      this.shown = this.asked
+      // Or Back, to close the drawer, brings the board as it was before.
+      Turbo.cache.clear()
       this.refreshCard()
     }
+    // A save made while the board was being refreshed is not in that refresh.
+    // Turbo forgets the visit just after this event.
+    this.onLoad = () => setTimeout(() => {
+      if (this.element.isConnected && this.boardStale) this.refreshBoard()
+    })
     this.onFrameLoad = (event) => {
       if (!this.isOpen || event.target !== this.frameTarget) return
       this.drawerTarget.removeAttribute("aria-busy")
       const focusable = this.drawerTarget.querySelector("[data-action*='card-drawer#close'], a[href], button:not([disabled]), input:not([disabled])")
       ;(focusable || this.drawerTarget).focus()
     }
-    this.onPopstate = () => {
+    // Turbo loads the board again for an entry of its own, and the card opens
+    // with it (frameTargetConnected); here too, it would be cut short.
+    this.onPopstate = (event) => {
       const cardId = new URLSearchParams(window.location.search).get("card")
       if (cardId) {
-        this.openCardById(cardId, { pushUrl: false })
+        if (!event.state?.turbo) this.openCardById(cardId, { pushUrl: false })
       } else if (this.isOpen) {
         this.close({ syncUrl: false })
       }
     }
+  }
 
+  connect() {
     document.addEventListener("keydown", this.onKeydown)
     document.addEventListener("turbo:morph", this.onMorph)
+    document.addEventListener("turbo:load", this.onLoad)
     window.addEventListener("popstate", this.onPopstate)
-    if (this.hasFrameTarget) {
-      this.frameTarget.addEventListener("turbo:frame-load", this.onFrameLoad)
-      this.frameTarget.addEventListener("turbo:submit-start", this.onSubmitStart)
-      this.frameTarget.addEventListener("turbo:submit-end", this.onSubmitEnd)
-    }
+    window.addEventListener("online", this.onOnline)
+    document.addEventListener("turbo:submit-end", this.onSubmitEnd)
+    document.addEventListener("turbo:before-stream-render", this.onLiveRefresh)
+  }
 
-    const initialCardId = new URLSearchParams(window.location.search).get("card")
-    if (initialCardId) {
-      this.openCardById(initialCardId, { pushUrl: false })
-    }
+  // With the page, or a moment after it: Turbo takes the drawer, which is
+  // permanent, out while it puts another page of the board in.
+  frameTargetConnected(frame) {
+    frame.addEventListener("turbo:frame-load", this.onFrameLoad)
+    frame.addEventListener("turbo:submit-start", this.onSubmitStart)
+    const cardId = new URLSearchParams(window.location.search).get("card")
+    if (!cardId || cardId === this.cardId) return
+    // Opened while the page was on its way: it stays, with what is typed in it.
+    if (this.isOpen && frame.openCard === cardId) this.cardId = cardId
+    else this.openCardById(cardId, { pushUrl: false })
+  }
+
+  frameTargetDisconnected(frame) {
+    frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
+    frame.removeEventListener("turbo:submit-start", this.onSubmitStart)
   }
 
   disconnect() {
     this.cardRequest?.abort()
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("turbo:morph", this.onMorph)
+    document.removeEventListener("turbo:load", this.onLoad)
     window.removeEventListener("popstate", this.onPopstate)
-    if (this.hasFrameTarget) {
-      this.frameTarget.removeEventListener("turbo:frame-load", this.onFrameLoad)
-      this.frameTarget.removeEventListener("turbo:submit-start", this.onSubmitStart)
-      this.frameTarget.removeEventListener("turbo:submit-end", this.onSubmitEnd)
-    }
+    window.removeEventListener("online", this.onOnline)
+    document.removeEventListener("turbo:submit-end", this.onSubmitEnd)
+    document.removeEventListener("turbo:before-stream-render", this.onLiveRefresh)
   }
 
   open(event) {
@@ -118,7 +167,7 @@ export default class extends Controller {
     if (!link) return false
 
     this.previousFocus = link
-    this.cardId = target.dataset.cardId
+    this.cardId = this.frameTarget.openCard = target.dataset.cardId
     this.drawerTarget.setAttribute("aria-busy", "true")
     this.setCardQueryParam(this.cardId, false)
     this.frameTarget.src = link.href
@@ -131,6 +180,7 @@ export default class extends Controller {
     this.backdropTarget.hidden = false
     this.drawerTarget.setAttribute("aria-busy", "true")
     if (this.hasFrameTarget) {
+      this.frameTarget.openCard = cardId
       this.frameTarget.innerHTML = '<div class="card-drawer__loading" role="status" aria-live="polite"><p class="muted">Loading card…</p></div>'
     }
     requestAnimationFrame(() => {
@@ -154,6 +204,7 @@ export default class extends Controller {
     this.backdropTarget.hidden = true
     this.drawerTarget.removeAttribute("aria-busy")
     if (this.hasFrameTarget) {
+      this.frameTarget.openCard = null
       this.frameTarget.innerHTML = ""
       this.frameTarget.removeAttribute("src")
     }
@@ -176,32 +227,64 @@ export default class extends Controller {
       if (!url.searchParams.has("card")) return
       url.searchParams.delete("card")
     }
+    // Through Turbo, whose own note in the entry is what makes Back from a
+    // later page load the board again.
+    const history = Turbo.session.history
     if (push) {
-      window.history.pushState({ cardDrawer: cardId }, "", url)
+      history.push(url)
     } else {
-      window.history.replaceState(window.history.state, "", url)
+      history.replace(url, history.restorationIdentifier)
     }
   }
 
+  boardChanged() {
+    this.saves += 1
+    this.refreshBoard()
+  }
+
   // Morphs the board from the server, as a live refresh does. Turbo skips it
-  // while another visit runs; boardStale stays set until a morph lands, and
-  // closing the drawer tries again.
+  // while another visit runs; onLoad asks again after that one, and closing
+  // the drawer tries once more if no morph landed.
   refreshBoard() {
-    window.Turbo?.session.refresh(document.baseURI)
+    const session = window.Turbo?.session
+    if (!session || session.navigator.currentVisit) return
+    if (!navigator.onLine) return this.refreshBoardIfReachable()
+
+    this.asked = this.saves
+    session.refresh(document.baseURI)
+  }
+
+  // Offline, Turbo would put the browser's own error page in place of what is
+  // being typed, so ask first: a Cairn on this machine still answers. If it
+  // does not, the board waits for the connection (onOnline).
+  async refreshBoardIfReachable() {
+    const saves = this.saves
+    const reached = await fetch("/up", { cache: "no-store" }).then((response) => response.ok, () => false)
+    if (!reached || !this.element.isConnected || this.saves !== saves || Turbo.session.navigator.currentVisit) return
+
+    this.asked = saves
+    Turbo.session.refresh(document.baseURI)
+  }
+
+  get boardStale() {
+    return this.shown < this.saves
   }
 
   // Fetches the open card again and morphs it into the drawer. A card that
   // is gone keeps the drawer, and anything typed in it, and says so.
   async refreshCard() {
+    // Turbo may be changing the page: the drawer, or what is in it, can be out.
+    // While a save is on its way, its own answer brings the card.
+    if (!this.isOpen || !this.hasFrameTarget || this.saving.size) return
     const url = this.frameTarget.src
-    if (!this.isOpen || !url || this.drawerTarget.hasAttribute("aria-busy")) return
+    if (!url || this.drawerTarget.hasAttribute("aria-busy")) return
 
     this.cardRequest?.abort()
     const request = this.cardRequest = new AbortController()
     try {
       const response = await fetch(url, { headers: { "Accept": "text/html", "Turbo-Frame": this.frameTarget.id }, signal: request.signal })
       const page = new DOMParser().parseFromString(await response.text(), "text/html")
-      if (request.signal.aborted || this.frameTarget.src !== url) return
+      if (request.signal.aborted || !this.hasFrameTarget || this.frameTarget.src !== url) return
       if (response.status === 404) return this.sayGone()
 
       const card = response.ok && page.getElementById(this.frameTarget.id)

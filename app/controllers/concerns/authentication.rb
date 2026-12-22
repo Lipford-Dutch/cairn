@@ -39,7 +39,7 @@ module Authentication
     end
 
     def set_session_cookie(session)
-      cookies.signed[Session::COOKIE] = { value: session.id, httponly: true, same_site: :lax, expires: session.expires_at }
+      cookies.signed[Session::COOKIE] = { value: session.cookie_value, httponly: true, same_site: :lax, expires: session.expires_at }
       delete_legacy_session_cookie
     end
 

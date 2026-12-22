@@ -75,6 +75,21 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     assert_link_error "pairing_code_invalid", :bad_request
   end
 
+  test "of two pair requests holding the same usable code, only one gets a connection" do
+    _code, plaintext = Link::PairingCode.mint!(by: members(:owner), scopes: [])
+    original = Link::PairingCode.method(:find_usable)
+    # The other request spends it after this one has looked it up.
+    Link::PairingCode.define_singleton_method(:find_usable) do |text|
+      original.call(text).tap { |code| Link::PairingCode.where(id: code.id).update_all(used_at: Time.current) }
+    end
+    assert_no_difference -> { Link::Connection.count } do
+      post_json "/api/link/v1/pair", pair_request(plaintext)
+    end
+    assert_link_error "pairing_code_invalid", :bad_request
+  ensure
+    Link::PairingCode.define_singleton_method(:find_usable, original) if original
+  end
+
   test "every problem with the code answers the same, so the endpoint is no oracle" do
     _expired, expired = Link::PairingCode.mint!(by: members(:owner), scopes: [])
     Link::PairingCode.last.update!(expires_at: 1.minute.ago)
@@ -231,6 +246,22 @@ class LinkV1Test < ActionDispatch::IntegrationTest
       event["id"] = "evt_" + SecureRandom.alphanumeric(26)
       event["links"] = [ { "app" => "cairn", "type" => "project", "id" => project.id.to_s, "url" => "#{CAIRN_ORIGIN}/projects/#{project.id}" } ]
     end
+  end
+
+  test "an event whose own work hits a unique index is not taken for one seen before" do
+    connection, token, secret = link_connection
+    link = link_deal(connection, projects(:alpha), title: "Old title")
+    event = deal_won(projects(:alpha))
+    apply = Link::Inbound.instance_method(:apply)
+    Link::Inbound.define_method(:apply) { |_envelope| raise ActiveRecord::RecordNotUnique, "another index" }
+    begin
+      assert_raises(ActiveRecord::RecordNotUnique) { push(token, secret, event) }
+    ensure
+      Link::Inbound.define_method(:apply, apply)
+    end
+    push(token, secret, event)
+    assert_response :no_content
+    assert_equal "Website rebuild", link.reload.title
   end
 
   test "a signed event is accepted once, refreshing the linked deal's chip; value is never kept" do
@@ -403,6 +434,29 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     post_json "/api/projects", start_request.merge("external_ref" => deal), start_headers(token)
     assert_response :created
     assert_not_equal projects(:alpha).id.to_s, response.parsed_body.dig("project", "id"), "the waiting link is not shown to the CRM"
+  end
+
+  test "an Idempotency-Key that is not plain ASCII is refused" do
+    _connection, token = link_connection
+    post_json "/api/projects", start_request, start_headers(token, "\xC3\xA91".b)
+    assert_link_error "invalid_request", :bad_request
+  end
+
+  test "an event that could not be applied is not kept, so sending it again works" do
+    connection, token, secret = link_connection
+    link = link_deal(connection, projects(:alpha), title: "Old title")
+    event = deal_won(projects(:alpha))
+    original = Link::ReceivedEvent.instance_method(:update!)
+    Link::ReceivedEvent.define_method(:update!) { |*| raise "the disk is full" }
+    assert_raises(RuntimeError) { push(token, secret, event) }
+    Link::ReceivedEvent.define_method(:update!, original)
+    assert_equal "Old title", link.reload.title
+
+    push(token, secret, event)
+    assert_response :no_content
+    assert_equal "Website rebuild", link.reload.title
+  ensure
+    Link::ReceivedEvent.remove_method(:update!) if Link::ReceivedEvent.method_defined?(:update!, false)
   end
 
   test "a won deal starts a project once per Idempotency-Key, with the deal as a team-only link" do

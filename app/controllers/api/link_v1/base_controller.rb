@@ -17,8 +17,9 @@ class Api::LinkV1::BaseController < ActionController::API
   rate_limit to: RATE_LIMIT, within: 1.minute, by: -> { @connection&.id || request.remote_ip }, scope: "link-v1",
     with: -> { render_link_error Link::Error.new("rate_limited", "Too many requests; wait a minute.", status: 429, retry_after: 60) }
 
+  # Rails tries the handler declared last first, so the general one comes first.
+  rescue_from StandardError, with: :internal_error
   rescue_from Link::Error, with: :render_link_error
-  rescue_from StandardError, with: :internal_error unless Rails.env.test?
 
   private
     def authenticate_connection
@@ -60,6 +61,7 @@ class Api::LinkV1::BaseController < ActionController::API
     # a different body, or while the first still runs, is 409.
     def once(key)
       raise Link::Error.new("invalid_request", "Idempotency-Key is at most 255 characters.", status: 400) if key.length > Link::IdempotencyKey::MAX_LENGTH
+      raise Link::Error.new("invalid_request", "Idempotency-Key must be plain ASCII characters.", status: 400) unless key.ascii_only?
 
       fingerprint = Link::IdempotencyKey.fingerprint(request.request_method, request.path, JSON.generate(IdempotencyKey.canonical(json_body)))
       attempt = Link::IdempotencyKey.take!(@connection, key, fingerprint)
@@ -82,7 +84,10 @@ class Api::LinkV1::BaseController < ActionController::API
       render json: error.as_json, status: error.status
     end
 
+    # In tests an unexpected error fails the test instead of hiding in a 500.
     def internal_error(error)
+      raise error if Rails.env.test?
+
       Rails.error.report(error)
       render_link_error Link::Error.new("internal_error", "Something went wrong on Cairn; try again later.", status: 500)
     end

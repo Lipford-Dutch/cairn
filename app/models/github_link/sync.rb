@@ -29,13 +29,18 @@ class GithubLink::Sync
 
   private
     def repo
-      @payload.dig("repository", "full_name").to_s
+      fields("repository", @payload)["full_name"].to_s
+    end
+
+    # The object under key, or none when what was sent there is something else.
+    def fields(key, from)
+      from[key].is_a?(Hash) ? from[key] : {}
     end
 
     def links_to(number)
-      return GithubLink.none if repo.blank? || number.blank?
+      return GithubLink.none unless repo.present? && number.is_a?(Integer)
 
-      @project.github_links.for_repo(repo).where(number: number.to_i)
+      @project.github_links.for_repo(repo).where(number: number)
     end
 
     def pull_request
@@ -48,7 +53,7 @@ class GithubLink::Sync
       end
       changed = links_to(pr["number"]).where(kind: "pull_request").map do |link|
         link.update!(title: pr["title"].to_s.truncate(300).presence || link.title, state: state,
-          head_sha: pr.dig("head", "sha").presence || link.head_sha)
+          head_sha: fields("head", pr)["sha"].presence || link.head_sha)
         link
       end
       changed.each(&:complete_card!) if @payload["action"] == "closed" && state == "merged"

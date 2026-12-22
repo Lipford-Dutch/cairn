@@ -325,6 +325,30 @@ class BoardsTest < ApplicationSystemTestCase
     assert_selector "button", text: "Clear"
   end
 
+  test "a save made while the board is still refreshing shows on it too" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    page.execute_script(<<~JS)
+      const fetchNow = window.fetch
+      window.slowed = 0
+      window.fetch = async (input, options) => {
+        const response = await fetchNow(input, options)
+        const path = new URL(input.url || input, location.href).pathname
+        if (path === location.pathname) { window.slowed += 1; await new Promise((done) => setTimeout(done, 1500)) }
+        return response
+      }
+    JS
+    click_on "Frame the walls"
+    within("#card-drawer") do
+      select "High", from: "Priority"
+      assert_selector ".priority-meta", text: "High"
+    end
+    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until page.evaluate_script("window.slowed").positive? }
+    within("#card-drawer") { select "Done", from: "Column" }
+
+    assert_selector ".board-column", text: /Done.*Frame the walls/m, wait: 15
+  end
+
   test "an edit in the quick-peek drawer shows on the board behind it" do
     sign_in members(:person)
     visit project_board_path(@project, @board)

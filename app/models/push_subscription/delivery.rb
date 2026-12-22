@@ -40,7 +40,12 @@ module PushSubscription::Delivery
     # No proxy, which would look the name up again, and no second try.
     def post(request)
       uri = URI(endpoint)
-      address = Webhook::Address.resolve!(uri.host) unless Rails.configuration.x.push_insecure_endpoints
+      return post_to(uri, nil, request) if Rails.configuration.x.push_insecure_endpoints
+
+      Webhook::Address.reach(Webhook::Address.resolve!(uri.host)) { |address| post_to(uri, address, request) }
+    end
+
+    def post_to(uri, address, request)
       http = Net::HTTP.new(uri.host, uri.port, nil)
       http.ipaddr = address if address
       http.max_retries = 0
