@@ -6,3 +6,11 @@ inherit_gem: { rubocop-rails-omakase: rubocop.yml }
 # # Use `[a, [b, c]]` not `[ a, [ b, c ] ]`
 # Layout/SpaceInsideArrayLiteralBrackets:
 #   Enabled: false
+
+# The app and Ruby a desktop build stages here are copies, not source.
+inherit_mode:
+  merge: [ Exclude ]
+AllCops:
+  Exclude:
+    - desktop/src-tauri/resources/**/*
+    - desktop/src-tauri/target/**/*

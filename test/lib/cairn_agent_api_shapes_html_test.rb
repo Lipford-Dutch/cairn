@@ -163,6 +163,11 @@ class CairnAgentApiShapesHtmlTest < ActiveSupport::TestCase
     Cairn::AgentApi::Shapes.markdown_time_limit = limit
   end
 
+  test "Markdown nested too deep to read is refused as invalid" do
+    error = assert_raises(Cairn::AgentApi::Invalid) { Cairn::AgentApi::Shapes.html("> " * 5_000 + "deep") }
+    assert_match(/nested too deep/, error.message)
+  end
+
   test "an agent's comment that takes too long is a plain 422" do
     limit = Cairn::AgentApi::Shapes.markdown_time_limit
     Cairn::AgentApi::Shapes.markdown_time_limit = 0.001

@@ -75,6 +75,21 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     assert_link_error "pairing_code_invalid", :bad_request
   end
 
+  test "of two pair requests holding the same usable code, only one gets a connection" do
+    _code, plaintext = Link::PairingCode.mint!(by: members(:owner), scopes: [])
+    original = Link::PairingCode.method(:find_usable)
+    # The other request spends it after this one has looked it up.
+    Link::PairingCode.define_singleton_method(:find_usable) do |text|
+      original.call(text).tap { |code| Link::PairingCode.where(id: code.id).update_all(used_at: Time.current) }
+    end
+    assert_no_difference -> { Link::Connection.count } do
+      post_json "/api/link/v1/pair", pair_request(plaintext)
+    end
+    assert_link_error "pairing_code_invalid", :bad_request
+  ensure
+    Link::PairingCode.define_singleton_method(:find_usable, original) if original
+  end
+
   test "every problem with the code answers the same, so the endpoint is no oracle" do
     _expired, expired = Link::PairingCode.mint!(by: members(:owner), scopes: [])
     Link::PairingCode.last.update!(expires_at: 1.minute.ago)

@@ -475,6 +475,8 @@ module Cairn
         fragment.scrub!(FormattedText::Scrubber.new).to_html.strip
       rescue Timeout::Error
         raise Invalid, "the text took too long to read as Markdown; send it shorter, or in parts"
+      rescue Kramdown::Error
+        raise Invalid, "the text could not be read as Markdown; its lists or quotes may be nested too deep"
       end
 
       private

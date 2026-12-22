@@ -6,8 +6,13 @@ module ViewerTimeZone
 
   COOKIE = :cairn_time_zone
 
+  # What the cookie says, or "" when it is not text at all.
+  def self.sent(cookies)
+    cookies[COOKIE].to_s.then { |value| value.valid_encoding? ? value : "" }
+  end
+
   private
     def viewer_time_zone
-      @viewer_time_zone ||= ActiveSupport::TimeZone[cookies[COOKIE].to_s] || Time.zone
+      @viewer_time_zone ||= ActiveSupport::TimeZone[ViewerTimeZone.sent(cookies)] || Time.zone
     end
 end

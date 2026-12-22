@@ -18,6 +18,23 @@ class Link::ContractTest < ActiveSupport::TestCase
     end
   end
 
+  test "threads that check a document first at once all get the right answer" do
+    path = Dir[LINK_FIXTURES.join("valid/rapport-cairn-project-create-request/*.json")].min
+    document = JSON.parse(File.read(path))
+    original = JSONSchemer.method(:schema)
+    # Makes the threads meet while the schema's $refs are resolved.
+    JSONSchemer.define_singleton_method(:schema) { |*args, **options| sleep(0.005) && original.call(*args, **options) }
+    Link::Schema.instance_variable_set(:@schemers, nil)
+    Link::Schema.schemer("rapport-cairn-project-create-request")
+    threads = Array.new(8) { Thread.new { Link::Schema.errors("rapport-cairn-project-create-request", document) } }
+    threads.each { |thread| thread.report_on_exception = false }
+    assert_empty threads.flat_map(&:value)
+    assert_empty Link::Schema.errors("rapport-cairn-project-create-request", document)
+  ensure
+    JSONSchemer.define_singleton_method(:schema, original) if original
+    Link::Schema.instance_variable_set(:@schemers, nil)
+  end
+
   test "all fifteen Standard Webhooks vectors sign and verify as expected" do
     vectors = link_fixture("signing/standard-webhooks-vectors.json")["vectors"]
     assert_equal 15, vectors.size

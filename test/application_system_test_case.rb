@@ -18,6 +18,21 @@ module ClearStorageForTestServer
 end
 Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageForTestServer)
 
+# On macOS a Chrome window, even headless, is never narrower than 500, so a
+# phone-width test would check a wider page than it says. Where the window
+# stays too wide, set the page's own size instead.
+module RealWindowSize
+  def resize_to(width, height)
+    @bridge.send_command(cmd: "Emulation.clearDeviceMetricsOverride", params: {})
+    super.tap do
+      next if @bridge.execute_script("return window.innerWidth") <= width
+
+      @bridge.send_command(cmd: "Emulation.setDeviceMetricsOverride", params: { width: width, height: height, deviceScaleFactor: 0, mobile: false })
+    end
+  end
+end
+Selenium::WebDriver::Window.prepend(RealWindowSize)
+
 # Every signed-in page holds an Action Cable socket for the inbox's unread
 # count (v0.2), so a test process ends with Action Cable's event loop and
 # worker pool still running, and Ruby's exit can wait on them for good (a

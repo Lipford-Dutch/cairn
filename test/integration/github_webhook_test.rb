@@ -122,6 +122,18 @@ class GithubWebhookTest < ActionDispatch::IntegrationTest
     assert_equal "failing", @link.reload.ci_status
   end
 
+  test "a signed delivery with the wrong shape changes nothing and is no server error" do
+    [ [], "text", nil, 5 ].each do |odd|
+      deliver "pull_request", pull_request(action: "edited").merge(repository: odd)
+      assert_response :success, odd.inspect
+    end
+    payload = pull_request(action: "edited")
+    payload[:pull_request][:head] = [ "abc123" ]
+    deliver "pull_request", payload
+    assert_response :success
+    assert_equal "Add GitHub sync", @link.reload.title
+  end
+
   test "a delivery for another repository changes nothing" do
     deliver("pull_request", pull_request(action: "closed", merged: true, state: "closed").merge(repository: { full_name: "someone/else" }))
     assert_response :success

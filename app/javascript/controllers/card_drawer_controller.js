@@ -193,15 +193,17 @@ export default class extends Controller {
   // Fetches the open card again and morphs it into the drawer. A card that
   // is gone keeps the drawer, and anything typed in it, and says so.
   async refreshCard() {
+    // Turbo may be changing the page: the drawer, or what is in it, can be out.
+    if (!this.isOpen || !this.hasFrameTarget) return
     const url = this.frameTarget.src
-    if (!this.isOpen || !url || this.drawerTarget.hasAttribute("aria-busy")) return
+    if (!url || this.drawerTarget.hasAttribute("aria-busy")) return
 
     this.cardRequest?.abort()
     const request = this.cardRequest = new AbortController()
     try {
       const response = await fetch(url, { headers: { "Accept": "text/html", "Turbo-Frame": this.frameTarget.id }, signal: request.signal })
       const page = new DOMParser().parseFromString(await response.text(), "text/html")
-      if (request.signal.aborted || this.frameTarget.src !== url) return
+      if (request.signal.aborted || !this.hasFrameTarget || this.frameTarget.src !== url) return
       if (response.status === 404) return this.sayGone()
 
       const card = response.ok && page.getElementById(this.frameTarget.id)

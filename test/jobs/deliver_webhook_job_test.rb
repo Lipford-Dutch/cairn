@@ -41,6 +41,30 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
     end
   end
 
+  test "every way of writing an internal address in IPv6 is blocked, and a public one is not" do
+    with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => nil) do
+      %w[ :: ::1 ::127.0.0.1 ::ffff:10.0.0.5 fe80::1 fec0::1 fd12::1 64:ff9b::a00:5 64:ff9b:1::a00:5 2002:a00:5::1 ].each do |ip|
+        assert Webhook::Address.internal_ip?(ip), ip
+        assert_not_nil Webhook::Address.problem_with("http://[#{ip}]/hook"), ip
+      end
+      assert_nil Webhook::Address.problem_with("https://[2606:4700:4700::1111]/hook")
+    end
+  end
+
+  test "a name that points inside by the time of delivery is refused, and nothing is sent" do
+    with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => nil) do
+      webhook, = Webhook.add(project: @alpha, by: @pat, url: "https://hooks.example.com/cairn", events: [ "card.moved" ])
+      original = Resolv.method(:getaddresses)
+      Resolv.define_singleton_method(:getaddresses) { |_host| [ "93.184.216.34", "10.0.0.5" ] }
+      job = DeliverWebhookJob.new
+      job.define_singleton_method(:post) { |*| raise "it connected" }
+      job.perform(webhook, "card.moved", { event: "card.moved" })
+      assert_equal [ "Refused: hooks.example.com is on this machine or a private network" ], webhook.deliveries.map(&:error)
+    ensure
+      Resolv.define_singleton_method(:getaddresses, original) if original
+    end
+  end
+
   test "streams response body with a 4 KB cap and ignores http_proxy env var" do
     server = TCPServer.new("127.0.0.1", 0)
     port = server.addr[1]

@@ -193,6 +193,56 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal "the backup's database is not Cairn's (it has no schema_migrations, members, projects, memberships table)", error.message
   end
 
+  test "a database never set up, one from a newer Cairn, or files that is no folder is refused with a sentence" do
+    backup = lambda do |versions, extra = {}|
+      path = File.join(@dir, "db-#{SecureRandom.hex(4)}.sqlite3")
+      SQLite3::Database.new(path) do |db|
+        %w[ members projects memberships ].each { |table| db.execute("CREATE TABLE #{table} (id INTEGER PRIMARY KEY)") }
+        db.execute("CREATE TABLE schema_migrations (version TEXT PRIMARY KEY)")
+        versions.each { |version| db.execute("INSERT INTO schema_migrations VALUES (?)", [ version ]) }
+      end
+      tarball(File.join(@dir, "odd.tar.gz"), { "cairn-backup.json" => %({"format":#{Cairn::Backup::FORMAT}}), "database.sqlite3" => File.binread(path) }.merge(extra))
+    end
+    message = ->(path) { assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(path) }.message }
+
+    assert_match(/never set up/, message.(backup.([])))
+    assert_match(/made by a newer Cairn than this one/, message.(backup.([ "20200101000000", "29990101000000" ])))
+    assert_match(/its files is not a folder/, message.(backup.([ "20200101000000" ], "files" => "hello")))
+  end
+
+  test "restoring a backup from before the column says which webhooks it paused, and Cairn still updates it" do
+    env = ->(data) { { "RAILS_ENV" => "test", "CAIRN_DATA" => data } }
+    cairn = ->(data, *args) { Open3.capture3(env.(data), RbConfig.ruby, Rails.root.join("bin/cairn").to_s, *args) }
+    old, fresh = File.join(@dir, "old"), File.join(@dir, "fresh")
+    [ old, fresh ].each { |data| assert rails("db:prepare", data: data)[2].success? }
+    _, err, status = rails("runner", <<~RUBY, data: old)
+      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+      project = Project.start(by: owner, name: "Old")
+      Webhook.add(project: project, by: owner, url: "https://hooks.example.com/cairn", events: [ "card.created" ])
+    RUBY
+    assert status.success?, err
+    made = File.join(@dir, "made.tar.gz")
+    assert cairn.(old, "backup", made)[2].success?
+
+    entries = Gem::Package::TarReader.new(Zlib::GzipReader.open(made)).to_h { |entry| [ entry.full_name, entry.read ] }
+    path = File.join(@dir, "older.sqlite3")
+    File.binwrite(path, entries["database.sqlite3"])
+    SQLite3::Database.new(path) do |db|
+      db.execute("ALTER TABLE webhooks DROP COLUMN paused_by_restore_at")
+      db.execute("ALTER TABLE link_external_links DROP COLUMN pending")
+      db.execute("ALTER TABLE events DROP COLUMN link_connection_id")
+      db.execute("DELETE FROM schema_migrations WHERE version = '20261221184809'")
+    end
+    older = tarball(File.join(@dir, "older.tar.gz"), entries.merge("database.sqlite3" => File.binread(path)))
+
+    _, err, status = cairn.(fresh, "restore", older)
+    assert status.success?, err
+    # Not db:prepare, which would also write db/schema.rb from this database.
+    out, err, status = rails("runner", "ActiveRecord::Base.connection_pool.migration_context.migrate; puts [ Webhook.active.count, Link::RestorePauses.webhooks.count, ActiveRecord::Base.connection.column_exists?(:events, :link_connection_id) ].inspect", data: fresh)
+    assert status.success?, err
+    assert_equal "[0, 1, true]", out.lines.last.strip
+  end
+
   test "usage" do
     err = StringIO.new
     assert_equal 2, Cairn::BackupCommand.new("backup", [], stderr: err).run
