@@ -163,6 +163,21 @@ class CairnAgentApiShapesHtmlTest < ActiveSupport::TestCase
     Cairn::AgentApi::Shapes.markdown_time_limit = limit
   end
 
+  test "a reader that fails because it was cut off is refused the same way, and any other failure is not hidden" do
+    limit = Cairn::AgentApi::Shapes.markdown_time_limit
+    parse = Cairn::AgentApi::Shapes::MarkdownParser.method(:parse)
+    Cairn::AgentApi::Shapes::MarkdownParser.define_singleton_method(:parse) { |*| begin; sleep 0.05; ensure; "" + nil; end }
+    Cairn::AgentApi::Shapes.markdown_time_limit = 0.01
+    error = assert_raises(Cairn::AgentApi::Invalid) { Cairn::AgentApi::Shapes.html("text") }
+    assert_match(/took too long/, error.message)
+
+    Cairn::AgentApi::Shapes.markdown_time_limit = 5
+    assert_raises(TypeError) { Cairn::AgentApi::Shapes.html("text") }
+  ensure
+    Cairn::AgentApi::Shapes::MarkdownParser.define_singleton_method(:parse, parse)
+    Cairn::AgentApi::Shapes.markdown_time_limit = limit
+  end
+
   test "Markdown nested too deep to read is refused as invalid" do
     error = assert_raises(Cairn::AgentApi::Invalid) { Cairn::AgentApi::Shapes.html("> " * 5_000 + "deep") }
     assert_match(/nested too deep/, error.message)

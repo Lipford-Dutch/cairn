@@ -478,6 +478,7 @@ module Cairn
         source = text.to_s.strip
         return "" if source.empty?
 
+        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         rendered = Timeout.timeout(Shapes.markdown_time_limit) do
           root, = MarkdownParser.parse(source, MARKDOWN_OPTIONS)
           Kramdown::Converter::Html.convert(root, MARKDOWN_OPTIONS).first
@@ -489,9 +490,13 @@ module Cairn
           end
         end
         fragment.scrub!(FormattedText::Scrubber.new).to_html.strip
-      rescue Timeout::Error
-        raise Invalid, "the text took too long to read as Markdown; send it shorter, or in parts"
-      rescue Kramdown::Error
+      rescue StandardError => error
+        # Cut off part way, the reader can end in an error of its own.
+        if error.is_a?(Timeout::Error) || (started && Process.clock_gettime(Process::CLOCK_MONOTONIC) - started >= Shapes.markdown_time_limit)
+          raise Invalid, "the text took too long to read as Markdown; send it shorter, or in parts"
+        end
+        raise unless error.is_a?(Kramdown::Error)
+
         raise Invalid, "the text could not be read as Markdown; its lists or quotes may be nested too deep"
       end
 

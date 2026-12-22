@@ -42,14 +42,16 @@ class Event < ApplicationRecord
   # the card a "blocked" or "unblocked" one names.
   def self.record(action, item:, by:, detail: nil, work_request: nil, assignee: nil, blocker: nil)
     create!(project: item.project, actor: by, action: action.to_s, eventable: item, work_request: work_request, assignee: assignee, blocker: blocker,
-      detail: detail.to_s.squish.truncate(160).presence, token: token_of(by))
+      detail: short(detail).presence, token: token_of(by))
   end
 
   # May the reader see everything the event names? One about two cards is
-  # shown only to someone who may see both, and one about an agent's work only
-  # to the team.
+  # shown only to someone who may see both, one about an agent's work only to
+  # the team, and one whose detail names what a client's pages do not is not
+  # for a client.
   def seen_by?(access)
     return false if work_request_id && !access.team_on?(project)
+    return false if access.client_on?(project) && !detail_for_clients?
 
     access.see?(eventable) && (blocker_id.nil? || access.see?(blocker))
   end
@@ -61,9 +63,32 @@ class Event < ApplicationRecord
     token&.personal? ? token.name : link_connection&.name
   end
 
+  # As kept in detail.
+  def self.short(text)
+    text.to_s.squish.truncate(160)
+  end
+
   def self.token_of(by)
     token = Current.access_token
     token if token && by && token.member_id == by.id
   end
   private_class_method :token_of
+
+  private
+    # The history of a card opens to clients with the card, so what happened
+    # while it was hidden is checked: a column it moved to must hold a card
+    # shown to clients, a step must still be on it.
+    def detail_for_clients?
+      return true if detail.nil? || !eventable.is_a?(Card)
+
+      case action
+      when "moved"
+        shown = Card.in_project(project).not_trashed.where(visible_to_clients: true).includes(column: :board).map(&:column).uniq
+        shown.any? { |column| [ column.name, "#{column.board.name} · #{column.name}" ].any? { |name| self.class.short(name) == detail } }
+      when "assigned", "completed_step"
+        eventable.steps.any? { |step| self.class.short(step.title) == detail }
+      else
+        true
+      end
+    end
 end

@@ -70,6 +70,31 @@ class ClientApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a client's activity names no column or step that is not shown to them" do
+    hidden = @card.board.columns.where.not(id: @card.column_id).first
+    from = @card.column
+    hidden.update!(name: "Secret column")
+    gone = @card.add_step(by: @pat, title: "Secret step", assignee_id: @pat.id)
+    @card.add_step(by: @pat, title: "Kept step", assignee_id: @pat.id)
+    gone.destroy!
+    @card.move_to(hidden, position: 0, by: @pat)
+    @card.move_to(from, position: 0, by: @pat)
+
+    get "/api/events", headers: @client_headers
+    assert_includes response.body, "Kept step"
+    assert_includes response.parsed_body["data"].pluck("action", "detail"), [ "moved", from.name ]
+    assert_no_match(/Secret (column|step)/, response.body)
+    get "/api/events", headers: headers_for(@pat)
+    assert_match(/Secret column/, response.body)
+    assert_match(/Secret step/, response.body)
+
+    sign_in_as @client
+    get activity_path
+    assert_response :success
+    assert_select "body", /Kept step/
+    assert_no_match(/Secret (column|step)/, response.body)
+  end
+
   test "a client-only account makes no token or agent, whatever it posts, and can still revoke one" do
     clara = Member.create!(name: "Clara Client", email_address: "clara@example.com", password: "password123")
     token, = AccessToken.issue_personal!(clara, name: "Before", by: clara)

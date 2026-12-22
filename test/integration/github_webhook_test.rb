@@ -132,6 +132,7 @@ class GithubWebhookTest < ActionDispatch::IntegrationTest
       assert_response :success, odd.inspect
       deliver "issues", { action: "edited", repository: { full_name: "Lipford-Dutch/cairn" }, issue: { number: odd } }
       assert_response :success, odd.inspect
+      assert_nil @link.reload.title, odd.inspect
     end
     payload = pull_request(action: "edited")
     payload[:pull_request][:head] = [ "abc123" ]

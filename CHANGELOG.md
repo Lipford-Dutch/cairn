@@ -273,12 +273,14 @@ The fixes and additions below came out of a review of the whole app on
   asked of an agent, that an agent works on a card or to-do, milestone names,
   or the names of columns with nothing shown to them; the first is in 0.5.0
   too. Their pages no longer show the state of an agent's work on a to-do
-  (#157). A client-only account can no longer make tokens or agents by a
+  (#157), nor their activity a hidden column or a deleted step (#165). A client-only account can no longer make tokens or agents by a
   hand-made request.
 - **A browser signed out by a restore stays signed out.** The sign-in cookie
   held a number that a restore could give out again, and a browser that still
   had it was then signed in as someone else; in 0.5.0 too (#156). It now holds
-  a random token. Browsers signed in before the upgrade stay signed in.
+  a random token. Browsers signed in before the upgrade stay signed in, so if
+  you ever restored a backup in place on an earlier version, have everyone
+  change their password once: that ends their other sessions.
 - **Also from that review.** Connected apps go to the new owner when ownership
   is handed over, an event a connected app sent that could not be applied can
   be sent again, a night without a backup (a desktop app that was closed) is
