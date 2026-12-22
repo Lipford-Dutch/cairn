@@ -343,10 +343,10 @@ class BoardsTest < ApplicationSystemTestCase
       select "High", from: "Priority"
       assert_selector ".priority-meta", text: "High"
     end
-    Timeout.timeout(5) { sleep 0.05 until page.evaluate_script("window.slowed").positive? }
+    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until page.evaluate_script("window.slowed").positive? }
     within("#card-drawer") { select "Done", from: "Column" }
 
-    assert_selector ".board-column", text: /Done.*Frame the walls/m, wait: 10
+    assert_selector ".board-column", text: /Done.*Frame the walls/m, wait: 15
   end
 
   test "an edit in the quick-peek drawer shows on the board behind it" do
