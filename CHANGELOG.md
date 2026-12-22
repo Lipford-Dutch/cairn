@@ -267,27 +267,28 @@ The fixes and additions below came out of a review of the whole app on
   cannot be sent to more ways of writing a private IPv6 address, and a broken
   time zone cookie or an oddly shaped GitHub delivery is no longer an error.
 - **Quick hands.** Two quick changes in the card drawer both show on the board
-  behind it (#153, #164), and the command palette keeps the match you moved to when
-  results arrive late (#154).
+  behind it (#153, #164), and the command palette keeps the match you moved to
+  when results arrive late (#154).
 - **Clients and the API.** A client's own token no longer reads what the team
   asked of an agent, that an agent works on a card or to-do, milestone names,
   or the names of columns with nothing shown to them; the first is in 0.5.0
   too. Their pages no longer show the state of an agent's work on a to-do
-  (#157), nor their activity a hidden column or a deleted step (#165). A client-only account can no longer make tokens or agents by a
-  hand-made request.
+  (#157), nor their activity a hidden column or a deleted step (#165). A
+  client-only account can no longer make tokens or agents by a hand-made
+  request.
 - **A browser signed out by a restore stays signed out.** The sign-in cookie
   held a number that a restore could give out again, and a browser that still
   had it was then signed in as someone else; in 0.5.0 too (#156). It now holds
   a random token. Browsers signed in before the upgrade stay signed in, so if
   you ever restored a backup in place on an earlier version, have everyone
-  change their password once: that ends their other sessions.
+  sign out and in again once after the upgrade.
 - **Also from that review.** Connected apps go to the new owner when ownership
   is handed over, an event a connected app sent that could not be applied can
   be sent again, a night without a backup (a desktop app that was closed) is
-  made up for within 15 minutes, and an `Idempotency-Key` that is not plain ASCII
-  or an id too large is refused instead of a 500. An install that ran `main`
-  before this release and upgraded over the milestones change lost the "Sent
-  from" links on its cards; upgrading from 0.5.0 loses nothing.
+  made up for within 15 minutes, and an `Idempotency-Key` that is not plain
+  ASCII or an id too large is refused instead of a 500. An install that ran
+  `main` before this release and upgraded over the milestones change lost the
+  "Sent from" links on its cards; upgrading from 0.5.0 loses nothing.
 - **Kept out of the server log.** Share links, calendar feeds, invitations and
   password reset links no longer appear in the server's request log.
 
