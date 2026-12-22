@@ -12,7 +12,9 @@ A client is a person on a project with the role **Client**. They see:
 - only the projects they are a client on, and only **Projects** in the dock;
 - on each, only what the team has shown to clients: cards, to-do lists,
   messages, docs, files and links with **Visible to clients** turned on;
-- the comments on those, and they can add their own.
+- the comments on those, and they can add their own;
+- what a card is blocked by or blocking, only where the other card is shown to
+  them too.
 
 They do not see the rest of the project, other projects, or votes. Their
 search finds only what is shown to them.

@@ -81,7 +81,7 @@ a person.
 | 24 | Per-seat or per-project limits | Drop | | The reason Cairn exists |
 | 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, starting a project from a won deal, and a team chat's room links and Send to Cairn | v0.6 | | Built and unreleased. Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `3425444` (`rapport <-> cairn` and `cairn <-> techat` profiles); issue #64 |
 | 26 | Milestones: a name and target date, with cards and to-do lists in them; progress on the hub, on the calendar and in feeds; a board filter | Unreleased | | Optional, none until one is made; API and MCP (`manage_project`) |
-| 27 | Card dependencies: a card blocked by other cards in its project, a Blocked mark on Board and Table, no cycles | Unreleased | | `blocked_by_ids` in the API and MCP; `next_work` says whether the card is blocked |
+| 27 | Card dependencies: a card blocked by other cards in its project, a Blocked mark on Board and Table, no cycles | Unreleased | | `blocked_by_ids` in the API and MCP; `next_work` says whether the card is blocked. Clients see the rows only for cards shown to them (section 9, 2026-12-22) |
 | 28 | Public links: read-only share links for a card, doc or message, listed per project (People) and for the install (Admin), with Revoke | v0.4; lists unreleased | | A link stops with its maker's removal and while a card's board is archived |
 | 29 | Accounts: invitations tied to an email, change an email, restore a removed person, hand over ownership, password reset by email | Unreleased (the reset is older) | | `bin/cairn user restore` and `user owner` do the same on the server |
 | 30 | Nightly backups in the data folder, keeping 14, shown on Admin, and a streamed Download backup | Unreleased | | `NightlyBackupJob`, `Cairn::Backup::KEEP_NIGHTLY` |
@@ -787,6 +787,10 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   a cancel Cairn made because access was lost has no actor.
   M10 adds `assigned` (to a card or to-do, or a step on its card, with the
   `assignee`).
+  Since 2026-12-22 also `blocked` and `unblocked` (on the card that waits),
+  with the other card as `blocker_id`; its title is read from it, never kept
+  in `detail`, and `Event#seen_by?` shows the event only to someone who may
+  see both cards. Deleting either card deletes it.
   The models write them, inside the change's transaction, through one concern
   each (`Card::Activity`, `Step::Activity`, `Todo::Activity`,
   `Writing::Activity`, `Comment::Activity`): callbacks where the record names
@@ -883,7 +887,10 @@ variables only (there are no Rails credentials); `CAIRN_DATA` sets where the dat
 `CAIRN_MAX_FILE_MB` the largest file anyone may upload (default 25),
 `CAIRN_CONNECTOR_WAITS` how many connectors may wait at once per server process
 (default 2, at most `RAILS_MAX_THREADS` less one), and `CAIRN_TIME_ZONE` the zone
-"today", overdue and the calendar run on (else `TZ`, the machine's, or UTC). Email
+"today", overdue and the calendar run on (else `TZ`, the machine's, or UTC). The
+calendar puts a timed event, and marks today, by the viewer's own zone, which the
+browser sends in the `cairn_time_zone` cookie (`ViewerTimeZone`); all-day events
+and due dates are plain dates and never shift. Email
 (M10) is `CAIRN_SMTP_HOST`, `CAIRN_SMTP_PORT`, `CAIRN_SMTP_USERNAME`,
 `CAIRN_SMTP_PASSWORD`, `CAIRN_SMTP_FROM` and `CAIRN_SMTP_TLS`, off with no host;
 `CAIRN_URL` is the install's own address, for links in email and push.
@@ -975,6 +982,13 @@ Decided on 2026-12-21, after the whole-app review: the tool names stay as they
 are (Boards, To-dos, Docs & Files, Message Board, Calendar, Check-ins, Hill
 chart). They are plain names that other products use too; Cairn's look and
 code are its own. Notes are called docs everywhere a person reads them.
+
+Decided on 2026-12-22 (#120): clients see a card's "Blocked by" and "Blocking"
+rows, but only for cards they may already see. About any other card they are
+told nothing: no title, count or hint. So for a client `blocked` in the API and
+the Blocked mark count only the cards they can see, and an activity event about
+a blocker is left out unless they can see both cards. The same holds in View as
+client.
 
 Proposed in planning, open to challenge:
 

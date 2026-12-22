@@ -1,5 +1,5 @@
 # The activity feed: what changed, newest first, in one project or across
-# every project a member can see. Each event's item is checked with Access, so
+# every project a member can see. What each event names is checked with Access, so
 # the feed never shows more than its reader could open.
 #
 #   feed = Activity.new(member, project: nil)   # nil for every project
@@ -16,10 +16,10 @@ class Activity
   def events(before: nil, limit: PAGE)
     scope = Event.where(project_id: @project ? @project.id : @access.projects.select(:id)).for_people.newest_first
     scope = scope.where(id: ...before.to_i) if before.present?
-    page = scope.limit(limit).includes({ actor: :owned_by }, { assignee: :owned_by }, { token: :member }, :project, :eventable).to_a
+    page = scope.limit(limit).includes({ actor: :owned_by }, { assignee: :owned_by }, { token: :member }, :project, :eventable, :blocker).to_a
     @older = page.size == limit ? page.last.id : nil
-    ItemProjects.preload(page.map(&:eventable))
-    page.select { |event| @access.see?(event.eventable) }
+    ItemProjects.preload(page.flat_map { |event| [ event.eventable, event.blocker ] })
+    page.select { |event| event.seen_by?(@access) }
   end
 
   def older

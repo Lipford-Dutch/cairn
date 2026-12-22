@@ -160,9 +160,9 @@ class ProjectsController < ApplicationController
     end
 
     def load_calendar_preview
-      today = Date.current
+      today = viewer_time_zone.today
       horizon = today + 30.days
-      grid = Calendar::Grid.new(Current.member, start_date: today, weeks: 5, project: @project)
+      grid = Calendar::Grid.new(Current.member, start_date: today, weeks: 5, project: @project, zone: viewer_time_zone)
       upcoming = grid.days.select { |day| day >= today && day <= horizon }.flat_map { |day| grid.items_on(day) }
       CalendarPreview.new(upcoming_count: upcoming.size, upcoming_items: upcoming.first(3))
     end

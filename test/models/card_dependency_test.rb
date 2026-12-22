@@ -164,4 +164,64 @@ class CardDependencyTest < ActiveSupport::TestCase
     @walls.purge!(by: @pat)
     assert_equal 0, CardDependency.count
   end
+
+  test "trashing or restoring a blocker refreshes the boards of the cards it blocks" do
+    other_board = Board.start(project: projects(:alpha), by: @pat, name: "Second")
+    far = other_board.columns.first.add_card(by: @pat, title: "Order the hinges")
+    far.add_blocker(@walls, by: @pat)
+
+    assert_turbo_stream_broadcasts(other_board, count: 1) { @walls.trash!(by: @pat) }
+    assert_not far.blocked?
+    assert_turbo_stream_broadcasts(other_board, count: 1) { @walls.restore_from_trash!(by: @pat) }
+    assert far.blocked?
+  end
+
+  test "adding and removing a blocker is recorded on the card, once each" do
+    assert_difference -> { Event.for_people.count }, 1 do
+      2.times { @doors.add_blocker(@walls, by: @pat) }
+      assert_not @walls.add_blocker(@doors, by: @pat).persisted?
+    end
+    assert_equal [ "blocked", @doors, @walls, @pat ], last_event.values_at(:action, :eventable, :blocker, :actor)
+
+    assert_difference -> { Event.for_people.count }, 1 do
+      2.times { @doors.remove_blocker(@walls, by: @pat) }
+    end
+    assert_equal [ "unblocked", @doors, @walls, @pat ], last_event.values_at(:action, :eventable, :blocker, :actor)
+  end
+
+  test "setting the whole list records only what changed, and nothing when refused" do
+    @doors.add_blocker(@walls, by: @pat)
+    assert_difference -> { Event.for_people.count }, 2 do
+      assert @doors.revise(by: @pat, blocked_by_ids: [ @footing.id ])
+      assert @doors.revise(by: @pat, blocked_by_ids: [ @footing.id ])
+    end
+    assert_equal [ [ "blocked", @footing ], [ "unblocked", @walls ] ],
+      Event.newest_first.limit(2).map { |event| [ event.action, event.blocker ] }.reverse
+    assert_no_difference -> { Event.count } do
+      assert_not @footing.revise(by: @pat, blocked_by_ids: [ @doors.id ])
+    end
+  end
+
+  test "a blocker event is shown only to someone who may see both cards" do
+    client = Member.create!(kind: "person", name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    projects(:alpha).memberships.create!(member: client, role: "client")
+    @doors.update!(visible_to_clients: true)
+    @doors.add_blocker(@walls, by: @pat)
+    @doors.remove_blocker(@walls, by: @pat)
+
+    actions = ->(member) { Activity.new(member).events.map(&:action) & %w[ blocked unblocked ] }
+    assert_equal %w[ unblocked blocked ], actions.(@pat)
+    assert_empty actions.(client)
+    @walls.update!(visible_to_clients: true)
+    assert_equal %w[ unblocked blocked ], actions.(client)
+
+    @walls.trash!(by: @pat)
+    @walls.purge!(by: @pat)
+    assert_empty actions.(@pat), "a card gone for good takes the events naming it along"
+  end
+
+  private
+    def last_event
+      Event.newest_first.first.then { |event| { action: event.action, eventable: event.eventable, blocker: event.blocker, actor: event.actor } }
+    end
 end

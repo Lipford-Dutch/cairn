@@ -109,6 +109,7 @@ module Trashable
     def announce_trash_change
       if is_a?(Card)
         board.announce_change
+        announce_blocked_boards
       elsif is_a?(Todo)
         announce_change
       end

@@ -19,7 +19,7 @@ class BoardsController < ApplicationController
   # overdue=1), so a live refresh keeps them and a filtered board is a link.
   def show
     @view = VIEWS.include?(params[:view]) ? params[:view] : "board"
-    @grid = Calendar::Grid.new(Current.member, start_date: params[:start], board: @board) if @view == "calendar"
+    @grid = Calendar::Grid.new(Current.member, start_date: params[:start], board: @board, zone: viewer_time_zone) if @view == "calendar"
     @columns = @board.columns_for_display
     @card_indicators = Board::CardIndicators.for(@columns)
     @filter = filter_params

@@ -104,4 +104,67 @@ class BoardLiveTest < ApplicationSystemTestCase
     assert_selector ".board-column--collapsed", count: 1
     assert_selector ".board-column--collapsed h2", text: "Done", visible: :all
   end
+
+  test "an open drawer follows what someone else does to the card and keeps what is being typed" do
+    card = cards(:frame_walls)
+    card.comment(by: members(:owner), body: "<p>An early word</p>")
+    card.comments.sole.update_columns(created_at: 3.days.ago)
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    within("#card-drawer") do
+      assert_selector ".comment", text: "An early word"
+      type_in find("lexxy-editor"), "Half a thought"
+      find("summary", text: "+ Blocked by").click
+      fill_in "Find a card in this project", with: "hang"
+      assert_button "Hang the doors"
+      fill_in "New step", with: "Half a step"
+      # By script: these fields show only while the form has the focus.
+      find_field("new_step_assignee").execute_script("this.value = arguments[0]", members(:teammate).id.to_s)
+    end
+
+    using_session(:owner) do
+      sign_in members(:owner)
+      visit project_card_path(@project, card)
+      fill_in_rich_textarea "Add a comment", with: "The lumber is here"
+      click_on "Post"
+      assert_selector ".comment", text: "The lumber is here"
+      card.revise(by: members(:owner), title: "Frame the north walls", description: "<p>Sixteen on center</p>")
+      card.add_step(by: members(:owner), title: "Snap the lines")
+      steps(:studs).complete!(by: members(:owner))
+    end
+
+    within("#card-drawer") do
+      assert_selector "h1", text: "Frame the north walls", wait: 10
+      assert_selector ".card-description", text: "Sixteen on center"
+      assert_selector ".step__title", text: "Snap the lines"
+      assert_selector "##{dom_id(steps(:studs))}.step--done"
+      assert_selector ".comment", text: "The lumber is here"
+      # Times still read in the reader's own words, not the server's.
+      assert_selector ".comment time", text: /\A[A-Z][a-z]{2} \d+(, \d+)?\z/
+
+      assert_includes editor_value(find("lexxy-editor")), "Half a thought"
+      assert_equal "Half a step", find_field("New step").value
+      assert_match "Sam", find_field("new_step_assignee").find("option:checked").text
+      assert_equal "hang", find_field("Find a card in this project").value
+      assert_button "Hang the doors"
+      assert_equal "new_step_title", evaluate_script("document.activeElement.id")
+      find_field("New step").send_keys(" more")
+      assert_equal "Half a step more", find_field("New step").value
+    end
+  end
+
+  test "an open drawer whose card goes to the trash says so and keeps what was typed" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    type_in find("#card-drawer lexxy-editor"), "Half a thought"
+    cards(:frame_walls).trash!(by: members(:owner))
+
+    assert_selector "#card-drawer [role='alert']", text: "This card was moved to the trash", wait: 10
+    assert_includes editor_value(find("#card-drawer lexxy-editor")), "Half a thought"
+    find("#card-drawer").send_keys(:escape)
+    assert_no_selector "#card-drawer"
+    assert_no_selector ".card-tile", text: "Frame the walls"
+  end
 end

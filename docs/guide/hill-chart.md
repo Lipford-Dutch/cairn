@@ -13,7 +13,7 @@ Every open board and to-do list in the project is on the hill. Under the
 chart, drag the slider beside one to where it stands; it saves when you let
 go, and the words beside it say **Figuring it out** or **Making it happen**.
 A faint dot shows where it was before its last move. The color menu beside
-it picks its dot's color.
+it picks its dot's color. Names at the same spot stack above it.
 
 ## To take something off
 

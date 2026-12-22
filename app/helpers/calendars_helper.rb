@@ -35,6 +35,13 @@ module CalendarsHelper
     end
   end
 
+  # On anything the server lays out by the viewer's day: the zone it used, as
+  # the browser sent it, so time_zone_controller.js can ask again when the
+  # browser is in another.
+  def viewer_zone_attributes
+    tag.attributes(data: { time_zone_target: "laidOut", time_zone_used: cookies[ViewerTimeZone::COOKIE].to_s })
+  end
+
   # Compact range label for the 6-week window, e.g. "2026-12-06 to 2027-01-16".
   def calendar_range_label(grid)
     "#{grid.start_date.strftime("%b %-d")} – #{grid.end_date.strftime("%b %-d, %Y")}"

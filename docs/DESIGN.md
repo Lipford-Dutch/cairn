@@ -294,7 +294,9 @@ in an outer `.panel` box.
   and due-date editing, `j`/`k` or `↓`/`↑` to the next or previous card in the
   column) with `"Open full page"` and `Escape`/backdrop close, while
   `/projects/:project_id/cards/:id` works identically for direct visits. A live
-  refresh never closes the drawer or drops what is typed in it.
+  refresh never closes the drawer or drops what is typed in it: it morphs the
+  card's new contents in around the fields, focus and open menus. A card that is
+  gone keeps the drawer open with an alert at its foot.
 - **Progressive creation:** `+ Add card` at the bottom of each column and a
   subtle dashed ghost `+ Add column` lane at the trailing edge expand inline on
   click. Open `<details>` menus and active inline inputs preserve their state

@@ -32,11 +32,7 @@ module ActivityHelper
 
   # "Pat moved Pour the footing to Doing", the item linked unless trashed.
   def event_sentence(event)
-    item = if event.eventable.try(:trashed?)
-      safe_join([ tag.span(event.eventable.title, class: "event__item event__item--trashed"), " ", tag.span("(in trash)", class: "muted") ])
-    else
-      link_to(event.eventable.title, item_path_for(event.eventable), class: "event__item")
-    end
+    item = event_item(event.eventable)
     kind = KIND_NAMES.fetch(event.eventable_type)
     detail = event.detail
     phrase =
@@ -54,6 +50,8 @@ module ActivityHelper
       when "work_failed" then safe_join([ "failed at work on ", item, (": #{detail}" if detail) ].compact)
       when "work_cancelled" then safe_join([ "cancelled work on ", item, (": #{detail}" if detail) ].compact)
       when "assigned" then assigned_phrase(event, item)
+      when "blocked" then safe_join([ "marked ", item, " as blocked by ", event_item(event.blocker) ])
+      when "unblocked" then safe_join([ "marked ", item, " as no longer blocked by ", event_item(event.blocker) ])
       end
     # A merged pull request moves its card (v0.4); there is no one to name.
     if event.action == "moved" && event.actor.nil?
@@ -64,6 +62,12 @@ module ActivityHelper
       return safe_join([ "Work on ", item, " was cancelled", (": #{detail}" if detail) ].compact)
     end
     safe_join([ tag.strong(event.actor ? member_label(event.actor) : "Someone"), " ", phrase ])
+  end
+
+  def event_item(item)
+    return link_to(item.title, item_path_for(item), class: "event__item") unless item.try(:trashed?)
+
+    safe_join([ tag.span(item.title, class: "event__item event__item--trashed"), " ", tag.span("(in trash)", class: "muted") ])
   end
 
   # "assigned Pour the footing to Sam", or "gave Sam the step “Rebar” on ..."

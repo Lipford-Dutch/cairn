@@ -21,7 +21,7 @@
       <span class="calendar-nav__range"><%= calendar_range_label(grid) %></span>
       <%= link_to "→", calendar_nav_path(project: project, view: view, start: grid.next_start_date),
             class: "button button--secondary button--small", aria: { label: "Next 6 weeks" }, title: "Next 6 weeks" %>
-      <%= link_to "Today", calendar_nav_path(project: project, view: view, start: Date.current),
+      <%= link_to "Today", calendar_nav_path(project: project, view: view, start: grid.today),
             class: "button button--secondary button--small" %>
     </div>
   </div>

@@ -1,9 +1,10 @@
 <%# Rail rows for what the card is blocked by and what it is blocking. The
     "Blocking" row shows only when there is one; "Blocked by" shows when there
-    is one or the member can add one. Search results load into a frame as you
+    is one or the member can add one. A client sees only cards shown to clients,
+    and nothing says there are others. Search results load into a frame as you
     type (Cards::BlockersController#index). %>
-<% blockers = card.blockers_with_state %>
-<% blocking = card.blocking_with_state %>
+<% blockers = card.blockers_with_state(seen_by: access) %>
+<% blocking = card.blocking_with_state(seen_by: access) %>
 <% if blockers.any? || can_change %>
   <div class="detail-rail__row">
     <dt>Blocked by</dt>

@@ -85,6 +85,34 @@ class CalendarTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: "")
   end
 
+  test "an event is on its day in the reader's own zone in the grid, the agenda and Mine; an all-day one does not move" do
+    CalendarEvent.schedule(project: @project, by: @pat, title: "Late call", attendee_ids: [ @pat.id ],
+      starts_at: Time.utc(2026, 12, 10, 11, 0), ends_at: Time.utc(2026, 12, 10, 11, 30))
+    CalendarEvent.schedule(project: @project, by: @pat, title: "Site closed", all_day: true, attendee_ids: [ @pat.id ],
+      starts_at: Time.utc(2026, 12, 10), ends_at: Time.utc(2026, 12, 10))
+    sign_in @pat
+    visit project_calendar_path(@project, start: "2026-12-06")
+    assert_selector "#calendar-grid [data-date='2026-12-10']", text: "Late call"
+
+    # The browser is somewhere else now: the page asks again by itself.
+    { "Pacific/Kiritimati" => "2026-12-11", "Pacific/Pago_Pago" => "2026-12-10", "Asia/Tokyo" => "2026-12-10" }.each do |zone, day|
+      page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
+      [ {}, { filter: "mine" } ].each do |params|
+        visit project_calendar_path(@project, start: "2026-12-06", **params)
+        assert_selector "#calendar-grid[data-time-zone-used='#{zone}']"
+        assert_selector "#calendar-grid [data-date='#{day}']", text: "Late call"
+        assert_selector "#calendar-grid .calendar-entry", text: "Late call", count: 1
+        assert_selector "#calendar-grid [data-date='2026-12-10']", text: "Site closed"
+      end
+      visit calendar_path(start: "2026-12-06", view: "agenda")
+      assert_selector "#calendar-agenda [data-date='#{day}']", text: "Late call"
+      assert_selector "#calendar-agenda [data-date='2026-12-10']", text: "Site closed"
+      assert_selector "#calendar-agenda .calendar-agenda__row", text: "Late call", count: 1
+    end
+  ensure
+    page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: "")
+  end
+
   test "an attendee finds the event under Mine" do
     sam = members(:teammate)
     CalendarEvent.schedule(project: @project, by: @pat, title: "Walkthrough with Sam", attendee_ids: [ sam.id ],

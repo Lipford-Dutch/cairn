@@ -111,4 +111,63 @@ class Calendar::GridTest < ActiveSupport::TestCase
     Calendar::Grid.new(@pat, start_date: @window_start, filter: :events).items_by_date
     assert_operator GC.stat(:total_allocated_objects) - allocated, :<, 1_000_000
   end
+
+  # The days, as "Dec 10", that a record is on for a viewer in a zone.
+  def days_of(record, zone, **options)
+    grid = Calendar::Grid.new(@pat, start_date: @window_start, zone: ActiveSupport::TimeZone[zone], **options)
+    assert_equal grid.agenda_days, grid.days.select { |day| grid.items_on(day).any? }
+    grid.agenda_days.select { |day| grid.items_on(day).map(&:record).include?(record) }.map { |day| day.strftime("%b %-d") }
+  end
+
+  test "a timed event is on its day in the viewer's zone, in every filter, up to a day away" do
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Late call", attendee_ids: [ @pat.id ],
+      starts_at: Time.utc(2026, 12, 10, 10, 30), ends_at: Time.utc(2026, 12, 10, 11, 30))
+    [ :all, :mine, :events ].each do |filter|
+      assert_equal [ "Dec 10" ], days_of(event, "UTC", filter: filter)
+      assert_equal [ "Dec 11" ], days_of(event, "Pacific/Kiritimati", filter: filter)
+      assert_equal [ "Dec 9", "Dec 10" ], days_of(event, "Pacific/Pago_Pago", filter: filter), "it runs over midnight there"
+    end
+  end
+
+  test "an event just outside the days shown in Cairn's zone is found when it is inside them for the viewer" do
+    before = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Before",
+      starts_at: Time.utc(2026, 12, 5, 20), ends_at: Time.utc(2026, 12, 5, 21))
+    after = CalendarEvent.schedule(project: @alpha, by: @pat, title: "After",
+      starts_at: Time.utc(2027, 1, 17, 2), ends_at: Time.utc(2027, 1, 17, 3))
+    assert_equal [ [], [] ], [ days_of(before, "UTC"), days_of(after, "UTC") ]
+    assert_equal [ "Dec 6" ], days_of(before, "Asia/Tokyo")
+    assert_equal [ "Jan 16" ], days_of(after, "America/New_York")
+  end
+
+  test "a repeating event keeps its own days in Cairn's zone and shifts whole for the viewer, its last one too" do
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Weekly", recurrence_rule: "weekly", recurrence_until: Date.new(2026, 12, 17),
+      starts_at: Time.utc(2026, 12, 3, 20), ends_at: Time.utc(2026, 12, 3, 21))
+    assert_equal [ "Dec 10", "Dec 17" ], days_of(event, "UTC")
+    assert_equal [ "Dec 11", "Dec 18" ], days_of(event, "Asia/Tokyo")
+  end
+
+  test "all-day events and due dates stay on their dates in every zone" do
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Site closed", all_day: true,
+      starts_at: Time.zone.local(2026, 12, 10), ends_at: Time.zone.local(2026, 12, 11))
+    card = Card.create!(board: boards(:alpha_board), column: columns(:alpha_todo), created_by: @pat, title: "Ship", due_on: Date.new(2026, 12, 10), position: 97)
+    %w[ UTC Pacific/Kiritimati Pacific/Pago_Pago ].each do |zone|
+      assert_equal [ "Dec 10", "Dec 11" ], days_of(event, zone)
+      assert_equal [ "Dec 10" ], days_of(card, zone)
+    end
+  end
+
+  test "an event ending at midnight is not on the day after" do
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Until midnight",
+      starts_at: Time.utc(2026, 12, 10, 13), ends_at: Time.utc(2026, 12, 10, 15))
+    assert_equal [ "Dec 10" ], days_of(event, "Asia/Tokyo")
+  end
+
+  test "today is the viewer's" do
+    travel_to Time.utc(2026, 12, 12, 20) do
+      assert_equal Date.new(2026, 12, 12), Calendar::Grid.new(@pat).today
+      tokyo = Calendar::Grid.new(@pat, zone: ActiveSupport::TimeZone["Asia/Tokyo"])
+      assert_equal Date.new(2026, 12, 13), tokyo.today
+      assert_equal Date.new(2026, 12, 13), tokyo.start_date, "Sunday there already"
+    end
+  end
 end

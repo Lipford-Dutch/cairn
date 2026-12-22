@@ -4,9 +4,17 @@
 # active lists. Enforces Access#projects everywhere. The "mine" filter keeps
 # what is the member's own: events they attend, and cards, steps and to-dos
 # assigned to them.
+#
+# A timed event sits on its day in the viewer's zone (zone:, Cairn's own by
+# default), as its time reads there, and "today" is the viewer's. All-day
+# events and due dates are dates, not moments: they are the same day
+# everywhere, and overdue goes by Cairn's zone as on every other page.
 class Calendar::Grid
   FILTERS = %w[ all mine events cards todos milestones ].freeze
   DEFAULT_WEEKS = 6
+  # The most a day in one zone can differ from the day in another: from -12 to
+  # +14 hours is more than one day.
+  ZONE_DAYS = 2
 
   Item = Data.define(:kind, :date, :title, :record, :project, :context, :starts_at, :ends_at, :all_day, :overdue) do
     def event?
@@ -30,12 +38,13 @@ class Calendar::Grid
     end
   end
 
-  attr_reader :member, :start_date, :weeks, :project, :filter, :board
+  attr_reader :member, :start_date, :weeks, :project, :filter, :board, :zone
 
   # board: narrows the grid to that board's due-dated cards and their steps
   # (the board's Calendar view), within its project.
-  def initialize(member, start_date: nil, weeks: DEFAULT_WEEKS, project: nil, filter: :all, board: nil)
+  def initialize(member, start_date: nil, weeks: DEFAULT_WEEKS, project: nil, filter: :all, board: nil, zone: nil)
     @member = member
+    @zone = zone || Time.zone
     @access = Access.new(member)
     @board = board
     @project = board ? board.project : project
@@ -65,6 +74,10 @@ class Calendar::Grid
     start_date + weeks.weeks
   end
 
+  def today
+    zone.today
+  end
+
   def items_by_date
     @items_by_date ||= build_items_by_date
   end
@@ -87,12 +100,12 @@ class Calendar::Grid
 
   private
     def parse_start_date(value)
-      return Date.current if value.blank?
+      return today if value.blank?
       return value.to_date if value.respond_to?(:to_date) && !value.is_a?(String)
 
       Date.iso8601(value.to_s)
     rescue ArgumentError, Date::Error
-      Date.current
+      today
     end
 
     def normalize_filter(value)
@@ -124,22 +137,24 @@ class Calendar::Grid
     end
 
     def project_events(grouped)
-      window_start = start_date.beginning_of_day
-      window_end = end_date.end_of_day
+      # Wider than the days shown by what a zone can shift; each is then put
+      # on its own days.
+      from, to = start_date - ZONE_DAYS, end_date + ZONE_DAYS
 
       events = CalendarEvent.where(project_id: visible_project_ids)
         .where(
           "(recurrence_rule = 'none' AND starts_at <= :window_end AND ends_at >= :window_start) OR " \
           "(recurrence_rule != 'none' AND starts_at <= :window_end AND (recurrence_until IS NULL OR recurrence_until >= :start_date))",
-          window_start: window_start, window_end: window_end, start_date: start_date
+          window_start: from.beginning_of_day, window_end: to.end_of_day, start_date: from
         )
         .includes(:project)
       events = events.where(id: CalendarEventAttendee.where(member: member).select(:calendar_event_id)) if mine?
 
       events.each do |event|
-        event.occurrences_between(start_date, end_date).each do |occurrence|
+        event.occurrences_between(from, to).each do |occurrence|
+          first_day, last_day = days_of(occurrence)
           # Only the days in view, however long the event is.
-          [ occurrence.start_date, start_date ].max.upto([ occurrence.end_date, end_date ].min) do |date|
+          [ first_day, start_date ].max.upto([ last_day, end_date ].min) do |date|
             grouped[date] << Item.new(
               kind: :event,
               date: date,
@@ -155,6 +170,17 @@ class Calendar::Grid
           end
         end
       end
+    end
+
+    # The first and last day an occurrence is on. One that ends as a day
+    # begins is not on that day.
+    def days_of(occurrence)
+      return [ occurrence.start_date, occurrence.end_date ] if occurrence.all_day?
+
+      first_day = occurrence.starts_at.in_time_zone(zone).to_date
+      ends_at = occurrence.ends_at.in_time_zone(zone)
+      last_day = ends_at == ends_at.beginning_of_day ? ends_at.to_date - 1 : ends_at.to_date
+      [ first_day, [ first_day, last_day ].max ]
     end
 
     def project_cards_and_steps(grouped)

@@ -10,7 +10,8 @@ class Projects::CalendarsController < ApplicationController
       start_date: params[:start],
       weeks: Calendar::Grid::DEFAULT_WEEKS,
       project: @project,
-      filter: params[:filter]
+      filter: params[:filter],
+      zone: viewer_time_zone
     )
     @active_feed = Current.member.calendar_feeds.active.find_by(project_id: @project.id)
     @new_feed_url = session.delete(:new_calendar_feed_url)

@@ -16,11 +16,15 @@ export default class extends Controller {
       }
     })
     this.observer.observe(this.element, { childList: true, subtree: true })
+    // A live refresh writes the server's words back into the times it keeps.
+    this.onMorph = (event) => { if (event.target.tagName === "TIME") this.format(event.target) }
+    this.element.addEventListener("turbo:morph-element", this.onMorph)
     this.timer = setInterval(() => this.render(this.element), 60_000)
   }
 
   disconnect() {
     this.observer?.disconnect()
+    this.element.removeEventListener("turbo:morph-element", this.onMorph)
     clearInterval(this.timer)
   }
 

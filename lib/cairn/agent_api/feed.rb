@@ -47,13 +47,13 @@ module Cairn
         def feed_scope(access, project)
           scope = Event.where(project_id: access.projects.select(:id))
           scope = scope.where(project_id: project) if project
-          scope.includes({ actor: :owned_by }, { assignee: :owned_by }, { token: :member }, :project, :eventable, :work_request)
+          scope.includes({ actor: :owned_by }, { assignee: :owned_by }, { token: :member }, :project, :eventable, :blocker, :work_request)
         end
 
         def visible_events(events, access)
           events = events.select(&:eventable)
-          ItemProjects.preload(events.map(&:eventable))
-          events.select { |event| access.see?(event.eventable) && (event.action == "trashed" || !event.eventable.try(:trashed?)) }
+          ItemProjects.preload(events.flat_map { |event| [ event.eventable, event.blocker ] })
+          events.select { |event| event.seen_by?(access) && (event.action == "trashed" || !event.eventable.try(:trashed?)) }
             .map { |event| Shapes.event(event) }
         end
 

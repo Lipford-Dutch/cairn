@@ -335,6 +335,9 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" "$CAIRN/api/events?after=1234&wa
 #   "item":{"type":"card","id":7,...},...}],"next_cursor":"1240"}
 ```
 
+`blocked` and `unblocked` name the other card as `blocker` (`type`, `id`,
+`title`), and are left out for someone who may not see it.
+
 `wait` (up to 25 seconds) holds the call until there is something to tell. A page
 may be empty and still move the cursor on, past things you may not see: always
 send the newest one. A `Retry-After` header means nobody else could wait just
