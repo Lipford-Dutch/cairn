@@ -55,6 +55,7 @@ export default class extends Controller {
 
   open() {
     this.stepUrl = null
+    this.chosen = null
     if (!this.dialogTarget.open) this.dialogTarget.showModal()
     this.inputTarget.focus()
     this.inputTarget.select()
@@ -76,10 +77,13 @@ export default class extends Controller {
   }
 
   search() {
+    this.chosen = null
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.load(), 120)
   }
 
+  // `chosen` is the match the person moved to. Matches that arrive after that
+  // (a slow answer to the last letter typed) keep it, if it is still there.
   load() {
     const url = new URL(this.stepUrl || this.urlValue, window.location.origin)
     const query = this.inputTarget.value.trim()
@@ -103,7 +107,7 @@ export default class extends Controller {
       autofocus.focus()
       return
     }
-    this.index = 0
+    this.index = Math.max(0, this.optionTargets.findIndex((option) => option.getAttribute("href") === this.chosen))
     this.highlight()
   }
 
@@ -127,6 +131,7 @@ export default class extends Controller {
 
   back(event) {
     event.preventDefault()
+    this.chosen = null
     clearTimeout(this.timer)
     const link = event.currentTarget
     this.stepUrl = link.dataset.paletteRoot === "true" ? null : link.getAttribute("href")
@@ -141,6 +146,7 @@ export default class extends Controller {
   }
 
   enterStep(href) {
+    this.chosen = null
     clearTimeout(this.timer)
     this.stepUrl = href
     this.inputTarget.value = ""
@@ -217,6 +223,7 @@ export default class extends Controller {
     if (count === 0) return
 
     this.index = (this.index + step + count) % count
+    this.chosen = this.optionTargets[this.index].getAttribute("href")
     this.highlight()
   }
 

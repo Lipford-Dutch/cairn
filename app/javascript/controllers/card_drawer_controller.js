@@ -20,7 +20,9 @@ export default class extends Controller {
   connect() {
     this.previousFocus = null
     this.cardId = null
-    this.boardStale = false
+    // How many saves there were, how many the last refresh asked for has in
+    // it, and how many the board shows.
+    this.saves = this.asked = this.shown = 0
     this.onKeydown = (event) => {
       if (!this.isOpen) return
       if (event.key === "Escape") {
@@ -36,13 +38,18 @@ export default class extends Controller {
     this.onSubmitEnd = (event) => {
       if (event.target.method === "get") return // looking for a card changes nothing
       if (!event.detail.success || this.leavesPage(event.target)) return
-      this.boardStale = true
+      this.saves += 1
       this.refreshBoard()
     }
     this.onMorph = () => {
-      this.boardStale = false
+      this.shown = this.asked
       this.refreshCard()
     }
+    // A save made while the board was being refreshed is not in that refresh.
+    // Turbo forgets the visit just after this event.
+    this.onLoad = () => setTimeout(() => {
+      if (this.element.isConnected && this.isOpen && this.boardStale) this.refreshBoard()
+    })
     this.onFrameLoad = (event) => {
       if (!this.isOpen || event.target !== this.frame) return
       this.drawerTarget.removeAttribute("aria-busy")
@@ -60,6 +67,7 @@ export default class extends Controller {
 
     document.addEventListener("keydown", this.onKeydown)
     document.addEventListener("turbo:morph", this.onMorph)
+    document.addEventListener("turbo:load", this.onLoad)
     window.addEventListener("popstate", this.onPopstate)
     // Kept, so its listeners go even when it has left the page before this.
     this.frame = this.hasFrameTarget ? this.frameTarget : null
@@ -77,6 +85,7 @@ export default class extends Controller {
     this.cardRequest?.abort()
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("turbo:morph", this.onMorph)
+    document.removeEventListener("turbo:load", this.onLoad)
     window.removeEventListener("popstate", this.onPopstate)
     this.frame?.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.frame?.removeEventListener("turbo:submit-start", this.onSubmitStart)
@@ -182,10 +191,18 @@ export default class extends Controller {
   }
 
   // Morphs the board from the server, as a live refresh does. Turbo skips it
-  // while another visit runs; boardStale stays set until a morph lands, and
-  // closing the drawer tries again.
+  // while another visit runs; onLoad asks again after that one, and closing
+  // the drawer tries once more if no morph landed.
   refreshBoard() {
-    window.Turbo?.session.refresh(document.baseURI)
+    const session = window.Turbo?.session
+    if (!session || session.navigator.currentVisit) return
+
+    this.asked = this.saves
+    session.refresh(document.baseURI)
+  }
+
+  get boardStale() {
+    return this.shown < this.saves
   }
 
   // Fetches the open card again and morphs it into the drawer. A card that

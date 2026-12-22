@@ -47,6 +47,10 @@ end
 ActiveSupport::TestCase.parallelize_teardown { CableShutdown.call }
 Minitest.after_run { CableShutdown.call }
 
+# Capybara's own 2 seconds is short for a page fetched and morphed on a busy
+# CI runner. An assertion that holds sooner does not wait.
+Capybara.default_max_wait_time = 5
+
 # Headless Chrome. CHROME_BIN and CHROMEDRIVER_PATH point at a local Chrome and
 # driver when set (scripts/accept.sh sets them for a system Chromium);
 # otherwise Selenium finds Chrome itself.

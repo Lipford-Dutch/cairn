@@ -265,6 +265,9 @@ The fixes and additions below came out of a review of the whole app on
   before anything is touched. Markdown nested too deep is a 422, webhooks
   cannot be sent to more ways of writing a private IPv6 address, and a broken
   time zone cookie or an oddly shaped GitHub delivery is no longer an error.
+- **Quick hands.** Two quick changes in the card drawer both show on the board
+  behind it (#153), and the command palette keeps the match you moved to when
+  results arrive late (#154).
 - **Clients and the API.** A client's own token no longer reads what the team
   asked of an agent, that an agent works on a card or to-do, or milestone
   names, as the pages never showed them; the first is in 0.5.0 too. A
