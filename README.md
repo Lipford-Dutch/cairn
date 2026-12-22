@@ -101,7 +101,7 @@ push to `main`; preview it with
 
 Version 1 is built: everything marked v1 in [docs/PLAN.md](docs/PLAN.md),
 which also has the design and the decisions behind it. The latest release is
-0.5.0; what has changed since is in [CHANGELOG.md](CHANGELOG.md).
+0.6.0; what has changed since is in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

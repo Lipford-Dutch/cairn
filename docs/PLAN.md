@@ -1,14 +1,14 @@
 # Cairn — Build Plan
 
-Status: **active**. M0 to M12 (`v0.1.0`) and `v0.2.0` to `v0.5.0` are
+Status: **active**. M0 to M12 (`v0.1.0`) and `v0.2.0` to `v0.6.0` are
 released: Lexxy, Docs & Files, Calendar and `.ics` feeds, Check-ins, the
 Agent Command Center, Hill charts, `[[` backlinks, client access, the Basecamp
 importer, the bottom dock and Project Hub (to `v0.4.1`), then the desktop
 apps, personal access tokens and the whole API over HTTP, MCP and `bin/cairn`
-(`v0.5.0`). Unreleased on `main` as of 2026-12-21: the fixes from that day's
-review, milestones, card dependencies, the Agents page, View as client and the
-Public links lists, handing over ownership, nightly backups, and Connected apps
-(Link v1, row 25). `CHANGELOG.md` has each version.
+(`v0.5.0`), then the fixes from the 2026-12-21 review, milestones, card
+dependencies, the Agents page, View as client and the Public links lists,
+handing over ownership, nightly backups, and Connected apps (Link v1, row 25)
+(`v0.6.0`). `CHANGELOG.md` has each version.
 
 The plan was written from the original brief,
 the decisions made the same day (section 9) and the research in `docs/RESEARCH.md`,
@@ -71,7 +71,7 @@ a person.
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
 | 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.kodade.com` |
 | 16 | Import from Basecamp through its JSON export | v0.4 | | `bin/cairn import basecamp` and `/admin/import` |
-| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, notes, files and links; client-only accounts cannot create projects or folders; enforced in `Access`. Unreleased: View as client (read-only, `Access#client_view?`) and client invitations that must name a project |
+| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, notes, files and links; client-only accounts cannot create projects or folders; enforced in `Access`. Since v0.6: View as client (read-only, `Access#client_view?`) and client invitations that must name a project |
 | 18 | Project templates; a schedule; recurring check-ins; Docs & Files Vault | v0.3–v0.4 | | Vault (`v0.3`), Schedule/Calendar + `.ics` (`v0.3`), Automatic Check-ins (`v0.3`), Project Templates & Hill Charts (`v0.4`) |
 | 19 | Posting Cairn events into techat rooms | Later | | |
 | 20 | A hosted or managed service | Later | | Not ruled out. The licence lets anyone offer one |
@@ -79,12 +79,12 @@ a person.
 | 22 | Gantt charts, portfolios, time tracking, single sign-on | Later | | No need seen yet |
 | 23 | Chat | Drop | | That is techat |
 | 24 | Per-seat or per-project limits | Drop | | The reason Cairn exists |
-| 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, starting a project from a won deal, and a team chat's room links and Send to Cairn | v0.6 | | Built and unreleased. Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `3425444` (`rapport <-> cairn` and `cairn <-> techat` profiles); issue #64 |
-| 26 | Milestones: a name and target date, with cards and to-do lists in them; progress on the hub, on the calendar and in feeds; a board filter | Unreleased | | Optional, none until one is made; API and MCP (`manage_project`) |
-| 27 | Card dependencies: a card blocked by other cards in its project, a Blocked mark on Board and Table, no cycles | Unreleased | | `blocked_by_ids` in the API and MCP; `next_work` says whether the card is blocked. Clients see the rows only for cards shown to them (section 9, 2026-12-22) |
-| 28 | Public links: read-only share links for a card, doc or message, listed per project (People) and for the install (Admin), with Revoke | v0.4; lists unreleased | | A link stops with its maker's removal and while a card's board is archived |
-| 29 | Accounts: invitations tied to an email, change an email, restore a removed person, hand over ownership, password reset by email | Unreleased (the reset is older) | | `bin/cairn user restore` and `user owner` do the same on the server |
-| 30 | Nightly backups in the data folder, keeping 14, shown on Admin, and a streamed Download backup | Unreleased | | `NightlyBackupJob`, `Cairn::Backup::KEEP_NIGHTLY` |
+| 25 | Connected apps: pair with another app (Link v1), previews, signed events and a pull feed, starting a project from a won deal, and a team chat's room links and Send to Cairn | v0.6 | | Opt-in and owner-only; `docs/LINK.md`; conforms to `link-protocol` at `3425444` (`rapport <-> cairn` and `cairn <-> techat` profiles); issue #64 |
+| 26 | Milestones: a name and target date, with cards and to-do lists in them; progress on the hub, on the calendar and in feeds; a board filter | v0.6 | | Optional, none until one is made; API and MCP (`manage_project`) |
+| 27 | Card dependencies: a card blocked by other cards in its project, a Blocked mark on Board and Table, no cycles | v0.6 | | `blocked_by_ids` in the API and MCP; `next_work` says whether the card is blocked. Clients see the rows only for cards shown to them (section 9, 2026-12-22) |
+| 28 | Public links: read-only share links for a card, doc or message, listed per project (People) and for the install (Admin), with Revoke | v0.4; lists v0.6 | | A link stops with its maker's removal and while a card's board is archived |
+| 29 | Accounts: invitations tied to an email, change an email, restore a removed person, hand over ownership, password reset by email | v0.6 (the reset is older) | | `bin/cairn user restore` and `user owner` do the same on the server |
+| 30 | Nightly backups in the data folder, keeping 14, shown on Admin, and a streamed Download backup | v0.6 | | `NightlyBackupJob`, `Cairn::Backup::KEEP_NIGHTLY` |
 
 ## 4. Architecture
 
