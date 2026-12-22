@@ -98,7 +98,7 @@ class CalendarTest < ApplicationSystemTestCase
     { "Pacific/Kiritimati" => "2026-12-11", "Pacific/Pago_Pago" => "2026-12-10", "Asia/Tokyo" => "2026-12-10" }.each do |zone, day|
       page.driver.browser.execute_cdp("Emulation.setTimezoneOverride", timezoneId: zone)
       [ {}, { filter: "mine" } ].each do |params|
-        visit project_calendar_path(@project, start: "2026-12-06", **params)
+        open_in_page project_calendar_path(@project, start: "2026-12-06", **params)
         assert_selector "#calendar-grid[data-time-zone-used='#{zone}']"
         assert_selector "#calendar-grid [data-date='#{day}']", text: "Late call"
         assert_selector "#calendar-grid .calendar-entry", text: "Late call", count: 1
@@ -141,4 +141,13 @@ class CalendarTest < ApplicationSystemTestCase
     assert lines.all?(1), "a weekday or month name broke onto a second line: #{lines.inspect}"
     assert_selector ".calendar-cell__ribbon", text: /\AJan 1\z/
   end
+
+  private
+    # Goes to a page that asks for itself again as it loads. ChromeDriver's own
+    # navigation (visit) sometimes hangs on that and then raises a stale
+    # element error, though the page is long since right.
+    def open_in_page(path)
+      page.execute_script("window.leaving = true; window.location.assign(arguments[0])", path)
+      assert page.document.synchronize { page.evaluate_script("!window.leaving") || raise(Capybara::ExpectationNotMet, "still on the old page") }
+    end
 end
