@@ -264,7 +264,7 @@ The fixes and additions below came out of a review of the whole app on
   time zone cookie or an oddly shaped GitHub delivery is no longer an error.
 - **Clients and the API.** A client's own token no longer reads what the team
   asked of an agent, that an agent works on a card or to-do, or milestone
-  names, as the pages never showed them; the first two are in 0.5.0 too. A
+  names, as the pages never showed them; the first is in 0.5.0 too. A
   client-only account can no longer make tokens or agents by a hand-made
   request.
 - **Also from that review.** Connected apps go to the new owner when ownership
