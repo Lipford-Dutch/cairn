@@ -6,7 +6,7 @@ description: "How a skeptical reviewer builds, runs, seeds and attacks Cairn. Re
 # skeptic-env — cairn
 
 A small self-hosted project manager on Rails 8.1 and SQLite: projects hold
-boards of cards, to-do lists, messages and notes, with comments and
+boards of cards, to-do lists, messages and docs, with comments and
 attachments; agents are members through an HTTP API and an MCP endpoint, and
 assigning work to an agent queues a request for a connector. "Done" is every
 row marked v1 in `docs/PLAN.md` section 3 working, with `scripts/accept.sh`
@@ -42,15 +42,21 @@ Scratch data: `CAIRN_DATA` moves the databases, stored files and push keys.
 
 | Platform | Ships | Review on | Notes |
 |---|---|---|---|
-| Linux | yes (Docker image, or from source) | a Linux machine | Docker needed for `docker-check.sh` |
-| macOS | Docker; contributors from source | a Mac | CI there runs only by hand |
-| Windows | no | not reviewed | |
+| Linux | Docker image, from source, desktop app (`.deb`, `.AppImage`) | a Linux machine | Docker needed for `docker-check.sh` |
+| macOS | desktop app (Apple silicon), Docker, from source | a Mac | CI there runs only by hand |
+| Windows | desktop app | read for it | the release job starts the bundled server there (`scripts/desktop-smoke.sh`); nothing opens the installed app |
+
+The desktop app (`docs/DESKTOP.md`): build it as the jobs in
+`.github/workflows/release-desktop.yml` do and run the built app with `HOME`
+(and `XDG_*`) in a scratch folder; a real workspace may be on the machine.
+`cargo test` in `desktop/src-tauri`. Only one copy runs per signed-in person,
+so it hands over to a real Cairn that is already open.
 
 ## What to attack
 
 - **Who can see what.** Access is by project membership, checked in the models
   for the member acting, person or agent. A project's boards, cards, steps,
-  to-dos, messages, notes, drafts, comments, attachments, activity, search
+  to-dos, messages, docs, drafts, comments, attachments, activity, search
   hits, mentions, notifications, push and email reach only its members. Try
   every read and write by URL, by form post, by Turbo stream, by `/api`, by
   MCP tool, and by what a broadcast, a push or an email carries; as owner,
@@ -84,6 +90,11 @@ Scratch data: `CAIRN_DATA` moves the databases, stored files and push keys.
   safety copy; a backup made under the old name (pmb) still restores; a
   setting that cannot work stops the start; `CAIRN_HOSTS`, `CAIRN_URL` and
   `CAIRN_TRUSTED_PROXIES` behind a proxy.
+- **Connected apps** (`docs/LINK.md`): pairing codes used twice or at once,
+  replayed and badly signed pushes, a connection token on other routes, and
+  the error a peer gets in production mode, not only in tests.
+- **Desktop app.** A clean machine with no Homebrew or system Ruby; killed and
+  started again; opened twice; switched between local and remote quickly.
 - **Abuse.** Sign-in limits, API limits, a slow push service or mail server.
 - Standing list for anything that writes files: two processes writing the same
   file at once; a symlink swapped in; names with `..`, a leading dot, a
@@ -105,4 +116,6 @@ Scratch data: `CAIRN_DATA` moves the databases, stored files and push keys.
 
 M6, M8 and M9 each had an edge-case thread before merging.
 
+- 2026-12-22, main at ef3365c (before v0.6.0), Linux and macOS,
+  worklog/reports/cairn-review-2026-12-22.md, issues #125 to #137
 - 2026-12-05, main at ee6af43, worklog/reports/cairn-review-2026-12-05.md, issues #38 to #51
