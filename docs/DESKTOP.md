@@ -89,7 +89,7 @@ Local Workspace runs the same built-in nightly backup job as Docker:
 
 - Once a day, Cairn writes a `.tar.gz` archive (SQLite snapshot, stored files,
   and push keys) into `data/backups/` and keeps the last 14 backups. When the
-  app was closed that night, it writes one within an hour of being opened.
+  app was closed that night, it writes one within 15 minutes of being opened.
 - Open **Admin** inside Cairn to see when the last nightly backup ran and its
   size, or click **Download backup** to save a fresh `.tar.gz` archive
   immediately.

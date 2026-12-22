@@ -1,4 +1,4 @@
 ---
 # The app and Ruby a desktop build stages here are copies, not source.
 :skip_files:
-  - desktop/
+  - desktop/src-tauri/

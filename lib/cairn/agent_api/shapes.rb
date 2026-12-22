@@ -44,10 +44,14 @@ module Cairn
         )
       end
 
+      # A client's pages name only the columns their cards are in.
       def board(board, client: false)
+        columns = client ? board.columns.select { |column| column.active_cards.any?(&:visible_to_clients?) } : board.columns
+        finishing = board.finishing_column
         {
-          id: board.id, name: board.name, archived: board.archived?, finishing_column_id: board.finishing_column&.id,
-          columns: board.columns.map do |column|
+          id: board.id, name: board.name, archived: board.archived?,
+          finishing_column_id: (finishing.id if finishing && (!client || columns.include?(finishing))),
+          columns: columns.map do |column|
             cards = client ? column.active_cards.select(&:visible_to_clients?) : column.active_cards
             { id: column.id, name: column.name, position: column.position,
               cards: cards.map { |card| card_tile(card).merge(client ? { milestone_id: nil } : {}) } }
@@ -207,14 +211,15 @@ module Cairn
 
       # One card with everything an agent needs to work on it, including the
       # board's columns, so it can be moved. A client is told only of the cards
-      # around it that are shown to clients.
+      # around it that are shown to clients, and of the column it is in.
       def card(card, access:)
+        columns = access.client_on?(card.project) ? [ card.column ] : card.board.columns
         card_summary(card, access: access).merge(
           description: text(card.description),
           milestone: milestone_of(card, access: access)[:milestone],
           recurrence_rule: card.recurrence_rule, on_hold: card.on_hold?, on_hold_reason: card.on_hold_reason,
           board: { id: card.board_id, name: card.board.name },
-          columns: card.board.columns.map { |column| { id: column.id, name: column.name } },
+          columns: columns.map { |column| { id: column.id, name: column.name } },
           assignees: card.assignees.includes(:owned_by).map { |member| member(member) },
           labels: labels(card),
           steps: card.steps.includes(:assignee).map { |step| step(step) },

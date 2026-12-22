@@ -52,6 +52,17 @@ class PushSubscriptionTest < ActiveSupport::TestCase
     assert_not made.proxy?
   end
 
+  test "when one address of the push service cannot be reached the next is tried" do
+    subscription = register("https://push.example.com:#{@service.port}/push/pat")
+    new_http = Net::HTTP.method(:new)
+    intercept(Webhook::Address, :resolve!, ->(_host) { [ "::1", "127.0.0.1" ] }) do
+      intercept(Net::HTTP, :new, ->(*args) { new_http.call(*args).tap { |http| http.define_singleton_method(:use_ssl=) { |_ssl| } } }) do
+        assert_equal :sent, subscription.deliver("{}")
+      end
+    end
+    assert_equal 1, @service.requests_to("pat").size
+  end
+
   test "a name that resolves to a private address is not delivered to" do
     subscription = register("https://push.example.com:#{@service.port}/push/pat")
     intercept(Resolv, :getaddresses, ->(_host) { [ "127.0.0.1" ] }) do

@@ -95,7 +95,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
   test "cairn_session_id comes first: an ended one is not rescued by an old session_id" do
     sign_in_with_legacy_cookie_as(members(:other))
     newer = @member.sessions.create!
-    set_signed_cookie(:cairn_session_id, newer.id)
+    set_signed_cookie(:cairn_session_id, newer.cookie_value)
     get profile_path
     assert_response :success
     assert_select "body", /#{Regexp.escape(@member.name)}/
@@ -105,10 +105,17 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to new_session_path
   end
 
+  test "a cookie that is not text is no session, not an error" do
+    get profile_path, headers: { "Cookie" => "cairn_session_id=%FF" }
+    assert_redirected_to new_session_path
+    get profile_path, headers: { "Cookie" => "session_id=%FF" }
+    assert_redirected_to new_session_path
+  end
+
   test "an ended, unknown or forged session cookie is refused" do
     ended = @member.sessions.create!
     ended.destroy
-    set_signed_cookie(:cairn_session_id, ended.id)
+    set_signed_cookie(:cairn_session_id, ended.cookie_value)
     get profile_path
     assert_redirected_to new_session_path
 
@@ -123,7 +130,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     cookies.delete("cairn_session_id")
     ended = @member.sessions.create!
     ended.destroy
-    set_signed_cookie(:session_id, ended.id)
+    set_signed_cookie(:session_id, ended.cookie_value)
     get profile_path
     assert_redirected_to new_session_path
   end

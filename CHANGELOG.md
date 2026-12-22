@@ -252,8 +252,9 @@ The fixes and additions below came out of a review of the whole app on
   uses (#125). Jobs (reminders, webhooks, nightly backups) run on Windows too,
   where they did not (#126). Opening Cairn twice shows the open window instead
   of starting a second server on the same data; a server left behind by a
-  crash, of this version or 0.5.0, is stopped at the next start; and ending the
-  app with a signal stops its server.
+  crash, of this version or 0.5.0, is stopped at the next start; ending the app
+  with a signal stops its server; and opened again while it is still quitting,
+  it waits and opens (#162).
 - **Webhooks, push notifications and connected apps try IPv4 when IPv6 does
   not get through.** On a computer with an IPv6 address but no route out (as
   Tailscale can leave it), anything sent to a host with both failed (#149).
@@ -269,14 +270,19 @@ The fixes and additions below came out of a review of the whole app on
   behind it (#153), and the command palette keeps the match you moved to when
   results arrive late (#154).
 - **Clients and the API.** A client's own token no longer reads what the team
-  asked of an agent, that an agent works on a card or to-do, or milestone
-  names, as the pages never showed them; the first is in 0.5.0 too. A
-  client-only account can no longer make tokens or agents by a hand-made
-  request.
+  asked of an agent, that an agent works on a card or to-do, milestone names,
+  or the names of columns with nothing shown to them; the first is in 0.5.0
+  too. Their pages no longer show the state of an agent's work on a to-do
+  (#157). A client-only account can no longer make tokens or agents by a
+  hand-made request.
+- **A browser signed out by a restore stays signed out.** The sign-in cookie
+  held a number that a restore could give out again, and a browser that still
+  had it was then signed in as someone else; in 0.5.0 too (#156). It now holds
+  a random token. Browsers signed in before the upgrade stay signed in.
 - **Also from that review.** Connected apps go to the new owner when ownership
   is handed over, an event a connected app sent that could not be applied can
   be sent again, a night without a backup (a desktop app that was closed) is
-  made up for within an hour, and an `Idempotency-Key` that is not plain ASCII
+  made up for within 15 minutes, and an `Idempotency-Key` that is not plain ASCII
   or an id too large is refused instead of a 500. An install that ran `main`
   before this release and upgraded over the milestones change lost the "Sent
   from" links on its cards; upgrading from 0.5.0 loses nothing.

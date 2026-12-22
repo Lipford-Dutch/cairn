@@ -60,6 +60,6 @@ class Todo < ApplicationRecord
 
   private
     def group_in_same_list
-      errors.add(:todo_group, "must be in the same list") if todo_group && todo_group.todo_list_id != todo_list_id
+      errors.add(:todo_group, "must be in the same list") if todo_group_id && todo_group&.todo_list_id != todo_list_id
     end
 end

@@ -65,4 +65,4 @@ production:
   missed_nightly_backup:
     class: NightlyBackupJob
     args: [ { only_when_due: true } ]
-    schedule: every hour at minute 23
+    schedule: every 15 minutes

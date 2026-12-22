@@ -32,7 +32,7 @@ module Webhook::Address
 
   # An address that could not be connected to at all: nothing was sent.
   UNREACHED = [ Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::EADDRNOTAVAIL, Errno::ECONNREFUSED, Net::OpenTimeout ].freeze
-  MAX_TRIED = 4
+  MAX_TRIED = 2
 
   class Refused < StandardError; end
 
@@ -87,9 +87,9 @@ module Webhook::Address
     addresses
   end
 
-  # Gives the block one address after another until one can be connected to,
-  # IPv4 and IPv6 in turn: a name often has both, and a computer may have an
-  # IPv6 address of its own and no way out over it.
+  # Gives the block one address after another until one can be connected to:
+  # two at most, as someone may be waiting, and one of each family when there
+  # are both. A computer may have an IPv6 address and no way out over it.
   def reach(addresses)
     first, second = addresses.partition { |address| address.include?(":") == addresses.first.include?(":") }
     tries = first.zip(second).flatten.compact | second

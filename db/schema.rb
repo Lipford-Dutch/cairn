@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_070252) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_110000) do
   create_table "access_tokens", force: :cascade do |t|
     t.integer "member_id", null: false
     t.string "digest", null: false
@@ -827,7 +827,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_070252) do
     t.string "user_agent"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "token"
     t.index ["member_id"], name: "index_sessions_on_member_id"
+    t.index ["token"], name: "index_sessions_on_token", unique: true
   end
 
   create_table "share_links", force: :cascade do |t|

@@ -70,6 +70,7 @@ module Member::Account
         to.update!(owner: true)
         # What a connected app does is done in the owner's name.
         Link::Connection.where(created_by: from).update_all(created_by_id: to.id)
+        Link::PairingCode.usable.where(created_by: from).update_all(voided_at: Time.current, updated_at: Time.current)
       end
     end
   end

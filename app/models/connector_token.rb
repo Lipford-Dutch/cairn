@@ -24,6 +24,7 @@ class ConnectorToken < ApplicationRecord
   # and the token in plain form, this once.
   def self.issue!(person, name:, by:)
     raise NotAllowed, "only its person makes a connector token" unless by == person && person.active? && person.person? && !by.read_only?
+    raise NotAllowed, "a client account makes no tokens" if Access.new(person).client_only?
 
     token = PREFIX + SecureRandom.base58(43)
     [ create!(member: person, name: name, digest: AgentToken.digest_of(token)), token ]

@@ -55,6 +55,21 @@ class ClientApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a client is told of the columns their cards are in, and no others" do
+    other = @card.board.columns.where.not(id: @card.column_id).first
+    other.update!(name: "Secret column")
+    @card.board.revise(by: @pat, finishing_column_id: other.id)
+    [ "/api/cards/#{@card.id}", "/api/projects/#{@alpha.id}" ].each do |path|
+      get path, headers: @client_headers
+      assert_response :ok, path
+      assert_includes response.body, @card.column.name, path
+      assert_not_includes response.body, "Secret column", path
+      assert_no_match(/"finishing_column_id":\d/, response.body, path)
+      get path, headers: headers_for(@pat)
+      assert_includes response.body, "Secret column", path
+    end
+  end
+
   test "a client-only account makes no token or agent, whatever it posts, and can still revoke one" do
     clara = Member.create!(name: "Clara Client", email_address: "clara@example.com", password: "password123")
     token, = AccessToken.issue_personal!(clara, name: "Before", by: clara)
@@ -67,6 +82,10 @@ class ClientApiTest < ActionDispatch::IntegrationTest
       assert_response :forbidden
       post agents_path, params: { agent: { name: "x" } }
       assert_response :forbidden
+      assert_no_difference -> { ConnectorToken.count } do
+        post connector_tokens_path, params: { connector_token: { name: "x" } }
+        assert_response :forbidden
+      end
     end
     delete access_token_path(token)
     assert token.reload.revoked_at

@@ -248,6 +248,22 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an event whose own work hits a unique index is not taken for one seen before" do
+    connection, token, secret = link_connection
+    link = link_deal(connection, projects(:alpha), title: "Old title")
+    event = deal_won(projects(:alpha))
+    apply = Link::Inbound.instance_method(:apply)
+    Link::Inbound.define_method(:apply) { |_envelope| raise ActiveRecord::RecordNotUnique, "another index" }
+    begin
+      assert_raises(ActiveRecord::RecordNotUnique) { push(token, secret, event) }
+    ensure
+      Link::Inbound.define_method(:apply, apply)
+    end
+    push(token, secret, event)
+    assert_response :no_content
+    assert_equal "Website rebuild", link.reload.title
+  end
+
   test "a signed event is accepted once, refreshing the linked deal's chip; value is never kept" do
     connection, token, secret = link_connection
     link = link_deal(connection, projects(:alpha), title: "Old title")

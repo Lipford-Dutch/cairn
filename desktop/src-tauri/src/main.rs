@@ -1293,11 +1293,22 @@ fn return_to_active(handle: AppHandle, state: State<'_, AppState>) -> Result<(),
     }
 }
 
+/// Beside `app.lock` while the app that holds it is quitting.
+const QUITTING_FILE: &str = "app.quitting";
+
+/// How long an app that has the workspace is given to start answering other
+/// launches, or to say that it is quitting.
+const OTHER_APP_GRACE: Duration = Duration::from_millis(400);
+
+/// Longer than a quitting app takes, which waits for its server to stop.
+const OTHER_APP_QUIT: Duration = Duration::from_secs(12);
+
 /// Holds the workspace for this app, for as long as the file is kept open.
-/// Two launches at the same instant can both miss the single-instance check;
-/// the second finds the lock taken. Waits for an app that is still quitting.
-/// None when another app has it; where locks do not work, says it is held.
+/// Waits up to `wait` for another app to let it go, and OTHER_APP_QUIT when
+/// that one says it is quitting. None when another app has it still; where
+/// locks do not work, says it is held.
 fn lock_workspace(app_data_dir: &Path, wait: Duration) -> Option<Option<fs::File>> {
+    let quitting = app_data_dir.join(QUITTING_FILE);
     let _ = fs::create_dir_all(app_data_dir);
     let Ok(file) = OpenOptions::new()
         .create(true)
@@ -1307,16 +1318,30 @@ fn lock_workspace(app_data_dir: &Path, wait: Duration) -> Option<Option<fs::File
     else {
         return Some(None);
     };
-    let deadline = Instant::now() + wait;
+    let started = Instant::now();
     loop {
         match file.try_lock() {
-            Ok(()) => return Some(Some(file)),
-            Err(fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
-                thread::sleep(Duration::from_millis(100));
+            Ok(()) => {
+                let _ = fs::remove_file(&quitting);
+                return Some(Some(file));
             }
-            Err(fs::TryLockError::WouldBlock) => return None,
+            Err(fs::TryLockError::WouldBlock) => {
+                let wait = if quitting.exists() { wait.max(OTHER_APP_QUIT) } else { wait };
+                if started.elapsed() >= wait {
+                    return None;
+                }
+                thread::sleep(Duration::from_millis(50));
+            }
             Err(fs::TryLockError::Error(_)) => return Some(None),
         }
+    }
+}
+
+/// Tells the next launch to wait for this app to end instead of handing over
+/// to it.
+fn say_quitting(handle: &AppHandle) {
+    if let Ok(dir) = handle.path().app_data_dir() {
+        let _ = fs::write(dir.join(QUITTING_FILE), "");
     }
 }
 
@@ -1337,6 +1362,7 @@ fn quit_on_signals(handle: AppHandle) {
     if let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGTERM, SIGINT, SIGHUP]) {
         thread::spawn(move || {
             if signals.forever().next().is_some() {
+                say_quitting(&handle);
                 handle.exit(0);
             }
         });
@@ -1349,11 +1375,6 @@ fn main() {
     let child_for_exit = Arc::clone(&child_slot);
 
     let app = tauri::Builder::default()
-        // First, so a second launch hands over to the open window before it
-        // starts anything: two apps would run two servers on one database.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            focus_main_window(app);
-        }))
         .invoke_handler(tauri::generate_handler![
             get_desktop_state,
             connect_profile,
@@ -1379,8 +1400,16 @@ fn main() {
                 .app_config_dir()
                 .map_err(|e| format!("app_config_dir failed: {e}"))?;
 
-            // Kept until the process ends, which is what lets it go.
-            match lock_workspace(&app_data_dir, GRACEFUL_STOP_TIMEOUT + Duration::from_secs(2)) {
+            // One app at a time: two would run two servers on one database.
+            // The lock says who is first; then a second launch hands over to
+            // the open window, through the plugin, which ends it here.
+            let lock = lock_workspace(&app_data_dir, OTHER_APP_GRACE);
+            handle.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+                focus_main_window(app);
+            }))?;
+            // Kept until the process ends, which is what lets it go. Without
+            // it, the other app did not answer.
+            match lock.or_else(|| lock_workspace(&app_data_dir, OTHER_APP_QUIT)) {
                 Some(lock) => std::mem::forget(lock),
                 None => std::process::exit(0),
             }
@@ -1490,10 +1519,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("error while building Cairn desktop application");
 
-    app.run(move |_app_handle, event| {
-        if let RunEvent::Exit = event {
+    app.run(move |app_handle, event| match event {
+        RunEvent::ExitRequested { .. } => say_quitting(app_handle),
+        RunEvent::Exit => {
+            say_quitting(app_handle);
             stop_server(&child_for_exit);
         }
+        _ => {}
     });
 }
 
@@ -1642,6 +1674,17 @@ mod tests {
             drop(first);
         });
         assert!(lock_workspace(&dir, Duration::from_secs(5)).is_some());
+        quitting.join().unwrap();
+
+        // One that says it is quitting is waited for longer than asked.
+        let first = lock_workspace(&dir, Duration::ZERO).unwrap().unwrap();
+        fs::write(dir.join(QUITTING_FILE), "").unwrap();
+        let quitting = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(300));
+            drop(first);
+        });
+        assert!(lock_workspace(&dir, Duration::ZERO).is_some());
+        assert!(!dir.join(QUITTING_FILE).exists());
         quitting.join().unwrap();
         let _ = fs::remove_dir_all(&dir);
     }

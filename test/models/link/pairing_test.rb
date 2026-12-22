@@ -56,6 +56,23 @@ class Link::PairingTest < ActiveSupport::TestCase
     end
   end
 
+  test "when one address of an app cannot be reached the next is tried" do
+    server = TCPServer.new("127.0.0.1", 0)
+    thread = Thread.new do
+      client = server.accept
+      while (line = client.gets) && line != "\r\n"; end
+      client.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+      client.close
+    end
+    original = Resolv.method(:getaddresses)
+    Resolv.define_singleton_method(:getaddresses) { |_host| [ "::1", "127.0.0.1" ] }
+    assert_equal 200, Link::Client.new("http://crm.example.com:#{server.addr[1]}", allow_private: true).get("/").status
+  ensure
+    Resolv.define_singleton_method(:getaddresses, original) if original
+    server&.close
+    thread&.kill
+  end
+
   test "the address guard refuses private and metadata addresses unless allowed per connection" do
     assert_raises(Link::Address::Refused) { Link::Address.resolve!("127.0.0.1", allow_private: false) }
     assert_raises(Link::Address::Refused) { Link::Address.resolve!("100.101.102.103", allow_private: false) }

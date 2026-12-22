@@ -76,8 +76,8 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
     assert_equal [ %w[ 2606:4700::1 104.16.0.1 ], "104.16.0.1" ], [ tried, answer ]
 
     tried = []
-    assert_raises(Errno::ECONNREFUSED) { Webhook::Address.reach(%w[ 104.16.0.1 2606:4700::1 104.16.0.2 ]) { |address| tried << address and raise Errno::ECONNREFUSED } }
-    assert_equal %w[ 104.16.0.1 2606:4700::1 104.16.0.2 ], tried
+    assert_raises(Errno::ECONNREFUSED) { Webhook::Address.reach(%w[ 104.16.0.1 104.16.0.2 2606:4700::1 ]) { |address| tried << address and raise Errno::ECONNREFUSED } }
+    assert_equal %w[ 104.16.0.1 2606:4700::1 ], tried, "two at most"
     tried = []
     assert_raises(Net::ReadTimeout) { Webhook::Address.reach(list) { |address| tried << address and raise Net::ReadTimeout } }
     assert_equal 1, tried.size, "what may have been sent is not sent to another"

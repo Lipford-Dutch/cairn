@@ -33,9 +33,11 @@ class AccountsAdminTest < ActionDispatch::IntegrationTest
     owner, pat = members(:owner), members(:person)
     connection, = techat_connection
     link_room(connection, projects(:alpha))
+    _code, code = Link::PairingCode.mint!(by: owner, scopes: %w[ previews:read ])
     owner.hand_over_ownership!(to: pat, password: "password123")
     owner.reload.remove!(by: pat.reload)
 
+    assert_nil Link::PairingCode.find_usable(code), "a code the old owner made would pair an app in their name"
     assert_equal pat, connection.reload.created_by
     body = link_fixture("valid/cairn-techat-item-create-request/#{Dir.children(LINK_FIXTURES.join("valid/cairn-techat-item-create-request")).min}")
     body["project_id"] = projects(:alpha).id.to_s

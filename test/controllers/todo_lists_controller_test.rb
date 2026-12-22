@@ -1,6 +1,8 @@
 require "test_helper"
 
 class TodoListsControllerTest < ActionDispatch::IntegrationTest
+  include ActionView::RecordIdentifier
+
   setup do
     @alpha = projects(:alpha)
     sign_in_as members(:person)
@@ -14,6 +16,28 @@ class TodoListsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".project-hub__gallery #project-todo_lists"
     assert_select ".project-hub__gallery #project-boards"
     assert_select ".project-hub__gallery #project-messages"
+  end
+
+  test "a to-do an agent works on shows its state to the team and not to a client" do
+    todo_lists(:punch).update!(visible_to_clients: true)
+    assign_agent(todos(:nails))
+    paths = [ project_todo_lists_path(@alpha), project_todo_list_path(@alpha, todo_lists(:punch)), project_path(@alpha) ]
+    paths.each do |path|
+      get path
+      assert_response :success, path
+    end
+    paths.first(2).each do |path|
+      get path
+      assert_select "##{dom_id(todos(:nails))} .work-status", { text: "Queued" }, path
+    end
+
+    @alpha.memberships.create!(member: members(:other), role: "client")
+    sign_in_as members(:other)
+    paths.drop(1).each do |path|
+      get path
+      assert_response :success, path
+      assert_select ".work-status", { count: 0 }, path
+    end
   end
 
   test "the lists page and a list's page show its to-dos and listen for changes" do
