@@ -159,6 +159,70 @@ class CardDependenciesTest < ApplicationSystemTestCase
     within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
   end
 
+  test "a save cut off as the connection drops keeps the page, and the board catches up once back online" do
+    open_drawer_with_slow_saves(send_after: 1500, only_first: true)
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => window.connected ?? true })
+      window.refreshes = 0
+      document.addEventListener("turbo:visit", () => window.refreshes++)
+    JS
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      select "High", from: "Priority"
+      page.execute_script("window.connected = false")
+      fill_in "Find a card in this project", with: "pour"
+    end
+    sleep 2
+    assert_equal 0, page.evaluate_script("window.refreshes")
+    page.execute_script("window.connected = true; window.dispatchEvent(new Event('online'))")
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
+  test "a card opens in the drawer again after pointing at Open full page" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer") { find("a", text: "Open full page").hover }
+    sleep 0.5 # longer than Turbo waits before it fetches a link ahead
+    page.execute_script("document.querySelector('#card-drawer [data-action*=\"card-drawer#close\"]').click()")
+    assert_no_selector "#card-drawer"
+    page.execute_script("document.querySelector('#card_#{@doors.id} a').click()")
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+  end
+
+  test "Back comes back to the board after a card was opened in the drawer" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    find("#card-drawer").send_keys(:escape)
+    assert_no_selector "#card-drawer"
+    within(".breadcrumb") { click_on @project.name }
+    assert_selector ".page-heading h1", text: @project.name
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_selector "#card_#{@doors.id}"
+
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      assert_selector "h1", text: "Hang the doors"
+      click_on "Open full page"
+    end
+    assert_current_path project_card_path(@project, @doors)
+    page.go_back
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    assert_selector "#card_#{@doors.id}"
+    page.go_back
+    assert_no_selector "#card-drawer"
+    assert_selector "h1", text: @board.name
+    page.go_forward
+    within("#card-drawer") do
+      assert_selector "h1", text: "Hang the doors"
+      select "High", from: "Priority"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
   test "the search offers no card that would close a loop, and the move form warns about links" do
     @doors.add_blocker(@walls, by: @pat)
     sign_in @pat

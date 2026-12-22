@@ -269,7 +269,8 @@ The fixes and additions below came out of a review of the whole app on
 - **Quick hands.** Two quick changes in the card drawer both show on the board
   behind it (#153, #164, #169, #173, #174), and the command palette keeps the match you
   moved to when results arrive late (#154). Edit on a comment in the drawer
-  opens its page (#170).
+  opens its page (#170), Back comes back to the board after the drawer was open
+  (#176), and a card no longer opens there as "Content missing" (#177).
 - **Clients and the API.** A client's own token no longer reads what the team
   asked of an agent, that an agent works on a card or to-do, milestone names,
   or the names of columns with nothing shown to them; the first is in 0.5.0

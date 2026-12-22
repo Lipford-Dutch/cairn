@@ -183,7 +183,9 @@
   <%# Permanent, so a live refresh of the board leaves an open drawer, and
       whatever is typed in it, alone. %>
   <div class="card-drawer-backdrop" id="card-drawer-backdrop" data-turbo-permanent data-card-drawer-target="backdrop" data-action="click->card-drawer#close" hidden></div>
-  <aside class="card-drawer" id="card-drawer" data-turbo-permanent role="dialog" aria-modal="true" tabindex="-1" data-card-drawer-target="drawer" aria-label="Card quick peek" hidden>
+  <%# Nothing in it is fetched ahead: a card's full page, fetched by pointing at
+      "Open full page", would be taken for its answer when the card is opened here. %>
+  <aside class="card-drawer" id="card-drawer" data-turbo-permanent data-turbo-prefetch="false" role="dialog" aria-modal="true" tabindex="-1" data-card-drawer-target="drawer" aria-label="Card quick peek" hidden>
     <turbo-frame id="card_drawer" data-card-drawer-target="frame"></turbo-frame>
   </aside>
 </div>
