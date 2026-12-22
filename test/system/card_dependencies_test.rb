@@ -163,6 +163,8 @@ class CardDependenciesTest < ApplicationSystemTestCase
     open_drawer_with_slow_saves(send_after: 1500, only_first: true)
     page.execute_script(<<~JS)
       Object.defineProperty(navigator, "onLine", { configurable: true, get: () => window.connected ?? true })
+      const send = window.fetch
+      window.fetch = (...request) => navigator.onLine ? send(...request) : Promise.reject(new TypeError("Failed to fetch"))
       window.refreshes = 0
       document.addEventListener("turbo:visit", () => window.refreshes++)
     JS
@@ -175,6 +177,61 @@ class CardDependenciesTest < ApplicationSystemTestCase
     sleep 2
     assert_equal 0, page.evaluate_script("window.refreshes")
     page.execute_script("window.connected = true; window.dispatchEvent(new Event('online'))")
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+    browser_console_log # reads it empty: the refused requests are not the next test's
+  end
+
+  test "with no network, the board of a Cairn on this machine still shows a save" do
+    open_drawer_with_slow_saves
+    page.execute_script("Object.defineProperty(navigator, 'onLine', { get: () => false })")
+    within("#card-drawer") { select "High", from: "Priority" }
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
+  test "a card opened while Back brings the board keeps what is typed in it" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    page.execute_script(<<~JS)
+      window.Turbo.cache.clear()
+      const send = window.fetch
+      window.fetch = async (input, options) => {
+        const answer = await send(input, options)
+        if (new URL(input.url || input, location.href).pathname === location.pathname) await new Promise((done) => setTimeout(done, 1500))
+        return answer
+      }
+      document.addEventListener("turbo:render", () => window.cameBack = true)
+    JS
+    page.go_back
+    assert_no_selector "#card-drawer"
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      find("#new_step_title").send_keys("Half a step")
+    end
+    page.document.synchronize(5) { raise Capybara::ExpectationNotMet, "not back yet" unless page.evaluate_script("window.cameBack") }
+    sleep 0.5
+    within("#card-drawer") { assert_equal "Half a step", find("#new_step_title").value }
+  end
+
+  test "Back to close the drawer keeps what the board has shown since" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    # The copy Back shows must not say it is connected before it is.
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:before-cache", () => document.querySelectorAll("turbo-cable-stream-source").forEach((source) => source.removeAttribute("connected")))
+    JS
+    within(".breadcrumb") { click_on @project.name }
+    assert_selector ".page-heading h1", text: @project.name
+    page.go_back
+    assert_selector "turbo-cable-stream-source[connected]", visible: :all
+    @doors.revise(by: members(:teammate), priority: "high")
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+    click_on "Hang the doors"
+    within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    page.go_back
+    assert_no_selector "#card-drawer"
+    sleep 0.5
     within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
   end
 

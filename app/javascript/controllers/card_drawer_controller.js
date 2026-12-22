@@ -69,6 +69,8 @@ export default class extends Controller {
     }
     this.onMorph = () => {
       this.shown = this.asked
+      // Or Back, to close the drawer, brings the board as it was before.
+      Turbo.cache.clear()
       this.refreshCard()
     }
     // A save made while the board was being refreshed is not in that refresh.
@@ -110,7 +112,10 @@ export default class extends Controller {
     frame.addEventListener("turbo:frame-load", this.onFrameLoad)
     frame.addEventListener("turbo:submit-start", this.onSubmitStart)
     const cardId = new URLSearchParams(window.location.search).get("card")
-    if (cardId && cardId !== this.cardId) this.openCardById(cardId, { pushUrl: false })
+    if (!cardId || cardId === this.cardId) return
+    // Opened while the page was on its way: it stays, with what is typed in it.
+    if (this.isOpen && frame.openCard === cardId) this.cardId = cardId
+    else this.openCardById(cardId, { pushUrl: false })
   }
 
   frameTargetDisconnected(frame) {
@@ -162,7 +167,7 @@ export default class extends Controller {
     if (!link) return false
 
     this.previousFocus = link
-    this.cardId = target.dataset.cardId
+    this.cardId = this.frameTarget.openCard = target.dataset.cardId
     this.drawerTarget.setAttribute("aria-busy", "true")
     this.setCardQueryParam(this.cardId, false)
     this.frameTarget.src = link.href
@@ -175,6 +180,7 @@ export default class extends Controller {
     this.backdropTarget.hidden = false
     this.drawerTarget.setAttribute("aria-busy", "true")
     if (this.hasFrameTarget) {
+      this.frameTarget.openCard = cardId
       this.frameTarget.innerHTML = '<div class="card-drawer__loading" role="status" aria-live="polite"><p class="muted">Loading card…</p></div>'
     }
     requestAnimationFrame(() => {
@@ -198,6 +204,7 @@ export default class extends Controller {
     this.backdropTarget.hidden = true
     this.drawerTarget.removeAttribute("aria-busy")
     if (this.hasFrameTarget) {
+      this.frameTarget.openCard = null
       this.frameTarget.innerHTML = ""
       this.frameTarget.removeAttribute("src")
     }
@@ -241,12 +248,22 @@ export default class extends Controller {
   refreshBoard() {
     const session = window.Turbo?.session
     if (!session || session.navigator.currentVisit) return
-    // Turbo loads a page it cannot fetch the plain way, which offline is the
-    // browser's own error page in place of what is being typed (onOnline).
-    if (!navigator.onLine) return
+    if (!navigator.onLine) return this.refreshBoardIfReachable()
 
     this.asked = this.saves
     session.refresh(document.baseURI)
+  }
+
+  // Offline, Turbo would put the browser's own error page in place of what is
+  // being typed, so ask first: a Cairn on this machine still answers. If it
+  // does not, the board waits for the connection (onOnline).
+  async refreshBoardIfReachable() {
+    const saves = this.saves
+    const reached = await fetch("/up", { cache: "no-store" }).then((response) => response.ok, () => false)
+    if (!reached || !this.element.isConnected || this.saves !== saves || Turbo.session.navigator.currentVisit) return
+
+    this.asked = saves
+    Turbo.session.refresh(document.baseURI)
   }
 
   get boardStale() {
