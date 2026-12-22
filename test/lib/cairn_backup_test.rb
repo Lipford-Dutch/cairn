@@ -243,6 +243,27 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal "[0, 1, true]", out.lines.last.strip
   end
 
+  test "a restore ends the sessions that are only a number, and keeps those with a token" do
+    data, backup = File.join(@dir, "sessions"), File.join(@dir, "sessions.tar.gz")
+    assert rails("db:prepare", data: data)[2].success?
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+      kept, numbered = 2.times.map { owner.sessions.create! }
+      numbered.update_column(:token, nil)
+      [ kept, numbered ].each { |s| s.push_subscriptions.new(member: owner, endpoint: "https://push.example.com/\#{s.id}", p256dh: "x", auth: "x", device_name: "d").save!(validate: false) }
+      Cairn::Backup.write(#{backup.inspect})
+      Cairn::Restore.run(#{backup.inspect}, replace: true)
+      puts [ Session.ids == [ kept.id ], PushSubscription.pluck(:session_id) == [ kept.id ] ].inspect
+      ActiveRecord::Base.connection.remove_index(:sessions, :token)
+      ActiveRecord::Base.connection.remove_column(:sessions, :token)
+      Cairn::Backup.write(#{(backup + ".2").inspect})
+      Cairn::Restore.run(#{(backup + ".2").inspect}, replace: true, now: Time.now.utc + 1)
+      puts ActiveRecord::Base.connection.select_value("SELECT COUNT(*) FROM sessions")
+    RUBY
+    assert status.success?, err
+    assert_equal [ "[true, true]", "0" ], out.lines.last(2).map(&:strip)
+  end
+
   test "usage" do
     err = StringIO.new
     assert_equal 2, Cairn::BackupCommand.new("backup", [], stderr: err).run

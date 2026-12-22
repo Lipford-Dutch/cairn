@@ -380,7 +380,7 @@ resume them all from **Admin** ("Paused by a restore", **Resume all**) once
 you know this is the live install, or add `--keep-connections` to keep
 them as they were (`docs/LINK.md`). Cairn brings an older backup's
 database up to date as it starts. Everyone stays signed in as they were when
-the backup was made.
+the backup was made, except that one made before 0.6.0 signs everyone out.
 
 To get a safety copy back out of the volume:
 

@@ -15,6 +15,7 @@ require "open3"
 # active outbound webhook (Link v1 SPEC §6.3), so a restored copy can
 # never post as the live install. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
+# Sessions from before they had tokens are ended there too.
 #
 # The database is copied in with SQLite's backup API, page by page under
 # SQLite's own locks, so a running app sees the restored data rather than a
@@ -56,6 +57,7 @@ module Cairn
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
         put_back(dir)
+        end_numbered_sessions
         paused = pause_outbound unless @keep_connections
         { manifest: manifest, safety_copy: safety, paused: paused }
       end
@@ -162,6 +164,21 @@ module Cairn
         path.dirname.mkpath
         Backup.write(path.to_s)
         path.to_s
+      end
+
+      # Ends the sessions a backup from before sessions.token holds: their
+      # cookies are their numbers, and since it was made a number may have been
+      # given to another browser, which would then be signed in as someone else.
+      def end_numbered_sessions
+        connection = ActiveRecord::Base.connection
+        return unless connection.table_exists?(:sessions)
+
+        numbered = "SELECT id FROM sessions"
+        numbered += " WHERE token IS NULL" if connection.column_exists?(:sessions, :token)
+        if connection.table_exists?(:push_subscriptions)
+          connection.execute("DELETE FROM push_subscriptions WHERE session_id IN (#{numbered})")
+        end
+        connection.execute("DELETE FROM sessions WHERE id IN (#{numbered})")
       end
 
       # Pauses what would post to other apps: Link v1 connections (status

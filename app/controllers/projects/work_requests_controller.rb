@@ -27,7 +27,7 @@ class Projects::WorkRequestsController < ApplicationController
     end
 
     item.start_agent!(agent, by: Current.member, note: note)
-    redirect_to item.work_path, notice: "#{agent.name} is asked to run again.", status: :see_other
+    redirect_to item.work_path, notice: page_notice("#{agent.name} is asked to run again."), status: :see_other
   rescue WorkRequest::Conflict => error
     redirect_to item.work_path, alert: "Not started: #{error.message}.", status: :see_other
   end

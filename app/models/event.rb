@@ -47,11 +47,11 @@ class Event < ApplicationRecord
 
   # May the reader see everything the event names? One about two cards is
   # shown only to someone who may see both, one about an agent's work only to
-  # the team, and one whose detail names what a client's pages do not is not
-  # for a client.
+  # the team, and one that names what a client's pages do not is not for a
+  # client (Event::ClientSight).
   def seen_by?(access)
     return false if work_request_id && !access.team_on?(project)
-    return false if access.client_on?(project) && !detail_for_clients?
+    return false if access.client_on?(project) && !access.client_sight(project).show?(self)
 
     access.see?(eventable) && (blocker_id.nil? || access.see?(blocker))
   end
@@ -73,22 +73,4 @@ class Event < ApplicationRecord
     token if token && by && token.member_id == by.id
   end
   private_class_method :token_of
-
-  private
-    # The history of a card opens to clients with the card, so what happened
-    # while it was hidden is checked: a column it moved to must hold a card
-    # shown to clients, a step must still be on it.
-    def detail_for_clients?
-      return true if detail.nil? || !eventable.is_a?(Card)
-
-      case action
-      when "moved"
-        shown = Card.in_project(project).not_trashed.where(visible_to_clients: true).includes(column: :board).map(&:column).uniq
-        shown.any? { |column| [ column.name, "#{column.board.name} · #{column.name}" ].any? { |name| self.class.short(name) == detail } }
-      when "assigned", "completed_step"
-        eventable.steps.any? { |step| self.class.short(step.title) == detail }
-      else
-        true
-      end
-    end
 end

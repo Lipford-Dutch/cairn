@@ -95,6 +95,31 @@ class ClientApiTest < ActionDispatch::IntegrationTest
     assert_no_match(/Secret (column|step)/, response.body)
   end
 
+  test "a client's activity names no one who is not on the project, and looks the names up once" do
+    stranger = Member.create!(name: "Never Here", email_address: "never@example.com", password: "password123")
+    Event.record(:created, item: @card, by: stranger)
+    Event.record(:assigned, item: @card, by: @pat, assignee: stranger)
+    Event.record(:assigned, item: @card, by: @pat, assignee: @client)
+
+    get "/api/events", headers: @client_headers
+    assert_no_match(/Never Here/, response.body)
+    assert_includes response.body, @client.name
+    get "/api/events", headers: headers_for(@pat)
+    assert_match(/Never Here/, response.body)
+
+    other_column = @card.board.columns.where.not(id: @card.column_id).first
+    lookups = lambda do
+      count = 0
+      counter = ->(*, payload) { count += 1 if payload[:sql].match?(/FROM "(columns|memberships)"/) }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { Activity.new(@client).events }
+      count
+    end
+    @card.move_to(other_column, position: 0, by: @pat)
+    one = lookups.call
+    3.times { @card.move_to(@card.column.board.columns.where.not(id: @card.column_id).first, position: 0, by: @pat) }
+    assert_equal one, lookups.call
+  end
+
   test "a client-only account makes no token or agent, whatever it posts, and can still revoke one" do
     clara = Member.create!(name: "Clara Client", email_address: "clara@example.com", password: "password123")
     token, = AccessToken.issue_personal!(clara, name: "Before", by: clara)

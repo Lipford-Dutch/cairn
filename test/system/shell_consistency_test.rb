@@ -160,6 +160,19 @@ class ShellConsistencyTest < ApplicationSystemTestCase
     assert_no_text "Card moved."
   end
 
+  test "Edit on a comment in the quick-peek drawer opens its page" do
+    comment = cards(:frame_walls).comment(by: @pat, body: "Mind the header")
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    within("#card-drawer") do
+      find(".comment__menu > summary").click
+      find(".comment__menu a", text: "Edit").click
+    end
+    assert_current_path edit_project_comment_path(@project, comment)
+    assert_no_text "Content missing"
+  end
+
   test "D18: the hill chart's words stay readable on a phone" do
     page.current_window.resize_to(390, 844)
     sign_in @pat

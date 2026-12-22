@@ -80,6 +80,11 @@ class Access
     ids.empty? ? projects : projects.where.not(id: ids)
   end
 
+  # What project's clients may read in its history.
+  def client_sight(project)
+    (@client_sights ||= {})[project.id] ||= Event::ClientSight.new(project)
+  end
+
   # Is this member a client on project? Never the install's owner, except
   # in a client view of it.
   def client_on?(project)
