@@ -29,6 +29,21 @@ class AccountsAdminTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
+  test "connected apps go to the new owner, and keep working after the old one is removed" do
+    owner, pat = members(:owner), members(:person)
+    connection, = techat_connection
+    link_room(connection, projects(:alpha))
+    owner.hand_over_ownership!(to: pat, password: "password123")
+    owner.reload.remove!(by: pat.reload)
+
+    assert_equal pat, connection.reload.created_by
+    body = link_fixture("valid/cairn-techat-item-create-request/#{Dir.children(LINK_FIXTURES.join("valid/cairn-techat-item-create-request")).min}")
+    body["project_id"] = projects(:alpha).id.to_s
+    body.delete("target_id")
+    body["external_ref"].merge!("app" => "techat", "url" => "#{TECHAT_ORIGIN}/rooms/14/messages/9")
+    assert Link::ItemCreate.new(connection).call(projects(:alpha).id.to_s, body)[:created]
+  end
+
   test "no one but the owner hands over ownership, and never to a client-only account or an agent" do
     sign_in_as members(:person)
     patch ownership_member_path(members(:teammate)), params: { current_password: "password123" }

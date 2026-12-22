@@ -46,8 +46,11 @@ class Event < ApplicationRecord
   end
 
   # May the reader see everything the event names? One about two cards is
-  # shown only to someone who may see both.
+  # shown only to someone who may see both, and one about an agent's work only
+  # to the team.
   def seen_by?(access)
+    return false if work_request_id && !access.team_on?(project)
+
     access.see?(eventable) && (blocker_id.nil? || access.see?(blocker))
   end
 

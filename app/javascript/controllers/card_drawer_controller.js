@@ -44,7 +44,7 @@ export default class extends Controller {
       this.refreshCard()
     }
     this.onFrameLoad = (event) => {
-      if (!this.isOpen || event.target !== this.frameTarget) return
+      if (!this.isOpen || event.target !== this.frame) return
       this.drawerTarget.removeAttribute("aria-busy")
       const focusable = this.drawerTarget.querySelector("[data-action*='card-drawer#close'], a[href], button:not([disabled]), input:not([disabled])")
       ;(focusable || this.drawerTarget).focus()
@@ -61,11 +61,11 @@ export default class extends Controller {
     document.addEventListener("keydown", this.onKeydown)
     document.addEventListener("turbo:morph", this.onMorph)
     window.addEventListener("popstate", this.onPopstate)
-    if (this.hasFrameTarget) {
-      this.frameTarget.addEventListener("turbo:frame-load", this.onFrameLoad)
-      this.frameTarget.addEventListener("turbo:submit-start", this.onSubmitStart)
-      this.frameTarget.addEventListener("turbo:submit-end", this.onSubmitEnd)
-    }
+    // Kept, so its listeners go even when it has left the page before this.
+    this.frame = this.hasFrameTarget ? this.frameTarget : null
+    this.frame?.addEventListener("turbo:frame-load", this.onFrameLoad)
+    this.frame?.addEventListener("turbo:submit-start", this.onSubmitStart)
+    this.frame?.addEventListener("turbo:submit-end", this.onSubmitEnd)
 
     const initialCardId = new URLSearchParams(window.location.search).get("card")
     if (initialCardId) {
@@ -78,11 +78,9 @@ export default class extends Controller {
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("turbo:morph", this.onMorph)
     window.removeEventListener("popstate", this.onPopstate)
-    if (this.hasFrameTarget) {
-      this.frameTarget.removeEventListener("turbo:frame-load", this.onFrameLoad)
-      this.frameTarget.removeEventListener("turbo:submit-start", this.onSubmitStart)
-      this.frameTarget.removeEventListener("turbo:submit-end", this.onSubmitEnd)
-    }
+    this.frame?.removeEventListener("turbo:frame-load", this.onFrameLoad)
+    this.frame?.removeEventListener("turbo:submit-start", this.onSubmitStart)
+    this.frame?.removeEventListener("turbo:submit-end", this.onSubmitEnd)
   }
 
   open(event) {

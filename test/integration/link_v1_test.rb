@@ -420,6 +420,29 @@ class LinkV1Test < ActionDispatch::IntegrationTest
     assert_not_equal projects(:alpha).id.to_s, response.parsed_body.dig("project", "id"), "the waiting link is not shown to the CRM"
   end
 
+  test "an Idempotency-Key that is not plain ASCII is refused" do
+    _connection, token = link_connection
+    post_json "/api/projects", start_request, start_headers(token, "\xC3\xA91".b)
+    assert_link_error "invalid_request", :bad_request
+  end
+
+  test "an event that could not be applied is not kept, so sending it again works" do
+    connection, token, secret = link_connection
+    link = link_deal(connection, projects(:alpha), title: "Old title")
+    event = deal_won(projects(:alpha))
+    original = Link::ReceivedEvent.instance_method(:update!)
+    Link::ReceivedEvent.define_method(:update!) { |*| raise "the disk is full" }
+    assert_raises(RuntimeError) { push(token, secret, event) }
+    Link::ReceivedEvent.define_method(:update!, original)
+    assert_equal "Old title", link.reload.title
+
+    push(token, secret, event)
+    assert_response :no_content
+    assert_equal "Website rebuild", link.reload.title
+  ensure
+    Link::ReceivedEvent.remove_method(:update!) if Link::ReceivedEvent.method_defined?(:update!, false)
+  end
+
   test "a won deal starts a project once per Idempotency-Key, with the deal as a team-only link" do
     connection, token = link_connection
     template = projects(:alpha).tap { |project| project.update!(template: true) }

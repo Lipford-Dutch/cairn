@@ -61,6 +61,7 @@ class Api::LinkV1::BaseController < ActionController::API
     # a different body, or while the first still runs, is 409.
     def once(key)
       raise Link::Error.new("invalid_request", "Idempotency-Key is at most 255 characters.", status: 400) if key.length > Link::IdempotencyKey::MAX_LENGTH
+      raise Link::Error.new("invalid_request", "Idempotency-Key must be plain ASCII characters.", status: 400) unless key.ascii_only?
 
       fingerprint = Link::IdempotencyKey.fingerprint(request.request_method, request.path, JSON.generate(IdempotencyKey.canonical(json_body)))
       attempt = Link::IdempotencyKey.take!(@connection, key, fingerprint)

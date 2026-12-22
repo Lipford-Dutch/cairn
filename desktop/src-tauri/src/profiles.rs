@@ -240,6 +240,8 @@ impl ProfileStore {
             return Self::default();
         };
         let Ok(mut store) = serde_json::from_str::<Self>(&raw) else {
+            // Kept beside it: the next save would write over the saved servers.
+            let _ = fs::copy(path, path.with_extension("json.bad"));
             return Self::default();
         };
 
@@ -631,6 +633,8 @@ mod tests {
         let store = ProfileStore::load(&path);
         assert_eq!(store.active_profile_id, LOCAL_PROFILE_ID);
         assert!(store.remote_profiles.is_empty());
+        let kept = fs::read_to_string(path.with_extension("json.bad")).unwrap();
+        assert_eq!(kept, "{ not valid json");
 
         // Valid JSON with an unsafe URL and dangling active_profile_id.
         fs::write(

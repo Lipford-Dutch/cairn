@@ -8,6 +8,8 @@ module Cairn
     module Input
       extend self
 
+      # What a column holds: a larger number is no one's id.
+      MAX_ID = 2**63 - 1
       ID = /\A[0-9]{1,18}\z/
       INTEGER = /\A-?[0-9]+\z/
       DATE = /\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/
@@ -24,7 +26,7 @@ module Cairn
         return if blank_scalar?(value)
 
         case value
-        when Integer then value.positive? ? value : refuse(name, "must be a whole-number id")
+        when Integer then value.between?(1, MAX_ID) ? value : refuse(name, "must be a whole-number id")
         when String then value.match?(ID) && value.to_i.positive? ? value.to_i : refuse(name, "must be a whole-number id")
         else refuse(name, "must be a whole-number id")
         end

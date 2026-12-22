@@ -1,0 +1,74 @@
+require "test_helper"
+
+# A client's own token on the HTTP API: what the page keeps from them, the
+# API keeps from them too.
+class ClientApiTest < ActionDispatch::IntegrationTest
+  setup do
+    @alpha = projects(:alpha)
+    @client, @pat = members(:other), members(:person)
+    @alpha.memberships.create!(member: @client, role: "client")
+    milestone = Milestone.start(project: @alpha, by: @pat, name: "Secret milestone")
+    @card = cards(:frame_walls).tap { |card| card.update!(visible_to_clients: true, milestone: milestone, description: "INTERNAL margin") }
+    @list = todo_lists(:punch).tap { |list| list.update!(visible_to_clients: true, milestone: milestone) }
+    @work = assign_agent(@card)
+    @todo_work = assign_agent(todos(:nails))
+    @client_headers = headers_for(@client)
+  end
+
+  def headers_for(person)
+    bearer(AccessToken.issue_personal!(person, name: "Mine", by: person).last)
+  end
+
+  test "agent work is the team's: not on cards or to-dos, not by its id, not in the feed" do
+    [ "/api/cards/#{@card.id}", "/api/todos/#{todos(:nails).id}" ].each do |path|
+      get path, headers: @client_headers
+      assert_response :ok
+      assert_equal [], response.parsed_body["work"], path
+      get path, headers: headers_for(@pat)
+      assert_equal 1, response.parsed_body["work"].size, path
+    end
+    [ @work, @todo_work ].each do |work|
+      get "/api/work/#{work.id}", headers: @client_headers
+      assert_response :not_found
+      assert_not_includes response.body, "INTERNAL"
+    end
+    get "/api/work/#{@work.id}", headers: headers_for(@pat)
+    assert_response :ok
+
+    Event.record(:work_started, item: @card, by: @work.agent, work_request: @work)
+    get "/api/events", headers: @client_headers
+    assert_response :ok
+    assert_empty response.parsed_body["data"].select { |event| event["work_request_id"] }
+    get "/api/events", headers: headers_for(@pat)
+    assert response.parsed_body["data"].any? { |event| event["work_request_id"] == @work.id }
+  end
+
+  test "milestones are the team's: no name and no id wherever a card or list is read" do
+    [ "/api/cards/#{@card.id}", "/api/todo_lists/#{@list.id}", "/api/projects/#{@alpha.id}",
+      "/api/projects/#{@alpha.id}/cards", "/api/projects/#{@alpha.id}/todo_lists" ].each do |path|
+      get path, headers: @client_headers
+      assert_response :ok, path
+      assert_not_includes response.body, "Secret milestone", path
+      assert_no_match(/"milestone_id":\d/, response.body, path)
+      get path, headers: headers_for(@pat)
+      assert_match(/"milestone_id":\d/, response.body, path)
+    end
+  end
+
+  test "a client-only account makes no token or agent, whatever it posts, and can still revoke one" do
+    clara = Member.create!(name: "Clara Client", email_address: "clara@example.com", password: "password123")
+    token, = AccessToken.issue_personal!(clara, name: "Before", by: clara)
+    @alpha.memberships.create!(member: clara, role: "client")
+    assert Access.new(clara.reload).client_only?
+    sign_in_as clara
+
+    assert_no_difference -> { AccessToken.count } do
+      post access_tokens_path, params: { access_token: { name: "x", scopes: [ "write" ] } }
+      assert_response :forbidden
+      post agents_path, params: { agent: { name: "x" } }
+      assert_response :forbidden
+    end
+    delete access_token_path(token)
+    assert token.reload.revoked_at
+  end
+end

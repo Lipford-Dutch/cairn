@@ -72,13 +72,14 @@ module Cairn
 
       record = find(type, id)
       case type
-      when "todo_list" then Shapes.todo_list_detail(record)
-      when "milestone" then Shapes.milestone_detail(record)
+      when "todo_list" then Shapes.todo_list_detail(record, access: access)
+      when "milestone" then Shapes.milestone_detail(record, access: access)
       when "board" then Shapes.board_detail(record)
       when "check_in" then Shapes.check_in(record, for_member: agent)
       when "message", "note" then Shapes.writing(record)
       when "work_request" then Cairn::Work::Shapes.work(record.tap(&:recheck!), base_url)
       when "card" then Shapes.card(record, access: access)
+      when "todo" then Shapes.todo(record, access: access)
       else Shapes.public_send(type, record)
       end
     end
@@ -170,7 +171,7 @@ module Cairn
       todo = list.add_todo(by: agent, title: title, notes: notes, due_on: due_on, assignee_ids: assignee_ids,
         todo_group_id: Input.id("todo_group_id", todo_group_id), recurrence_rule: Input.text("recurrence_rule", recurrence_rule))
       invalid!(todo) unless todo.persisted?
-      Shapes.todo(todo)
+      Shapes.todo(todo, access: access)
     end
 
     # Completes or reopens a to-do, or edits it; a null or empty due_on clears the date.
@@ -189,7 +190,7 @@ module Cairn
       if completed == true then todo.complete!(by: agent)
       elsif completed == false then todo.reopen!(by: agent)
       end
-      Shapes.todo(todo.reload)
+      Shapes.todo(todo.reload, access: access)
     end
 
     def add_comment(type, id, body:)
@@ -205,7 +206,7 @@ module Cairn
     def assignments
       items = Assignments.new(agent).items.group_by(&:kind)
       {
-        cards: items.fetch(:card, []).map { |item| Shapes.card_summary(item.record) },
+        cards: items.fetch(:card, []).map { |item| Shapes.card_summary(item.record, access: access) },
         todos: items.fetch(:todo, []).map { |item| Shapes.todo_summary(item.record) },
         steps: items.fetch(:step, []).map { |item| Shapes.step(item.record) }
       }

@@ -39,7 +39,11 @@ bin/rubocop
 bin/brakeman --quiet --no-pager
 bin/rails db:test:prepare
 bin/rails test
-bin/rails test:system
+# Each worker runs its own Chrome; with one for every core of a large machine
+# they wait on each other until tests time out.
+cores="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+[ "$cores" -le 4 ] || cores=4
+PARALLEL_WORKERS="${PARALLEL_WORKERS:-$cores}" bin/rails test:system
 bin/cairn version
 
 echo "== live checks"

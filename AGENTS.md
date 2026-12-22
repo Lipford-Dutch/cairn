@@ -81,6 +81,9 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
   (Boards, To-dos, Docs & Files, Message Board, Calendar, Check-ins, Hill
   chart), some shared with other products; it copies no product's look.
 - Nothing in the build or at runtime may need a paid service.
+- On SQLite, adding a foreign key to a table, or changing or removing its
+  columns, makes the table again and deletes rows elsewhere that cascade from
+  it. Add a column with a foreign key as `CreateMilestones` does.
 - Stands alone: it installs and runs without techat or any other project. Starting agent work needs a
   connector, which lives in the techat repository; everything else works without it.
 - One milestone = one issue = one branch = one PR = one worker thread in its own worktree.

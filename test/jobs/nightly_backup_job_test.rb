@@ -19,6 +19,22 @@ class NightlyBackupJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a missed night is made up for within the hour, and one made is not made twice" do
+    Dir.mktmpdir("cairn-nightly-job") do |data|
+      with_env("CAIRN_DATA" => data) do
+        assert NightlyBackupJob.perform_now(only_when_due: true), "none yet"
+        assert_nil NightlyBackupJob.perform_now(only_when_due: true)
+        travel 24.hours
+        assert_nil NightlyBackupJob.perform_now(only_when_due: true), "tonight's has not been missed yet"
+        travel 2.hours
+        assert NightlyBackupJob.perform_now(only_when_due: true)
+        assert_equal 2, Cairn::Backup.nightly_backups.size
+      end
+    end
+    entry = YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "missed_nightly_backup")
+    assert_equal [ "NightlyBackupJob", [ { "only_when_due" => true } ] ], entry.values_at("class", "args")
+  end
+
   test "config/recurring.yml schedules NightlyBackupJob in production" do
     recurring = YAML.load_file(Rails.root.join("config/recurring.yml"))
     entry = recurring.dig("production", "nightly_backup")

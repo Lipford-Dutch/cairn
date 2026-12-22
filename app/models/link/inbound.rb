@@ -51,10 +51,14 @@ class Link::Inbound
       raise invalid("The body is not JSON.")
     end
 
+    # All or nothing: an event that could not be applied is not kept, so the
+    # peer's next try is not taken for a duplicate.
     def record(envelope)
-      received = @connection.received_events.create!(event_id: envelope["id"], event_type: envelope["type"], body: envelope.to_json)
-      apply(envelope) unless own_cause?(envelope)
-      received.update!(processed_at: Time.current)
+      @connection.transaction do
+        received = @connection.received_events.create!(event_id: envelope["id"], event_type: envelope["type"], body: envelope.to_json)
+        apply(envelope) unless own_cause?(envelope)
+        received.update!(processed_at: Time.current)
+      end
       :accepted
     rescue ActiveRecord::RecordNotUnique
       :duplicate

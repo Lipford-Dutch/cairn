@@ -262,6 +262,18 @@ The fixes and additions below came out of a review of the whole app on
   before anything is touched. Markdown nested too deep is a 422, webhooks
   cannot be sent to more ways of writing a private IPv6 address, and a broken
   time zone cookie or an oddly shaped GitHub delivery is no longer an error.
+- **Clients and the API.** A client's own token no longer reads what the team
+  asked of an agent, that an agent works on a card or to-do, or milestone
+  names, as the pages never showed them; the first two are in 0.5.0 too. A
+  client-only account can no longer make tokens or agents by a hand-made
+  request.
+- **Also from that review.** Connected apps go to the new owner when ownership
+  is handed over, an event a connected app sent that could not be applied can
+  be sent again, a night without a backup (a desktop app that was closed) is
+  made up for within an hour, and an `Idempotency-Key` that is not plain ASCII
+  or an id too large is refused instead of a 500. An install that ran `main`
+  before this release and upgraded over the milestones change lost the "Sent
+  from" links on its cards; upgrading from 0.5.0 loses nothing.
 - **Kept out of the server log.** Share links, calendar feeds, invitations and
   password reset links no longer appear in the server's request log.
 

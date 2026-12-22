@@ -584,7 +584,7 @@ docker compose exec -T cairn bin/cairn agent add --owner EMAIL --name NAME
 docker compose exec -T cairn bin/cairn agent revoke ID
 ```
 
-   Connector tokens are made and revoked on each person's profile page, under
+   Connector tokens are made and revoked on the **Agents** page, under
    **Your connectors**. The MCP server now introduces itself as `cairn`; a
    client that registered it as `pmb` keeps working under whatever local name
    it was given.

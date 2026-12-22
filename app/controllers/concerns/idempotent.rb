@@ -15,6 +15,7 @@ module Idempotent
     def do_once
       key = request.headers["Idempotency-Key"].to_s
       return render_error("Idempotency-Key is at most #{IdempotencyKey::MAX_LENGTH} characters.", :bad_request) if key.length > IdempotencyKey::MAX_LENGTH
+      return render_error("Idempotency-Key must be plain ASCII characters.", :bad_request) unless key.ascii_only?
 
       fingerprint = IdempotencyKey.fingerprint(request.request_method, request.path,
         [ request.query_parameters, request.request_parameters, request.headers["If-Match"] ])

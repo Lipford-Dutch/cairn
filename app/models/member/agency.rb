@@ -30,6 +30,7 @@ module Member::Agency
     def add_agent!(owner:, name:, by:, read_only: false, create_project: false, project_ids: [])
       raise NotAllowed, "only its owner or the owner of Cairn adds an agent" unless by.active? && !by.read_only? && (by == owner || by.owner?)
       raise NotAllowed, "an agent belongs to an active person" unless owner.person? && owner.active?
+      raise NotAllowed, "a client account has no agents" if Access.new(owner).client_only?
 
       transaction do
         agent = create!(kind: "agent", name: name, owned_by: owner, create_project: create_project)

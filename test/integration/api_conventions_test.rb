@@ -21,6 +21,15 @@ class ApiConventionsTest < ActionDispatch::IntegrationTest
     assert_equal "true", response.headers["Idempotency-Replayed"]
   end
 
+  test "an Idempotency-Key that is not plain ASCII, and an id no column holds, are refused" do
+    assert_no_difference [ -> { Card.count }, -> { Todo.count } ] do
+      add_card({ title: "Once" }, key: "\xC3\xA91".b)
+      assert_response :bad_request
+      post "/api/todo_lists/#{todo_lists(:punch).id}/todos", headers: headers_with, params: { title: "x", todo_group_id: 2**63 }, as: :json
+      assert_response :unprocessable_entity
+    end
+  end
+
   test "the same key for something else is refused, and is another token's own" do
     add_card({ title: "Once" }, key: "a")
     assert_no_difference -> { Card.count } do

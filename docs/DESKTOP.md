@@ -7,7 +7,8 @@ server (for example, `https://cairn.kodade.com`).
 
 > **Platform notes:** The macOS build is for **Apple silicon (arm64)** only;
 > there is no Intel macOS build. The desktop app does not have an auto-updater
-> yet.
+> yet. The Linux packages need glibc 2.39 or newer (Ubuntu 24.04, Debian 13,
+> Fedora 40 and later).
 
 ## Modes
 
@@ -87,7 +88,8 @@ the platform app config directory.
 Local Workspace runs the same built-in nightly backup job as Docker:
 
 - Once a day, Cairn writes a `.tar.gz` archive (SQLite snapshot, stored files,
-  and push keys) into `data/backups/` and keeps the last 14 backups.
+  and push keys) into `data/backups/` and keeps the last 14 backups. When the
+  app was closed that night, it writes one within an hour of being opened.
 - Open **Admin** inside Cairn to see when the last nightly backup ran and its
   size, or click **Download backup** to save a fresh `.tar.gz` archive
   immediately.
