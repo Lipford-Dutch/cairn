@@ -80,7 +80,9 @@ The fixes and additions below came out of a review of the whole app on
   nothing sits under the bottom bar. Someone else's change no longer closes
   the card you have open, loses what you typed, re-opens collapsed columns or
   drops your filter, and a change made in a card's quick peek shows on the
-  board straight away. With a card open in quick peek, `j` and `k` (or the
+  board straight away. A card open in quick peek follows what others do to it
+  (title, details, steps, comments) while keeping what you are typing, and
+  says so if the card goes to the trash. With a card open in quick peek, `j` and `k` (or the
   arrows) go to the next and previous card in its column. Select mode can also
   unassign, set priority, add a label, clear the due date (it asks first) and
   move cards to trash; its bar keeps Move, Assign and Set due date in view and
@@ -104,7 +106,10 @@ The fixes and additions below came out of a review of the whole app on
   cannot block itself and blockers cannot loop. Moving a card to another
   project removes these links and says so. Agents and the API read and set
   them as `blocked_by_ids`, and card answers and `next_work` say whether a
-  card is blocked.
+  card is blocked. Adding or removing a blocker shows in Activity and the
+  events feed (`blocked` and `unblocked`, with the other card as `blocker`).
+  Clients see these rows, and that activity, only for cards shown to them;
+  nothing says that there are others.
 - **Milestones.** A project can have milestones, each a name and a target
   date, started from the project's `•••` menu and hidden until the first one
   exists. Cards and to-do lists are put on a milestone from their details or
@@ -135,7 +140,8 @@ The fixes and additions below came out of a review of the whole app on
   top waiting card for a project with nothing in progress. A project with
   Boards or To-dos turned off no longer shows them in What is next, on the
   hill chart or as a place to move to. A board or to-do list can be taken off
-  the hill chart and put back where it was. Trash says where each card and
+  the hill chart and put back where it was, and names at the same spot on the
+  hill stack instead of overlapping. Trash says where each card and
   to-do came from and notes when its list or board is archived; a trashed
   to-do can no longer be moved, completed or reopened. Things in the trash are
   left out of bookmarks, the command palette and the inbox, take no new
@@ -160,7 +166,8 @@ The fixes and additions below came out of a review of the whole app on
   API and MCP `search` take `status` (`open` or `done`) and `page`, and
   renaming or reordering columns keeps Open and Done right.
 - **Calendar and check-ins.** Event times show in your own time zone, and
-  ticking All-day turns the times into dates. A monthly event on the 29th to
+  each event is on its day there, in the grid, the agenda, Mine and on the
+  project's home page; all-day events and due dates keep their dates. Ticking All-day turns the times into dates. A monthly event on the 29th to
   31st falls on the same days in Cairn and in a subscribed calendar.
   Subscribed entries link back to Cairn and list who is attending, people are
   told when they are added to an event, and the calendar has a Mine filter.
@@ -225,8 +232,9 @@ The fixes and additions below came out of a review of the whole app on
   until you choose: "A CRM" and "A team chat" tick what each needs, and
   **Change permissions** changes it afterwards. A CRM starts at most one
   project per won deal. A card or to-do sent from a chat keeps its "Sent from"
-  link when moved to another project, shows "via" the chat in Activity, and
-  never lands in a to-do list shown to clients. A connection whose keys can no
+  link when moved to another project (updating Cairn also puts right the links
+  of items moved before this), shows "via" the chat in Activity, and never
+  lands in a to-do list shown to clients. A connection whose keys can no
   longer be read, after moving Cairn with a new `SECRET_KEY_BASE`, says "Pair
   again". After a restore, paused webhooks say "Paused by a restore" and
   **Admin** lists everything the restore paused, with **Resume all**.

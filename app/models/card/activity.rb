@@ -1,5 +1,6 @@
 # The events a card writes: created, moved to another column, archived, and
-# assigned (to each member newly given the card or one of its steps, M10).
+# assigned (to each member newly given the card or one of its steps, M10),
+# and blocked or unblocked (each card it starts or stops waiting on).
 # Moving, archiving, editing and adding a step take the member acting as by:,
 # so they are recorded around those methods; the event is written in the same
 # transaction.
@@ -35,6 +36,7 @@ module Card::Activity
     def revise(by:, **attributes)
       transaction do
         before = card_assignments.pluck(:member_id)
+        waited_on = blocker_links.pluck(:blocker_id) if attributes.key?(:blocked_by_ids)
         super.tap do |saved|
           after = card_assignments.reload.pluck(:member_id)
           added = after - before
@@ -43,7 +45,20 @@ module Card::Activity
           Member.where(id: added).each { |member| Event.record(:assigned, item: self, by: by, assignee: member) } if saved
           changed = attributes.keys & %i[ title description due_on priority recurrence_rule on_hold ]
           Event.record(:updated, item: self, by: by, detail: changed.join(", ")) if saved && changed.any?
+          record_blockers(from: waited_on, by: by) if saved && waited_on
         end
+      end
+    end
+
+    def add_blocker(blocker, by:)
+      transaction do
+        super.tap { |link| Event.record(:blocked, item: self, by: by, blocker: blocker) if link.previously_new_record? }
+      end
+    end
+
+    def remove_blocker(blocker, by:)
+      transaction do
+        super.tap { |removed| Event.record(:unblocked, item: self, by: by, blocker: blocker) if removed }
       end
     end
 
@@ -54,5 +69,13 @@ module Card::Activity
         end
       end
     end
+
+    private
+      def record_blockers(from:, by:)
+        now = blocker_links.reload.pluck(:blocker_id)
+        cards = Card.where(id: (now - from) | (from - now)).index_by(&:id)
+        (now - from).each { |id| Event.record(:blocked, item: self, by: by, blocker: cards.fetch(id)) }
+        (from - now).each { |id| Event.record(:unblocked, item: self, by: by, blocker: cards.fetch(id)) }
+      end
   end
 end

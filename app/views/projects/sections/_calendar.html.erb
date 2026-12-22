@@ -1,7 +1,7 @@
 <%# Calendar tool card on the project hub: upcoming events and due dates. %>
 <% kind_labels = { event: "Event", card: "Card", step: "Step", todo: "To-do" } %>
 
-<article class="hub-card" id="project-calendar" aria-labelledby="project-calendar-heading">
+<article class="hub-card" id="project-calendar" <%= viewer_zone_attributes %> aria-labelledby="project-calendar-heading">
   <div class="hub-card__header">
     <span class="hub-card__icon" aria-hidden="true"><%= icon "calendar" %></span>
     <h2 class="hub-card__title" id="project-calendar-heading">

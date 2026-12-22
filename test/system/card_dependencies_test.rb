@@ -91,4 +91,37 @@ class CardDependenciesTest < ApplicationSystemTestCase
     visit new_project_card_transfer_path(@project, @doors)
     assert_selector "#transfer-dependencies-note", text: "no longer blocked by or blocking"
   end
+
+  test "trashing and restoring a blocker on another board changes the Blocked mark on this one" do
+    far = Board.start(project: @project, by: @pat, name: "Second").columns.first.add_card(by: @pat, title: "Order the hinges")
+    @doors.add_blocker(far, by: @pat)
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    assert_selector "#card_#{@doors.id} .blocked-note"
+    assert_selector "turbo-cable-stream-source[connected]", visible: :all
+
+    far.trash!(by: @pat)
+    assert_no_selector "#card_#{@doors.id} .blocked-note", wait: 10
+    far.restore_from_trash!(by: @pat)
+    assert_selector "#card_#{@doors.id} .blocked-note", wait: 10
+  end
+
+  test "a client sees a blocking card shown to them, without controls, and nothing of the others" do
+    client = Member.create!(kind: "person", name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    @project.memberships.create!(member: client, role: "client")
+    [ @doors, @walls ].each { |card| card.update!(visible_to_clients: true) }
+    @doors.add_blocker(@walls, by: @pat)
+    @walls.add_blocker(cards(:pour_footing), by: @pat)
+
+    sign_in client
+    visit project_card_path(@project, @doors)
+    within("#card-blocked-by") do
+      assert_selector ".blocked-note", text: "Blocked"
+      assert_no_text "+ Blocked by"
+      click_on "Frame the walls"
+    end
+    within("#card-blocking") { assert_link "Hang the doors" }
+    assert_no_selector "#card-blocked-by"
+    assert_no_text "Pour the footing"
+  end
 end

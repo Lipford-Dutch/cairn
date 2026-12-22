@@ -13,6 +13,7 @@ module Card::Dependencies
     has_many :blocker_links, class_name: "CardDependency", inverse_of: :card, dependent: :delete_all
     has_many :blockers, through: :blocker_links
     has_many :blocking_links, class_name: "CardDependency", foreign_key: :blocker_id, inverse_of: :blocker, dependent: :delete_all
+    has_many :blocking_events, class_name: "Event", foreign_key: :blocker_id, inverse_of: :blocker, dependent: :delete_all
     has_many :blocked_cards, through: :blocking_links, source: :card
   end
 
@@ -41,13 +42,15 @@ module Card::Dependencies
   end
 
   # What it waits on and what waits on it, leaving out cards in the trash,
-  # with whether each is finished: [[card, finished], ...] by title.
-  def blockers_with_state
-    with_state(blockers)
+  # with whether each is finished: [[card, finished], ...] by title. seen_by,
+  # an Access, leaves out those the reader may not see: a client is shown
+  # only the cards shown to clients.
+  def blockers_with_state(seen_by: nil)
+    with_state(blockers, seen_by)
   end
 
-  def blocking_with_state
-    with_state(blocked_cards)
+  def blocking_with_state(seen_by: nil)
+    with_state(blocked_cards, seen_by)
   end
 
   # Cards in the project it could wait on, matching a search on the title:
@@ -106,8 +109,9 @@ module Card::Dependencies
       seen.to_a
     end
 
-    def with_state(scope)
-      cards = scope.not_trashed.includes(:board, :column).sort_by { |card| [ card.title.downcase, card.id ] }
+    def with_state(scope, access)
+      cards = scope.not_trashed.includes(:column, board: :project).sort_by { |card| [ card.title.downcase, card.id ] }
+      cards = cards.select { |card| access.see?(card) } if access
       finished = self.class.finished_ids(cards.map(&:id))
       cards.map { |card| [ card, finished.include?(card.id) ] }
     end

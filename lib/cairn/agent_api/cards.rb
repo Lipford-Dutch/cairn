@@ -7,13 +7,13 @@ module Cairn
       def archive_card(card_id:)
         card = find("card", card_id)
         card.archive!(by: agent) unless card.archived?
-        Shapes.card(card.reload)
+        Shapes.card(card.reload, access: access)
       end
 
       def restore_card(card_id:)
         card = find("card", card_id)
         card.restore!(by: agent) if card.archived?
-        Shapes.card(card.reload)
+        Shapes.card(card.reload, access: access)
       end
 
       # Moves the card to a column on any board they may change, or copies it
@@ -24,7 +24,7 @@ module Cairn
         mode = Input.choice("mode", mode, Card::Transfer::MODES) || "move"
         transfer = Card::Transfer.new(card: card, column: column, by: agent, mode: mode)
         result = refusing { transfer.call }
-        shape = Shapes.card(Card.find(result.id))
+        shape = Shapes.card(Card.find(result.id), access: access)
         transfer.dropped_dependencies.positive? ? shape.merge(dropped_dependencies: transfer.dropped_dependencies) : shape
       end
 
@@ -33,13 +33,13 @@ module Cairn
         label = card.project.labels.find(Input.id("label_id", label_id, required: true))
         card_label = card.add_label(label, by: agent)
         invalid!(card_label) unless card_label.persisted?
-        Shapes.card(card.reload)
+        Shapes.card(card.reload, access: access)
       end
 
       def unlabel_card(card_id:, label_id:)
         card = find("card", card_id)
         card.remove_label(card.project.labels.find(Input.id("label_id", label_id, required: true)), by: agent)
-        Shapes.card(card.reload)
+        Shapes.card(card.reload, access: access)
       end
 
       # One change to many cards on a board: all of them or none.

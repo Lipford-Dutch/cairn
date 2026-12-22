@@ -51,7 +51,7 @@ class LabelTest < ActiveSupport::TestCase
     @card.add_label(label, by: @pat)
 
     expected = [ { id: label.id, name: "Design", color: "amber" } ]
-    assert_equal expected, Cairn::AgentApi::Shapes.card(@card.reload)[:labels]
+    assert_equal expected, Cairn::AgentApi::Shapes.card(@card.reload, access: Access.new(@pat))[:labels]
     assert_equal expected, Cairn::AgentApi::Shapes.card_tile(@card.reload)[:labels]
   end
 end

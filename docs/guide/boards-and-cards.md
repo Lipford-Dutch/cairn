@@ -36,6 +36,8 @@ Click a card to open it in **quick peek**, a panel at the side, without
 leaving the board. Press <kbd>j</kbd> or <kbd>↓</kbd> for the next card in its
 column, <kbd>k</kbd> or <kbd>↑</kbd> for the one before, and <kbd>Esc</kbd> to
 close it. The address changes as you go, so you can send someone the link.
+When someone else changes the card while you have it open, it updates in
+place, and what you are typing stays.
 
 ## To filter a board
 
@@ -86,7 +88,9 @@ removes it.
 
 A card cannot block itself, and blockers cannot go round in a circle. Moving
 a card to another project removes its blocked-by and blocking links, and
-Cairn says so.
+Cairn says so. Adding and removing a blocker shows in the project's Activity.
+Clients see a card under **Blocked by** or **Blocking** only when that card is
+shown to them too.
 
 ## To change many cards at once
 

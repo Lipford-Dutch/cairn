@@ -1018,6 +1018,14 @@
   min-width: 0;
 }
 
+/* In sight however far down the card is scrolled. */
+.card-drawer__gone {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 10;
+  margin: var(--space-4);
+}
+
 .card-drawer__loading {
   padding: var(--space-5) var(--space-4);
 }

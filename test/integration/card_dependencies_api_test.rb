@@ -102,6 +102,72 @@ class CardDependenciesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ @footing.id ], response.parsed_body["blocked_by"].map { |ref| ref["id"] }
   end
 
+  test "a card a client may not see leaks nowhere: not the page, the API, the feeds or whether the card is blocked" do
+    client = Member.create!(kind: "person", name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    @project.memberships.create!(member: client, role: "client")
+    @doors.update!(visible_to_clients: true)
+    @doors.add_blocker(@walls, by: @pat)
+    @footing.add_blocker(@doors, by: @pat)
+    token = bearer(personal_token(client))
+
+    get "/api/cards/#{@doors.id}", headers: token
+    card = response.parsed_body
+    assert_equal [ false, [], [] ], card.values_at("blocked", "blocked_by", "blocking")
+    get "/api/events", headers: token
+    assert_response :ok
+    assert_empty response.parsed_body["data"].map { |event| event["action"] } & %w[ blocked unblocked ]
+
+    as_client = lambda do
+      get project_card_path(@project, @doors)
+      assert_response :ok
+      assert_no_match(/block(ed|ing|er)/i, css_select("main").to_html)
+      [ @walls, @footing ].each { |hidden| assert_no_match hidden.title, response.body }
+      get activity_path
+      [ @walls, @footing ].each { |hidden| assert_no_match hidden.title, response.body }
+    end
+    sign_in_as client
+    as_client.call
+
+    # The same for a team member looking as a client.
+    sign_in_as @pat
+    post project_client_view_path(@project)
+    as_client.call
+  end
+
+  test "a client sees the blocked-by and blocking rows for cards shown to them" do
+    client = Member.create!(kind: "person", name: "Cleo Client", email_address: "cleo@example.com", password: "password123")
+    @project.memberships.create!(member: client, role: "client")
+    [ @doors, @walls ].each { |card| card.update!(visible_to_clients: true) }
+    @doors.add_blocker(@walls, by: @pat)
+    @doors.add_blocker(@footing, by: @pat)
+
+    sign_in_as client
+    get project_card_path(@project, @doors)
+    assert_select "#card-blocked-by .card-dependencies__item", count: 1, text: /Frame the walls/
+    assert_select "#card-blocked-by .blocked-note"
+    assert_select ".blocker-picker, #card-blocked-by button", count: 0
+    assert_no_match @footing.title, response.body
+    get project_card_path(@project, @walls)
+    assert_select "#card-blocking .card-dependencies__item", count: 1, text: /Hang the doors/
+
+    # Finished or not is told of the shown card alone.
+    @walls.move_to(columns(:alpha_done), position: 0, by: @pat)
+    get project_card_path(@project, @doors)
+    assert_select "#card-blocked-by .meta", text: "Finished"
+    assert_select "#card-blocked-by .blocked-note", count: 0
+  end
+
+  test "the feeds say which card blocks which" do
+    @doors.add_blocker(@walls, by: @pat)
+    get "/api/events", headers: @headers
+    event = response.parsed_body["data"].last
+    assert_equal [ "blocked", @doors.id, @walls.id ], [ event["action"], event.dig("item", "id"), event.dig("blocker", "id") ]
+
+    sign_in_as @pat
+    get project_activity_path(@project)
+    assert_select ".event__text", text: "#{@pat.name} marked Hang the doors as blocked by Frame the walls"
+  end
+
   test "on the web: search, add and remove a blocker, and a move to another project says what it dropped" do
     sign_in_as @pat
 

@@ -78,7 +78,7 @@ module Cairn
       when "check_in" then Shapes.check_in(record, for_member: agent)
       when "message", "note" then Shapes.writing(record)
       when "work_request" then Cairn::Work::Shapes.work(record.tap(&:recheck!), base_url)
-      when "card" then Shapes.card(record, client: access.client_on?(record.project))
+      when "card" then Shapes.card(record, access: access)
       else Shapes.public_send(type, record)
       end
     end
@@ -98,7 +98,7 @@ module Cairn
       invalid!(card) unless card.persisted?
 
       card.revise(by: agent, **details) || invalid!(card) if details.any?
-      Shapes.card(card.reload)
+      Shapes.card(card.reload, access: access)
     end
 
     # Edits a card's details and moves it; give only what changes. A null or
@@ -120,7 +120,7 @@ module Cairn
       card = find_card(Input.id("id", id, required: true))
       card.revise(by: agent, **details) || invalid!(card) if details.any?
       place_card(card, column_id: column_id, position: position) if column_id || position
-      Shapes.card(card.reload)
+      Shapes.card(card.reload, access: access)
     end
 
     # Puts a card in a column at a place (0 is the top); no place means the bottom.
@@ -129,7 +129,7 @@ module Cairn
       position = Input.position("position", position)
       card = find_card(Input.id("card_id", id, required: true))
       place_card(card, column_id: column_id, position: position)
-      Shapes.card(card.reload)
+      Shapes.card(card.reload, access: access)
     end
 
     def add_step(card_id, title:, assignee_id: nil, due_on: nil)

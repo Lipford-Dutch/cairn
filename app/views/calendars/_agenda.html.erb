@@ -1,6 +1,6 @@
-<% today = Date.current %>
+<% today = grid.today %>
 <% agenda_days = grid.agenda_days %>
-<div class="calendar-agenda" id="calendar-agenda">
+<div class="calendar-agenda" id="calendar-agenda" <%= viewer_zone_attributes %>>
   <% if agenda_days.any? %>
     <% agenda_days.each do |day| %>
       <div class="calendar-agenda__day<%= " calendar-agenda__day--today" if day == today %>" data-date="<%= day.iso8601 %>">

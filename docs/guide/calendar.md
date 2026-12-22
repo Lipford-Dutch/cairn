@@ -13,7 +13,8 @@ is where its events are made. Turn the tool on for a project under **Edit**.
   under another. **←** and **→** go back and on, **Today** comes back.
 - The filters narrow it: **All**, **Mine** (what you are on or assigned to),
   **Events**, **Milestones**, **Cards** or **To-dos**.
-- Times show in your own time zone.
+- Times show in your own time zone, and an event is on its day there. All-day
+  events and due dates are on the same date for everyone.
 
 ## To add an event
 

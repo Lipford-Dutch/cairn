@@ -1,10 +1,14 @@
 import { Controller } from "@hotwired/stimulus"
+import { Turbo } from "@hotwired/turbo-rails"
 
 // Slide-over quick-peek drawer for board cards backed by <turbo-frame id="card_drawer">.
 // Manages dialog semantics, focus move/restore, loading placeholder, and ?card=:id URL sync.
 // The drawer is data-turbo-permanent, so a live refresh leaves it open. An
 // edit made in it refreshes the board behind it: the broadcast refresh that
 // edit causes is skipped by Turbo, because it came from this page's request.
+// Each refresh of the board also brings the open card up to date, morphed in
+// place so what is being typed, the focus and the scroll stay
+// (preserve_open_controller keeps fields and open menus).
 // j / k (and the down and up arrows) open the next and previous card in the
 // same column (or table), skipping cards the filter hides.
 const NEXT_KEYS = [ "j", "ArrowDown" ]
@@ -27,14 +31,20 @@ export default class extends Controller {
         if (this.step(step)) event.preventDefault()
       }
     }
+    // What is being saved comes back newer than a refresh asked for before it.
+    this.onSubmitStart = () => this.cardRequest?.abort()
     this.onSubmitEnd = (event) => {
+      if (event.target.method === "get") return // looking for a card changes nothing
       if (!event.detail.success || this.leavesPage(event.target)) return
       this.boardStale = true
       this.refreshBoard()
     }
-    this.onMorph = () => { this.boardStale = false }
-    this.onFrameLoad = () => {
-      if (!this.isOpen) return
+    this.onMorph = () => {
+      this.boardStale = false
+      this.refreshCard()
+    }
+    this.onFrameLoad = (event) => {
+      if (!this.isOpen || event.target !== this.frameTarget) return
       this.drawerTarget.removeAttribute("aria-busy")
       const focusable = this.drawerTarget.querySelector("[data-action*='card-drawer#close'], a[href], button:not([disabled]), input:not([disabled])")
       ;(focusable || this.drawerTarget).focus()
@@ -53,6 +63,7 @@ export default class extends Controller {
     window.addEventListener("popstate", this.onPopstate)
     if (this.hasFrameTarget) {
       this.frameTarget.addEventListener("turbo:frame-load", this.onFrameLoad)
+      this.frameTarget.addEventListener("turbo:submit-start", this.onSubmitStart)
       this.frameTarget.addEventListener("turbo:submit-end", this.onSubmitEnd)
     }
 
@@ -63,11 +74,13 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.cardRequest?.abort()
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("turbo:morph", this.onMorph)
     window.removeEventListener("popstate", this.onPopstate)
     if (this.hasFrameTarget) {
       this.frameTarget.removeEventListener("turbo:frame-load", this.onFrameLoad)
+      this.frameTarget.removeEventListener("turbo:submit-start", this.onSubmitStart)
       this.frameTarget.removeEventListener("turbo:submit-end", this.onSubmitEnd)
     }
   }
@@ -133,6 +146,7 @@ export default class extends Controller {
 
   close({ syncUrl = true } = {}) {
     if (!this.isOpen) return
+    this.cardRequest?.abort()
     this.cardId = null
     this.drawerTarget.classList.remove("card-drawer--open")
     this.backdropTarget.classList.remove("card-drawer-backdrop--open")
@@ -174,6 +188,38 @@ export default class extends Controller {
   // closing the drawer tries again.
   refreshBoard() {
     window.Turbo?.session.refresh(document.baseURI)
+  }
+
+  // Fetches the open card again and morphs it into the drawer. A card that
+  // is gone keeps the drawer, and anything typed in it, and says so.
+  async refreshCard() {
+    const url = this.frameTarget.src
+    if (!this.isOpen || !url || this.drawerTarget.hasAttribute("aria-busy")) return
+
+    this.cardRequest?.abort()
+    const request = this.cardRequest = new AbortController()
+    try {
+      const response = await fetch(url, { headers: { "Accept": "text/html", "Turbo-Frame": this.frameTarget.id }, signal: request.signal })
+      const page = new DOMParser().parseFromString(await response.text(), "text/html")
+      if (request.signal.aborted || this.frameTarget.src !== url) return
+      if (response.status === 404) return this.sayGone()
+
+      const card = response.ok && page.getElementById(this.frameTarget.id)
+      if (card) Turbo.morphTurboFrameElements(this.frameTarget, card)
+    } catch {
+      // Closed, saved or offline meanwhile: the next refresh tries again.
+    }
+  }
+
+  sayGone() {
+    if (this.frameTarget.querySelector("#card-gone-notice")) return
+
+    const notice = document.createElement("p")
+    notice.id = "card-gone-notice"
+    notice.className = "flash flash--alert card-drawer__gone"
+    notice.setAttribute("role", "alert")
+    notice.textContent = "This card was moved to the trash, or you can no longer see it. Copy anything you were typing before you close it."
+    this.frameTarget.append(notice)
   }
 
   // A form that takes the whole page somewhere (Open full page, Archive,

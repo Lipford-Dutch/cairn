@@ -159,6 +159,7 @@ module Cairn
         { id: event.id, action: event.action, created_at: event.created_at, detail: event.detail, project: project(event.project),
           actor: event.actor && member(event.actor), via: event.via && "#{event.actor&.display_name} · via #{event.via}",
           assignee: event.assignee && member(event.assignee), work_request_id: event.work_request_id,
+          blocker: event.blocker && { type: "card", id: event.blocker_id, title: event.blocker.title },
           item: { type: event.eventable_type.underscore, id: item.id, title: item.title,
             **at(url_helpers.polymorphic_path([ event.project, item ])) } }
       end
@@ -199,7 +200,7 @@ module Cairn
       # One card with everything an agent needs to work on it, including the
       # board's columns, so it can be moved. A client is told only of the cards
       # around it that are shown to clients.
-      def card(card, client: false)
+      def card(card, access:)
         card_summary(card).merge(
           description: text(card.description),
           milestone: milestone_ref(card.milestone),
@@ -209,7 +210,7 @@ module Cairn
           assignees: card.assignees.includes(:owned_by).map { |member| member(member) },
           labels: labels(card),
           steps: card.steps.includes(:assignee).map { |step| step(step) },
-          **dependencies(card, client: client),
+          **dependencies(card, access: access),
           work: agent_work(card),
           comments: comments(card),
           attachments: attachments(card, card.comments)
@@ -217,12 +218,11 @@ module Cairn
       end
 
       # What the card waits on and what waits on it, leaving out cards in the
-      # trash; blocked while any it waits on is unfinished.
-      def dependencies(card, client: false)
-        blockers, blocking = card.blockers_with_state, card.blocking_with_state
-        blocked = blockers.any? { |_other, finished| !finished }
-        blockers, blocking = [ blockers, blocking ].map { |list| list.select { |other, _| other.visible_to_clients? } } if client
-        { blocked: blocked, blocked_by: blockers.map { |other, finished| card_ref(other, finished) },
+      # trash and any the reader may not see, which blocked must not hint at
+      # either; blocked while any it waits on is unfinished.
+      def dependencies(card, access:)
+        blockers, blocking = card.blockers_with_state(seen_by: access), card.blocking_with_state(seen_by: access)
+        { blocked: blockers.any? { |_other, finished| !finished }, blocked_by: blockers.map { |other, finished| card_ref(other, finished) },
           blocking: blocking.map { |other, finished| card_ref(other, finished) } }
       end
 

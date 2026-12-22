@@ -8,6 +8,7 @@ export default class extends Controller {
     this.submittingForms = new WeakSet()
 
     this.onSubmitStart = (event) => {
+      if (event.target.method === "get") return // a search inside an open menu saves nothing
       const form = event.target.closest?.("form")
       if (form) this.submittingForms.add(form)
       const details = event.target.closest?.("details")
@@ -27,6 +28,12 @@ export default class extends Controller {
 
       if (current.tagName === "DETAILS" && current.open && !this.submittingDetails.has(current)) {
         incoming?.setAttribute("open", "")
+        return
+      }
+
+      // Results loaded into a menu that is open (the "Blocked by" picker).
+      if (current.tagName === "TURBO-FRAME" && current.parentElement?.closest("details[open]")) {
+        event.preventDefault()
         return
       }
 
@@ -56,6 +63,7 @@ export default class extends Controller {
   shouldPreserveField(element) {
     if (!element) return false
     const tag = element.tagName
+    if (tag === "SELECT") return this.hasUnsavedChoice(element)
     if (tag !== "INPUT" && tag !== "TEXTAREA") return false
     if (tag === "INPUT" && [ "hidden", "submit", "button", "reset", "checkbox", "radio" ].includes(element.type)) {
       return false
@@ -65,5 +73,14 @@ export default class extends Controller {
     const isFocused = document.activeElement === element
     const hasTypedValue = element.value !== "" && element.value !== element.defaultValue
     return isFocused || hasTypedValue
+  }
+
+  // Something other than what the page came with was picked, and not sent yet.
+  hasUnsavedChoice(select) {
+    if (select.form && this.submittingForms.has(select.form)) return false
+
+    const options = Array.from(select.options)
+    const original = options.findIndex((option) => option.defaultSelected)
+    return select.selectedIndex !== Math.max(original, 0)
   }
 }
