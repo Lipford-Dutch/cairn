@@ -247,6 +247,21 @@ The fixes and additions below came out of a review of the whole app on
   to 5 MB, stops the server cleanly on quit, and adds **Workspace → Reset
   local owner password…**. The installed web app shows a plain "You're
   offline" page when a page cannot be fetched.
+- **The desktop apps start on any computer.** The macOS app needed an OpenSSL
+  installed by Homebrew and would not start without it; it now carries all it
+  uses (#125). Jobs (reminders, webhooks, nightly backups) run on Windows too,
+  where they did not (#126). Opening Cairn twice shows the open window instead
+  of starting a second server on the same data; a server left behind by a
+  crash is stopped at the next start; and ending the app with a signal stops
+  its server.
+- **Fixed before release, from a review of it.** A connected app gets Link v1's
+  own answers (401, 404, 422 and so on) instead of a 500, and several requests
+  at once just after a start no longer break "Start project". Changing what
+  blocks a card changes its `lock_version`. Restoring a backup from an older
+  Cairn lists the webhooks it paused, and one from a newer Cairn is refused
+  before anything is touched. Markdown nested too deep is a 422, webhooks
+  cannot be sent to more ways of writing a private IPv6 address, and a broken
+  time zone cookie or an oddly shaped GitHub delivery is no longer an error.
 - **Kept out of the server log.** Share links, calendar feeds, invitations and
   password reset links no longer appear in the server's request log.
 

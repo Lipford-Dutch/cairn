@@ -51,6 +51,9 @@ struct RuntimeState {
 struct AppState {
     runtime: Arc<Mutex<RuntimeState>>,
     child_slot: Arc<Mutex<Option<Child>>>,
+    // Held while a local server is being started, so that switching back and
+    // forth quickly never has two starts choosing a port and a database at once.
+    local_start: Arc<Mutex<()>>,
     config_path: PathBuf,
     resource_dir: PathBuf,
     app_data_dir: PathBuf,
@@ -198,6 +201,17 @@ fn load_or_create_secret(app_data_dir: &Path) -> Result<String, String> {
         let _ = fs::set_permissions(&secret_path, fs::Permissions::from_mode(0o600));
     }
     Ok(hex)
+}
+
+/// Only this person may look in the folder that holds the database and the log.
+fn keep_private(dir: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+    }
+    #[cfg(not(unix))]
+    let _ = dir;
 }
 
 fn resolve_ruby_and_app(resource_dir: &Path) -> Result<(PathBuf, PathBuf), String> {
@@ -480,6 +494,94 @@ fn stop_server(child_slot: &Arc<Mutex<Option<Child>>>) {
     }
 }
 
+/// Whether a process's command line is the server this app starts on `port`:
+/// the arguments it is launched with, or the title Puma then gives itself
+/// ("puma 8.1.3 (tcp://127.0.0.1:41234) [app]").
+fn is_local_server_command(command: &str, port: u16) -> bool {
+    let command = command.trim();
+    let address = format!("tcp://127.0.0.1:{port}");
+    let on_port = command
+        .match_indices(&address)
+        .any(|(at, _)| !command[at + address.len()..].starts_with(|c: char| c.is_ascii_digit()));
+    on_port
+        && (command.contains("Puma::CLI.new")
+            || (command.starts_with("puma ") && command.ends_with("[app]")))
+}
+
+/// The command line of a running process, or None when there is no such process.
+fn process_command(pid: u32) -> Option<String> {
+    #[cfg(unix)]
+    let output = Command::new("ps")
+        .args(["-ww", "-o", "command=", "-p", &pid.to_string()])
+        .stdin(Stdio::null())
+        .output();
+    #[cfg(target_os = "windows")]
+    let output = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(format!(
+            "(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine"
+        ))
+        .stdin(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+
+    let command = String::from_utf8_lossy(&output.ok()?.stdout)
+        .trim()
+        .to_string();
+    (!command.is_empty()).then_some(command)
+}
+
+fn end_process(pid: u32, force: bool) {
+    #[cfg(unix)]
+    let mut cmd = {
+        let mut cmd = Command::new("kill");
+        cmd.args([if force { "-KILL" } else { "-TERM" }, &pid.to_string()]);
+        cmd
+    };
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        // Windows has no signal to ask with; force either way, children too.
+        let _ = force;
+        let mut cmd = Command::new("taskkill");
+        cmd.args(["/PID", &pid.to_string(), "/T", "/F"])
+            .creation_flags(CREATE_NO_WINDOW);
+        cmd
+    };
+    let _ = cmd.stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+/// Stops a server left running by an app that crashed or was killed, before
+/// another is started on the same data. The process in the pid file is only
+/// touched when its command line is this app's server on the saved port: the
+/// number may belong to another program by now. Returns whether one was stopped.
+fn stop_leftover_server(app_data_dir: &Path, timeout: Duration) -> bool {
+    let pid_path = app_data_dir.join("tmp").join("server.pid");
+    let read_number = |path: &Path| fs::read_to_string(path).ok()?.trim().parse::<u32>().ok();
+    let Some(pid) = read_number(&pid_path).filter(|&pid| pid > 1) else {
+        return false;
+    };
+    let port = read_number(&app_data_dir.join(LOCAL_PORT_FILE)).and_then(|p| u16::try_from(p).ok());
+    let is_ours = || {
+        port.zip(process_command(pid))
+            .is_some_and(|(port, command)| is_local_server_command(&command, port))
+    };
+
+    let found = is_ours();
+    if found {
+        end_process(pid, false);
+        let deadline = Instant::now() + timeout;
+        while is_ours() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(100));
+        }
+        if is_ours() {
+            end_process(pid, true);
+            thread::sleep(Duration::from_millis(200));
+        }
+    }
+    let _ = fs::remove_file(&pid_path);
+    found
+}
+
 fn poll_child_exit(child_slot: &Arc<Mutex<Option<Child>>>) -> Option<Option<i32>> {
     let mut guard = child_slot.lock().ok()?;
     let child = guard.as_mut()?;
@@ -735,6 +837,11 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
             );
 
             thread::spawn(move || {
+                let starting = Arc::clone(&state.local_start);
+                let starting = starting.lock().unwrap_or_else(|e| e.into_inner());
+                if !state.is_current_generation(generation) {
+                    return;
+                }
                 let data_dir = state.app_data_dir.join("data");
                 let tmp_dir = state.app_data_dir.join("tmp");
                 let log_dir = state.app_data_dir.join("logs");
@@ -747,6 +854,7 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     }
                     return;
                 }
+                keep_private(&state.app_data_dir);
                 let log_path = log_dir.join("desktop.log");
                 let _ = trim_log_file(&log_path, MAX_LOG_BYTES);
                 if let Ok(mut rt) = state.runtime.lock() {
@@ -755,6 +863,7 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     }
                 }
 
+                stop_leftover_server(&state.app_data_dir, GRACEFUL_STOP_TIMEOUT);
                 let port_choice = match choose_local_port(&state.app_data_dir) {
                     Ok(c) => c,
                     Err(e) => {
@@ -765,17 +874,11 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     }
                 };
                 let port = port_choice.port;
-                if let Some(old_port) = port_choice.changed_from {
-                    if state.is_current_generation(generation) {
-                        show_ui_status(
-                            &handle,
-                            &state,
-                            &format!(
-                                "Port {old_port} was in use; using port {port} for Local Workspace."
-                            ),
-                        );
-                    }
-                }
+                // Said with each step, so it is still there to read.
+                let port_note = match port_choice.changed_from {
+                    Some(old_port) => format!(" Port {old_port} was in use; using port {port}."),
+                    None => String::new(),
+                };
                 let secret = match load_or_create_secret(&state.app_data_dir) {
                     Ok(s) => s,
                     Err(e) => {
@@ -807,7 +910,11 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                         .ok()
                 };
 
-                show_ui_status(&handle, &state, "Preparing local SQLite database…");
+                show_ui_status(
+                    &handle,
+                    &state,
+                    &format!("Preparing local SQLite database…{port_note}"),
+                );
                 let mut prep = Command::new(&ruby_bin);
                 prep.arg("bin/rails").arg("db:prepare");
                 configure_rails_cmd(
@@ -846,7 +953,11 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     return;
                 }
 
-                show_ui_status(&handle, &state, "Starting Cairn server…");
+                show_ui_status(
+                    &handle,
+                    &state,
+                    &format!("Starting Cairn server…{port_note}"),
+                );
                 let mut srv = Command::new(&ruby_bin);
                 srv.arg("-rbundler/setup")
                     .arg("-rpuma/cli")
@@ -870,7 +981,7 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     }
                 }
 
-                let mut child = match srv.spawn() {
+                let child = match srv.spawn() {
                     Ok(c) => c,
                     Err(e) => {
                         if state.is_current_generation(generation) {
@@ -884,15 +995,15 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     }
                 };
 
-                if !state.is_current_generation(generation) {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return;
-                }
-
                 if let Ok(mut guard) = state.child_slot.lock() {
                     *guard = Some(child);
                 }
+                // Switched away meanwhile: whoever did found no server to stop.
+                if !state.is_current_generation(generation) {
+                    stop_server(&state.child_slot);
+                    return;
+                }
+                drop(starting);
 
                 let local_origin = format!("http://127.0.0.1:{port}");
                 if let Ok(mut rt) = state.runtime.lock() {
@@ -1173,12 +1284,40 @@ fn return_to_active(handle: AppHandle, state: State<'_, AppState>) -> Result<(),
     }
 }
 
+/// Brings the open window to the front, for a second launch of the app.
+fn focus_main_window(handle: &AppHandle) {
+    if let Some(win) = handle.get_webview_window("main") {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
+}
+
+/// Quits as the menu does, stopping the local server, when the system or a
+/// person asks the process to end.
+#[cfg(unix)]
+fn quit_on_signals(handle: AppHandle) {
+    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    if let Ok(mut signals) = signal_hook::iterator::Signals::new([SIGTERM, SIGINT, SIGHUP]) {
+        thread::spawn(move || {
+            if signals.forever().next().is_some() {
+                handle.exit(0);
+            }
+        });
+    }
+}
+
 fn main() {
     let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
     let child_for_setup = Arc::clone(&child_slot);
     let child_for_exit = Arc::clone(&child_slot);
 
     let app = tauri::Builder::default()
+        // First, so a second launch hands over to the open window before it
+        // starts anything: two apps would run two servers on one database.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            focus_main_window(app);
+        }))
         .invoke_handler(tauri::generate_handler![
             get_desktop_state,
             connect_profile,
@@ -1231,6 +1370,7 @@ fn main() {
             let state = AppState {
                 runtime: Arc::clone(&runtime),
                 child_slot: Arc::clone(&child_for_setup),
+                local_start: Arc::new(Mutex::new(())),
                 config_path,
                 resource_dir,
                 app_data_dir,
@@ -1298,6 +1438,9 @@ fn main() {
                 }
                 _ => {}
             });
+
+            #[cfg(unix)]
+            quit_on_signals(handle.clone());
 
             activate_profile(handle, state, initial_profile);
             Ok(())
@@ -1380,6 +1523,61 @@ mod tests {
                 .trim(),
             third.port.to_string()
         );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_this_apps_server_on_its_own_port_is_recognised() {
+        let ours = [
+            "puma 8.1.3 (tcp://127.0.0.1:41234) [app]",
+            "/x/ruby -rbundler/setup -rpuma/cli -e Puma::CLI.new(ARGV).run -- -C config/puma.rb -b tcp://127.0.0.1:41234 -e production",
+        ];
+        for command in ours {
+            assert!(is_local_server_command(command, 41234), "{command}");
+            assert!(!is_local_server_command(command, 4123), "{command}");
+            assert!(!is_local_server_command(command, 51234), "{command}");
+        }
+        for command in [
+            "",
+            "vim notes.txt",
+            "puma 8.1.3 (tcp://0.0.0.0:41234) [app]",
+            "puma 8.1.3 (tcp://127.0.0.1:41234) [shop]",
+            "curl tcp://127.0.0.1:41234",
+        ] {
+            assert!(!is_local_server_command(command, 41234), "{command}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn stop_leftover_server_stops_ours_and_never_another_program() {
+        let dir = temp_test_dir("leftover");
+        fs::create_dir_all(dir.join("tmp")).unwrap();
+        let pid_path = dir.join("tmp").join("server.pid");
+        fs::write(dir.join(LOCAL_PORT_FILE), "41234\n").unwrap();
+        assert!(!stop_leftover_server(&dir, Duration::from_secs(1)), "no pid file");
+
+        // The pid now belongs to something else.
+        let mut other = Command::new("sleep").arg("30").spawn().unwrap();
+        fs::write(&pid_path, other.id().to_string()).unwrap();
+        assert!(!stop_leftover_server(&dir, Duration::from_secs(1)));
+        assert!(other.try_wait().unwrap().is_none(), "left running");
+        assert!(!pid_path.exists());
+        let _ = other.kill();
+        let _ = other.wait();
+
+        // A stand-in with our server's arguments. Reaped by a thread, as init would.
+        let mut server = Command::new("sh")
+            .args(["-c", "while true; do sleep 0.1; done", "Puma::CLI.new(ARGV).run"])
+            .args(["-b", "tcp://127.0.0.1:41234"])
+            .spawn()
+            .unwrap();
+        fs::write(&pid_path, server.id().to_string()).unwrap();
+        let reaper = thread::spawn(move || server.wait().unwrap());
+        assert!(stop_leftover_server(&dir, Duration::from_secs(5)));
+        assert!(!reaper.join().unwrap().success());
+        assert!(!pid_path.exists());
 
         let _ = fs::remove_dir_all(&dir);
     }
