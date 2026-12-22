@@ -4,7 +4,10 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
-## Unreleased
+## 0.6.0 (2026-12-22)
+
+Connected apps, milestones, blocked-by between cards, an Agents page, nightly
+backups, and a review of the whole app with its fixes.
 
 - **Fixed: a Markdown table could hang the server.** A table written through
   the API or MCP with `<word>` in a cell (for example `| --out <path> |`) sent
