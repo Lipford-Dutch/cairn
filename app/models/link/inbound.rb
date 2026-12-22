@@ -61,6 +61,8 @@ class Link::Inbound
       end
       :accepted
     rescue ActiveRecord::RecordNotUnique
+      raise unless @connection.received_events.exists?(event_id: envelope["id"])
+
       :duplicate
     end
 

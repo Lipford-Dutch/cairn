@@ -2,7 +2,7 @@ require "net/http"
 
 # Sends one outbound webhook delivery (v0.4+): POSTs the JSON payload, signed
 # with the webhook's secret, to the webhook's address, waiting at most five
-# seconds. It connects directly to an address checked by Webhook::Address
+# seconds. It connects directly to the addresses checked by Webhook::Address
 # (bypassing http_proxy env vars), does not follow redirects, streams responses
 # with a 4 KB cap so unbounded bodies never OOM the worker, records every
 # attempt in webhook_deliveries, and retries transient failures up to 8 times
@@ -35,8 +35,9 @@ class DeliverWebhookJob < ApplicationJob
       )
     end
 
-    address = Webhook::Address.resolve!(uri.host)
-    code, message, snippet = post(uri, address, body, name, webhook.sign(body), delivery_id)
+    code, message, snippet = Webhook::Address.reach(Webhook::Address.resolve!(uri.host)) do |address|
+      post(uri, address, body, name, webhook.sign(body), delivery_id)
+    end
     error = code.between?(200, 299) ? nil : "#{code} #{message}".strip
     webhook.record_delivery(
       status: code, error: error, response_snippet: (error ? snippet : nil),

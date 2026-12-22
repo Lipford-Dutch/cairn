@@ -43,7 +43,7 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
 
   test "every way of writing an internal address in IPv6 is blocked, and a public one is not" do
     with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => nil) do
-      %w[ :: ::1 ::127.0.0.1 ::ffff:10.0.0.5 fe80::1 fec0::1 fd12::1 64:ff9b::a00:5 64:ff9b:1::a00:5 2002:a00:5::1 ].each do |ip|
+      %w[ :: ::1 ::127.0.0.1 ::ffff:10.0.0.5 fe80::1 fec0::1 fd12::1 64:ff9b::a00:5 64:ff9b:1::a00:5 2002:a00:5::1 ::ffff:0:10.0.0.5 2001::1 ].each do |ip|
         assert Webhook::Address.internal_ip?(ip), ip
         assert_not_nil Webhook::Address.problem_with("http://[#{ip}]/hook"), ip
       end
@@ -63,6 +63,45 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
     ensure
       Resolv.define_singleton_method(:getaddresses, original) if original
     end
+  end
+
+  test "when one address of a name cannot be reached the next is tried, in turn by family" do
+    list = %w[ 2606:4700::1 2606:4700::2 104.16.0.1 104.16.0.2 ]
+    tried = []
+    answer = Webhook::Address.reach(list) do |address|
+      tried << address
+      raise Errno::EHOSTUNREACH if address.include?(":")
+      address
+    end
+    assert_equal [ %w[ 2606:4700::1 104.16.0.1 ], "104.16.0.1" ], [ tried, answer ]
+
+    tried = []
+    assert_raises(Errno::ECONNREFUSED) { Webhook::Address.reach(%w[ 104.16.0.1 2606:4700::1 104.16.0.2 ]) { |address| tried << address and raise Errno::ECONNREFUSED } }
+    assert_equal %w[ 104.16.0.1 2606:4700::1 104.16.0.2 ], tried
+    tried = []
+    assert_raises(Net::ReadTimeout) { Webhook::Address.reach(list) { |address| tried << address and raise Net::ReadTimeout } }
+    assert_equal 1, tried.size, "what may have been sent is not sent to another"
+  end
+
+  test "a webhook is delivered over IPv4 when its IPv6 address does not answer" do
+    server = TCPServer.new("127.0.0.1", 0)
+    thread = Thread.new do
+      client = server.accept
+      while (line = client.gets) && line != "\r\n"; end
+      client.write("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+      client.close
+    end
+    original = Resolv.method(:getaddresses)
+    Resolv.define_singleton_method(:getaddresses) { |_host| [ "::1", "127.0.0.1" ] }
+    with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => "1") do
+      webhook, = Webhook.add(project: @alpha, by: @pat, url: "http://hooks.example.com:#{server.addr[1]}/cairn", events: [ "card.moved" ])
+      DeliverWebhookJob.perform_now(webhook, "card.moved", { event: "card.moved" })
+      assert_equal [ 200 ], webhook.deliveries.map(&:status_code)
+    end
+  ensure
+    Resolv.define_singleton_method(:getaddresses, original) if original
+    server&.close
+    thread&.kill
   end
 
   test "streams response body with a 4 KB cap and ignores http_proxy env var" do

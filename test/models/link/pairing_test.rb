@@ -59,7 +59,7 @@ class Link::PairingTest < ActiveSupport::TestCase
   test "the address guard refuses private and metadata addresses unless allowed per connection" do
     assert_raises(Link::Address::Refused) { Link::Address.resolve!("127.0.0.1", allow_private: false) }
     assert_raises(Link::Address::Refused) { Link::Address.resolve!("100.101.102.103", allow_private: false) }
-    assert_equal "100.101.102.103", Link::Address.resolve!("100.101.102.103", allow_private: true)
+    assert_equal [ "100.101.102.103" ], Link::Address.resolve!("100.101.102.103", allow_private: true)
     assert_raises(Link::Address::Refused) { Link::Address.resolve!("169.254.169.254", allow_private: true) }
     ENV["CAIRN_ALLOW_LOCAL_WEBHOOKS"] = "1"
     assert_raises(Link::Address::Refused, "the install-wide webhook override does not apply") { Link::Address.resolve!("127.0.0.1", allow_private: false) }

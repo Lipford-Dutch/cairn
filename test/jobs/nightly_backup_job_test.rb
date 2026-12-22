@@ -22,11 +22,12 @@ class NightlyBackupJobTest < ActiveJob::TestCase
   test "a missed night is made up for within the hour, and one made is not made twice" do
     Dir.mktmpdir("cairn-nightly-job") do |data|
       with_env("CAIRN_DATA" => data) do
+        travel_to Time.zone.local(2026, 12, 22, 17, 23)
         assert NightlyBackupJob.perform_now(only_when_due: true), "none yet"
         assert_nil NightlyBackupJob.perform_now(only_when_due: true)
-        travel 24.hours
-        assert_nil NightlyBackupJob.perform_now(only_when_due: true), "tonight's has not been missed yet"
-        travel 2.hours
+        travel_to Time.zone.local(2026, 12, 23, 3, 23)
+        assert_nil NightlyBackupJob.perform_now(only_when_due: true), "tonight's may still be running"
+        travel_to Time.zone.local(2026, 12, 23, 9, 23)
         assert NightlyBackupJob.perform_now(only_when_due: true)
         assert_equal 2, Cairn::Backup.nightly_backups.size
       end

@@ -38,9 +38,9 @@ class GithubLink::Sync
     end
 
     def links_to(number)
-      return GithubLink.none if repo.blank? || number.blank?
+      return GithubLink.none unless repo.present? && number.is_a?(Integer)
 
-      @project.github_links.for_repo(repo).where(number: number.to_i)
+      @project.github_links.for_repo(repo).where(number: number)
     end
 
     def pull_request

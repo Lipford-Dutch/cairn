@@ -1,5 +1,6 @@
 require "ipaddr"
 require "resolv"
+require "net/http"
 
 # Where a webhook may deliver (v0.4+): an http or https address, with no user
 # or password in it, whose host is not on a private, loopback, link-local or
@@ -17,7 +18,7 @@ module Webhook::Address
   BLOCKED = %w[
     0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24
     192.0.2.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4
-    255.255.255.255/32 ::/96 fc00::/7 fe80::/10 fec0::/10 ff00::/8 64:ff9b::/96 64:ff9b:1::/48 2001:db8::/32 2002::/16
+    255.255.255.255/32 ::/96 ::ffff:0:0:0/96 fc00::/7 fe80::/10 fec0::/10 ff00::/8 64:ff9b::/96 64:ff9b:1::/48 2001::/32 2001:db8::/32 2002::/16
   ].map { |range| IPAddr.new(range) }.freeze
   BLOCKED_NAMES = /\A(localhost|.*\.localhost|.*\.local|.*\.internal|metadata\.google\.internal)\z/i
 
@@ -28,6 +29,10 @@ module Webhook::Address
     100.100.100.200/32
   ].map { |range| IPAddr.new(range) }.freeze
   ALWAYS_BLOCKED_NAMES = /\Ametadata\.google\.internal\z/i
+
+  # An address that could not be connected to at all: nothing was sent.
+  UNREACHED = [ Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::EADDRNOTAVAIL, Errno::ECONNREFUSED, Net::OpenTimeout ].freeze
+  MAX_TRIED = 4
 
   class Refused < StandardError; end
 
@@ -56,7 +61,7 @@ module Webhook::Address
     "is not a web address"
   end
 
-  # The address to connect to for host: the first it resolves to, after
+  # The addresses to connect to for host (see #reach), after
   # checking none of them is internal (or explicitly allowed) and none is a
   # cloud metadata address. Raises Refused.
   def resolve!(host)
@@ -79,7 +84,20 @@ module Webhook::Address
       end
     end
 
-    addresses.first
+    addresses
+  end
+
+  # Gives the block one address after another until one can be connected to,
+  # IPv4 and IPv6 in turn: a name often has both, and a computer may have an
+  # IPv6 address of its own and no way out over it.
+  def reach(addresses)
+    first, second = addresses.partition { |address| address.include?(":") == addresses.first.include?(":") }
+    tries = first.zip(second).flatten.compact | second
+    tries.first(MAX_TRIED).each_with_index do |address, index|
+      return yield(address)
+    rescue *UNREACHED
+      raise if index + 1 == [ tries.size, MAX_TRIED ].min
+    end
   end
 
   def always_blocked_host?(host)

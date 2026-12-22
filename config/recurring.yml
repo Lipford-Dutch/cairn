@@ -61,7 +61,7 @@ production:
     schedule: every day at 3:17am
 
   # The same when that one was missed: a desktop app closed at night, or a
-  # server that was off (NightlyBackupJob::DUE_AFTER).
+  # server that was off.
   missed_nightly_backup:
     class: NightlyBackupJob
     args: [ { only_when_due: true } ]

@@ -34,7 +34,7 @@ module Link::Address
     true
   end
 
-  # The address to connect to for host, after the checks. Raises Refused.
+  # The addresses to connect to for host (Webhook::Address.reach), after the checks. Raises Refused.
   # The install-wide CAIRN_ALLOW_LOCAL_WEBHOOKS and CAIRN_WEBHOOK_ALLOW do not
   # apply: only the connection's allow_private lets a private address through.
   def resolve!(host, allow_private:)
@@ -49,6 +49,6 @@ module Link::Address
       raise Refused, "#{host} is on this machine or a private network"
     end
 
-    addresses.first
+    addresses
   end
 end

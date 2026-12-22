@@ -494,15 +494,22 @@ fn stop_server(child_slot: &Arc<Mutex<Option<Child>>>) {
     }
 }
 
-/// Whether a process's command line is the server this app starts on `port`:
-/// the arguments it is launched with, or the title Puma then gives itself
-/// ("puma 8.1.3 (tcp://127.0.0.1:41234) [app]").
-fn is_local_server_command(command: &str, port: u16) -> bool {
+/// Whether a process's command line is the server this app starts: the
+/// arguments it is launched with, or the title Puma then gives itself
+/// ("puma 8.1.3 (tcp://127.0.0.1:41234) [app]"). `port` is the saved port; a
+/// workspace from v0.5.0 has none saved, and any port will do.
+fn is_local_server_command(command: &str, port: Option<u16>) -> bool {
+    const ADDRESS: &str = "tcp://127.0.0.1:";
     let command = command.trim();
-    let address = format!("tcp://127.0.0.1:{port}");
-    let on_port = command
-        .match_indices(&address)
-        .any(|(at, _)| !command[at + address.len()..].starts_with(|c: char| c.is_ascii_digit()));
+    let on_port = command.match_indices(ADDRESS).any(|(at, _)| {
+        let digits: String = command[at + ADDRESS.len()..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .collect();
+        digits
+            .parse::<u16>()
+            .is_ok_and(|found| port.is_none_or(|port| port == found))
+    });
     on_port
         && (command.contains("Puma::CLI.new")
             || (command.starts_with("puma ") && command.ends_with("[app]")))
@@ -562,8 +569,7 @@ fn stop_leftover_server(app_data_dir: &Path, timeout: Duration) -> bool {
     };
     let port = read_number(&app_data_dir.join(LOCAL_PORT_FILE)).and_then(|p| u16::try_from(p).ok());
     let is_ours = || {
-        port.zip(process_command(pid))
-            .is_some_and(|(port, command)| is_local_server_command(&command, port))
+        process_command(pid).is_some_and(|command| is_local_server_command(&command, port))
     };
 
     let found = is_ours();
@@ -995,6 +1001,9 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     }
                 };
 
+                // As Puma does once it is up: were the app killed before that,
+                // the next start would not find this server.
+                let _ = fs::write(tmp_dir.join("server.pid"), format!("{}\n", child.id()));
                 if let Ok(mut guard) = state.child_slot.lock() {
                     *guard = Some(child);
                 }
@@ -1284,6 +1293,33 @@ fn return_to_active(handle: AppHandle, state: State<'_, AppState>) -> Result<(),
     }
 }
 
+/// Holds the workspace for this app, for as long as the file is kept open.
+/// Two launches at the same instant can both miss the single-instance check;
+/// the second finds the lock taken. Waits for an app that is still quitting.
+/// None when another app has it; where locks do not work, says it is held.
+fn lock_workspace(app_data_dir: &Path, wait: Duration) -> Option<Option<fs::File>> {
+    let _ = fs::create_dir_all(app_data_dir);
+    let Ok(file) = OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(app_data_dir.join("app.lock"))
+    else {
+        return Some(None);
+    };
+    let deadline = Instant::now() + wait;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Some(Some(file)),
+            Err(fs::TryLockError::WouldBlock) if Instant::now() < deadline => {
+                thread::sleep(Duration::from_millis(100));
+            }
+            Err(fs::TryLockError::WouldBlock) => return None,
+            Err(fs::TryLockError::Error(_)) => return Some(None),
+        }
+    }
+}
+
 /// Brings the open window to the front, for a second launch of the app.
 fn focus_main_window(handle: &AppHandle) {
     if let Some(win) = handle.get_webview_window("main") {
@@ -1342,6 +1378,12 @@ fn main() {
                 .path()
                 .app_config_dir()
                 .map_err(|e| format!("app_config_dir failed: {e}"))?;
+
+            // Kept until the process ends, which is what lets it go.
+            match lock_workspace(&app_data_dir, GRACEFUL_STOP_TIMEOUT + Duration::from_secs(2)) {
+                Some(lock) => std::mem::forget(lock),
+                None => std::process::exit(0),
+            }
 
             fs::create_dir_all(&app_config_dir)?;
             let config_path = app_config_dir.join("server-profiles.json");
@@ -1534,9 +1576,10 @@ mod tests {
             "/x/ruby -rbundler/setup -rpuma/cli -e Puma::CLI.new(ARGV).run -- -C config/puma.rb -b tcp://127.0.0.1:41234 -e production",
         ];
         for command in ours {
-            assert!(is_local_server_command(command, 41234), "{command}");
-            assert!(!is_local_server_command(command, 4123), "{command}");
-            assert!(!is_local_server_command(command, 51234), "{command}");
+            assert!(is_local_server_command(command, Some(41234)), "{command}");
+            assert!(is_local_server_command(command, None), "{command}");
+            assert!(!is_local_server_command(command, Some(4123)), "{command}");
+            assert!(!is_local_server_command(command, Some(51234)), "{command}");
         }
         for command in [
             "",
@@ -1545,7 +1588,8 @@ mod tests {
             "puma 8.1.3 (tcp://127.0.0.1:41234) [shop]",
             "curl tcp://127.0.0.1:41234",
         ] {
-            assert!(!is_local_server_command(command, 41234), "{command}");
+            assert!(!is_local_server_command(command, Some(41234)), "{command}");
+            assert!(!is_local_server_command(command, None), "{command}");
         }
     }
 
@@ -1567,18 +1611,38 @@ mod tests {
         let _ = other.kill();
         let _ = other.wait();
 
-        // A stand-in with our server's arguments. Reaped by a thread, as init would.
-        let mut server = Command::new("sh")
-            .args(["-c", "while true; do sleep 0.1; done", "Puma::CLI.new(ARGV).run"])
-            .args(["-b", "tcp://127.0.0.1:41234"])
-            .spawn()
-            .unwrap();
-        fs::write(&pid_path, server.id().to_string()).unwrap();
-        let reaper = thread::spawn(move || server.wait().unwrap());
-        assert!(stop_leftover_server(&dir, Duration::from_secs(5)));
-        assert!(!reaper.join().unwrap().success());
-        assert!(!pid_path.exists());
+        // A stand-in with our server's arguments, with the port saved and, as
+        // v0.5.0 left it, without. Reaped by a thread, as init would.
+        for port_saved in [true, false] {
+            if !port_saved {
+                fs::remove_file(dir.join(LOCAL_PORT_FILE)).unwrap();
+            }
+            let mut server = Command::new("sh")
+                .args(["-c", "while true; do sleep 0.1; done", "Puma::CLI.new(ARGV).run"])
+                .args(["-b", "tcp://127.0.0.1:41234"])
+                .spawn()
+                .unwrap();
+            fs::write(&pid_path, server.id().to_string()).unwrap();
+            let reaper = thread::spawn(move || server.wait().unwrap());
+            assert!(stop_leftover_server(&dir, Duration::from_secs(5)));
+            assert!(!reaper.join().unwrap().success());
+            assert!(!pid_path.exists());
+        }
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_one_app_holds_a_workspace_and_the_next_waits_for_it_to_quit() {
+        let dir = temp_test_dir("lock");
+        let first = lock_workspace(&dir, Duration::ZERO).unwrap().unwrap();
+        assert!(lock_workspace(&dir, Duration::from_millis(150)).is_none());
+        let quitting = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(200));
+            drop(first);
+        });
+        assert!(lock_workspace(&dir, Duration::from_secs(5)).is_some());
+        quitting.join().unwrap();
         let _ = fs::remove_dir_all(&dir);
     }
 

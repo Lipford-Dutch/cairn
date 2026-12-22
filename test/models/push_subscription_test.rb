@@ -37,7 +37,7 @@ class PushSubscriptionTest < ActiveSupport::TestCase
     subscription = register("https://push.example.com:#{@service.port}/push/pat")
     made = nil
     new_http = Net::HTTP.method(:new)
-    intercept(Webhook::Address, :resolve!, ->(host) { host == "push.example.com" ? "127.0.0.1" : flunk(host) }) do
+    intercept(Webhook::Address, :resolve!, ->(host) { host == "push.example.com" ? [ "127.0.0.1" ] : flunk(host) }) do
       intercept(Net::HTTP, :new, lambda { |*args|
         assert_equal [ "push.example.com", @service.port, nil ], args
         made = new_http.call(*args)

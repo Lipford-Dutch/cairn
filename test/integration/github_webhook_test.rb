@@ -127,6 +127,12 @@ class GithubWebhookTest < ActionDispatch::IntegrationTest
       deliver "pull_request", pull_request(action: "edited").merge(repository: odd)
       assert_response :success, odd.inspect
     end
+    [ true, [ 1 ], "52", nil ].each do |odd|
+      deliver "pull_request", pull_request(action: "edited", number: odd)
+      assert_response :success, odd.inspect
+      deliver "issues", { action: "edited", repository: { full_name: "Lipford-Dutch/cairn" }, issue: { number: odd } }
+      assert_response :success, odd.inspect
+    end
     payload = pull_request(action: "edited")
     payload[:pull_request][:head] = [ "abc123" ]
     deliver "pull_request", payload

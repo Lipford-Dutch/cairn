@@ -252,8 +252,11 @@ The fixes and additions below came out of a review of the whole app on
   uses (#125). Jobs (reminders, webhooks, nightly backups) run on Windows too,
   where they did not (#126). Opening Cairn twice shows the open window instead
   of starting a second server on the same data; a server left behind by a
-  crash is stopped at the next start; and ending the app with a signal stops
-  its server.
+  crash, of this version or 0.5.0, is stopped at the next start; and ending the
+  app with a signal stops its server.
+- **Webhooks, push notifications and connected apps try IPv4 when IPv6 does
+  not get through.** On a computer with an IPv6 address but no route out (as
+  Tailscale can leave it), anything sent to a host with both failed (#149).
 - **Fixed before release, from a review of it.** A connected app gets Link v1's
   own answers (401, 404, 422 and so on) instead of a 500, and several requests
   at once just after a start no longer break "Start project". Changing what
