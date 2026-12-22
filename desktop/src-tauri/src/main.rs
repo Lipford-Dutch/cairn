@@ -1587,7 +1587,15 @@ mod tests {
         assert_eq!(second.changed_from, None);
 
         // Hold the saved port open so choose_local_port must pick a new one.
-        let _occupier = TcpListener::bind(("127.0.0.1", first.port)).unwrap();
+        // A program another test starts can hold a copy of the socket that was
+        // just closed for a moment (macOS), so the first try may find it busy.
+        let _occupier = (0..100)
+            .find_map(|_| {
+                TcpListener::bind(("127.0.0.1", first.port))
+                    .map_err(|_| std::thread::sleep(Duration::from_millis(20)))
+                    .ok()
+            })
+            .expect("the port is free again");
         let third = choose_local_port(&dir).unwrap();
         assert_ne!(third.port, first.port);
         assert_eq!(third.changed_from, Some(first.port));

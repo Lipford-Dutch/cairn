@@ -100,10 +100,14 @@ class ClientApiTest < ActionDispatch::IntegrationTest
     Event.record(:created, item: @card, by: stranger)
     Event.record(:assigned, item: @card, by: @pat, assignee: stranger)
     Event.record(:assigned, item: @card, by: @pat, assignee: @client)
+    owner = members(:owner)
+    @alpha.memberships.where(member: owner).delete_all
+    Event.record(:completed, item: @card, by: owner)
 
     get "/api/events", headers: @client_headers
     assert_no_match(/Never Here/, response.body)
     assert_includes response.body, @client.name
+    assert_includes response.body, owner.name
     get "/api/events", headers: headers_for(@pat)
     assert_match(/Never Here/, response.body)
 

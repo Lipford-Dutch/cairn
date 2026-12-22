@@ -34,21 +34,36 @@ export default class extends Controller {
       }
     }
     // What is being saved comes back newer than a refresh asked for before it.
-    this.saving = new Set()
+    // Each is kept with the id its live refresh will carry, which Turbo gives
+    // the request just after this event.
+    this.saving = new Map()
     this.onSubmitStart = (event) => {
-      const form = event.detail.formSubmission.formElement
-      if (form.method === "get") return // looking for a card changes nothing
-      this.saving.add(form)
+      const submission = event.detail.formSubmission
+      if (submission.formElement.method === "get") return // looking for a card changes nothing
+      this.saving.set(submission, null)
+      queueMicrotask(() => {
+        if (this.saving.has(submission)) this.saving.set(submission, Array.from(Turbo.session.recentRequests).at(-1))
+      })
       this.cardRequest?.abort()
     }
     // On the document: a form that left the page while it was being saved (a
     // later search answer took its place) ends there, not in the drawer.
     this.onSubmitEnd = (event) => {
-      const form = event.detail.formSubmission.formElement
-      if (!this.saving.delete(form)) return
-      if (!event.detail.success || this.leavesPage(form)) return
-      this.saves += 1
-      this.refreshBoard()
+      const submission = event.detail.formSubmission
+      if (!this.saving.has(submission)) return
+      const requestId = this.saving.get(submission)
+      this.saving.delete(submission)
+      // Neither true nor false when another form in the drawer cut it off.
+      // The server saves it all the same, now or later (onLiveRefresh).
+      if (event.detail.success === false || this.leavesPage(submission.formElement)) return
+      if (event.detail.success === undefined && requestId) this.cutOff.add(requestId)
+      this.boardChanged()
+    }
+    // The live refresh of a save that was cut off says that it is done now.
+    this.cutOff = new Set()
+    this.onLiveRefresh = (event) => {
+      const stream = event.detail.newStream
+      if (stream.action === "refresh" && this.cutOff.delete(stream.requestId)) this.boardChanged()
     }
     this.onMorph = () => {
       this.shown = this.asked
@@ -57,7 +72,7 @@ export default class extends Controller {
     // A save made while the board was being refreshed is not in that refresh.
     // Turbo forgets the visit just after this event.
     this.onLoad = () => setTimeout(() => {
-      if (this.element.isConnected && this.isOpen && this.boardStale) this.refreshBoard()
+      if (this.element.isConnected && this.boardStale) this.refreshBoard()
     })
     this.onFrameLoad = (event) => {
       if (!this.isOpen || event.target !== this.frame) return
@@ -83,6 +98,7 @@ export default class extends Controller {
     this.frame?.addEventListener("turbo:frame-load", this.onFrameLoad)
     this.frame?.addEventListener("turbo:submit-start", this.onSubmitStart)
     document.addEventListener("turbo:submit-end", this.onSubmitEnd)
+    document.addEventListener("turbo:before-stream-render", this.onLiveRefresh)
 
     const initialCardId = new URLSearchParams(window.location.search).get("card")
     if (initialCardId) {
@@ -99,6 +115,7 @@ export default class extends Controller {
     this.frame?.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.frame?.removeEventListener("turbo:submit-start", this.onSubmitStart)
     document.removeEventListener("turbo:submit-end", this.onSubmitEnd)
+    document.removeEventListener("turbo:before-stream-render", this.onLiveRefresh)
   }
 
   open(event) {
@@ -197,6 +214,11 @@ export default class extends Controller {
     } else {
       window.history.replaceState(window.history.state, "", url)
     }
+  }
+
+  boardChanged() {
+    this.saves += 1
+    this.refreshBoard()
   }
 
   // Morphs the board from the server, as a live refresh does. Turbo skips it

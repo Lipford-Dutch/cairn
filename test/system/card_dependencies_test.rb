@@ -121,6 +121,44 @@ class CardDependenciesTest < ApplicationSystemTestCase
     within("#card_#{@doors.id}") { assert_selector ".blocked-note" }
   end
 
+  test "the board shows a save that a search in the drawer cut off" do
+    open_drawer_with_slow_saves(answer_after: 500)
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      select "High", from: "Priority"
+      fill_in "Find a card in this project", with: "pour"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
+  test "the board shows a save that a quicker one cut off before the server had it" do
+    open_drawer_with_slow_saves(send_after: 1500, only_first: true)
+    within("#card-drawer") do
+      select "High", from: "Priority"
+      select "Done", from: "Column"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+    assert_selector "#column_#{columns(:alpha_done).id} #card_#{@doors.id}"
+  end
+
+  test "the board shows a save made while it was being refreshed, with the drawer closed meanwhile" do
+    open_drawer_with_slow_saves
+    page.execute_script(<<~JS)
+      const send = window.fetch
+      window.fetch = async (input, options) => {
+        const answer = await send(input, options)
+        if (new URL(input.url || input, location.href).pathname === location.pathname) await new Promise((done) => setTimeout(done, 1500))
+        return answer
+      }
+      window.Turbo.session.refresh(document.baseURI)
+      document.addEventListener("turbo:submit-end", () => document.querySelector("[data-action*='card-drawer#close']").click(), { once: true })
+    JS
+    sleep 0.4 # Turbo starts it after 150 ms
+    within("#card-drawer") { select "High", from: "Priority" }
+    assert_no_selector "#card-drawer"
+    within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
+  end
+
   test "the search offers no card that would close a loop, and the move form warns about links" do
     @doors.add_blocker(@walls, by: @pat)
     sign_in @pat
@@ -168,4 +206,27 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_no_selector "#card-blocked-by"
     assert_no_text "Pour the footing"
   end
+
+  private
+    # Saves reach the server send_after ms late and answer answer_after ms late,
+    # and one the page gives up on is saved all the same, as on a slow network.
+    def open_drawer_with_slow_saves(send_after: 0, answer_after: 0, only_first: false)
+      sign_in @pat
+      visit project_board_path(@project, @board)
+      page.execute_script(<<~JS)
+        const fetchNow = window.fetch
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+        let saves = 0
+        window.fetch = (input, options) => {
+          if (!/post|patch/i.test(options?.method) || (#{only_first} && saves++)) return fetchNow(input, options)
+          return new Promise((answer, fail) => {
+            options.signal?.addEventListener("abort", () => fail(new DOMException("Cut off", "AbortError")))
+            wait(#{send_after}).then(() => fetchNow(input, { ...options, signal: undefined }))
+              .then(async (response) => { await wait(#{answer_after}); answer(response) })
+          })
+        }
+      JS
+      click_on "Hang the doors"
+      within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    end
 end

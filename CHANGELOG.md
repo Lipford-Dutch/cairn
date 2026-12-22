@@ -267,7 +267,7 @@ The fixes and additions below came out of a review of the whole app on
   cannot be sent to more ways of writing a private IPv6 address, and a broken
   time zone cookie or an oddly shaped GitHub delivery is no longer an error.
 - **Quick hands.** Two quick changes in the card drawer both show on the board
-  behind it (#153, #164, #169, #173), and the command palette keeps the match you
+  behind it (#153, #164, #169, #173, #174), and the command palette keeps the match you
   moved to when results arrive late (#154). Edit on a comment in the drawer
   opens its page (#170).
 - **Clients and the API.** A client's own token no longer reads what the team
