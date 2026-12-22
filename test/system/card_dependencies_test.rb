@@ -207,6 +207,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_no_selector "#card-drawer"
     click_on "Hang the doors"
     within("#card-drawer") do
+      assert_selector "a:focus", text: "Open full page" # where the drawer puts it first
       find("#new_step_title").send_keys("Half a step")
     end
     page.document.synchronize(5) { raise Capybara::ExpectationNotMet, "not back yet" unless page.evaluate_script("window.cameBack") }
@@ -224,6 +225,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     within(".breadcrumb") { click_on @project.name }
     assert_selector ".page-heading h1", text: @project.name
     page.go_back
+    assert_selector "#card_#{@doors.id}"
     assert_selector "turbo-cable-stream-source[connected]", visible: :all
     @doors.revise(by: members(:teammate), priority: "high")
     within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
