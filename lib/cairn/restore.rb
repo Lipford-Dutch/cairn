@@ -15,7 +15,7 @@ require "open3"
 # active outbound webhook (Link v1 SPEC §6.3), so a restored copy can
 # never post as the live install. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
-# Sessions from before they had tokens are ended there too.
+# Sessions from before they had tokens are ended either way.
 #
 # The database is copied in with SQLite's backup API, page by page under
 # SQLite's own locks, so a running app sees the restored data rather than a
