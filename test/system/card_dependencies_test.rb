@@ -77,6 +77,30 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_empty @doors.reload.blockers
   end
 
+  test "the board shows a save whose form left the drawer before it was done" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:submit-start", (event) => {
+        if (event.target.method === "post") setTimeout(() => event.target.remove())
+      })
+      const fetchNow = window.fetch
+      window.fetch = async (input, options) => {
+        if (/post/i.test(options?.method)) await new Promise((done) => setTimeout(done, 300))
+        return fetchNow(input, options)
+      }
+    JS
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      fill_in "Find a card in this project", with: "pour"
+      click_on "Pour the footing"
+      assert_selector "#card-blocked-by a", text: "Pour the footing"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".blocked-note" }
+    assert_no_selector ".flash", text: "Blocked by", visible: :all
+  end
+
   test "the search offers no card that would close a loop, and the move form warns about links" do
     @doors.add_blocker(@walls, by: @pat)
     sign_in @pat

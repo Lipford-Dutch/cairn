@@ -34,10 +34,19 @@ export default class extends Controller {
       }
     }
     // What is being saved comes back newer than a refresh asked for before it.
-    this.onSubmitStart = () => this.cardRequest?.abort()
+    this.saving = new Set()
+    this.onSubmitStart = (event) => {
+      const form = event.detail.formSubmission.formElement
+      if (form.method === "get") return // looking for a card changes nothing
+      this.saving.add(form)
+      this.cardRequest?.abort()
+    }
+    // On the document: a form that left the page while it was being saved (a
+    // later search answer took its place) ends there, not in the drawer.
     this.onSubmitEnd = (event) => {
-      if (event.target.method === "get") return // looking for a card changes nothing
-      if (!event.detail.success || this.leavesPage(event.target)) return
+      const form = event.detail.formSubmission.formElement
+      if (!this.saving.delete(form)) return
+      if (!event.detail.success || this.leavesPage(form)) return
       this.saves += 1
       this.refreshBoard()
     }
@@ -73,7 +82,7 @@ export default class extends Controller {
     this.frame = this.hasFrameTarget ? this.frameTarget : null
     this.frame?.addEventListener("turbo:frame-load", this.onFrameLoad)
     this.frame?.addEventListener("turbo:submit-start", this.onSubmitStart)
-    this.frame?.addEventListener("turbo:submit-end", this.onSubmitEnd)
+    document.addEventListener("turbo:submit-end", this.onSubmitEnd)
 
     const initialCardId = new URLSearchParams(window.location.search).get("card")
     if (initialCardId) {
@@ -89,7 +98,7 @@ export default class extends Controller {
     window.removeEventListener("popstate", this.onPopstate)
     this.frame?.removeEventListener("turbo:frame-load", this.onFrameLoad)
     this.frame?.removeEventListener("turbo:submit-start", this.onSubmitStart)
-    this.frame?.removeEventListener("turbo:submit-end", this.onSubmitEnd)
+    document.removeEventListener("turbo:submit-end", this.onSubmitEnd)
   }
 
   open(event) {
@@ -209,7 +218,8 @@ export default class extends Controller {
   // is gone keeps the drawer, and anything typed in it, and says so.
   async refreshCard() {
     // Turbo may be changing the page: the drawer, or what is in it, can be out.
-    if (!this.isOpen || !this.hasFrameTarget) return
+    // While a save is on its way, its own answer brings the card.
+    if (!this.isOpen || !this.hasFrameTarget || this.saving.size) return
     const url = this.frameTarget.src
     if (!url || this.drawerTarget.hasAttribute("aria-busy")) return
 

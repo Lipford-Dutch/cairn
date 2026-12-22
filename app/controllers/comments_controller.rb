@@ -26,7 +26,7 @@ class CommentsController < ApplicationController
 
   def update
     if @comment.revise(by: Current.member, body: params.expect(comment: [ :body ])[:body])
-      redirect_to item_path(@comment.commentable, @comment), notice: "Comment saved.", status: :see_other
+      redirect_to item_path(@comment.commentable, @comment), notice: page_notice("Comment saved."), status: :see_other
     else
       render :edit, status: :unprocessable_entity
     end
@@ -34,7 +34,7 @@ class CommentsController < ApplicationController
 
   def destroy
     @comment.remove(by: Current.member)
-    redirect_to item_path(@comment.commentable), notice: "Comment deleted.", status: :see_other
+    redirect_to item_path(@comment.commentable), notice: page_notice("Comment deleted."), status: :see_other
   end
 
   private

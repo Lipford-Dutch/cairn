@@ -6,7 +6,7 @@ class WorkRequests::CancellationsController < ApplicationController
     work = WorkRequest.where(project_id: access.projects.select(:id)).find(params[:work_request_id])
     access.see!(work.item)
     work.cancel!(by: Current.member)
-    redirect_to work.item ? work.path : root_path, notice: "The request to #{work.agent.name} is cancelled.", status: :see_other
+    redirect_to work.item ? work.path : root_path, notice: page_notice("The request to #{work.agent.name} is cancelled."), status: :see_other
   rescue WorkRequest::Conflict => error
     redirect_to work.item ? work.path : root_path, alert: "Not cancelled: #{error.message}.", status: :see_other
   end
