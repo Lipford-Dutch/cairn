@@ -101,6 +101,26 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_no_selector ".flash", text: "Blocked by", visible: :all
   end
 
+  test "the live refresh a save causes does not swallow one asked for just before it" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    # Both come within Turbo's debounce, the page's own last.
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:submit-end", (event) => {
+        const own = Array.from(window.Turbo.session.recentRequests).at(-1)
+        if (event.target.method === "post") setTimeout(() => window.Turbo.renderStreamMessage(`<turbo-stream action="refresh" request-id="${own}"></turbo-stream>`), 50)
+      })
+    JS
+    click_on "Hang the doors"
+    within("#card-drawer") do
+      find("#card-blocked-by summary", text: "+ Blocked by").click
+      fill_in "Find a card in this project", with: "pour"
+      click_on "Pour the footing"
+      assert_selector "#card-blocked-by a", text: "Pour the footing"
+    end
+    within("#card_#{@doors.id}") { assert_selector ".blocked-note" }
+  end
+
   test "the search offers no card that would close a loop, and the move form warns about links" do
     @doors.add_blocker(@walls, by: @pat)
     sign_in @pat
