@@ -20,9 +20,27 @@ class Api::BaseController < ActionController::API
     with: ->(_error) { render_error "The request body is not valid JSON.", :bad_request }
 
   private
+    # Rails takes the nulls out of the lists in a JSON body, so [null] would
+    # read as [], which clears. A list is read from the body as it was sent,
+    # and the null is refused with everything else that is not an id.
     def raw(name)
       value = params[name]
+      value = json_body.fetch(name.to_s, value) if value.is_a?(Array) && !in_address?(name)
       value.is_a?(Array) ? value.map { |item| item.is_a?(ActionController::Parameters) ? item.to_unsafe_h : item } : value
+    end
+
+    # The JSON body before Rails changes it; empty for any other body. A list
+    # at the top is no parameters of ours.
+    def json_body
+      @json_body ||= begin
+        body = ActiveSupport::JSON.decode(request.raw_post) if request.content_mime_type&.symbol == :json && request.raw_post.present?
+        body.is_a?(Hash) ? body : {}
+      end
+    end
+
+    # Rails lets the path and the query win over the body.
+    def in_address?(name)
+      request.path_parameters.key?(name.to_sym) || request.query_parameters.key?(name)
     end
 
     def render_error(message, status, **more)

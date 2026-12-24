@@ -81,7 +81,7 @@ for MCP, and a field of the wrong shape is a 422 that names it:
 |---|---|
 | `title`, `description`, `notes`, `body`, `q` | a string |
 | ids (`column_id`, `assignee_id`, `project_id`, ...) | a whole number, or a string of digits |
-| `assignee_ids` | a list of ids; `[]` clears |
+| lists of ids (`assignee_ids`, `blocked_by_ids`, `attendee_ids`, `participant_ids`, `card_ids`, `todo_ids`) | a list of ids; `[]` clears (`card_ids` and `todo_ids` need at least one), and a `null` in the list is refused |
 | `position` | a whole number from 0 |
 | `due_on` | `YYYY-MM-DD`, a real date; `null` or `""` clears it, anything else is refused and the date kept |
 | `priority` (cards) | `urgent`, `high`, `normal` or `low`; `null` or `""` clears it. Unset is the usual case and reads back as `null` |
@@ -239,7 +239,7 @@ curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: appli
   -d '{"title":"Fix the sign-in page","assignee_ids":[9]}' $CAIRN/api/cards/7
 
 # Say what it waits on: every card in the same project it is blocked by, replacing
-# the list ([] clears it). A card cannot wait on itself or on a card that waits on it.
+# the list ([] clears it, [null] is refused). A card cannot wait on itself or on a card that waits on it.
 curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \
   -d '{"blocked_by_ids":[5,6]}' $CAIRN/api/cards/7
 # A card answers with blocked (true while any card it waits on is unfinished),

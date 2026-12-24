@@ -4,6 +4,13 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **Fixed: a `null` in a list of ids cleared the list.** Sending
+  `{"blocked_by_ids": [null]}` or `{"assignee_ids": [null]}` to the HTTP API
+  took every blocker or assignee off. A `null` in any list of ids is now
+  refused (422), as MCP already did, and only `[]` clears (#136).
+
 ## 0.6.0 (2026-12-22)
 
 Connected apps, milestones, blocked-by between cards, an Agents page, nightly
