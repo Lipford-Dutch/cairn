@@ -315,7 +315,7 @@ dependencies = [
 
 [[package]]
 name = "cairn-desktop"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "rand",
  "serde",

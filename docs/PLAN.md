@@ -1,6 +1,6 @@
 # Cairn — Build Plan
 
-Status: **active**. M0 to M12 (`v0.1.0`) and `v0.2.0` to `v0.6.0` are
+Status: **active**. M0 to M12 (`v0.1.0`) and `v0.2.0` to `v0.6.1` are
 released: Lexxy, Docs & Files, Calendar and `.ics` feeds, Check-ins, the
 Agent Command Center, Hill charts, `[[` backlinks, client access, the Basecamp
 importer, the bottom dock and Project Hub (to `v0.4.1`), then the desktop
@@ -8,7 +8,8 @@ apps, personal access tokens and the whole API over HTTP, MCP and `bin/cairn`
 (`v0.5.0`), then the fixes from the 2026-12-21 review, milestones, card
 dependencies, the Agents page, View as client and the Public links lists,
 handing over ownership, nightly backups, and Connected apps (Link v1, row 25)
-(`v0.6.0`). `CHANGELOG.md` has each version.
+(`v0.6.0`), then a fix for a `null` in a list of ids clearing the list (`v0.6.1`).
+`CHANGELOG.md` has each version.
 
 The plan was written from the original brief,
 the decisions made the same day (section 9) and the research in `docs/RESEARCH.md`,

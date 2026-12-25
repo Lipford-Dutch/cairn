@@ -4,7 +4,9 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
-## Unreleased
+## 0.6.1 (2026-12-24)
+
+One fix to the HTTP API.
 
 - **Fixed: a `null` in a list of ids cleared the list.** Sending
   `{"blocked_by_ids": [null]}` or `{"assignee_ids": [null]}` to the HTTP API
