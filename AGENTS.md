@@ -11,16 +11,17 @@ every row marked v1 in `docs/PLAN.md` section 3 passing `scripts/accept.sh` on
 Linux and macOS.
 
 ## Status
-M0 to M12 (`v0.1.0`) and `v0.2.0` through `v0.6.0` shipped. `v0.5.0` added
+M0 to M12 (`v0.1.0`) and `v0.2.0` through `v0.6.1` shipped. `v0.5.0` added
 the desktop apps (`desktop/`, `docs/DESKTOP.md`), personal access tokens, the
 whole API over HTTP, MCP and `bin/cairn`, and card priority. `v0.6.0` added
 the fixes from the 2026-12-21 review and from the skeptical review before it
-(issues labelled `skeptic`; #136, #137, #163, #167, #172, #175 and #179 are open), milestones, card dependencies ("Blocked by"), the Agents page, the
+(issues labelled `skeptic`; #137, #163, #167, #172, #175 and #179 are open), milestones, card dependencies ("Blocked by"), the Agents page, the
 `[[` link prompt and palette quick-create, View as client and the Public
 links lists, handing over ownership and changing an email, nightly backups,
-and opt-in Connected apps (Link v1, issue #64, `docs/LINK.md`). The feature
+and opt-in Connected apps (Link v1, issue #64, `docs/LINK.md`). `v0.6.1`
+refuses a `null` in a list of ids instead of clearing the list (#136). The feature
 matrix is `docs/PLAN.md` section 3; how to use each tool is the guide in
-`docs/guide/`. Last touched 2026-12-22. Issues #1 to #13 are M0 to M12.
+`docs/guide/`. Last touched 2026-12-24. Issues #1 to #13 are M0 to M12.
 
 ## GoC agent workflow
 
