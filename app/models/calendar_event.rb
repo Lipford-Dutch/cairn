@@ -35,10 +35,6 @@ class CalendarEvent < ApplicationRecord
     def multi_day?
       end_date > start_date
     end
-
-    def dates
-      (start_date..end_date).to_a
-    end
   end
 
   belongs_to :project

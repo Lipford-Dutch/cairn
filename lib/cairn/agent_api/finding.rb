@@ -36,12 +36,6 @@ module Cairn
         record
       end
 
-      # The type a record is called by, or nil when it has none here.
-      def self.type_of(record)
-        type = record.class.name.underscore
-        type if FINDERS.key?(type)
-      end
-
       def project_ids
         access.projects.select(:id)
       end

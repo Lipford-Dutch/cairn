@@ -6,7 +6,6 @@ module Link::Address
   class Refused < StandardError; end
 
   ORIGIN = %r{\A(?:https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[0-9]{1,5})?|http://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?)\z}
-  SERVER_ORIGIN = %r{\Ahttps?://(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\[[0-9a-f:.]+\])(?::[0-9]{1,5})?\z}
   DEVELOPMENT = %r{\Ahttp://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?\z}
 
   module_function
@@ -19,10 +18,6 @@ module Link::Address
 
   def development?(value)
     DEVELOPMENT.match?(value.to_s)
-  end
-
-  def server_origin?(value)
-    value.is_a?(String) && SERVER_ORIGIN.match?(value)
   end
 
   # Does reaching origin (or a server_origin) need the owner's allow_private?

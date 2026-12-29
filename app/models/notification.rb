@@ -185,11 +185,6 @@ class Notification < ApplicationRecord
     subject.present? && !subject_trashed? && access.see?(subject)
   end
 
-  # From an agent, or about work an agent did.
-  def from_agent?
-    kind == "work" || actor&.agent?
-  end
-
   # A path inside Cairn, never one to another site.
   def safe_path
     path.to_s.start_with?("/") && !path.to_s.start_with?("//") ? path : "/"

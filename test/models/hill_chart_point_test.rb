@@ -11,13 +11,11 @@ class HillChartPointTest < ActiveSupport::TestCase
     point = HillChartPoint.place(trackable: @list, by: @pat, position: 30)
     assert point.persisted?
     assert_equal 30, point.position
-    assert point.uphill?
     assert_nil point.previous_position
 
     HillChartPoint.place(trackable: @list, by: @pat, position: 70)
     point.reload
     assert_equal 70, point.position
-    assert_not point.uphill?
     assert_equal 30, point.previous_position
     assert_equal 1, point.snapshots.count
     assert_equal @pat, point.snapshots.first.recorded_by

@@ -134,7 +134,8 @@ class CalendarEventTest < ActiveSupport::TestCase
     )
     occs = multi.occurrences_between(Date.new(2026, 12, 1), Date.new(2026, 12, 31))
     assert_equal 1, occs.size
-    assert_equal [ Date.new(2026, 12, 10), Date.new(2026, 12, 11), Date.new(2026, 12, 12) ], occs.first.dates
+    assert_equal Date.new(2026, 12, 10), occs.first.start_date
+    assert_equal Date.new(2026, 12, 12), occs.first.end_date
 
     daily = CalendarEvent.schedule(
       project: @project, by: @pat, title: "Standup",

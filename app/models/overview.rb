@@ -155,10 +155,6 @@ class Overview
       @boards ||= board_project_ids.empty? ? [] : Board.active.where(project_id: board_project_ids).by_name.to_a
     end
 
-    def boards_by_id
-      @boards_by_id ||= boards.index_by(&:id)
-    end
-
     def columns
       @columns ||= boards.empty? ? {} : Column.where(board_id: boards.map(&:id)).ordered.to_a.group_by(&:board_id)
     end

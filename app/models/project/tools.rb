@@ -39,8 +39,4 @@ module Project::Tools
     key = ALIASES.fetch(key.to_s, key.to_s)
     enabled_tools.nil? || enabled_tools.include?(key) || (key == "vault" && enabled_tools.include?("notes"))
   end
-
-  def tools_enabled
-    enabled_tools || TOOLS
-  end
 end

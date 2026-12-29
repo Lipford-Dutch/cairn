@@ -36,12 +36,6 @@ module Member::Work
     agent? && (owned_by_id == member.id || agent_starters.exists?(member_id: member.id))
   end
 
-  # Is an online connector polling for this member (for an agent, its active owner)?
-  def connector_online?
-    owner = agent? ? owned_by : self
-    owner.present? && owner.active? && ConnectorToken.online.exists?(member_id: owner.id)
-  end
-
   # The most recently seen online connector token for this member (or agent's owner).
   def online_connector
     owner = agent? ? owned_by : self

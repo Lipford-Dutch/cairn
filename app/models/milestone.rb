@@ -10,10 +10,6 @@ class Milestone < ApplicationRecord
       total.positive? ? (done * 100.0 / total).round : 0
     end
 
-    def empty?
-      total.zero?
-    end
-
     def complete?
       total.positive? && done == total
     end

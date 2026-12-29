@@ -7,14 +7,6 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
     @pat = members(:person)
   end
 
-  def with_env(vars)
-    before = vars.keys.index_with { |k| ENV[k] }
-    vars.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
-    yield
-  ensure
-    before.each { |k, v| v.nil? ? ENV.delete(k) : ENV[k] = v }
-  end
-
   test "CAIRN_WEBHOOK_ALLOW permits LAN/Tailscale targets while ALWAYS blocking cloud metadata IPs" do
     with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => "100.64.0.0/10,192.168.1.0/24,169.254.0.0/16,fd00::/8,100.100.100.0/24,techat.local") do
       assert_nil Webhook::Address.problem_with("http://100.64.12.34:8080/hook")

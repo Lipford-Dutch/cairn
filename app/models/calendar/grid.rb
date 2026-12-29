@@ -94,10 +94,6 @@ class Calendar::Grid
     @total_items_count ||= items_by_date.values.sum(&:size)
   end
 
-  def empty?
-    total_items_count.zero?
-  end
-
   private
     def parse_start_date(value)
       return today if value.blank?

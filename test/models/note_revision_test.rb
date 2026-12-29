@@ -2,8 +2,6 @@ require "test_helper"
 require Rails.root.join("db/migrate/20261221181353_hold_files_named_in_note_revisions")
 
 class NoteRevisionTest < ActiveSupport::TestCase
-  include UploadTestHelper
-
   setup do
     @pat = members(:person)
     @sam = members(:teammate)

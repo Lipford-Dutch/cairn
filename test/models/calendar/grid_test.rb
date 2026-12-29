@@ -99,7 +99,7 @@ class Calendar::GridTest < ActiveSupport::TestCase
     assert_equal [ :todo ], Calendar::Grid.new(@pat, start_date: @window_start, filter: :todos).items_on(day).map(&:kind)
 
     # Non-member asking for a specific project gets empty grid
-    assert Calendar::Grid.new(@quinn, start_date: @window_start, project: @alpha).empty?
+    assert_equal 0, Calendar::Grid.new(@quinn, start_date: @window_start, project: @alpha).total_items_count
   end
 
   test "an event saved before its dates were checked costs only the days in view" do
