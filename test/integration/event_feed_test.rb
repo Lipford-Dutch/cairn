@@ -67,9 +67,9 @@ class EventFeedTest < ActionDispatch::IntegrationTest
     Cairn::Work::Waiting.hold(pull: true) { |slot| assert slot }
   end
 
-  test "a cursor past every event, as after a restore elsewhere, goes on from the newest" do
+  test "a cursor past every event, as after a restore elsewhere, goes on from the last id given out" do
     page = feed(after: @cursor.to_i + 1000)
-    assert_equal({ "data" => [], "next_cursor" => @cursor }, page)
+    assert_equal({ "data" => [], "next_cursor" => Event.last_id_given.to_s }, page)
     @card.comment(by: members(:person), body: "<p>x</p>")
     assert_equal %w[ commented ], feed(after: page["next_cursor"])["data"].map { |event| event["action"] }
   end
