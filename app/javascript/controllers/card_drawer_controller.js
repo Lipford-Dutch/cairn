@@ -14,11 +14,17 @@ import { Turbo } from "@hotwired/turbo-rails"
 const NEXT_KEYS = [ "j", "ArrowDown" ]
 const PREVIOUS_KEYS = [ "k", "ArrowUp" ]
 
+// Turbo can replace the controller while a save is in flight. Share board
+// paths and request IDs until the restored board can catch up.
+const cutOff = new Map()
+const staleBoards = new Set()
+
 export default class extends Controller {
   static targets = [ "drawer", "backdrop", "frame" ]
 
   // Before connect: Stimulus tells of the targets first.
   initialize() {
+    this.boardPath = location.pathname
     this.previousFocus = null
     this.cardId = null
     // How many saves there were, how many the last refresh asked for has in
@@ -51,6 +57,7 @@ export default class extends Controller {
     this.onSubmitStart = (event) => {
       const submission = event.detail.formSubmission
       if (submission.formElement.method === "get") return // looking for a card changes nothing
+      document.addEventListener("turbo:submit-end", this.onSubmitEnd)
       this.saving.set(submission, null)
       queueMicrotask(() => {
         if (this.saving.has(submission)) this.saving.set(submission, Array.from(Turbo.session.recentRequests).at(-1))
@@ -64,23 +71,36 @@ export default class extends Controller {
       if (!this.saving.has(submission)) return
       const requestId = this.saving.get(submission)
       this.saving.delete(submission)
+      if (!this.saving.size) document.removeEventListener("turbo:submit-end", this.onSubmitEnd)
       // Neither true nor false when another form in the drawer cut it off.
       // The server saves it all the same, now or later (onLiveRefresh).
       if (event.detail.success === false || this.leavesPage(submission.formElement)) return
-      if (event.detail.success === undefined && requestId) this.cutOff.add(requestId)
-      this.boardChanged()
+      if (event.detail.success === undefined && requestId) {
+        for (const id of cutOff.keys()) if (!Turbo.session.recentRequests.has(id)) cutOff.delete(id)
+        cutOff.set(requestId, this.boardPath)
+      }
+      staleBoards.add(this.boardPath)
+      document.dispatchEvent(new Event("cairn:drawer-saved"))
     }
     this.onOnline = () => { if (this.boardStale) this.refreshBoard() }
+    this.onSaved = () => {
+      if (staleBoards.delete(this.boardPath)) this.boardChanged()
+    }
     // The live refresh of a save that was cut off says that it is done now.
-    this.cutOff = new Set()
     this.onLiveRefresh = (event) => {
       const stream = event.detail.newStream
-      if (stream.action === "refresh" && this.cutOff.delete(stream.requestId)) this.boardChanged()
+      if (stream.action === "refresh" && cutOff.get(stream.requestId) === this.boardPath) {
+        cutOff.delete(stream.requestId)
+        this.boardChanged()
+      }
     }
     this.onMorph = () => {
       this.shown = this.asked
       // Or Back, to close the drawer, brings the board as it was before.
-      Turbo.cache.clear()
+      const cache = Turbo.session.view.snapshotCache
+      for (const url of cache.keys) {
+        if (new URL(url).pathname === this.boardPath) cache.evict(url)
+      }
       this.refreshCard()
     }
     // A save made while the board was being refreshed is not in that refresh.
@@ -94,9 +114,21 @@ export default class extends Controller {
       const focusable = this.drawerTarget.querySelector("[data-action*='card-drawer#close'], a[href], button:not([disabled]), input:not([disabled])")
       ;(focusable || this.drawerTarget).focus()
     }
+    this.keepOfflineDraft = (event) => {
+      // Turbo starts its restore before our popstate listener. Pause the
+      // request until we can keep the existing page instead.
+      if (this.offlineDrawerBack) event.preventDefault()
+    }
     // Turbo loads the board again for an entry of its own, and the card opens
     // with it (frameTargetConnected); here too, it would be cut short.
     this.onPopstate = (event) => {
+      if (this.offlineDrawerBack) {
+        const visit = Turbo.session.navigator.currentVisit
+        visit.cancelRender()
+        this.setCardQueryParam(this.cardId, true)
+        visit.complete()
+        return
+      }
       const cardId = new URLSearchParams(window.location.search).get("card")
       if (cardId) {
         if (!event.state?.turbo) this.openCardById(cardId, { pushUrl: false })
@@ -110,10 +142,15 @@ export default class extends Controller {
     document.addEventListener("keydown", this.onKeydown)
     document.addEventListener("turbo:morph", this.onMorph)
     document.addEventListener("turbo:load", this.onLoad)
+    document.addEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
     window.addEventListener("popstate", this.onPopstate)
     window.addEventListener("online", this.onOnline)
-    document.addEventListener("turbo:submit-end", this.onSubmitEnd)
+    document.addEventListener("cairn:drawer-saved", this.onSaved)
     document.addEventListener("turbo:before-stream-render", this.onLiveRefresh)
+    if (staleBoards.delete(this.boardPath) || Array.from(cutOff.values()).includes(this.boardPath)) {
+      this.saves += 1
+      this.onLoad()
+    }
   }
 
   // With the page, or a moment after it: Turbo takes the drawer, which is
@@ -142,9 +179,11 @@ export default class extends Controller {
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("turbo:morph", this.onMorph)
     document.removeEventListener("turbo:load", this.onLoad)
+    document.removeEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
     window.removeEventListener("popstate", this.onPopstate)
     window.removeEventListener("online", this.onOnline)
-    document.removeEventListener("turbo:submit-end", this.onSubmitEnd)
+    if (this.boardStale) staleBoards.add(this.boardPath)
+    document.removeEventListener("cairn:drawer-saved", this.onSaved)
     document.removeEventListener("turbo:before-stream-render", this.onLiveRefresh)
   }
 
@@ -278,6 +317,11 @@ export default class extends Controller {
 
     this.asked = saves
     Turbo.session.refresh(document.baseURI)
+  }
+
+  get offlineDrawerBack() {
+    return !navigator.onLine && this.isOpen && location.pathname === this.boardPath &&
+      !new URLSearchParams(location.search).has("card") && Turbo.session.navigator.currentVisit?.action === "restore"
   }
 
   get boardStale() {

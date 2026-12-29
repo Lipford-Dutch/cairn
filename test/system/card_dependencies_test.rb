@@ -9,6 +9,61 @@ class CardDependenciesTest < ApplicationSystemTestCase
     @doors = cards(:hang_doors)
   end
 
+  test "a delayed drawer save follows Back to the restored board" do
+    open_drawer_with_slow_saves(send_after: 1500)
+    within("#card-drawer") { select "High", from: "Priority" }
+    page.go_back
+    assert_no_selector "#card-drawer"
+    assert_selector "#card_#{@doors.id} .priority-meta", text: "High"
+  end
+
+  test "a cut off drawer save follows Back to the restored board" do
+    open_drawer_with_slow_saves(send_after: 2000, only_first: true)
+    within("#card-drawer") do
+      select "High", from: "Priority"
+      select "Done", from: "Column"
+    end
+    assert_selector "#column_#{columns(:alpha_done).id} #card_#{@doors.id}"
+    page.go_back
+    assert_no_selector "#card-drawer"
+    assert_selector "#card_#{@doors.id} .priority-meta", text: "High"
+  end
+
+  test "offline Back leaves the open drawer and its draft in place" do
+    open_drawer_with_slow_saves
+    find("#new_step_title").send_keys("Half a step")
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { get: () => false })
+      window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+      window.addEventListener("popstate", () => window.wentBack = true, { once: true })
+    JS
+    page.go_back
+    assert_selector "#card-drawer #new_step_title" do |input|
+      input.value == "Half a step" && page.evaluate_script("window.wentBack")
+    end
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+    assert_no_selector "html[aria-busy]", visible: :all
+  end
+
+  test "offline Back after a board morph restores the previous page" do
+    sign_in @pat
+    visit project_path(@project)
+    page.execute_script("document.body.dataset.beforeBoard = true")
+    page.execute_script("window.Turbo.visit(arguments[0])", project_board_path(@project, @board))
+    assert_selector "#card_#{@doors.id}"
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:morph", () => document.body.dataset.refreshed = "yes", { once: true })
+      window.Turbo.session.refresh(document.baseURI)
+    JS
+    assert_selector "body[data-refreshed=yes]"
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { get: () => false })
+      window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+    JS
+    page.go_back
+    assert_selector "body[data-before-board] .page-heading h1", text: @project.name
+  end
+
   test "pick a blocker by typing, see Blocked on the board and table, and finishing the blocker clears it" do
     sign_in @pat
 
