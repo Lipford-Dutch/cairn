@@ -72,7 +72,7 @@ class Card < ApplicationRecord
 
   # Who may be assigned: active members of the project.
   def assignable_members
-    Member.active.where(id: project.memberships.team.select(:member_id)).by_name
+    project.active_team_members.by_name
   end
 
   # Ticked steps out of all steps, for the board ("3 of 7"). Uses loaded steps

@@ -5,7 +5,6 @@
 # MCP token, and it can never start an agent.
 class Api::LinkV1::BaseController < ActionController::API
   MAX_BODY = 1.megabyte
-  BEARER = /\ABearer[ \t]+([^\s,]+)[ \t]*\z/i
   RATE_LIMIT = 300 # requests per connection per minute
 
   wrap_parameters false
@@ -23,7 +22,7 @@ class Api::LinkV1::BaseController < ActionController::API
 
   private
     def authenticate_connection
-      @connection = Link::Connection.authenticate(request.authorization.to_s[BEARER, 1])
+      @connection = Link::Connection.authenticate(request.authorization.to_s[AgentAuthentication::BEARER, 1])
       return if @connection
 
       response.headers["WWW-Authenticate"] = %(Bearer realm="cairn-link")

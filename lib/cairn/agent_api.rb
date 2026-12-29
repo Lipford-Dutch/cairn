@@ -118,7 +118,7 @@ module Cairn
       column_id = Input.id("column_id", changes[:column_id])
       position = Input.position("position", changes[:position])
 
-      card = find_card(Input.id("id", id, required: true))
+      card = find("card", Input.id("id", id, required: true))
       card.revise(by: agent, **details) || invalid!(card) if details.any?
       place_card(card, column_id: column_id, position: position) if column_id || position
       Shapes.card(card.reload, access: access)
@@ -128,7 +128,7 @@ module Cairn
     def move_card(id, column_id:, position: nil)
       column_id = Input.id("column_id", column_id, required: true)
       position = Input.position("position", position)
-      card = find_card(Input.id("card_id", id, required: true))
+      card = find("card", Input.id("card_id", id, required: true))
       place_card(card, column_id: column_id, position: position)
       Shapes.card(card.reload, access: access)
     end
@@ -137,7 +137,7 @@ module Cairn
       title = Input.text("title", title, required: true)
       assignee_id = Input.id("assignee_id", assignee_id)
       due_on = Input.date("due_on", due_on)
-      step = find_card(Input.id("card_id", card_id, required: true)).add_step(by: agent, title: title, assignee_id: assignee_id, due_on: due_on)
+      step = find("card", Input.id("card_id", card_id, required: true)).add_step(by: agent, title: title, assignee_id: assignee_id, due_on: due_on)
       invalid!(step) unless step.persisted?
       Shapes.step(step)
     end
@@ -167,7 +167,7 @@ module Cairn
       notes = html(Input.text("notes", notes))
       due_on = Input.date("due_on", due_on)
       assignee_ids = Input.ids("assignee_ids", assignee_ids) unless assignee_ids.nil?
-      list = find_todo_list(Input.id("todo_list_id", todo_list_id, required: true))
+      list = find("todo_list", Input.id("todo_list_id", todo_list_id, required: true))
       todo = list.add_todo(by: agent, title: title, notes: notes, due_on: due_on, assignee_ids: assignee_ids,
         todo_group_id: Input.id("todo_group_id", todo_group_id), recurrence_rule: Input.text("recurrence_rule", recurrence_rule))
       invalid!(todo) unless todo.persisted?
@@ -184,7 +184,7 @@ module Cairn
       details[:due_on] = Input.date("due_on", changes[:due_on]) if changes.key?(:due_on)
       details[:assignee_ids] = Input.ids("assignee_ids", changes[:assignee_ids]) if changes.key?(:assignee_ids)
 
-      todo = find_todo(Input.id("todo_id", id, required: true))
+      todo = find("todo", Input.id("todo_id", id, required: true))
       todo.revise(by: agent, **details) || invalid!(todo) if details.any?
       place_todo(todo, changes) if (changes.keys & %i[ todo_group_id todo_list_id position ]).any?
       if completed == true then todo.complete!(by: agent)
@@ -250,18 +250,6 @@ module Cairn
     end
 
     private
-      def find_card(id)
-        find("card", id)
-      end
-
-      def find_todo(id)
-        find("todo", id)
-      end
-
-      def find_todo_list(id)
-        find("todo_list", id)
-      end
-
       # The fields cards and to-dos share for repeating and waiting.
       def repeat_and_hold(changes)
         details = {}

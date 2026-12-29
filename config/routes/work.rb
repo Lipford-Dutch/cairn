@@ -17,6 +17,7 @@ namespace :api, defaults: { format: :json } do
     get "work" => "work#take", as: :work_queue
     get "work/:id" => "work#show", as: :work
     post "work/:id/started" => "work#started", as: :work_started
+    post "work/:id/progress" => "work#progress", as: :work_progress
     post "work/:id/finished" => "work#finished", as: :work_finished
     post "work/:id/declined" => "work#declined", as: :work_declined
   end

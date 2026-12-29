@@ -55,7 +55,7 @@ class Todo::Transfer
 
     def duplicate
       refuse_trashed!
-      team_member_ids = Member.active.where(id: todo_list.project.memberships.team.select(:member_id)).ids
+      team_member_ids = todo_list.project.active_team_members.ids
       assignee_ids = todo.assignees.ids & team_member_ids
       notes = same_project? ? todo.formatted_text&.body&.to_html : Rehoming.copy_formatted_text(todo.formatted_text, by: by)
       copy = todo_list.add_todo(by: by, title: todo.title, notes: notes,

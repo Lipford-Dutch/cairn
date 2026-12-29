@@ -12,6 +12,10 @@ module Project::Roster
     has_many :members, through: :memberships
   end
 
+  def active_team_members
+    Member.active.where(id: memberships.team.select(:member_id))
+  end
+
   # Active members not on the project yet that this member may add, for the
   # add form: every person, and only the agents they manage. A client-only
   # account (a client somewhere, on no team) is listed for the install's

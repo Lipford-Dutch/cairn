@@ -26,7 +26,7 @@ class BoardsController < ApplicationController
     @milestones = @project.milestones.ordered.to_a
     set_archived_cards
     # Team only, as Card#assignable_members: a client cannot be given a card.
-    @members = Member.active.where(id: @project.memberships.team.select(:member_id)).includes(:owned_by).by_name
+    @members = @project.active_team_members.includes(:owned_by).by_name
   end
 
   def new

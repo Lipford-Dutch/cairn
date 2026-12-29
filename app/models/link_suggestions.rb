@@ -3,6 +3,8 @@
 # gated by Access so clients see only client-visible items and drafts stay
 # private to their author.
 class LinkSuggestions
+  include Search::WordMatching
+
   Item = Data.define(:kind, :title, :updated_at, :id)
 
   KIND_LABELS = {
@@ -40,38 +42,28 @@ class LinkSuggestions
     def cards
       scope = Card.in_project(@project).not_trashed.includes(:board)
       scope = scope.where(visible_to_clients: true) if client?
-      filter_title(scope, Card).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
+      matching_words(scope, :title).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
     end
 
     def docs
       scope = @access.readable(@project.notes.not_trashed)
       scope = scope.where(visible_to_clients: true) if client?
-      filter_title(scope, Note).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
+      matching_words(scope, :title).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
     end
 
     def messages
       scope = @access.readable(@project.messages.not_trashed)
       scope = scope.where(visible_to_clients: true) if client?
-      filter_title(scope, Message).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
+      matching_words(scope, :title).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
     end
 
     def todos
       scope = Todo.in_project(@project).not_trashed.includes(:todo_list)
       scope = scope.joins(:todo_list).where(todo_lists: { visible_to_clients: true }) if client?
-      filter_title(scope, Todo).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
+      matching_words(scope, :title).order(updated_at: :desc, id: :desc).limit(LIMIT).to_a
     end
 
     def client?
       @client ||= @access.client_on?(@project)
-    end
-
-    def filter_title(scope, model)
-      words.reduce(scope) do |narrowed, word|
-        narrowed.where(model.arel_table[:title].matches("%#{model.sanitize_sql_like(word)}%", "\\"))
-      end
-    end
-
-    def words
-      @words ||= query.downcase.split.first(Search::MAX_WORDS)
     end
 end

@@ -17,7 +17,7 @@ class CommentsController < ApplicationController
     commentable = find_commentable
     comment = commentable.comment(by: Current.member, body: params.expect(comment: [ :body ])[:body])
     flash[:alert] = comment.errors.full_messages.to_sentence unless comment.persisted?
-    redirect_to item_path(commentable, comment.persisted? ? comment : nil), status: :see_other
+    redirect_to helpers.item_path_for(comment.persisted? ? comment : commentable), status: :see_other
   end
 
   def edit
@@ -26,7 +26,7 @@ class CommentsController < ApplicationController
 
   def update
     if @comment.revise(by: Current.member, body: params.expect(comment: [ :body ])[:body])
-      redirect_to item_path(@comment.commentable, @comment), notice: page_notice("Comment saved."), status: :see_other
+      redirect_to helpers.item_path_for(@comment), notice: page_notice("Comment saved."), status: :see_other
     else
       render :edit, status: :unprocessable_entity
     end
@@ -34,7 +34,7 @@ class CommentsController < ApplicationController
 
   def destroy
     @comment.remove(by: Current.member)
-    redirect_to item_path(@comment.commentable), notice: page_notice("Comment deleted."), status: :see_other
+    redirect_to helpers.item_path_for(@comment.commentable), notice: page_notice("Comment deleted."), status: :see_other
   end
 
   private
@@ -60,13 +60,5 @@ class CommentsController < ApplicationController
     def set_comment
       @comment = Comment.find(params[:id])
       raise ActiveRecord::RecordNotFound unless @comment.project == @project && access.see?(@comment)
-    end
-
-    def item_path(commentable, comment = nil)
-      if commentable.is_a?(CheckInAnswer)
-        project_check_in_path(@project, commentable.check_in, anchor: comment ? helpers.dom_id(comment) : helpers.dom_id(commentable))
-      else
-        polymorphic_path([ @project, commentable ], anchor: comment && helpers.dom_id(comment))
-      end
     end
 end
