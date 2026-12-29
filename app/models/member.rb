@@ -45,6 +45,13 @@ class Member < ApplicationRecord
   scope :active, -> { where(removed_at: nil) }
   scope :by_name, -> { order(:name, :id) }
 
+  MENTION_TYPE = "application/vnd.cairn.mention".freeze
+
+  # Lexxy asks the attachable when the saved markup omits content-type.
+  def content_type
+    MENTION_TYPE
+  end
+
   # How a mention of this member is shown, in the editor and on the page.
   def to_attachable_partial_path
     "members/mention"

@@ -1,5 +1,4 @@
 module FormattedTextHelper
-  MENTION_TYPE = "application/vnd.cairn.mention".freeze
   SKIP_BACKLINK_TAGS = %w[ code pre a script style ].to_set.freeze
   BARE_URL = %r{\bhttps?://[^\s<>"'\x60]+}i
   TRAILING_URL_PUNCTUATION = %w[ . , ; : ! ? ' " ].to_set.freeze
@@ -89,7 +88,7 @@ module FormattedTextHelper
       items = project.mentionable_members(on: item).map do |member|
         tag.lexxy_prompt_item(search: member.name, sgid: member.attachable_sgid) do
           tag.template(member.name, type: "menu") +
-            tag.template(render("members/mention", member: member), type: "editor", "content-type": MENTION_TYPE)
+            tag.template(render("members/mention", member: member), type: "editor", "content-type": Member::MENTION_TYPE)
         end
       end
       tag.lexxy_prompt(safe_join(items), trigger: "@", name: "mention", "empty-results": "No one on this project by that name")
