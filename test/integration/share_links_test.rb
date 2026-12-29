@@ -29,7 +29,7 @@ class ShareLinksTest < ActionDispatch::IntegrationTest
     assert_match "Frame the walls", response.body
     assert_match "Cut the studs", response.body
     assert_no_match "Internal chatter", response.body
-    # The one name on the page is who shared it (D14).
+    # The one name on the page is who shared it.
     assert_select "p.share-footer", text: "Shared read-only from Cairn by Pat Person"
     assert_equal 1, response.body.scan("Pat Person").size
     assert_no_match "Hang the doors", response.body

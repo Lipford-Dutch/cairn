@@ -1,5 +1,4 @@
-# An event a peer pushed or Cairn pulled, by its id, so each is acted on once
-# however often it arrives (SPEC §8.2 step 5).
+# A peer's event ID prevents duplicate delivery from repeating its effects (SPEC §8.2).
 class Link::ReceivedEvent < ApplicationRecord
   belongs_to :connection, class_name: "Link::Connection", foreign_key: :link_connection_id
 

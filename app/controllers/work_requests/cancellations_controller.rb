@@ -1,5 +1,5 @@
 # Whoever asked for agent work, or the agent's owner, cancelling it from
-# the item while it is queued or started (M9). The request is found through the projects the
+# the item while it is queued or started. The request is found through the projects the
 # member can see, so anyone else's is not found.
 class WorkRequests::CancellationsController < ApplicationController
   def create

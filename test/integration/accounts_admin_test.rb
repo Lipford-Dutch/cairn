@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Running the accounts without a console (issue #96): handing over ownership,
+# Running the accounts without a console: handing over ownership,
 # changing an email address, invitations made for one address, and the list
 # of public links on Admin and each project's People page.
 class AccountsAdminTest < ActionDispatch::IntegrationTest
@@ -200,7 +200,6 @@ class AccountsAdminTest < ActionDispatch::IntegrationTest
     get file_url(old_file)
     assert_response :success
   end
-  # Round 1 review
 
   test "two handovers racing each other leave one owner, and the database refuses a second" do
     first = Member.find(members(:owner).id)

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# The owner's Connected apps screen and /admin after the 2026-12-21 review:
+# The owner's Connected apps screen and /admin:
 # a connection whose keys no longer decrypt says to pair again, its
 # permissions change after pairing, a restored copy offers no Disconnect,
 # and what a restore paused is listed on /admin to resume at once.

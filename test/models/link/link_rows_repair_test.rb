@@ -1,8 +1,8 @@
 require "test_helper"
 require Rails.root.join(Dir["db/migrate/*_move_link_rows_to_their_items_project.rb"].sole).to_s
 
-# The data migration that puts "Sent from" rows left behind by a move before
-# #109 on the project their card or to-do is in now.
+# Moving a card or to-do left its "Sent from" rows in the old project.
+# The migration moves them to the current project.
 class Link::LinkRowsRepairTest < ActiveSupport::TestCase
   setup do
     @connection, = techat_connection

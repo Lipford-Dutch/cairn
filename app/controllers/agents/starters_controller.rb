@@ -1,4 +1,4 @@
-# An agent's owner choosing, by name, who else may start it working (M9).
+# An agent's owner choosing, by name, who else may start it working.
 # Only the owner's own agents are found here.
 class Agents::StartersController < ApplicationController
   before_action :set_agent

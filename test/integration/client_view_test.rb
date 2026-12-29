@@ -1,6 +1,6 @@
 require "test_helper"
 
-# "View as client" (issue #96): a team member looks at a project as a client
+# "View as client": a team member looks at a project as a client
 # on it would, read-only, through the same Access answers a client gets.
 class ClientViewTest < ActionDispatch::IntegrationTest
   setup do

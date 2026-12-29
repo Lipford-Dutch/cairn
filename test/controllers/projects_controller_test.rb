@@ -126,7 +126,6 @@ class ProjectsControllerTest < ActionDispatch::IntegrationTest
       "Activity" => project_activity_path(project), "People" => project_people_path(project) }.each do |tool, path|
       get path
       assert_response :success
-      # D4, D5: one frame. Projects › the project, the tool's own h1, one Tools menu.
       assert_select "h1", tool
       assert_select "nav.breadcrumb li", 2
       assert_select "nav.breadcrumb a[href=?]", project_path(project), text: "Alpha Build"

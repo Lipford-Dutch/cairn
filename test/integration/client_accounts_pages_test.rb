@@ -1,7 +1,6 @@
 require "test_helper"
 
-# What a client sees and what the team is offered, through the web
-# (2026-12-21 review, B8, B9, B22, B32, D15, and the flat-team confirmations).
+# What a client sees and what the team is offered, through the web.
 class ClientAccountsPagesTest < ActionDispatch::IntegrationTest
   include ActionView::RecordIdentifier
 

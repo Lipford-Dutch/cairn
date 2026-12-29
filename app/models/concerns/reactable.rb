@@ -1,4 +1,3 @@
-# Messages, notes, cards, and comments can receive lightweight reactions.
 module Reactable
   extend ActiveSupport::Concern
 

@@ -1,6 +1,4 @@
-# Formatted text on an item (a card's description, a to-do's notes, a message
-# or note's body, a comment's body) and what it carries: attached files and
-# @mentions. One mechanism for all five, declared with
+# Formatted text can carry attached files and @mentions. Declare it with
 #
 #   has_formatted_text :description
 #

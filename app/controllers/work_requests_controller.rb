@@ -1,5 +1,5 @@
 # Starting an agent already assigned to a card or to-do, from the item's
-# page (M9), for someone who may start it: when whoever assigned it could
+# page, for someone who may start it: when whoever assigned it could
 # not, or to go again. The item is found through the projects the member can
 # see, so anyone else's is not found.
 class WorkRequestsController < ApplicationController

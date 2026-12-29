@@ -1,7 +1,5 @@
 require "test_helper"
 
-# The consistency pass over the shell, the page frame, forms and the Project
-# Hub (2026-12-21 review: D4, D5, D6, D10, D11, D13, D15, D18, B44, B45).
 class ShellConsistencyTest < ActionDispatch::IntegrationTest
   include ActionView::RecordIdentifier
 
@@ -10,7 +8,7 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     @alpha = projects(:alpha)
   end
 
-  test "D4, D5: every project page has the same frame: Projects › project, its own h1, one Tools menu" do
+  test "every project page has the same frame: Projects › project, its own h1, one Tools menu" do
     sign_in_as @pat
     pages = {
       project_card_path(@alpha, cards(:frame_walls)) => cards(:frame_walls).title,
@@ -31,7 +29,7 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "D15: a client's project page has the team's frame, with no tabs" do
+  test "a client's project page has the team's frame, with no tabs" do
     clara = Member.create!(name: "Clara Client", email_address: "clara@example.com", password: "password123")
     @alpha.memberships.create!(member: clara, role: "client")
     sign_in_as clara
@@ -44,7 +42,7 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     assert_equal [ "Overview", "Messages", "Docs & Files" ], labels
   end
 
-  test "D6: a new project starts with Boards, To-dos and Docs & Files; old projects keep theirs" do
+  test "a new project starts with Boards, To-dos and Docs & Files; old projects keep theirs" do
     project = Project.start(by: @pat, name: "Fresh")
     assert_equal %w[ boards todos vault ], project.reload.enabled_tools
     assert_not project.tool_enabled?(:messages)
@@ -66,7 +64,7 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     assert_select "#project-start a", text: "New board", count: 0
   end
 
-  test "D10: page forms say Create, Post or Save, with Cancel beside the button" do
+  test "page forms say Create, Post or Save, with Cancel beside the button" do
     sign_in_as @pat
     {
       new_project_board_path(@alpha) => [ "Create board", project_boards_path(@alpha) ],
@@ -92,7 +90,7 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     assert_select ".writing-form input[type=submit][value=?]", "Create doc"
   end
 
-  test "D11: the profile has no Theme switcher; the account menu and the top bar keep it" do
+  test "the profile has no Theme switcher; the account menu and the top bar keep it" do
     sign_in_as @pat
     get profile_path
     assert_response :success
@@ -102,7 +100,7 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     assert_select "main a[href=?]", notification_settings_path, text: "Notifications"
   end
 
-  test "D13: the home list leaves out counts that are zero and shows the last activity" do
+  test "the home list leaves out counts that are zero and shows the last activity" do
     sign_in_as @pat
     quiet = Project.start(by: @pat, name: "Quiet one")
     get projects_path
@@ -114,13 +112,13 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     assert_select "##{dom_id(@alpha)} .project-item__stats", /\d+ cards?/
   end
 
-  test "B44: a signed-in person who opens the sign-in page goes home" do
+  test "a signed-in person who opens the sign-in page goes home" do
     sign_in_as @pat
     get new_session_path
     assert_redirected_to root_path
   end
 
-  test "B45: not allowed is a page in the app's frame with a way back" do
+  test "not allowed is a page in the app's frame with a way back" do
     sign_in_as @pat
     get admin_path
     assert_response :forbidden
@@ -143,7 +141,7 @@ class ShellConsistencyTest < ActionDispatch::IntegrationTest
     assert_select "form#new_project", 0
   end
 
-  test "D18: Bookmarks says how to bookmark; the board's button reads Board settings" do
+  test "Bookmarks says how to bookmark; the board's button reads Board settings" do
     sign_in_as @pat
     @pat.bookmarks.destroy_all
     get bookmarks_path
