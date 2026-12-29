@@ -933,11 +933,62 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal whole("new"), state(data).first
   end
 
-  test "a lock the system does not give is not taken for one" do
-    ENV["CAIRN_DATA"] = File.join(@dir, "lockless")
-    file = Class.new { def flock(_) = false }.new
-    error = assert_raises(Cairn::RestoreInstall::Error) { capture_io { Cairn::RestoreInstall.send(:share, { file: file, alone: false }) } }
-    assert_match(/cannot be locked/, error.message)
+  test "every start that waited for a restore is in once that ends, though the others keep running" do
+    data = File.join(@dir, "waiting")
+    env = { "CAIRN_DATA" => data, "RAILS_ENV" => "test" }
+    script = ->(call) { <<~RUBY }
+      $stdout.sync = $stderr.sync = true
+      require #{Rails.root.join("lib/cairn/restore_install").to_s.inspect}
+      # On macOS one that blocks can wait for the others to end: none may.
+      File.prepend(Module.new do
+        def flock(how)
+          abort "a flock that blocks" if how != File::LOCK_UN && how & File::LOCK_NB == 0
+          super
+        end
+      end)
+      Cairn::RestoreInstall.#{call}
+      puts "in"
+      $stdin.gets
+    RUBY
+    [ "TERM", "KILL" ].each do |signal|
+      restoring_in, restoring_out, restoring = Open3.popen2(env, RbConfig.ruby, "-e", script.("enter_to_restore"))
+      assert_equal "in\n", restoring_out.gets
+      starts = 3.times.map { Open3.popen3(env, RbConfig.ruby, "-e", script.("enter")) }
+      starts.each do |_, _, err, _|
+        assert err.wait_readable(20)
+        assert_equal "cairn: waiting for a restore to finish\n", err.gets
+      end
+      sleep 1
+      assert starts.none? { |_, out, _, _| out.wait_readable(0) }, "none is in while it runs"
+
+      Process.kill(signal, restoring.pid)
+      restoring.value
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + 5
+      starts.each do |_, out, _, start|
+        assert out.wait_readable([ deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0 ].max), "one still waits"
+        assert_equal "in\n", out.gets
+        assert start.alive?
+      end
+    ensure
+      [ restoring, *starts.to_a.map(&:last) ].compact.each { |process| Process.kill("KILL", process.pid) if process.alive? }
+      [ restoring_in, restoring_out, *starts.to_a.flat_map { |start| start.first(3) } ].compact.each(&:close)
+    end
+  end
+
+  test "a system without locks is an error, not a start without one" do
+    data = File.join(@dir, "lockless")
+    script = <<~RUBY
+      require #{Rails.root.join("lib/cairn/restore_install").to_s.inspect}
+      File.prepend(Module.new { def flock(how) = how == File::LOCK_UN ? super : raise(Errno::ENOTSUP) })
+      begin
+        Cairn::RestoreInstall.enter
+      rescue Cairn::RestoreInstall::Error => error
+        abort error.message
+      end
+    RUBY
+    _, err, status = Open3.capture3({ "CAIRN_DATA" => data }, RbConfig.ruby, "-e", script)
+    assert_equal 1, status.exitstatus
+    assert_match(/the data folder .* cannot be used: Operation not supported/, err)
   end
 
   test "a long check says how far it is" do

@@ -242,15 +242,20 @@ module Cairn
           file&.close unless @locks[root].equal?(lock)
         end
 
-        # Waits for whatever has it alone. Let go first, here and below: not
-        # every system can turn one kind of lock into the other.
+        # Waits for whatever has it alone, however long that takes, by asking
+        # again and again. Never by a flock that blocks: macOS lets in one such
+        # waiter when the lock is free, and the next only when that one lets go,
+        # which here is when it ends. A system without such locks raises.
+        #
+        # Let go first, here and below: not every system can turn one kind of
+        # lock into the other.
         def share(lock)
           lock[:alone] = false
           lock[:file].flock(File::LOCK_UN)
           return if lock[:file].flock(File::LOCK_SH | File::LOCK_NB)
 
           warn "cairn: waiting for a restore to finish"
-          raise Error, "#{folder.join("lock")} cannot be locked" unless lock[:file].flock(File::LOCK_SH)
+          sleep(rand(0.1..0.3)) until lock[:file].flock(File::LOCK_SH | File::LOCK_NB)
         end
 
         def alone?(lock)
