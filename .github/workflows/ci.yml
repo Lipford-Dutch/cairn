@@ -31,6 +31,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Refuse committed Tauri schemas (every desktop build writes them)
+        run: test -z "$(git ls-files '*/gen/schemas/*')"
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true

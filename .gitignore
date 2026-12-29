@@ -41,5 +41,6 @@
 
 # Desktop app build artifacts and staged runtime resources.
 /desktop/src-tauri/target/
+/desktop/src-tauri/gen/
 /desktop/src-tauri/resources/ruby/
 /desktop/src-tauri/resources/app/
