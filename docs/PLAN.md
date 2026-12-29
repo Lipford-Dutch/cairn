@@ -711,8 +711,9 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   file name or address, description; kinds `file` and `link`). The page
   (`Vault`) lists folders first, then docs, files and links mixed, by a manual
   order (`position` in each table, written whole for one folder by
-  `Vault.reorder!`), newest or title; a note's `position` is also its
-  place in the API and MCP, so ordering in either affects the other. The old
+  `Vault.reorder!`), newest or title. `update_note` with a `position` moves a
+  published note within its folder, in that same order, which `read_project`
+  follows too; `list_items` with `notes` is always newest first, by id. The old
   Notes page sends you to Docs & Files.
 - **Comment**: on a card, to-do, message or note.
   Decided in M6: one `comments` table with a polymorphic `commentable`, an
