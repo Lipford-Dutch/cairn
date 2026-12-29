@@ -38,6 +38,16 @@ export default class extends Controller {
     // Each is kept with the id its live refresh will carry, which Turbo gives
     // the request just after this event.
     this.saving = new Map()
+    // Keep a rejected save from replacing the form with a missing frame.
+    this.onResponse = (event) => {
+      const form = event.target
+      if (!form.matches("form") || form.method === "get" || this.leavesPage(form)) return
+      const response = event.detail.fetchResponse
+      if (response?.succeeded) return
+
+      if (response) event.preventDefault()
+      this.showSaveError(form, response)
+    }
     this.onSubmitStart = (event) => {
       const submission = event.detail.formSubmission
       if (submission.formElement.method === "get") return // looking for a card changes nothing
@@ -109,6 +119,8 @@ export default class extends Controller {
   // With the page, or a moment after it: Turbo takes the drawer, which is
   // permanent, out while it puts another page of the board in.
   frameTargetConnected(frame) {
+    frame.addEventListener("turbo:before-fetch-response", this.onResponse)
+    frame.addEventListener("turbo:fetch-request-error", this.onResponse)
     frame.addEventListener("turbo:frame-load", this.onFrameLoad)
     frame.addEventListener("turbo:submit-start", this.onSubmitStart)
     const cardId = new URLSearchParams(window.location.search).get("card")
@@ -119,6 +131,8 @@ export default class extends Controller {
   }
 
   frameTargetDisconnected(frame) {
+    frame.removeEventListener("turbo:before-fetch-response", this.onResponse)
+    frame.removeEventListener("turbo:fetch-request-error", this.onResponse)
     frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
     frame.removeEventListener("turbo:submit-start", this.onSubmitStart)
   }
@@ -292,6 +306,24 @@ export default class extends Controller {
     } catch {
       // Closed, saved or offline meanwhile: the next refresh tries again.
     }
+  }
+
+  async showSaveError(form, result) {
+    const response = result?.response
+    let message = response ? "Could not save. Try again." : "Could not save. Check your connection and try again."
+    if (response?.status === 422 && response.headers.get("Content-Type")?.startsWith("text/plain")) {
+      message = await response.text().catch(() => message)
+    }
+    if (!form.isConnected) return
+
+    form.querySelector("[data-save-error]")?.remove()
+    const alert = document.createElement("div")
+    alert.dataset.saveError = ""
+    alert.className = "form-errors"
+    alert.setAttribute("role", "alert")
+    alert.textContent = message
+    form.append(alert)
+    alert.scrollIntoView({ block: "nearest" })
   }
 
   sayGone() {

@@ -6,6 +6,10 @@ class CardsController < ApplicationController
   before_action :set_card
 
   def show
+    # Drawer forms that redirect back with an alert must keep their input.
+    if turbo_frame_request_id == "card_drawer" && flash[:alert].present?
+      render plain: flash[:alert], status: :unprocessable_entity
+    end
   end
 
   def edit
@@ -15,6 +19,8 @@ class CardsController < ApplicationController
   def update
     if @card.revise(by: Current.member, **card_params)
       redirect_to project_card_path(@project, @card), notice: page_notice("Card saved."), status: :see_other
+    elsif turbo_frame_request_id == "card_drawer"
+      render plain: @card.errors.full_messages.to_sentence, status: :unprocessable_entity
     else
       render :edit, status: :unprocessable_entity
     end

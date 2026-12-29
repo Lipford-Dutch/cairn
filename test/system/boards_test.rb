@@ -24,6 +24,42 @@ class BoardsTest < ApplicationSystemTestCase
       .release.perform
   end
 
+  test "a refused drawer save keeps the reason beside the error" do
+    card = cards(:hang_doors)
+    card.update!(on_hold: true)
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on card.title
+    within("#card-drawer .hold-form") do
+      find(".hold-form__reason").execute_script("this.removeAttribute('maxlength')")
+      reason = "x" * (Holdable::REASON_MAX + 1)
+      fill_in "Reason", with: reason
+      click_on "Save reason"
+      assert_selector "[role=alert]", text: /too long/
+      assert_field "Reason", with: reason
+      fill_in "Reason", with: "Waiting"
+      click_on "Save reason"
+    end
+    assert_no_selector "#card-drawer [role=alert]"
+    assert_equal "Waiting", card.reload.on_hold_reason
+  end
+
+  test "the drawer reports redirected errors and failed connections on the form" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    within("#card-drawer .gh-form") do
+      fill_in "GitHub pull request or issue", with: "https://example.com/bad"
+      click_on "Link"
+      assert_selector "[role=alert]", text: /must be a GitHub/
+      page.execute_script("window.fetch = () => Promise.reject(new TypeError('Failed to fetch'))")
+      click_on "Link"
+      assert_selector "[role=alert]", text: /connection/
+      assert_field "GitHub pull request or issue", with: "https://example.com/bad"
+    end
+    browser_console_log
+  end
+
   test "start a board, add a card, edit it, add and tick steps" do
     sign_in members(:person)
     visit project_path(@project)
