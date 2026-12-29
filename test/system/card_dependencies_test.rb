@@ -151,6 +151,110 @@ class CardDependenciesTest < ApplicationSystemTestCase
     browser_console_log
   end
 
+  test "failed Back catches up without an online event and keeps the draft" do
+    open_drawer_with_slow_saves
+    find("#new_step_title").send_keys("Half a step")
+    # Change a different card without broadcasting another refresh.
+    @walls.update_columns(title: "Frame the north walls")
+    hold_board_request
+    page.go_back
+    assert_no_selector "#card-drawer"
+    page.execute_script("window.failBack()")
+    assert_selector "body[data-back=done] #card-drawer"
+    assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
+    assert_field "new_step_title", with: "Half a step"
+    browser_console_log
+  end
+
+  test "a failed live refresh without a drawer catches up without an online event" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    @walls.update_columns(title: "Frame the north walls")
+    hold_board_request
+    page.execute_script("Turbo.session.refresh(document.baseURI)")
+    assert_selector "body[data-board-request=waiting]"
+    page.execute_script("window.failBack()")
+    assert_selector "body[data-back=done]"
+    assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
+    assert_no_selector "#card-drawer"
+    browser_console_log
+  end
+
+  [ "", "Fit a latch" ].each do |draft|
+    test "a step saved while Back waits leaves #{draft.empty? ? 'an empty field' : 'the next step draft'}" do
+      open_drawer_with_slow_saves
+      hold_drawer_save
+      find("#new_step_title").send_keys("Fit a handle", :enter)
+      assert_selector "body[data-save=waiting]"
+      fill_in "New step", with: draft if draft.present?
+      hold_board_request
+      page.go_back
+      assert_no_selector "#card-drawer"
+      page.execute_script("window.finishSave()")
+      assert_selector "body[data-save=done]"
+      page.execute_script("window.failBack()")
+      assert_selector "body[data-back=done] #card-drawer"
+      assert_field "new_step_title", with: draft
+      assert_selector "#card-drawer .step__title", text: "Fit a handle", count: 1
+      assert_field "new_step_title", with: draft
+      assert_equal 1, @doors.steps.where(title: "Fit a handle").count
+      browser_console_log
+    end
+  end
+
+  test "a save arriving after failed Back keeps the next draft" do
+    open_drawer_with_slow_saves
+    hold_drawer_save
+    within("#card-drawer") { select "High", from: "Priority" }
+    assert_selector "body[data-save=waiting]"
+    find("#new_step_title").send_keys("Half a step")
+    hold_board_request
+    page.go_back
+    assert_no_selector "#card-drawer"
+    page.execute_script("window.failBack()")
+    assert_selector "body[data-back=done] #card-drawer"
+    page.execute_script("window.finishSave()")
+    assert_selector "body[data-save=done]"
+    assert_selector "#card_#{@doors.id} .priority-meta", text: "High"
+    assert_field "new_step_title", with: "Half a step"
+    browser_console_log
+  end
+
+  test "Forward during a pending Back keeps the draft when the restore fails" do
+    open_drawer_with_slow_saves
+    find("#new_step_title").send_keys("Half a step")
+    hold_board_request
+    page.go_back
+    assert_no_selector "#card-drawer"
+    page.execute_script(<<~JS)
+      const send = window.fetch
+      window.fetch = (input, options) => {
+        if (new URL(input.url || input, location.href).pathname !== location.pathname) return send(input, options)
+        window.fetch = send
+        return Promise.reject(new TypeError("Failed to fetch"))
+      }
+    JS
+    page.go_forward
+    assert_selector "body[data-back=done] #card-drawer"
+    assert_field "new_step_title", with: "Half a step"
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+    browser_console_log
+  end
+
+  test "failed Back keeps the filter in the board address after closing a card" do
+    open_drawer_with_slow_saves
+    find("#card-drawer").send_keys(:escape)
+    find("input[aria-label='Filter cards']").set("doors")
+    assert_current_path project_board_path(@project, @board, q: "doors")
+    hold_board_request
+    page.go_back
+    page.execute_script("window.failBack()")
+    assert_selector "body[data-back=done]"
+    assert_equal "doors", find("input[aria-label='Filter cards']").value
+    assert_current_path project_board_path(@project, @board, q: "doors")
+    browser_console_log
+  end
+
   test "a failed Back leaves focus in a new card started while waiting" do
     open_drawer_with_slow_saves
     find("#new_step_title").send_keys("Half a step")
@@ -165,6 +269,8 @@ class CardDependenciesTest < ApplicationSystemTestCase
     end
     assert_no_selector "html[aria-busy]", visible: :all
     assert_no_selector "#card-drawer"
+    @walls.revise(by: members(:owner), title: "Frame the north walls")
+    assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
     click_on "Hang the doors"
     assert_field "new_step_title", with: "Half a step"
     browser_console_log
@@ -533,6 +639,20 @@ class CardDependenciesTest < ApplicationSystemTestCase
   end
 
   private
+    def hold_drawer_save
+      page.execute_script(<<~JS)
+        const send = window.fetch
+        window.fetch = async (input, options) => {
+          if (/post|patch/i.test(options?.method)) {
+            document.body.dataset.save = "waiting"
+            await new Promise(done => window.finishSave = done)
+          }
+          return send(input, options)
+        }
+        document.addEventListener("cairn:drawer-saved", () => document.body.dataset.save = "done", { once: true })
+      JS
+    end
+
     # A card link under the pointer can prefetch after Back hides the drawer.
     # Only hold the board restore, so that prefetch cannot replace failBack.
     def hold_board_request
@@ -543,6 +663,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
           const url = new URL(input.url || input, location.href)
           if (url.pathname !== location.pathname) return send(input, options)
           window.fetch = send
+          document.body.dataset.boardRequest = "waiting"
           return new Promise((resolve, reject) => {
             window.failBack = () => reject(new TypeError("Failed to fetch"))
           })

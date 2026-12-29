@@ -38,7 +38,8 @@ change what an earlier one did.
   keyboard shortcuts dialog open.
 - If Back cannot reach the board, the card drawer keeps what you typed
   even when the browser still reports a connection. Back after Escape
-  keeps the board on screen too.
+  keeps the board on screen too. The board catches up automatically
+  when the connection returns, and a saved step clears from the field.
 - **The desktop app takes a server address only written out in full**, such as
   `https://cairn.example.org` or `https://cairn.example.org:8443`. A saved
   server whose address it no longer accepts stays in the list, marked to edit

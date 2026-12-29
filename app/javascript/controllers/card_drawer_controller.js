@@ -51,14 +51,16 @@ export default class extends Controller {
     // Each is kept with the id its live refresh will carry, which Turbo gives
     // the request just after this event.
     this.saving = new Map()
+    this.savingDuringBack = new WeakSet()
     // Keep a rejected save from replacing the form with a missing frame.
     this.onResponse = (event) => {
       const form = event.target
       if (!form.matches("form") || form.method === "get" || this.leavesPage(form)) return
       const response = event.detail.fetchResponse
       if (response?.succeeded) {
-        // A late save must not replace the draft hidden during Back.
-        if (!this.isOpen && this.frameTarget.openCard) event.preventDefault()
+        // A late save must not replace another draft, even if the drawer
+        // has already returned. The next board refresh morphs the card.
+        if (this.savingDuringBack.has(form)) event.preventDefault()
         return
       }
 
@@ -82,6 +84,11 @@ export default class extends Controller {
       if (!this.saving.has(submission)) return
       const requestId = this.saving.get(submission)
       this.saving.delete(submission)
+      const form = submission.formElement
+      if (this.savingDuringBack.delete(form) && event.detail.success && form.matches(".step-add")) {
+        // The response would normally replace the form. Leave any newer draft alone.
+        if (form.elements["step[title]"].value === submission.body.get("step[title]")) form.reset()
+      }
       if (!this.saving.size) document.removeEventListener("turbo:submit-end", this.onSubmitEnd)
       // Neither true nor false when another form in the drawer cut it off.
       // The server saves it all the same, now or later (onLiveRefresh).
@@ -94,6 +101,7 @@ export default class extends Controller {
       document.dispatchEvent(new Event("cairn:drawer-saved"))
     }
     this.onOnline = () => { if (this.boardStale) this.refreshBoard() }
+    this.onVisible = () => { if (!document.hidden && this.failedRefresh) this.refreshBoard() }
     this.onSaved = () => {
       if (staleBoards.delete(this.boardPath)) this.boardChanged()
     }
@@ -105,8 +113,9 @@ export default class extends Controller {
         this.boardChanged()
       }
     }
+    this.onFilter = () => { this.boardURL = this.viewURL(location) }
     this.onMorph = () => {
-      this.failedRefresh = false
+      this.stopRetry()
       this.boardURL = this.viewURL(location)
       this.shown = this.asked
       // Or Back, to close the drawer, brings the board as it was before.
@@ -137,22 +146,16 @@ export default class extends Controller {
     this.onBoardError = (event) => {
       const visit = Turbo.session.navigator.currentVisit
       if (!visit || visit.request !== event.detail.request || visit.location.pathname !== this.boardPath) return
-      const back = visit.action === "restore" && !visit.location.searchParams.has("card")
-      if (!back && !visit.isPageRefresh) return
+      const restore = visit.action === "restore"
+      const card = visit.location.searchParams.get("card")
+      if (!restore && !visit.isPageRefresh) return
+      if (restore && card && (!this.hasFrameTarget || this.frameTarget.openCard !== card)) return
 
       event.preventDefault()
-      // complete() fires turbo:load. Wait for a real refresh or an online
-      // event instead of immediately retrying a failed request in a loop.
+      // complete() fires turbo:load. Retry later, outside that load event.
       this.failedRefresh = true
-      if (back && this.isOpen && this.drawerTarget.hasAttribute("aria-busy")) this.close({ back: true })
-      if (back && this.viewURL(visit.location) !== this.boardURL) {
-        Turbo.session.history.push(new URL(this.boardURL))
-      } else if (back && this.hasFrameTarget && this.frameTarget.openCard &&
-          (this.isOpen || document.activeElement === this.previousFocus || document.activeElement === document.body)) {
-        this.cardId = this.frameTarget.openCard
-        this.setCardQueryParam(this.cardId, true)
-        if (!this.isOpen) this.revealDrawer()
-      }
+      this.scheduleRetry()
+      if (restore) this.keepDisplayedBoard(visit.location)
       visit.complete()
     }
     this.onBeforeCache = () => {
@@ -179,6 +182,7 @@ export default class extends Controller {
 
   connect() {
     document.addEventListener("focusin", this.onFocusIn)
+    this.element.addEventListener("card-filter:change", this.onFilter)
     document.addEventListener("keydown", this.onKeydown)
     document.addEventListener("turbo:morph", this.onMorph)
     document.addEventListener("turbo:load", this.onLoad)
@@ -187,6 +191,7 @@ export default class extends Controller {
     document.addEventListener("turbo:before-cache", this.onBeforeCache)
     window.addEventListener("popstate", this.onPopstate)
     window.addEventListener("online", this.onOnline)
+    document.addEventListener("visibilitychange", this.onVisible)
     document.addEventListener("cairn:drawer-saved", this.onSaved)
     document.addEventListener("turbo:before-stream-render", this.onLiveRefresh)
     if (staleBoards.delete(this.boardPath) || Array.from(cutOff.values()).includes(this.boardPath)) {
@@ -217,6 +222,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.element.removeEventListener("card-filter:change", this.onFilter)
     this.cardRequest?.abort()
     document.removeEventListener("focusin", this.onFocusIn)
     document.removeEventListener("keydown", this.onKeydown)
@@ -227,9 +233,31 @@ export default class extends Controller {
     document.removeEventListener("turbo:before-cache", this.onBeforeCache)
     window.removeEventListener("popstate", this.onPopstate)
     window.removeEventListener("online", this.onOnline)
+    document.removeEventListener("visibilitychange", this.onVisible)
     if (this.boardStale) staleBoards.add(this.boardPath)
+    this.stopRetry()
     document.removeEventListener("cairn:drawer-saved", this.onSaved)
     document.removeEventListener("turbo:before-stream-render", this.onLiveRefresh)
+  }
+
+  keepDisplayedBoard(destination) {
+    if (this.isOpen && this.drawerTarget.hasAttribute("aria-busy")) this.close({ back: true })
+    if (this.viewURL(destination) !== this.boardURL) {
+      Turbo.session.history.push(new URL(this.boardURL))
+      return
+    }
+    if (!this.hasFrameTarget || !this.frameTarget.openCard) return
+
+    // If the person started something else during Back, keep the draft
+    // out of the way, even after the board catches up. Forward reopens it.
+    const focus = document.activeElement
+    if (!destination.searchParams.has("card") && !this.isOpen && focus !== this.previousFocus && focus !== document.body) {
+      this.keptCardId = this.frameTarget.openCard
+      return
+    }
+    this.cardId = this.frameTarget.openCard
+    this.setCardQueryParam(this.cardId, true)
+    if (!this.isOpen) this.revealDrawer()
   }
 
   open(event) {
@@ -238,11 +266,13 @@ export default class extends Controller {
 
     this.previousFocus = event.currentTarget
     const cardId = event.currentTarget.closest("[data-card-id]")?.dataset.cardId
-    if (this.failedRefresh && !this.isOpen && this.hasFrameTarget && this.frameTarget.openCard === cardId) {
+    if (this.keptCardId && this.keptCardId === cardId) {
       event.preventDefault()
+      this.keptCardId = null
       this.cardId = cardId
       this.setCardQueryParam(cardId, true)
       this.revealDrawer()
+      this.refreshCard()
       return
     }
     this.showDrawer({ cardId, pushUrl: true })
@@ -302,6 +332,7 @@ export default class extends Controller {
   }
 
   clearFrame() {
+    this.keptCardId = null
     this.frameTarget.openCard = null
     this.frameTarget.innerHTML = ""
     this.frameTarget.removeAttribute("src")
@@ -315,6 +346,9 @@ export default class extends Controller {
     this.drawerTarget.classList.remove("card-drawer--open")
     this.backdropTarget.classList.remove("card-drawer-backdrop--open")
     if (back && this.hasFrameTarget && this.drawerTarget.hasAttribute("aria-busy")) this.clearFrame()
+    if (back) {
+      for (const submission of this.saving.keys()) this.savingDuringBack.add(submission.formElement)
+    }
     this.drawerTarget.hidden = true
     this.backdropTarget.hidden = true
     this.drawerTarget.removeAttribute("aria-busy")
@@ -352,6 +386,25 @@ export default class extends Controller {
   boardChanged() {
     this.saves += 1
     this.refreshBoard()
+  }
+
+  // A lost connection can recover without the browser ever reporting offline.
+  // Back off until the board morphs, even if a visit prevented one attempt.
+  scheduleRetry() {
+    if (this.retryTimer) return
+    this.retryDelay = this.retryDelay ? Math.min(this.retryDelay * 2, 30000) : 1000
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null
+      if (!this.failedRefresh || !this.element.isConnected) return
+      if (!document.hidden) this.refreshBoard()
+      this.scheduleRetry()
+    }, this.retryDelay)
+  }
+
+  stopRetry() {
+    clearTimeout(this.retryTimer)
+    this.retryTimer = this.retryDelay = null
+    this.failedRefresh = false
   }
 
   // Morphs the board from the server, as a live refresh does. Turbo skips it
