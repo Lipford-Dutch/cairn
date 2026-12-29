@@ -1,6 +1,8 @@
 # Attaches a project Label to a Card in the same project.
 class CardLabel < ApplicationRecord
   belongs_to :card
+  include TrashGuarded
+  trash_guarded :card
   belongs_to :label
 
   delegate :project, to: :card

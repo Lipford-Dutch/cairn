@@ -41,10 +41,10 @@ module Note::Ordering
     end
 
     def reorder_in_folder!(by)
-      Access.new(by).change!(self)
       raise NotAllowed, "a draft has no place in the list" if draft?
 
       transaction do
+        Access.new(by).change!(self)
         items = Vault.new(project, by, folder: folder).items.reject { |item| item.try(:draft?) }
         items = yield(items.map { |item| item == self ? self : item })
         items.each_with_index { |item, index| item.update_column(:position, index) unless item.position == index }

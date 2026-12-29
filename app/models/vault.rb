@@ -98,8 +98,8 @@ class Vault
     items = Array(keys).first(1_000).map { |key| find_item(project, key, access) }
     raise NotAllowed, "that is not in this folder" if items.any? { |item| item.nil? || item.folder_id != folder&.id }
 
-    items.each { |item| access.change!(item) }
     ActiveRecord::Base.transaction do
+      items.each { |item| access.change!(item) }
       items.each_with_index { |item, index| item.update_column(:position, index) unless item.position == index }
     end
   end

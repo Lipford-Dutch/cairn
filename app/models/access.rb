@@ -141,8 +141,7 @@ class Access
   # Is the record in the trash, or what it hangs off: a step's card, or what a
   # comment is on?
   def in_trash?(record)
-    item = comment?(record) ? record.commentable : record
-    item = item.card if item.is_a?(Step)
+    item = TrashBin.item_of(record)
     item.respond_to?(:trashed?) && item.trashed?
   end
 
@@ -207,8 +206,10 @@ class Access
     see?(record) or raise NotAllowed, "you cannot see that"
   end
 
+  # Asks the database again whether it is in the trash: the record may have
+  # been loaded before someone else put it there.
   def change!(record)
-    change?(record) or raise NotAllowed, "you cannot change that"
+    (change?(record) && !TrashBin.holds?(record)) or raise NotAllowed, "you cannot change that"
   end
 
   def change_trashed!(record)

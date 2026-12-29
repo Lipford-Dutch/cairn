@@ -26,7 +26,10 @@ change what an earlier one did.
   card, to-do, message, doc, file or link in the trash, with its steps,
   comments, votes, reactions and labels, can no longer be changed or exported
   as Markdown from the web, and its files are no longer served, to the team
-  or to clients. Restoring it brings everything back.
+  or to clients. A page opened before it was trashed cannot change it either,
+  Activity shows its title but not its comments' words or its steps' names, and
+  work an agent was given on it reads cancelled, without the description.
+  Restoring it brings everything back.
 
 ## 0.6.1 (2026-12-24)
 

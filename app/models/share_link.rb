@@ -12,6 +12,8 @@ class ShareLink < ApplicationRecord
 
   belongs_to :project
   belongs_to :shareable, polymorphic: true
+  include TrashGuarded
+  trash_guarded :shareable, on: %i[ create ] # it can still be revoked
   belongs_to :created_by, class_name: "Member"
 
   validates :shareable_type, inclusion: { in: SHAREABLE_TYPES }

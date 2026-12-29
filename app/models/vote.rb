@@ -7,6 +7,8 @@ class Vote < ApplicationRecord
 
   belongs_to :project
   belongs_to :votable, polymorphic: true
+  include TrashGuarded
+  trash_guarded :votable
   belongs_to :created_by, class_name: "Member"
   has_many :ballots, -> { order(:created_at, :id) }, dependent: :destroy
 

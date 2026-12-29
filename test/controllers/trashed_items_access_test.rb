@@ -153,4 +153,62 @@ class TrashedItemsAccessTest < ActionDispatch::IntegrationTest
     [ @card, @file ].each { |item| item.restore_from_trash!(by: @pat) }
     paths.each { |path| get path; assert_response :success, path }
   end
+
+  test "Activity names a trashed item but not what comments on it said, to the team or a client" do
+    quinn = members(:other)
+    @alpha.memberships.create!(member: quinn, role: "client")
+    @card.update!(visible_to_clients: true)
+    [ @pat, quinn ].each do |member|
+      sign_in_as member
+      get activity_path
+      assert_match "On the card", response.body, member.name
+    end
+    trash_all
+    [ @pat, quinn ].each do |member|
+      sign_in_as member
+      # A client has no page for one project's activity.
+      [ activity_path, (project_activity_path(@alpha) if member == @pat) ].compact.each do |path|
+        get path
+        assert_response :success
+        assert_match @card.title, response.body
+        assert_no_match "On the card", response.body, "#{member.name} #{path}"
+        assert_select "a.event__item[href=?]", project_card_path(@alpha, @card), count: 0
+      end
+    end
+  end
+
+  test "work on a trashed item reads cancelled, without its description, to every reader until it is restored" do
+    connector = bearer(connector_token_for(@pat))
+    token = agent_token_on(@alpha)
+    person_token = AccessToken.issue_personal!(@pat, name: "Script", by: @pat).last
+    @card.revise(by: @pat, description: "<p>Door code 4711</p>")
+    request = assign_agent(@card)
+    readers = {
+      "connector" => -> { get "/api/connector/work/#{request.id}", headers: connector },
+      "agent over HTTP" => -> { get "/api/work/#{request.id}", headers: bearer(token) },
+      "person over HTTP" => -> { get "/api/work/#{request.id}", headers: bearer(person_token) },
+      "MCP" => -> { mcp_read_work(token, request) }
+    }
+    readers.each { |name, read| read.call; assert_match "4711", response.body, name }
+
+    @card.trash!(by: @pat)
+    readers.each do |name, read|
+      read.call
+      assert_response :success, name
+      assert_match "cancelled", response.body, name
+      assert_no_match "4711", response.body, name
+    end
+    @card.restore_from_trash!(by: @pat)
+    readers.each { |name, read| read.call; assert_match "4711", response.body, name }
+
+    @card.trash!(by: @pat)
+    @card.purge!(by: @pat)
+    readers.each { |name, read| read.call; assert_no_match "4711", response.body, name }
+  end
+
+  private
+    def mcp_read_work(token, request)
+      post "/mcp", params: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "read_work", arguments: { work_request_id: request.id } } }.to_json,
+        headers: bearer(token).merge("Content-Type" => "application/json", "Accept" => "application/json, text/event-stream")
+    end
 end

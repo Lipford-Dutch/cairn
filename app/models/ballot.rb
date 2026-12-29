@@ -9,9 +9,11 @@ class Ballot < ApplicationRecord
   }.freeze
 
   belongs_to :vote
+  include TrashGuarded
+  trash_guarded :votable
   belongs_to :member
 
-  delegate :project, to: :vote
+  delegate :project, :votable, to: :vote
 
   normalizes :note, with: ->(text) { text.to_s.squish.presence }
 

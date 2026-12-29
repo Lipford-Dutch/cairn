@@ -54,9 +54,14 @@ class WorkRequest < ApplicationRecord
   end
 
   # What the agent's session is given: the title, the description as plain
-  # text and the link back, in that order.
+  # text and the link back, in that order. The description is left out while
+  # the item is in the trash and once it is deleted, for every reader.
   def text(base_url)
-    [ title, description.presence, url(base_url) ].compact.join("\n\n")
+    [ title, (description.presence unless item_gone?), url(base_url) ].compact.join("\n\n")
+  end
+
+  def item_gone?
+    item.nil? || TrashBin.holds?(item)
   end
 
   def url(base_url)

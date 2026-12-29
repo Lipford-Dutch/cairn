@@ -55,8 +55,10 @@ class ProjectLink < ApplicationRecord
   end
 
   def remove(by:)
-    Access.new(by).change!(self)
-    destroy!
+    transaction do
+      Access.new(by).change!(self)
+      destroy!
+    end
   end
 
   # The address's host, "example.com", or nil.

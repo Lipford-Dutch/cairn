@@ -6,6 +6,8 @@ class Step < ApplicationRecord
   include Searchable
 
   belongs_to :card
+  include TrashGuarded
+  trash_guarded :card
   belongs_to :assignee, class_name: "Member", optional: true
 
   delegate :project, :board, to: :card
@@ -43,8 +45,8 @@ class Step < ApplicationRecord
 
   # Moves the step to this place on its card (0 is first).
   def move_to(position, by:)
-    Access.new(by).change!(self)
     transaction do
+      Access.new(by).change!(self)
       ids = Step.where(card_id: card_id).where.not(id: id).ordered.ids
       ids.insert(position.to_i.clamp(0, ids.size), id)
       Step.write_order(ids, card_id: card_id)

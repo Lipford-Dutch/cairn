@@ -3,6 +3,8 @@
 # point a card at itself or close a loop (A waits on B waits on A).
 class CardDependency < ApplicationRecord
   belongs_to :card
+  include TrashGuarded
+  trash_guarded :card
   belongs_to :blocker, class_name: "Card"
 
   validate :not_twice

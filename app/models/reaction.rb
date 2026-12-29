@@ -8,6 +8,8 @@ class Reaction < ApplicationRecord
 
   belongs_to :project
   belongs_to :reactable, polymorphic: true
+  include TrashGuarded
+  trash_guarded :reactable
   belongs_to :member
 
   validates :reactable_type, inclusion: { in: REACTABLE_TYPES }

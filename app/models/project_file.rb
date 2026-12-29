@@ -74,8 +74,10 @@ class ProjectFile < ApplicationRecord
 
   # Deletes the file record and its bytes.
   def remove(by:)
-    Access.new(by).change!(self)
-    destroy!
+    transaction do
+      Access.new(by).change!(self)
+      destroy!
+    end
   end
 
   # Who added it, by the name Notifier and Subscribable look for.

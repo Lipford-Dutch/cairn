@@ -7,6 +7,8 @@ class Subscription < ApplicationRecord
 
   belongs_to :member
   belongs_to :subscribable, polymorphic: true
+  include TrashGuarded
+  trash_guarded :subscribable
 
   validates :subscribable_type, inclusion: { in: SUBSCRIBABLE_TYPES }
   validates :member_id, uniqueness: { scope: %i[ subscribable_type subscribable_id ] }

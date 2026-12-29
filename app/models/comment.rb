@@ -12,6 +12,8 @@ class Comment < ApplicationRecord
   include Reactable
 
   belongs_to :commentable, polymorphic: true
+  include TrashGuarded
+  trash_guarded :commentable
   belongs_to :author, class_name: "Member"
   has_formatted_text :body, max: MAX_LENGTH
 

@@ -27,6 +27,21 @@ class TrashBin
     KINDS.key(record.class)
   end
 
+  # The item a record is or hangs off: a step's card, what a comment is on.
+  def self.item_of(record)
+    record = record.commentable if record.respond_to?(:commentable)
+    record.is_a?(Step) ? record.card : record
+  end
+
+  # Is that item in the trash now? Read from the database, past the record's
+  # own copy and the request's query cache, either of which may be older.
+  def self.holds?(record)
+    item = item_of(record)
+    return false unless item.is_a?(Trashable) && item.persisted?
+
+    item.class.uncached { item.class.trashed.exists?(item.id) }
+  end
+
   def initialize(project, member)
     @project = project
     @member = member

@@ -31,19 +31,22 @@ module ActivityHelper
   end
 
   # "Pat moved Pour the footing to Doing", the item linked unless trashed.
+  # Of a trashed item only the title is shown, not what a comment on it said
+  # nor what its steps are called.
   def event_sentence(event, actor: event.actor)
     item = event_item(event.eventable)
     kind = KIND_NAMES.fetch(event.eventable_type)
     detail = event.detail
+    trashed = event.eventable.try(:trashed?)
     phrase =
       case event.action
       when "created" then safe_join([ "added the #{kind} ", item ])
       when "moved" then safe_join([ "moved ", item, " to #{detail}" ])
       when "archived" then safe_join([ "archived ", item ])
       when "completed" then safe_join([ "completed ", item ])
-      when "completed_step" then safe_join([ "ticked “#{detail}” on ", item ])
+      when "completed_step" then safe_join([ trashed ? "ticked a step on " : "ticked “#{detail}” on ", item ])
       when "published" then safe_join([ event.eventable.is_a?(Message) ? "posted " : "published the note ", item ])
-      when "commented" then safe_join([ "commented on ", item, (": “#{detail}”" if detail) ].compact)
+      when "commented" then safe_join([ "commented on ", item, (": “#{detail}”" if detail && !trashed) ].compact)
       when "work_requested" then safe_join([ "asked #{event.work_request&.agent&.name || "an agent"} to work on ", item ])
       when "work_started" then safe_join([ "started work on ", item ])
       when "work_finished" then safe_join([ "finished work on ", item ])
@@ -74,7 +77,8 @@ module ActivityHelper
   def assigned_phrase(event, item)
     name = event.assignee ? member_label(event.assignee) : "someone"
     if event.detail
-      safe_join([ "gave #{name} the step “#{event.detail}” on ", item ])
+      step = event.eventable.try(:trashed?) ? "a step" : "the step “#{event.detail}”"
+      safe_join([ "gave #{name} #{step} on ", item ])
     else
       safe_join([ "assigned ", item, " to #{name}" ])
     end
