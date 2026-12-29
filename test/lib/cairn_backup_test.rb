@@ -243,6 +243,40 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal "[0, 1, true]", out.lines.last.strip
   end
 
+  test "connected apps and webhooks are paused even when the restore fails once the database is in place" do
+    data, backup = File.join(@dir, "partway"), File.join(@dir, "partway.tar.gz")
+    assert rails("db:prepare", data: data)[2].success?
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+      project = Project.start(by: owner, name: "Partway")
+      Webhook.add(project: project, by: owner, url: "https://hooks.example.com/cairn", events: [ "card.created" ])
+      connect = ->(peer, **rest) do
+        Link::Connection.create!(role: "issuer", created_by: owner, local_origin: "https://cairn.example.com", peer_app: "rapport",
+          peer_version: "0.3.0", peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J0\#{peer}", peer_origin: "https://crm\#{peer.downcase}.example.com",
+          incoming_token_digest: Link::Credentials.digest(Link::Credentials.new_token), **rest)
+      end
+      connect.("K")
+      connect.("M", status: "paused", status_reason: "owner", paused_at: Time.current)
+      Cairn::Backup.write(#{backup.inspect})
+      swap = Cairn::Restore.instance_method(:swap)
+      fails = ->(**options) do
+        Cairn::Restore.define_method(:swap) { |*| raise Errno::EACCES, "files" }
+        Cairn::Restore.run(#{backup.inspect}, replace: true, **options)
+      rescue Errno::EACCES
+        [ Link::Connection.order(:id).pluck(:status_reason), Webhook.active.count, Link::RestorePauses.webhooks.count ]
+      ensure
+        Cairn::Restore.define_method(:swap, swap)
+      end
+      puts fails.(now: Time.now.utc + 1).inspect
+      puts fails.(now: Time.now.utc + 2, keep_connections: true).inspect
+      puts Cairn::Restore.run(#{backup.inspect}, replace: true, now: Time.now.utc + 3)[:paused].to_json
+      paused = Link::Connection.order(:id).first
+      puts paused.paused_at.between?(1.minute.ago, 1.minute.from_now)
+    RUBY
+    assert status.success?, err
+    assert_equal [ %([["restore", "owner"], 0, 1]), %([[nil, "owner"], 1, 0]), %({"connections":1,"webhooks":1}), "true" ], out.lines.last(4).map(&:strip)
+  end
+
   test "a restore ends the sessions that are only a number, and keeps those with a token" do
     data, backup = File.join(@dir, "sessions"), File.join(@dir, "sessions.tar.gz")
     assert rails("db:prepare", data: data)[2].success?

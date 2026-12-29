@@ -53,7 +53,7 @@ class ConnectedAppsTest < ApplicationSystemTestCase
 
   test "a restored copy offers Forget locally and no Disconnect; keys from another install say to pair again" do
     connection, = link_connection
-    Link::Connection.pause_all_for_restore!
+    Link::Connection.active.update_all(status: "paused", status_reason: "restore", paused_at: Time.current)
     other = ActiveSupport::MessageEncryptor.new(SecureRandom.random_bytes(ActiveSupport::MessageEncryptor.key_len))
     connection.update_columns(outgoing_token_ciphertext: other.encrypt_and_sign(Link::Credentials.new_token))
 

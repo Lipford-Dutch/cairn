@@ -10,10 +10,10 @@ require "open3"
 # people or files is replaced only when asked (replace: true), and then a
 # safety copy of it is written first, to safety/ in the data folder.
 #
-# In the same step as the data is put back, before the app serves a request
-# or runs a job, every active Link v1 connection is paused, and so is every
-# active outbound webhook (Link v1 SPEC §6.3), so a restored copy can
-# never post as the live install. keep_connections: true (bin/cairn restore
+# Before the backup's database is put in place, every active Link v1
+# connection in it is paused, and so is every active outbound webhook (Link v1
+# SPEC §6.3), so a restored copy can never post as the live install, not even
+# when the restore fails partway. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
 # Sessions from before they had tokens are ended either way.
 #
@@ -73,9 +73,9 @@ module Cairn
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
         move_feed_ids_on(dir)
+        paused = pause_outbound(dir) unless @keep_connections
         put_back(dir)
         end_numbered_sessions
-        paused = pause_outbound unless @keep_connections
         { manifest: manifest, safety_copy: safety, paused: paused }
       end
     end
@@ -219,23 +219,33 @@ module Cairn
         connection.execute("DELETE FROM sessions WHERE id IN (#{numbered})")
       end
 
-      # Pauses what would post to other apps: Link v1 connections (status
-      # paused, reason restore) and outbound webhooks (paused_by_restore_at),
-      # so each says why and /admin can resume them all. Tables an older backup
-      # does not have yet hold nothing to pause.
-      def pause_outbound
-        connection = ActiveRecord::Base.connection
-        connections = connection.table_exists?(:link_connections) ? Link::Connection.pause_all_for_restore!(now: @now) : 0
-        webhooks = if connection.table_exists?(:webhooks)
-          # An older backup has no column to say why: its migration, which runs
-          # when Cairn starts, finds it here already.
-          connection.add_column(:webhooks, :paused_by_restore_at, :datetime, if_not_exists: true)
-          Webhook.reset_column_information
-          Webhook.active.update_all(active: false, updated_at: @now, paused_by_restore_at: @now)
-        else
-          0
+      # Pauses, in the unpacked database, what would post to other apps: Link
+      # v1 connections (status paused, reason restore) and outbound webhooks
+      # (paused_by_restore_at), so each says why and /admin can resume them
+      # all. One already paused keeps its reason, so resuming what the restore
+      # paused never resumes it. Tables an older backup does not have yet hold
+      # nothing to pause.
+      def pause_outbound(dir)
+        db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
+        now = ActiveRecord::Base.connection.quoted_date(@now)
+        columns = ->(table) { db.table_info(table).map { |column| column["name"] } }
+        connections = webhooks = 0
+        db.transaction do
+          if columns.("link_connections").any?
+            db.execute("UPDATE link_connections SET status = 'paused', status_reason = 'restore', paused_at = ?, updated_at = ? WHERE status = 'active'", [ now, now ])
+            connections = db.changes
+          end
+          if columns.("webhooks").any?
+            # An older backup has no column to say why: its migration, which runs
+            # when Cairn starts, finds it here already.
+            db.execute("ALTER TABLE webhooks ADD COLUMN paused_by_restore_at datetime(6)") unless columns.("webhooks").include?("paused_by_restore_at")
+            db.execute("UPDATE webhooks SET active = 0, paused_by_restore_at = ?, updated_at = ? WHERE active = 1", [ now, now ])
+            webhooks = db.changes
+          end
         end
         { connections: connections, webhooks: webhooks }
+      ensure
+        db&.close
       end
 
       def put_back(dir)
