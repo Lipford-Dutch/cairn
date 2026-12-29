@@ -19,6 +19,28 @@ class ClientApiTest < ActionDispatch::IntegrationTest
     bearer(AccessToken.issue_personal!(person, name: "Mine", by: person).last)
   end
 
+  test "a former member's activity stays visible without identifying them" do
+    sam = members(:teammate)
+    event = Event.record(:created, item: @card, by: sam)
+    event.update!(token: AccessToken.issue_personal!(sam, name: "Private reader", by: sam).first)
+    @alpha.remove_member!(sam, by: @pat)
+
+    sign_in_as @client
+    get activity_path
+    assert_select "#event_#{event.id} .event__text", /Someone added the card/
+    assert_select "#event_#{event.id} img, #event_#{event.id} .event__via", count: 0
+    get "/api/events", headers: @client_headers
+    line = response.parsed_body["data"].find { |row| row["id"] == event.id }
+    assert line
+    assert_nil line["actor"]
+    assert_nil line["via"]
+
+    get "/api/events", headers: headers_for(@pat)
+    line = response.parsed_body["data"].find { |row| row["id"] == event.id }
+    assert_equal sam.name, line.dig("actor", "name")
+    assert_includes line["via"], "Private reader"
+  end
+
   test "agent work is the team's: not on cards or to-dos, not by its id, not in the feed" do
     [ "/api/cards/#{@card.id}", "/api/todos/#{todos(:nails).id}" ].each do |path|
       get path, headers: @client_headers

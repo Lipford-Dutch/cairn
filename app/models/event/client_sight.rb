@@ -1,8 +1,8 @@
 # What a project's clients may read in its history (Event#seen_by?). A card's
 # history opens to them with the card, so what happened while it was hidden,
 # or in another project, is checked: a column it moved to must hold a card
-# shown to clients, a step must still be on it, and whoever did it or was
-# given it must be on the project (the install's owner always is). Access
+# shown to clients, a step must still be on it, and only people still on the
+# project or the install's owner may be named. Access
 # keeps one per project, so a page of events looks this up once.
 class Event::ClientSight
   def initialize(project)
@@ -10,7 +10,11 @@ class Event::ClientSight
   end
 
   def show?(event)
-    [ event.actor, event.assignee ].compact.all? { |member| member.owner? || people.include?(member.id) } && detail?(event)
+    (!event.assignee || name?(event.assignee)) && detail?(event)
+  end
+
+  def name?(member)
+    member.owner? || people.include?(member.id)
   end
 
   private

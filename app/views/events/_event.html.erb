@@ -1,9 +1,10 @@
+<% actor = event.actor_for(access) %>
 <li class="event" id="<%= dom_id(event) %>">
-  <% if event.actor %><%= member_avatar(event.actor, small: true) %><% else %><span class="avatar avatar--small" aria-hidden="true"></span><% end %>
+  <% if actor %><%= member_avatar(actor, small: true) %><% else %><span class="avatar avatar--small" aria-hidden="true"></span><% end %>
   <span class="event__body">
-    <span class="event__text"><%= event_sentence(event) %></span>
+    <span class="event__text"><%= event_sentence(event, actor: actor) %></span>
     <span class="event__meta">
-      <% if event.via %><span class="event__via">via <%= event.via %></span> · <% end %>
+      <% if actor && event.via %><span class="event__via">via <%= event.via %></span> · <% end %>
       <% if local_assigns[:show_project] %><%= link_to event.project.name, project_activity_path(event.project) %> · <% end %>
       <time datetime="<%= event.created_at.iso8601 %>"><%= l(event.created_at, format: :cairn) %></time>
     </span>
