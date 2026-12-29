@@ -27,6 +27,8 @@ change what an earlier one did.
   server whose address it no longer accepts stays in the list, marked to edit
   or remove, and is not opened. If it was the one in use, the app opens on the
   list and waits for you to choose. Every other saved server works as before.
+  An address typed with another full stop, such as `。`, gets a hint to use a
+  period.
 - **Fixed: the desktop app reaches servers at an IPv6 address**, such as
   `https://[2001:db8::1]`.
 - **Fixed: a server the desktop app could not save is not left half added,
