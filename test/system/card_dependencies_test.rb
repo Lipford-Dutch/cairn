@@ -83,6 +83,123 @@ class CardDependenciesTest < ApplicationSystemTestCase
     browser_console_log # Keep the simulated network failure out of the next test's log.
   end
 
+  test "a save landing during a failed Back keeps the page and draft through a failed refresh" do
+    open_drawer_with_slow_saves
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { get: () => true })
+      const send = window.fetch
+      document.addEventListener("cairn:drawer-saved", () => document.body.dataset.saved = "yes")
+      document.addEventListener("turbo:load", () => document.body.dataset.loads = Number(document.body.dataset.loads || 0) + 1)
+      const refresh = Turbo.session.refresh.bind(Turbo.session)
+      window.refreshes = 0
+      Turbo.session.refresh = (...args) => { window.refreshes++; refresh(...args) }
+      window.fetch = async (input, options) => {
+        if (/post|patch/i.test(options?.method)) {
+          await new Promise(done => window.finishSave = done)
+        } else if (new URL(input.url || input, location.href).pathname === location.pathname) {
+          if (!window.failBack) return new Promise((resolve, reject) => {
+            window.failBack = () => reject(new TypeError("Failed to fetch"))
+          })
+          throw new TypeError("Failed to fetch")
+        }
+        return send(input, options)
+      }
+      window.reconnect = () => { window.fetch = send; window.dispatchEvent(new Event("online")) }
+    JS
+    within("#card-drawer") { select "High", from: "Priority" }
+    find("#new_step_title").send_keys("Half a step")
+    page.go_back
+    assert_no_selector "#card-drawer"
+    page.execute_script("window.finishSave()")
+    assert_selector "body[data-saved=yes]"
+    page.execute_script("window.failBack()")
+    assert_selector "body[data-loads='1'] #card-drawer #new_step_title" do |input|
+      input.value == "Half a step"
+    end
+    # Let the load handler run its queued work before checking for a retry.
+    assert_equal 0, page.evaluate_async_script("const done = arguments[0]; setTimeout(() => done(window.refreshes))")
+    page.execute_script("window.dispatchEvent(new Event('online'))")
+    assert_selector "body[data-loads='2'] #card-drawer #new_step_title" do |input|
+      input.value == "Half a step"
+    end
+    assert_equal 1, page.evaluate_async_script("const done = arguments[0]; setTimeout(() => done(window.refreshes))")
+    page.execute_script("window.reconnect()")
+    assert_selector "#card_#{@doors.id} .priority-meta", text: "High"
+    assert_field "new_step_title", with: "Half a step"
+    browser_console_log # the two deliberately failed requests
+  end
+
+  test "offline Back from a refreshed Table keeps the address of the displayed view" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    within(".board-views") { click_on "Table" }
+    assert_selector "#row_card_#{@doors.id}"
+    assert_selector "main turbo-cable-stream-source[connected]", visible: :all
+    @doors.revise(by: members(:owner), title: "Hang the porch door")
+    assert_selector "#row_card_#{@doors.id}", text: "Hang the porch door"
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { configurable: true, get: () => false })
+      window.send = window.fetch
+      window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+      document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
+    JS
+    page.go_back
+    assert_selector "body[data-back=done] #row_card_#{@doors.id}"
+    assert_current_path project_board_path(@project, @board, view: "table")
+    page.execute_script(<<~JS)
+      delete navigator.onLine
+      window.fetch = window.send
+      document.addEventListener("turbo:morph", () => document.body.dataset.synced = "yes", { once: true })
+      window.dispatchEvent(new Event("online"))
+    JS
+    assert_selector "body[data-synced=yes] #row_card_#{@doors.id}"
+    assert_current_path project_board_path(@project, @board, view: "table")
+    browser_console_log
+  end
+
+  test "a failed Back leaves focus in a new card started while waiting" do
+    open_drawer_with_slow_saves
+    find("#new_step_title").send_keys("Half a step")
+    page.execute_script(<<~JS)
+      window.fetch = () => new Promise((resolve, reject) => {
+        window.failBack = () => reject(new TypeError("Failed to fetch"))
+      })
+      document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
+    JS
+    page.go_back
+    assert_no_selector "#card-drawer"
+    first(".column-add__trigger").click
+    find_field("New card in To do").send_keys("Still typing")
+    page.execute_script("window.failBack()")
+    assert_selector "body[data-back=done] .column-add input:focus"
+    assert_no_selector "#card-drawer"
+    click_on "Hang the doors"
+    assert_field "new_step_title", with: "Half a step"
+    browser_console_log
+  end
+
+  test "failed Back while the drawer is loading leaves the board usable" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    page.execute_script(<<~JS)
+      const send = window.fetch
+      window.fetch = (input, options) => {
+        const path = new URL(input.url || input, location.href).pathname
+        if (path === location.pathname) return Promise.reject(new TypeError("Failed to fetch"))
+        if (path.includes("/cards/")) return new Promise(() => {})
+        return send(input, options)
+      }
+      document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
+    JS
+    click_on "Hang the doors"
+    assert_selector "#card-drawer .card-drawer__loading"
+    page.go_back
+    assert_selector "body[data-back=done] #card_#{@doors.id}"
+    assert_no_selector "#card-drawer"
+    assert_current_path project_board_path(@project, @board)
+    browser_console_log
+  end
+
   test "offline Back after a board morph restores the previous page" do
     sign_in @pat
     visit project_path(@project)

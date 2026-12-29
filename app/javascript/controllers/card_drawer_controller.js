@@ -25,6 +25,7 @@ export default class extends Controller {
   // Before connect: Stimulus tells of the targets first.
   initialize() {
     this.boardPath = location.pathname
+    this.boardURL = this.viewURL(location)
     this.previousFocus = null
     this.cardId = null
     // How many saves there were, how many the last refresh asked for has in
@@ -55,7 +56,11 @@ export default class extends Controller {
       const form = event.target
       if (!form.matches("form") || form.method === "get" || this.leavesPage(form)) return
       const response = event.detail.fetchResponse
-      if (response?.succeeded) return
+      if (response?.succeeded) {
+        // A late save must not replace the draft hidden during Back.
+        if (!this.isOpen && this.frameTarget.openCard) event.preventDefault()
+        return
+      }
 
       if (response) event.preventDefault()
       this.showSaveError(form, response)
@@ -101,6 +106,8 @@ export default class extends Controller {
       }
     }
     this.onMorph = () => {
+      this.failedRefresh = false
+      this.boardURL = this.viewURL(location)
       this.shown = this.asked
       // Or Back, to close the drawer, brings the board as it was before.
       const cache = Turbo.session.view.snapshotCache
@@ -112,7 +119,7 @@ export default class extends Controller {
     // A save made while the board was being refreshed is not in that refresh.
     // Turbo forgets the visit just after this event.
     this.onLoad = () => setTimeout(() => {
-      if (this.element.isConnected && this.boardStale) this.refreshBoard()
+      if (this.element.isConnected && !this.failedRefresh && this.boardStale) this.refreshBoard()
     })
     this.onFrameLoad = (event) => {
       if (!this.isOpen || event.target !== this.frameTarget) return
@@ -127,13 +134,21 @@ export default class extends Controller {
     }
     // A failed restore normally makes Turbo reload the whole page. The
     // browser can still report online after the connection has gone.
-    this.onRestoreError = (event) => {
+    this.onBoardError = (event) => {
       const visit = Turbo.session.navigator.currentVisit
-      if (visit?.action !== "restore" || visit.request !== event.detail.request ||
-          visit.location.pathname !== this.boardPath || visit.location.searchParams.has("card")) return
+      if (!visit || visit.request !== event.detail.request || visit.location.pathname !== this.boardPath) return
+      const back = visit.action === "restore" && !visit.location.searchParams.has("card")
+      if (!back && !visit.isPageRefresh) return
 
       event.preventDefault()
-      if (this.hasFrameTarget && this.frameTarget.openCard) {
+      // complete() fires turbo:load. Wait for a real refresh or an online
+      // event instead of immediately retrying a failed request in a loop.
+      this.failedRefresh = true
+      if (back && this.isOpen && this.drawerTarget.hasAttribute("aria-busy")) this.close({ back: true })
+      if (back && this.viewURL(visit.location) !== this.boardURL) {
+        Turbo.session.history.push(new URL(this.boardURL))
+      } else if (back && this.hasFrameTarget && this.frameTarget.openCard &&
+          (this.isOpen || document.activeElement === this.previousFocus || document.activeElement === document.body)) {
         this.cardId = this.frameTarget.openCard
         this.setCardQueryParam(this.cardId, true)
         if (!this.isOpen) this.revealDrawer()
@@ -168,7 +183,7 @@ export default class extends Controller {
     document.addEventListener("turbo:morph", this.onMorph)
     document.addEventListener("turbo:load", this.onLoad)
     document.addEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
-    document.addEventListener("turbo:fetch-request-error", this.onRestoreError)
+    document.addEventListener("turbo:fetch-request-error", this.onBoardError)
     document.addEventListener("turbo:before-cache", this.onBeforeCache)
     window.addEventListener("popstate", this.onPopstate)
     window.addEventListener("online", this.onOnline)
@@ -208,7 +223,7 @@ export default class extends Controller {
     document.removeEventListener("turbo:morph", this.onMorph)
     document.removeEventListener("turbo:load", this.onLoad)
     document.removeEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
-    document.removeEventListener("turbo:fetch-request-error", this.onRestoreError)
+    document.removeEventListener("turbo:fetch-request-error", this.onBoardError)
     document.removeEventListener("turbo:before-cache", this.onBeforeCache)
     window.removeEventListener("popstate", this.onPopstate)
     window.removeEventListener("online", this.onOnline)
@@ -223,6 +238,13 @@ export default class extends Controller {
 
     this.previousFocus = event.currentTarget
     const cardId = event.currentTarget.closest("[data-card-id]")?.dataset.cardId
+    if (this.failedRefresh && !this.isOpen && this.hasFrameTarget && this.frameTarget.openCard === cardId) {
+      event.preventDefault()
+      this.cardId = cardId
+      this.setCardQueryParam(cardId, true)
+      this.revealDrawer()
+      return
+    }
     this.showDrawer({ cardId, pushUrl: true })
   }
 
@@ -292,6 +314,7 @@ export default class extends Controller {
     this.cardId = null
     this.drawerTarget.classList.remove("card-drawer--open")
     this.backdropTarget.classList.remove("card-drawer-backdrop--open")
+    if (back && this.hasFrameTarget && this.drawerTarget.hasAttribute("aria-busy")) this.clearFrame()
     this.drawerTarget.hidden = true
     this.backdropTarget.hidden = true
     this.drawerTarget.removeAttribute("aria-busy")
@@ -308,6 +331,7 @@ export default class extends Controller {
 
   setCardQueryParam(cardId, push) {
     const url = new URL(window.location.href)
+    this.boardURL = this.viewURL(url)
     if (cardId) {
       if (url.searchParams.get("card") === String(cardId)) return
       url.searchParams.set("card", cardId)
@@ -354,13 +378,22 @@ export default class extends Controller {
     Turbo.session.refresh(document.baseURI)
   }
 
+  viewURL(location) {
+    const url = new URL(location.href)
+    url.searchParams.delete("card")
+    url.searchParams.sort()
+    url.hash = ""
+    return url.href
+  }
+
   get offlineDrawerBack() {
-    return !navigator.onLine && this.isOpen && location.pathname === this.boardPath &&
+    return !navigator.onLine && this.isOpen && !this.drawerTarget.hasAttribute("aria-busy") &&
+      this.viewURL(location) === this.boardURL &&
       !new URLSearchParams(location.search).has("card") && Turbo.session.navigator.currentVisit?.action === "restore"
   }
 
   get boardStale() {
-    return this.shown < this.saves
+    return this.failedRefresh || this.shown < this.saves
   }
 
   // Fetches the open card again and morphs it into the drawer. A card that
