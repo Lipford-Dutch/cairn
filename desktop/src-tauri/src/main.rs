@@ -746,7 +746,6 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
 
         let snap = RuntimeSnapshot {
             local_port: rt.local_port,
-            active_origin: rt.active_origin.clone(),
         };
         let plan = plan_switch(&snap, &target, local_healthy);
         (gen, plan)
@@ -774,25 +773,17 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
             }
         }
         SwitchPlan::ConnectRemote {
-            stop_local,
             origin,
             profile_name,
         } => {
             // Stop the bundled local Rails server cleanly so we never leave an
             // unnecessary background server running in remote mode.
-            if stop_local {
-                stop_server(&state.child_slot);
-            } else {
-                // Defensive cleanup in case a previous startup child exists.
-                stop_server(&state.child_slot);
-            }
+            stop_server(&state.child_slot);
 
             if let Ok(mut rt) = state.runtime.lock() {
                 rt.local_port = None;
                 rt.allowed_origin = Some(origin.clone());
                 rt.active_origin = None;
-                rt.status_message = format!("Connecting to {profile_name} ({origin})…");
-                rt.last_error = None;
             }
 
             show_ui_status(&handle, &state, &format!("Connecting to {origin}…"));
@@ -832,8 +823,6 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                 rt.local_port = None;
                 rt.allowed_origin = None;
                 rt.active_origin = None;
-                rt.status_message = "Starting local workspace database & server…".to_string();
-                rt.last_error = None;
             }
 
             show_ui_status(
