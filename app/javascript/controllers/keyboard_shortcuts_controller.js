@@ -103,6 +103,6 @@ export default class extends Controller {
   }
 
   typing(target) {
-    return target instanceof Element && Boolean(target.closest("input, textarea, select, lexxy-editor, trix-editor, [contenteditable]"))
+    return target instanceof Element && Boolean(target.closest("input, textarea, select, lexxy-editor, [contenteditable]"))
   }
 }

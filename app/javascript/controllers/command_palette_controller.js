@@ -241,6 +241,6 @@ export default class extends Controller {
   }
 
   typing(target) {
-    return target instanceof Element && target.closest("input, textarea, select, trix-editor, lexxy-editor, [contenteditable]")
+    return target instanceof Element && target.closest("input, textarea, select, lexxy-editor, [contenteditable]")
   }
 }

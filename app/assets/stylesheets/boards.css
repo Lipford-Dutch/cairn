@@ -752,19 +752,6 @@
   color: var(--color-muted);
 }
 
-.step__actions {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-out);
-}
-
-.step__actions form {
-  display: flex;
-  margin: 0;
-}
-
 .step__edit {
   flex: none;
 }
@@ -786,9 +773,6 @@
   color: var(--color-text);
 }
 
-.step:hover .step__actions,
-.step:focus-within .step__actions,
-.step:has(.step__edit[open]) .step__actions,
 .step:hover .step__edit-toggle,
 .step:focus-within .step__edit-toggle,
 .step__edit[open] .step__edit-toggle {
@@ -796,7 +780,6 @@
 }
 
 @media (pointer: coarse) {
-  .step__actions,
   .step__edit-toggle {
     opacity: 1;
   }
@@ -823,17 +806,6 @@
   gap: var(--space-1);
   align-items: center;
   margin-right: var(--space-3);
-}
-
-.form--step {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: end;
-}
-
-@media (max-width: 40rem) {
-  .form--step {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* Calm inline + Add a step row matching .todo-add */

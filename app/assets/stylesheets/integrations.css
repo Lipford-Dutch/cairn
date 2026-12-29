@@ -369,13 +369,6 @@
   border-radius: var(--radius-lg);
 }
 
-.share-item__kind {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-muted);
-}
-
 .share-item__title {
   margin: 0 0 var(--space-2);
   letter-spacing: -0.02em;

@@ -5,22 +5,7 @@
   padding: 0;
 }
 
-/* People rail on the project overview: compact 24px avatar + name rows. */
-.people-rail {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.people-rail__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
+/* Names in the project hub's people strip. */
 .people-rail__name {
   min-width: 0;
   font-size: var(--text-body);

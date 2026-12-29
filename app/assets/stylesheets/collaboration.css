@@ -98,16 +98,6 @@
   border-radius: var(--radius-lg);
 }
 
-.vote-panel--empty {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) 0;
-  background-color: transparent;
-  border: 0;
-}
-
 .vote-panel__header {
   display: flex;
   flex-wrap: wrap;
@@ -282,12 +272,6 @@
   margin-top: var(--space-2);
   font-size: var(--text-sm);
   color: var(--color-muted);
-}
-
-.vote-start-form {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 .vote-start-form__quorum {
@@ -645,12 +629,6 @@
   font-size: var(--text-body);
   font-weight: 600;
   color: var(--color-text);
-}
-
-.notify-picker__hint {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--color-muted);
 }
 
 .notify-picker__list {
