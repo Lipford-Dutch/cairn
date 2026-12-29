@@ -119,41 +119,31 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_match(/cairn_session_id=[^;]+;.*httponly/i, response.headers["Set-Cookie"].to_s)
   end
 
-  test "an old session_id cookie still signs in, for one release, and is swapped for cairn_session_id" do
-    sign_in_with_legacy_cookie_as(@member)
+  test "a session_id cookie, or one that holds a session's number, asks to sign in again" do
+    from_before = @member.sessions.create!
+    from_before.update_column(:token, nil)
+    %i[ session_id cairn_session_id ].each do |name|
+      set_signed_cookie(name, from_before.id)
+      get profile_path
+      assert_redirected_to new_session_path, name
+      cookies.delete(name.to_s)
+    end
+
+    post session_path, params: { email_address: @member.email_address, password: "password123" }
+    assert_redirected_to profile_url
     get profile_path
     assert_response :success
-    assert cookies[:cairn_session_id].present?
-    assert_empty cookies[:session_id]
-
-    get profile_path
-    assert_response :success, "the new cookie carries on"
-  end
-
-  test "cairn_session_id comes first: an ended one is not rescued by an old session_id" do
-    sign_in_with_legacy_cookie_as(members(:other))
-    newer = @member.sessions.create!
-    set_signed_cookie(:cairn_session_id, newer.cookie_value)
-    get profile_path
-    assert_response :success
-    assert_select "body", /#{Regexp.escape(@member.name)}/
-
-    newer.destroy
-    get profile_path
-    assert_redirected_to new_session_path
   end
 
   test "a cookie that is not text is no session, not an error" do
     get profile_path, headers: { "Cookie" => "cairn_session_id=%FF" }
-    assert_redirected_to new_session_path
-    get profile_path, headers: { "Cookie" => "session_id=%FF" }
     assert_redirected_to new_session_path
   end
 
   test "an ended, unknown or forged session cookie is refused" do
     ended = @member.sessions.create!
     ended.destroy
-    set_signed_cookie(:cairn_session_id, ended.cookie_value)
+    set_signed_cookie(:cairn_session_id, ended.token)
     get profile_path
     assert_redirected_to new_session_path
 
@@ -164,25 +154,6 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     cookies[:cairn_session_id] = @member.sessions.create!.id.to_s
     get profile_path
     assert_redirected_to new_session_path
-
-    cookies.delete("cairn_session_id")
-    ended = @member.sessions.create!
-    ended.destroy
-    set_signed_cookie(:session_id, ended.cookie_value)
-    get profile_path
-    assert_redirected_to new_session_path
-  end
-
-  test "signing out clears both cookies" do
-    sign_in_with_legacy_cookie_as(@member)
-    session_id = Current.session.id
-    set_signed_cookie(:cairn_session_id, session_id)
-
-    delete session_path
-    assert_redirected_to new_session_path
-    assert_empty cookies[:cairn_session_id]
-    assert_empty cookies[:session_id]
-    assert_not Session.exists?(session_id)
   end
 
   test "another app's session_id cookie on the same host is left alone" do
