@@ -5,8 +5,9 @@
 class MarkdownExport
   attr_reader :item
 
-  def initialize(item)
+  def initialize(item, seen_by: Access.new(nil))
     @item = item
+    @access = seen_by
   end
 
   def filename
@@ -48,6 +49,8 @@ class MarkdownExport
         lines << "- Labels: #{item.labels.map(&:name).join(', ')}" if item.labels.any?
         lines << "- Due: #{item.due_on.iso8601}" if item.due_on
         lines << "- Priority: #{item.priority_label}" if item.priority
+        item.blockers_with_state(seen_by: @access).each { |card, _| lines << "- Blocked by: #{card.title}" }
+        item.blocking_with_state(seen_by: @access).each { |card, _| lines << "- Blocking: #{card.title}" }
       when Todo
         lines << "- List: #{item.todo_list.name}" << "- Status: #{item.completed? ? 'Done' : 'Open'}"
         lines << "- Due: #{item.due_on.iso8601}" if item.due_on

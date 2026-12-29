@@ -12,6 +12,29 @@ class ClientAccountsPagesTest < ActionDispatch::IntegrationTest
     @alpha.memberships.create!(member: @clara, role: "client")
   end
 
+  test "a card export lists only the dependencies its reader can see" do
+    pat = members(:person)
+    doors = cards(:hang_doors)
+    @card.add_blocker(cards(:pour_footing), by: pat)
+    doors.add_blocker(@card, by: pat)
+    doors.update!(visible_to_clients: true)
+    path = project_markdown_export_path(@alpha, "cards", @card, format: :md)
+
+    sign_in_as @clara
+    get path
+    assert_includes response.body, "- Blocking: Hang the doors"
+    assert_not_includes response.body, "Pour the footing"
+    assert_not_includes response.body, "Blocked by"
+
+    sign_in_as pat
+    get path
+    assert_includes response.body, "- Blocked by: Pour the footing"
+    assert_includes response.body, "- Blocking: Hang the doors"
+    cards(:pour_footing).trash!(by: pat)
+    get path
+    assert_not_includes response.body, "Pour the footing"
+  end
+
   test "a client sees nothing of a vote, and the vote routes are not found for them" do
     vote = @card.start_vote(by: members(:person), quorum: 2)
     vote.cast_ballot(by: members(:person), choice: "block", note: "client has not paid the deposit")
