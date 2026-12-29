@@ -6,6 +6,8 @@ change what an earlier one did.
 
 ## Unreleased
 
+- The deployment guide drops the old pmb migration steps. Research notes
+  remain in the repository and no longer appear on the docs site.
 - **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
   app still using one must sign in once, with the same password, and turn push
   notifications on again if it used them. On an install that has run for a while
