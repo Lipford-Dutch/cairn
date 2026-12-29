@@ -6,10 +6,20 @@ change what an earlier one did.
 
 ## Unreleased
 
+- **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
+  app still using one must sign in once, with the same password, and turn push
+  notifications on again if it used them. On an install that has run for a while
+  this may be nearly everyone. The old `session_id` cookie is no longer read, and
+  sessions without a token are removed. Sign-ins made on 0.6.0 or later carry on,
+  and agent, API and MCP tokens keep working.
 - Calendar deletion warns when it removes a whole series and its comments.
   Project docs are called docs throughout, and Admin has one Download backup
   button under Backups.
 - Tab stays in the open card drawer. Closing it returns focus to the card.
+- **Going back to 0.6.2.** Putting 0.6.2 back on the same data works, and the
+  removed sessions stay removed. But 0.6.2 refuses to restore a backup made
+  after this update, because it is from a newer version, so keep a backup from
+  before the update if you may need to restore one on 0.6.2.
 
 ## 0.6.2 (2026-12-29)
 
