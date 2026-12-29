@@ -55,6 +55,14 @@ When a remote profile is active:
   recovery screen with **Retry**, **Switch Server…**, and **Use Local Workspace**
   instead of a dead browser error page.
 
+A saved server is refused when the app no longer accepts its address, for
+example one not written out in full (`https://127.1`). Cairn never opens it, but
+keeps it in the list with a note, so you can see which server it was and its
+name and address are not lost. Click **Edit** to correct the address, or
+**Remove** to forget it. If it was the server in use, Cairn opens on the list
+and starts nothing until you choose a server, even after you correct or remove
+the refused one.
+
 You can switch back to **Local Workspace** at any time from the switcher; Cairn
 starts the local server again and navigates straight to your local workspace.
 
@@ -104,7 +112,8 @@ release:
 1. Take a fresh backup first (**Admin → Download backup**, or copy the latest
    file from `data/backups/`). On first launch after an upgrade, Cairn runs
    `bin/rails db:prepare`, which migrates your local SQLite database in place.
-2. Quit Cairn completely.
+2. Quit Cairn completely. An old version still running is not noticed if you
+   restore a backup with the new one.
 3. Download the new installer from GitHub Releases and replace the app
    (macOS Apple silicon `.dmg`, Windows x64 `.exe`, or Linux x86_64 `.AppImage`
    / `.deb`).

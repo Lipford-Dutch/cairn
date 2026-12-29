@@ -7,6 +7,8 @@ repo_url: https://github.com/Lipford-Dutch/cairn
 repo_name: Lipford-Dutch/cairn
 edit_uri: edit/main/docs/
 docs_dir: docs
+exclude_docs: |
+  /RESEARCH.md
 use_directory_urls: true
 
 theme:
@@ -91,4 +93,3 @@ nav:
   - Project:
       - Plan: PLAN.md
       - Design: DESIGN.md
-      - Research: RESEARCH.md

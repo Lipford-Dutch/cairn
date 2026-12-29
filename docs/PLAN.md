@@ -159,7 +159,11 @@ comments attach files one way. Cairn serves them itself; nothing new is added.
   (`<pre data-language>`), tables, highlights, strike-through and underline;
   the render sanitiser allows exactly those, keeps a `style` attribute only on
   `<mark>`/`<span>` and only for Lexxy's own `var(--highlight-N)` colours, and
-  drops everything else as before. A remote video attachment (Lexxy's
+  drops everything else as before. Of a `class` it keeps only the names formatted
+  text is written with (`FormattedText::Scrubber::CLASSES`), as the text is drawn,
+  so nothing stored is rewritten; a class the editor or a converter starts to
+  write is added there. The editor is given a file's look from Cairn's own view of
+  it, not from the stored markup. A remote video attachment (Lexxy's
   `RemoteVideo`) is dropped on save like a remote image. Code is coloured in
   the reader's browser by Lexxy's bundled highlighter; nothing is fetched.
   `@` opens a `<lexxy-prompt>` listing the project's mentionable members, and
@@ -567,10 +571,21 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
   the data folder, refuses unsafe paths, checks the manifest's format and
   SQLite's `integrity_check`, and only then touches anything. Over an install
   with people or files it needs `--replace`, and writes a safety copy to
-  `safety/` first. The database goes in through SQLite's backup API, under
-  SQLite's locks, so even a running app sees the restored data rather than a
-  file swapped under it (the guide still stops the app first); the files
-  folder and the keys are swapped in whole. `-` streams a backup through
+  `safety/` first.
+  The database, files folder and keys go in together
+  (`Cairn::RestoreInstall`). Everything for that is in `.cairn-restore/` in the
+  data folder: a restore is made ready in `staging/`, with a checksum of each
+  of the three, and one rename to `pending-N-ENV/` decides it, named for
+  the environment, as no other one may finish it or take its place. From then on it goes
+  forward, by a rename for each part, and is finished by the next start if it
+  is interrupted; a part counts as done only when what is in place has its
+  checksum. On any doubt Cairn does not start, and another restore can take its
+  place. Loading Cairn (`config/application.rb`) takes a shared `flock` there
+  for as long as the process runs and a restore needs it alone, so a restore
+  is refused while Cairn runs, and a start waits for a restore. A `current`
+  link to a folder of data per restore would make the swap itself one step, but
+  would move every install's database and files; this keeps them where they
+  are. `-` streams a backup through
   stdout or stdin, which is how the guide moves it in and out of the
   container. The search index is in the main database, so it comes back
   with it.

@@ -321,6 +321,12 @@ Cairn updates its databases as it starts. cloudflared is recreated so it joins
 the new Cairn container's network. `docker image prune -f` removes the previous
 image's layers.
 
+Make sure the old version has stopped before you restore anything with the new
+one. Cairn 0.6.2 and older do not take the lock that keeps a restore from
+running under a live server, so a newer `bin/cairn restore` will not notice one
+that is still up. The commands above replace it; a second container, or a
+server started by hand, has to be stopped by you.
+
 ## 8. Backups
 
 Cairn writes a nightly backup automatically into `backups/` inside its data
@@ -363,8 +369,8 @@ crontab -l
 `bin/cairn restore` checks the backup whole before it changes anything. On an
 install that already has people or files it refuses unless given `--replace`,
 and then first writes a safety copy of what is there to `/data/safety/` in
-the volume. Stop both containers first, so nobody is working while the data
-changes under them:
+the volume. It also refuses while anything has the data open (the server, its
+jobs, a console, a backup), so stop both containers first:
 
 ```zsh
 cd ~/cairn
@@ -382,10 +388,61 @@ them as they were (`docs/LINK.md`). Cairn brings an older backup's
 database up to date as it starts. Everyone stays signed in as they were when
 the backup was made, except that one made before 0.6.0 signs everyone out.
 
+**If a restore is interrupted** (the machine stops, the disk fills up), the
+data is never left half old and half new. Until the backup is unpacked and
+ready, nothing has changed. After that, the next start of Cairn finishes the
+restore before it opens the database, and says so in its log.
+
+If it cannot finish, or something in its folder is not as it left it, Cairn
+does not start, and its log says why (`docker compose logs cairn`). Either put
+that right, such as by making room on the disk, and start Cairn again; or
+restore over it, from the same backup or from the safety copy, which holds the
+data and push keys from before. With both containers stopped:
+
+```zsh
+docker compose run --rm -T cairn ls /data/safety
+docker compose run --rm -T cairn bin/cairn restore /data/safety/before-restore-20260101-031700.tar.gz --replace --keep-connections
+```
+
+That makes no new safety copy, since there is only a mix to copy. Do not
+delete `/data/.cairn-restore` yourself: while a restore is unfinished it holds
+the only sign of it, and part of the data. Do not rename or add anything in it
+either: a restore's folder there is named for the environment (`RAILS_ENV`)
+whose data it is, and Cairn does not start when it finds one under another
+name; the message says what to do, with the right name when the folder tells
+it. And let it finish before going
+back to an older version of Cairn: those before this one do not look for it.
+
+**A start that finishes a restore can be slow.** It reads the whole restored
+database and every file first, to be sure of them: about 1 second for every
+2 GiB on a fast disk, but 8 in a virtual machine such as Docker Desktop's, so
+some 7 minutes for 100 GiB. A restore reads it all twice. The log says every
+10 seconds how far it is. Let it run: `docker compose up --wait` may give up
+and call the container unhealthy, but Compose leaves it running, and it turns
+healthy when it is done. If something else watches Cairn and restarts what is
+slow to start (systemd's `TimeoutStartSec`, an auto-healer, an orchestrator's
+liveness check), turn that off or give it more time first: each restart begins
+the reading again, and it could go round for ever. Being stopped does no harm
+otherwise.
+
+**What the lock does not see.** A restore is kept from running under a live
+Cairn by a file lock in the data folder, which works between processes and
+containers on one machine that share a local disk or a Docker volume. It has not
+been tried on a network share, or between a program on a Mac or Windows computer
+and a container using the same folder, and little on Windows: there, stop
+everything yourself before a restore. The first time you start several
+containers during a restore, check that each logs "waiting for a restore to
+finish" and comes up once it ends. On macOS, Cairn asks the drive to empty its
+cache as well; elsewhere, how much survives a power cut is up to the drive and
+its settings.
+
+`files/` has to be on the same disk as the rest of the data folder; a restore
+is refused, before anything changes, when it is not.
+
 To get a safety copy back out of the volume:
 
 ```zsh
-docker compose exec cairn ls /data/safety
+docker compose run --rm -T cairn ls /data/safety
 docker compose cp cairn:/data/safety/before-restore-20260101-031700.tar.gz ~/cairn-backups/
 ```
 
@@ -515,96 +572,3 @@ a card with a file, a backup, a change and a restore, then removes everything
 it made. It takes about a minute and a half with Docker's cache warm and 4 to 6
 minutes cold; `--arm64` also builds the image for Apple silicon under
 emulation, about 9 minutes in all on an x86 machine.
-
-## Moving an install from pmb
-
-Cairn was called pmb until 2026-11-30. An install made under the old name
-(folder `~/pmb`, compose project `pmb`, volume `pmb_pmb-data`, settings
-`PMB_*`) moves to the new names with its data. Cairn reads no `PMB_*` setting
-and keeps no fallback to one, so the `.env` lines must be renamed. Run these
-in order, on the Mac, once the repository has been renamed. Nothing here
-deletes the old data.
-
-1. Take a backup with the old install, and stop it:
-
-```zsh
-cd ~/pmb
-mkdir -p ~/cairn-backups && chmod 700 ~/cairn-backups
-docker compose exec -T pmb bin/pmb backup - > ~/cairn-backups/before-the-move.tar.gz
-docker compose down
-```
-
-2. Get the renamed code, and copy the old volume into the new one with a
-   throwaway container (it is deleted when the copy ends):
-
-```zsh
-git clone https://github.com/Lipford-Dutch/cairn.git ~/cairn
-docker volume create cairn_cairn-data
-docker run --rm -v pmb_pmb-data:/from:ro -v cairn_cairn-data:/to alpine cp -a /from/. /to/
-```
-
-   Compose may warn that the volume `cairn-data` already exists but was not
-   created by it; that is harmless.
-
-3. Bring `.env` over and rename its `PMB_` lines. This form of `sed` works on
-   macOS and Linux:
-
-```zsh
-cp ~/pmb/.env ~/cairn/.env
-sed -i.bak 's/^PMB_/CAIRN_/' ~/cairn/.env && rm ~/cairn/.env.bak
-chmod 600 ~/cairn/.env
-grep -c '^PMB_' ~/cairn/.env    # 0
-```
-
-   Values are copied as they are, so a `CAIRN_SMTP_USERNAME` or `CAIRN_SMTP_FROM`
-   that held a `pmb@` address keeps it until you change it. `SECRET_KEY_BASE`
-   and `TUNNEL_TOKEN` are unchanged, so people stay signed in and the tunnel
-   reconnects.
-
-4. Start the new stack and check it:
-
-```zsh
-cd ~/cairn
-docker compose up -d --build --wait
-docker compose ps
-curl -sS -o /dev/null -w '%{http_code}\n' https://cairn.example.org/up    # 200
-```
-
-5. Old tokens still work. Cairn looks a token up by its SHA-256 digest and
-   never reads its prefix, so a `pmb_` agent token and a `pmbc_` connector
-   token keep working, with their data, and nothing needs changing in an
-   agent's or connector's config. Reissue them only if you want the new
-   `cairn_` and `cairnc_` prefixes: add the new token, change the client to
-   use it, then revoke the old one.
-
-```zsh
-cd ~/cairn
-docker compose exec -T cairn bin/cairn agent list
-docker compose exec -T cairn bin/cairn agent add --owner EMAIL --name NAME
-docker compose exec -T cairn bin/cairn agent revoke ID
-```
-
-   Connector tokens are made and revoked on the **Agents** page, under
-   **Your connectors**. The MCP server now introduces itself as `cairn`; a
-   client that registered it as `pmb` keeps working under whatever local name
-   it was given.
-
-6. A backup made by the old version restores into the new one: `bin/cairn
-   restore` accepts a backup whose manifest is `pmb-backup.json` (the old
-   name), and reads its `pmb_version`. Restore it as in "Restore" above, for
-   example the one from step 1:
-
-```zsh
-docker compose stop cloudflared cairn
-docker compose run --rm -T cairn bin/cairn restore - --replace < ~/cairn-backups/before-the-move.tar.gz
-docker compose up -d --wait
-```
-
-7. When the new install has run well for a while, remove the old volume and
-   image. This deletes the old copy of the data, so only do it once you have
-   checked the new one and have a backup you trust:
-
-```zsh
-docker volume rm pmb_pmb-data
-docker image rm pmb:latest
-```

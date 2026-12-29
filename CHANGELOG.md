@@ -6,6 +6,10 @@ change what an earlier one did.
 
 ## Unreleased
 
+- Choosing a command while search results are arriving no longer leaves
+  a cancelled search error in the browser console.
+- The deployment guide drops the old pmb migration steps. Research notes
+  remain in the repository and no longer appear on the docs site.
 - **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
   app still using one must sign in once, with the same password, and turn push
   notifications on again if it used them. On an install that has run for a while
@@ -17,10 +21,37 @@ change what an earlier one did.
   button under Backups.
 - Tab stays in the open card drawer. Escape and the close button
   return focus to the card.
+- **Fixed: an interrupted restore no longer leaves records, attachments and
+  push keys from different states.** Cairn finishes it the next time it
+  starts, or does not start and says why. Let it finish before going back to
+  0.6.2, which does not look for one.
+- **`bin/cairn restore` is refused while Cairn is running** on the same data
+  folder, or another restore is. Stop it first, as the guide always said. A
+  Cairn started during a restore waits for it.
 - **Going back to 0.6.2.** Putting 0.6.2 back on the same data works, and the
   removed sessions stay removed. But 0.6.2 refuses to restore a backup made
   after this update, because it is from a newer version, so keep a backup from
   before the update if you may need to restore one on 0.6.2.
+- Live updates keep the command palette on the current step and leave the
+  keyboard shortcuts dialog open.
+- **The desktop app takes a server address only written out in full**, such as
+  `https://cairn.example.org` or `https://cairn.example.org:8443`. A saved
+  server whose address it no longer accepts stays in the list, marked to edit
+  or remove, and is not opened. If it was the one in use, the app opens on the
+  list and waits for you to choose. Every other saved server works as before.
+  An address typed with another full stop, such as `。`, gets a hint to use a
+  period.
+- **Fixed: the desktop app reaches servers at an IPv6 address**, such as
+  `https://[2001:db8::1]`.
+- **Fixed: a server the desktop app could not save is not left half added,
+  edited or removed.** The list stays as it was, so you can try again.
+- **Formatted text shows only its own styles.** Of the style names (`class`)
+  in a saved, pasted or imported text, a page now uses only the ones formatted
+  text is written with: tables, images side by side, files, mentions, checklists,
+  footnotes and a code block's language. Any other is left out when the text is
+  shown; its words stay, and nothing stored is changed. A text pasted or
+  imported from another program may look plainer than before. The same holds for
+  the description of a file or a link, which keeps its simple markup.
 
 ## 0.6.2 (2026-12-29)
 

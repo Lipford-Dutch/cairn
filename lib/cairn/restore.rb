@@ -23,10 +23,9 @@ require "open3"
 # one used here if that is higher. That also holds on a machine that never
 # saw the old ids, as long as its clock is not behind them.
 #
-# The database is copied in with SQLite's backup API, page by page under
-# SQLite's own locks, so a running app sees the restored data rather than a
-# file swapped under it; stopping the app first is still the safer way and
-# what docs/DEPLOY.md says. Stored files and push keys are swapped in whole.
+# It runs only when nothing else has the data open, and the database, stored
+# files and push keys go in together: Cairn::RestoreInstall sees to both, and
+# finishes, before the next start, what was interrupted.
 module Cairn
   class Restore
     class Refused < StandardError; end
@@ -64,23 +63,47 @@ module Cairn
       @source, @replace, @now, @keep_connections = source, replace, now, keep_connections
     end
 
-    # Returns { manifest:, safety_copy:, paused: } (safety_copy is nil when
-    # there was nothing to keep; paused counts the connections and webhooks
-    # paused, and is nil with keep_connections).
+    # Returns { manifest:, safety_copy:, paused:, superseded: } (safety_copy is
+    # nil when there was nothing to keep; paused counts the connections and
+    # webhooks paused, and is nil with keep_connections; superseded is true
+    # when this took the place of a restore that could not be finished).
     def run
-      Dir.mktmpdir(".restore", Cairn::Data.root.tap(&:mkpath)) do |dir|
+      RestoreInstall.alone { restore }
+    rescue RestoreInstall::Unfinished
+      raise
+    rescue RestoreInstall::Error => e
+      raise Refused, e.message
+    rescue SystemCallError => e
+      raise Refused, "the restore could not go ahead, and nothing was changed: #{e.message}"
+    end
+
+    private
+      def restore
+        dir = RestoreInstall.new_staging
         unpack(dir)
         manifest = check(dir)
-        safety = keep_safety_copy if existing_data?
+        superseded = superseding?
+        safety = keep_safety_copy if !superseded && existing_data?
         move_feed_ids_on(dir)
         end_numbered_sessions(dir)
         paused = pause_outbound(dir) unless @keep_connections
         put_back(dir)
-        { manifest: manifest, safety_copy: safety, paused: paused }
+        { manifest: manifest, safety_copy: safety, paused: paused, superseded: superseded }
+      ensure
+        # Renamed by now, if it got as far as being put in place.
+        RestoreInstall.remove(dir) if dir
       end
-    end
 
-    private
+      # Over a restore that could not be finished there is no safety copy to
+      # make: what is here is half of one state and half of another, and the
+      # data from before is in the copy that restore made.
+      def superseding?
+        return false if RestoreInstall.pending.empty?
+        raise Refused, "an earlier restore stopped partway; add --replace to restore this backup in its place" unless @replace
+
+        true
+      end
+
       def unpack(dir)
         left = ceiling(dir)
         open_source do |io|
@@ -163,6 +186,7 @@ module Cairn
         newest = db.get_first_value("SELECT MAX(version) FROM schema_migrations").to_s
         raise Refused, "the backup's database is not Cairn's (it was never set up)" if newest.empty?
         raise Refused, "that backup was made by a newer Cairn than this one (#{Cairn::VERSION}); update Cairn first" if newest.to_i > newest_known
+        @schema = newest
       end
 
       def newest_known
@@ -173,6 +197,9 @@ module Cairn
         files = Pathname.new(Backup.files_root)
         (ActiveRecord::Base.connection.table_exists?(:members) && Member.exists?) ||
           (files.directory? && files.glob("**/*").any?(&:file?))
+      rescue ActiveRecord::ActiveRecordError, SQLite3::Exception => e
+        raise Refused, "the database here cannot be read, so no safety copy can be made of it (#{e.message}). " \
+          "To restore without one, move #{Backup.database_path} out of the data folder first. Event ids then go on from this machine's clock, so check that it is right"
       end
 
       def keep_safety_copy
@@ -180,6 +207,8 @@ module Cairn
         path = Cairn::Data.root.join("safety", "before-restore-#{@now.strftime("%Y%m%d-%H%M%S")}.tar.gz")
         path.dirname.mkpath
         Backup.write(path.to_s)
+        # What it copies is deleted next, so it has to be on the disk by name.
+        [ path.dirname, Cairn::Data.root ].each { |folder| Cairn::Disk.sync_folder(folder) }
         path.to_s
       end
 
@@ -187,9 +216,11 @@ module Cairn
       # restore that fails halfway, when the ids could start over.
       def move_feed_ids_on(dir)
         past = [ (Time.now.to_f * 1000).to_i, *ids_given_out ].max
+        @floor = past
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
         FEEDS.each do |table|
           highest = [ past, db.get_first_value("SELECT seq FROM sqlite_sequence WHERE name = ?", [ table ]).to_i ].max
+          @floor = [ @floor, highest ].max
           db.execute("DELETE FROM sqlite_sequence WHERE name = ?", [ table ])
           db.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", [ table, highest ])
         end
@@ -198,8 +229,35 @@ module Cairn
       end
 
       # The last id each feed gave out here: none in a data folder that has no
-      # database yet, or one from before the feeds.
+      # database yet, or one from before the feeds. Over an unfinished restore,
+      # what its plan says, as the database it left may be damaged; without a
+      # sound plan, only what that database still tells.
       def ids_given_out
+        return ids_in_database if RestoreInstall.pending.empty?
+
+        floor = RestoreInstall.pending_floor
+        return [ floor ] if floor
+
+        ids = begin
+          ids_in_database
+        rescue ActiveRecord::ActiveRecordError, SQLite3::Exception
+          []
+        end
+        warn_of_ids if ids.empty?
+        ids
+      end
+
+      # Here and not in the result: from the commit point on, a restore that is
+      # killed is finished by a start that cannot know this.
+      def warn_of_ids
+        warn <<~TEXT
+          WARNING: the last event id given out here could not be read, so new ones go on from this machine's clock (now #{Time.now.utc.iso8601}).
+          If that is behind, programs following GET /api/events miss what happens from now on: set the clock and restore again,
+          or have each start again without its cursor (docs/AGENTS-API.md, "What happened").
+        TEXT
+      end
+
+      def ids_in_database
         tables = FEEDS.select { |table| ActiveRecord::Base.connection.table_exists?(table) }
         tables.empty? ? [] : Sequence.where(name: tables).pluck(:seq)
       end
@@ -225,7 +283,7 @@ module Cairn
       # paused never resumes it. Tables an older backup does not have yet hold
       # nothing to pause.
       def pause_outbound(dir)
-        now = ActiveRecord::Base.connection.quoted_date(@now)
+        now = @now.getutc.strftime("%Y-%m-%d %H:%M:%S.%6N") # as Rails writes one
         connections = webhooks = 0
         change_unpacked(dir) do |db, columns|
           if columns.("link_connections").any?
@@ -254,44 +312,14 @@ module Cairn
       end
 
       def put_back(dir)
-        copy_database(File.join(dir, Backup::DATABASE))
-        swap(File.join(dir, Backup::FILES), Backup.files_root, dir)
-        put_back_keys(File.join(dir, Backup::KEYS), dir)
-      end
-
-      # The backup's push keys, or none when it held none: keys left from
-      # before would not be the restored install's. The old ones are moved
-      # into the scratch folder (and the safety copy holds them).
-      def put_back_keys(keys, dir)
-        if File.exist?(keys)
-          File.rename(keys, Backup.keys_path)
-        elsif File.exist?(Backup.keys_path)
-          File.rename(Backup.keys_path, File.join(dir, "#{Backup::KEYS}-before"))
+        places = RestoreInstall.places(RestoreInstall.env)
+        unless places.values == [ Backup.database_path, Backup.files_root, Backup.keys_path ].map(&:to_s)
+          raise Refused, "this Cairn keeps its database or files somewhere other than #{Cairn::Data.root} (is DATABASE_URL set?), so a restore cannot put them in place"
         end
-      end
-
-      def copy_database(snapshot)
         ActiveRecord::Base.connection_handler.clear_all_connections!(:all)
-        live = SQLite3::Database.new(Backup.database_path)
-        live.busy_timeout = 10_000
-        from = SQLite3::Database.new(snapshot, readonly: true)
-        copy = SQLite3::Backup.new(live, "main", from, "main")
-        result = copy.step(-1)
-        raise Refused, "copying the database stopped early (SQLite code #{result})" unless result == SQLite3::Constants::ErrorCode::DONE
+        RestoreInstall.new(dir).start(schema: @schema, floor: @floor)
       ensure
-        copy&.finish
-        from&.close
-        live&.close
         ActiveRecord::Base.connection_handler.connection_pool_list(:all).each(&:clear_query_cache)
-      end
-
-      # Puts the restored files folder where the live one is, the old one moved
-      # aside into the scratch folder (and so removed with it).
-      def swap(restored, live, dir)
-        FileUtils.mkdir_p(restored)
-        FileUtils.mkdir_p(File.dirname(live))
-        File.rename(live, File.join(dir, "files-before")) if File.exist?(live)
-        File.rename(restored, live)
       end
   end
 end
