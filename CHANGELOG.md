@@ -16,6 +16,13 @@ change what an earlier one did.
   this may be nearly everyone. The old `session_id` cookie is no longer read, and
   sessions without a token are removed. Sign-ins made on 0.6.0 or later carry on,
   and agent, API and MCP tokens keep working.
+- **Fixed: an interrupted restore no longer leaves records, attachments and
+  push keys from different states.** Cairn finishes it the next time it
+  starts, or does not start and says why. Let it finish before going back to
+  0.6.2, which does not look for one.
+- **`bin/cairn restore` is refused while Cairn is running** on the same data
+  folder, or another restore is. Stop it first, as the guide always said. A
+  Cairn started during a restore waits for it.
 - **Going back to 0.6.2.** Putting 0.6.2 back on the same data works, and the
   removed sessions stay removed. But 0.6.2 refuses to restore a backup made
   after this update, because it is from a newer version, so keep a backup from
@@ -63,12 +70,6 @@ There is no database change and no setting to change.
   now moves the next ids on to the time of the restore, on the same machine or
   a new one, for `GET /api/events` and for connected apps. They stay whole
   numbers, only larger.
-- **Fixed: an interrupted restore no longer leaves records, attachments and
-  push keys from different states.** Cairn finishes it the next time it
-  starts, or does not start and says why.
-- **`bin/cairn restore` is refused while Cairn is running** on the same data
-  folder, or another restore is. Stop it first, as the guide always said. A
-  Cairn started during a restore waits for it.
 - **Fixed: an item in the trash is out of reach until it is restored.** A
   card, to-do, message, doc, file or link in the trash, with its steps,
   comments, votes, reactions and labels, can no longer be changed or exported
