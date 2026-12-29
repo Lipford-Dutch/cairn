@@ -22,7 +22,7 @@
   <% end %>
 
   <p class="byline muted">
-    <%= member_avatar(@project_link.created_by, small: true) %>
+    <%= member_avatar(@project_link.created_by, size: :small) %>
     <span>Added by <strong class="byline__author"><%= member_label(@project_link.created_by) %></strong> ·
       <time datetime="<%= @project_link.created_at.iso8601 %>" data-controller="local-time"><%= l(@project_link.created_at, format: :cairn) %></time></span>
   </p>

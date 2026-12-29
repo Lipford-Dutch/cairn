@@ -23,7 +23,7 @@
   <% end %>
 
   <p class="byline muted">
-    <%= member_avatar(@project_file.uploaded_by, small: true) %>
+    <%= member_avatar(@project_file.uploaded_by, size: :small) %>
     <span>Uploaded by <strong class="byline__author"><%= member_label(@project_file.uploaded_by) %></strong> ·
       <time datetime="<%= @project_file.created_at.iso8601 %>" data-controller="local-time"><%= l(@project_file.created_at, format: :cairn) %></time></span>
   </p>

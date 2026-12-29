@@ -16,12 +16,11 @@ module MembersHelper
   # A member with a picture shows it instead, served by AvatarsController
   # from Cairn itself; its URL changes with the picture. size: :lg is the
   # profile page's preview.
-  def member_avatar(member, small: false, size: nil)
-    size_class = case size&.to_sym
+  def member_avatar(member, size: nil)
+    size_class = case size
     when :xs then "avatar--xs"
-    when :sm, :small then "avatar--small"
-    when :lg, :large then "avatar--large"
-    else ("avatar--small" if small)
+    when :small then "avatar--small"
+    when :lg then "avatar--large"
     end
     picture = member.avatar? ? member.avatar.blob : nil
     tag.span class: [ "avatar", size_class, ("avatar--agent" if member.agent?), ("avatar--image" if picture) ],

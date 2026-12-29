@@ -1,5 +1,4 @@
 <%# Recent activity below the tool gallery on the project hub. %>
-<% events = local_assigns[:events] || Activity.new(Current.member, project: project).events(limit: 5) %>
 <section class="hub-section" id="project-activity" aria-labelledby="project-activity-heading">
   <%= section_header "Recent activity", id: "project-activity-heading" do %>
     <%= link_to "All activity", project_activity_path(project) %>

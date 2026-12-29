@@ -4,7 +4,7 @@
     <span class="badge badge--draft">Draft</span>
     <span>Only you can see this · started <time datetime="<%= writing.created_at.iso8601 %>"><%= l(writing.created_at, format: :cairn) %></time></span>
   <% else %>
-    <%= member_avatar(writing.author, small: true) if writing.author %>
+    <%= member_avatar(writing.author, size: :small) if writing.author %>
     <span>By <strong class="byline__author"><%= member_label(writing.author) %></strong> · <time datetime="<%= writing.published_at.iso8601 %>"><%= l(writing.published_at, format: :cairn) %></time></span>
   <% end %>
   <% if writing.edited? %>

@@ -32,7 +32,7 @@
       <%= section_header "To-dos", id: "client-todo_lists-heading" %>
       <% if todo_lists.any? %>
         <div class="todo-lists">
-          <%= render partial: "todo_lists/todo_list", collection: todo_lists, locals: { project: project, link: true, heading: :h3, inline_completed: false } %>
+          <%= render partial: "todo_lists/todo_list", collection: todo_lists, locals: { project: project, link: true, heading: :h3 } %>
         </div>
       <% else %>
         <p class="empty empty--canvas">No to-do lists shared yet.</p>

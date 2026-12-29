@@ -1,6 +1,6 @@
 <% actor = event.actor_for(access) %>
 <li class="event" id="<%= dom_id(event) %>">
-  <% if actor %><%= member_avatar(actor, small: true) %><% else %><span class="avatar avatar--small" aria-hidden="true"></span><% end %>
+  <% if actor %><%= member_avatar(actor, size: :small) %><% else %><span class="avatar avatar--small" aria-hidden="true"></span><% end %>
   <span class="event__body">
     <span class="event__text"><%= event_sentence(event, actor: actor) %></span>
     <span class="event__meta">

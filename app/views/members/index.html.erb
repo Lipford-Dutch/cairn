@@ -6,7 +6,7 @@
   <% @members.each do |member| %>
     <li class="list__item" id="<%= dom_id(member) %>">
       <span>
-        <span class="member-name"><%= member_avatar(member, small: true) %> <strong><%= member_label(member) %></strong></span>
+        <span class="member-name"><%= member_avatar(member, size: :small) %> <strong><%= member_label(member) %></strong></span>
         <span class="list__meta"><%= member.agent? ? "Agent" : member.email_address %><%= " · owner" if member.owner? %></span>
       </span>
       <% if Current.member.manages_agent?(member) %>
@@ -35,7 +35,7 @@
       <% @removed.each do |member| %>
         <li class="list__item" id="<%= dom_id(member, :removed) %>">
           <span>
-            <span class="member-name"><%= member_avatar(member, small: true) %> <strong><%= member.name %></strong></span>
+            <span class="member-name"><%= member_avatar(member, size: :small) %> <strong><%= member.name %></strong></span>
             <span class="list__meta"><%= member.email_address %> · removed <%= local_time_tag(member.removed_at, data: { controller: "local-time" }) %></span>
           </span>
           <%= button_to "Restore", restore_member_path(member), method: :patch, class: "button button--secondary button--small",
