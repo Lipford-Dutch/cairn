@@ -20,7 +20,8 @@ class AccessTokensController < ApplicationController
 
   def destroy
     @access_token.revoke!(by: Current.member)
-    redirect_to agents_path(anchor: "access-tokens"), notice: "The token #{@access_token.name} is revoked.", status: :see_other
+    destination = access.client_only? ? profile_path : agents_path(anchor: "access-tokens")
+    redirect_to destination, notice: "The token #{@access_token.name} is revoked.", status: :see_other
   end
 
   private

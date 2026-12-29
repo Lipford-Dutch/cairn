@@ -3,6 +3,29 @@ require "test_helper"
 class AccessTokensControllerTest < ActionDispatch::IntegrationTest
   setup { sign_in_as members(:person) }
 
+  test "a client-only member can find and revoke an earlier token on their profile" do
+    client = Member.create!(name: "Clara", email_address: "clara@example.com", password: "password123")
+    token, secret = AccessToken.issue_personal!(client, name: "Old reader", by: client)
+    projects(:alpha).memberships.create!(member: client, role: "client")
+    sign_in_as client
+
+    get profile_path
+    assert_select "#access-tokens", /Old reader/
+    assert_select "form[action=?]", access_token_path(token)
+    assert_select "#access-token-form, form[action=?]", rotate_access_token_path(token), count: 0
+    assert_not_includes response.body, secret
+    post rotate_access_token_path(token)
+    assert_response :forbidden
+    assert_not token.reload.revoked?
+
+    delete access_token_path(token)
+    assert_redirected_to profile_path
+    follow_redirect!
+    assert_response :success
+    assert_select "#access-tokens", count: 0
+    assert_nil AccessToken.authenticate(secret)
+  end
+
   test "anyone signed in makes their own, shown once, with what to paste" do
     get agents_path
     assert_select "input[name='access_token[scopes][]'][value=write][checked]"

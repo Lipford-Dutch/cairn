@@ -66,6 +66,11 @@
     <%= form.submit "Change email", class: "button button--secondary" %>
   <% end %>
 
+  <% if access.client_only? %>
+    <% tokens = Current.member.access_tokens.active.newest_first %>
+    <%= render "access_tokens/access_tokens", tokens: tokens if tokens.any? %>
+  <% end %>
+
   <h2 class="page-section">Password</h2>
   <%= form_with model: @member, url: password_path, method: :patch, class: "form", id: "password-form" do |form| %>
     <%= render "shared/errors", record: @member, only: [ :password, :password_confirmation, :password_challenge ] %>
