@@ -40,7 +40,7 @@
       <ul class="vote-panel__ballots">
         <% ballots.each do |ballot| %>
           <li class="vote-panel__ballot">
-            <%= member_avatar(ballot.member, small: true) %>
+            <%= member_avatar(ballot.member, size: :small) %>
             <span class="vote-panel__voter"><%= member_label(ballot.member) %></span>
             <span class="vote-panel__choice vote-panel__choice--<%= ballot.choice %>"><%= ballot.choice_label %></span>
             <% if ballot.note.present? %>

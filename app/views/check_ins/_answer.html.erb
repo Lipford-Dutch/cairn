@@ -1,11 +1,10 @@
 <li class="check-in-answer" id="<%= dom_id(answer) %>">
   <header class="check-in-answer__header">
     <div class="check-in-answer__byline">
+      <%= member_avatar(answer.member, size: :small) %>
       <% if answer.member.agent? %>
-        <%= member_avatar(answer.member, small: true) %>
         <%= member_chip(answer.member) %>
       <% else %>
-        <%= member_avatar(answer.member, small: true) %>
         <span class="check-in-answer__author"><%= member_label(answer.member) %></span>
       <% end %>
       <span class="meta tabular-nums">

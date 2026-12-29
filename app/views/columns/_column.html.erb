@@ -29,13 +29,11 @@
           <div class="menu__rule" role="separator"></div>
           <%= link_to edit_project_column_automation_path(project, column), class: "menu__item" do %><%= icon "zap" %>Column automation<% end %>
           <button type="button" class="menu__item" data-action="column-collapse#toggle">Collapse column</button>
-          <% if index > 0 || index < columns.size - 1 %>
-            <% if index > 0 %>
-              <%= button_to "Move left", project_column_position_path(project, column), method: :patch, params: { position: index - 1 }, class: "menu__item" %>
-            <% end %>
-            <% if index < columns.size - 1 %>
-              <%= button_to "Move right", project_column_position_path(project, column), method: :patch, params: { position: index + 1 }, class: "menu__item" %>
-            <% end %>
+          <% if index > 0 %>
+            <%= button_to "Move left", project_column_position_path(project, column), method: :patch, params: { position: index - 1 }, class: "menu__item" %>
+          <% end %>
+          <% if index < columns.size - 1 %>
+            <%= button_to "Move right", project_column_position_path(project, column), method: :patch, params: { position: index + 1 }, class: "menu__item" %>
           <% end %>
           <div class="menu__rule" role="separator"></div>
           <% others = columns.reject { |other| other == column } %>

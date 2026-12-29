@@ -1299,11 +1299,6 @@ fieldset.field {
   color: var(--color-text);
 }
 
-.tabs__tab[aria-current="page"] {
-  color: var(--color-text);
-  border-bottom-color: var(--color-accent);
-}
-
 .tabs__count {
   font-size: var(--text-sm);
   color: var(--color-muted);

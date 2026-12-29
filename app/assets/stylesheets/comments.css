@@ -88,19 +88,10 @@
   box-shadow: var(--shadow-menu);
 }
 
-.mention-list[hidden] {
-  display: none;
-}
-
 .mention-list li {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-sm);
   cursor: pointer;
-}
-
-.mention-list li[aria-selected="true"] {
-  color: var(--color-accent-text);
-  background: var(--color-accent);
 }
 
 .field-note {
@@ -114,14 +105,12 @@
   padding: 0 var(--space-3) var(--space-2);
 }
 
-.lexxy-content .attachment--preview img,
-.trix-content .attachment--preview img {
+.lexxy-content .attachment--preview img {
   display: block;
   max-width: 100%;
   height: auto;
 }
 
-.lexxy-content .attachment--file .attachment__name,
-.trix-content .attachment--file .attachment__name {
+.lexxy-content .attachment--file .attachment__name {
   font-weight: 600;
 }

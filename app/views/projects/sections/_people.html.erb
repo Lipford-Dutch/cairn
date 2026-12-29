@@ -8,7 +8,7 @@
       <% memberships.each do |membership| %>
         <% member = membership.member %>
         <li class="people-strip__item">
-          <%= member_avatar(member, small: true) %>
+          <%= member_avatar(member, size: :small) %>
           <% if member.agent? %>
             <span class="people-rail__name">
               <span class="people-rail__agent"><%= member.name %></span><% if member.owned_by %><span class="people-rail__owner"> · <%= member.owned_by.name %></span><% end %>

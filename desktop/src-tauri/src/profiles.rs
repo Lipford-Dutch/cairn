@@ -420,7 +420,6 @@ impl ProfileStore {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeSnapshot {
     pub local_port: Option<u16>,
-    pub active_origin: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -431,7 +430,6 @@ pub enum SwitchPlan {
     StartLocal,
     /// Stop the local Rails server (if running) and connect to the remote origin.
     ConnectRemote {
-        stop_local: bool,
         origin: String,
         profile_name: String,
     },
@@ -462,7 +460,6 @@ pub fn plan_switch(
                 .ok_or_else(|| "Remote profile is missing a server URL.".to_string())?;
             let origin = validate_and_normalize_origin(raw)?;
             Ok(SwitchPlan::ConnectRemote {
-                stop_local: runtime.local_port.is_some(),
                 origin,
                 profile_name: target.name.clone(),
             })
@@ -725,7 +722,6 @@ mod tests {
         // Initial launch to local: starts local server.
         let empty = RuntimeSnapshot {
             local_port: None,
-            active_origin: None,
         };
         assert_eq!(
             plan_switch(&empty, &local, false).unwrap(),
@@ -735,12 +731,10 @@ mod tests {
         // Local running -> Remote: stops local server and connects to remote.
         let running_local = RuntimeSnapshot {
             local_port: Some(41234),
-            active_origin: Some("http://127.0.0.1:41234".to_string()),
         };
         assert_eq!(
             plan_switch(&running_local, &remote, true).unwrap(),
             SwitchPlan::ConnectRemote {
-                stop_local: true,
                 origin: "https://cairn.kodade.com".to_string(),
                 profile_name: "Kodade".to_string(),
             }
@@ -758,7 +752,6 @@ mod tests {
         // Remote -> Local: starts local server.
         let on_remote = RuntimeSnapshot {
             local_port: None,
-            active_origin: Some("https://cairn.kodade.com".to_string()),
         };
         assert_eq!(
             plan_switch(&on_remote, &local, false).unwrap(),

@@ -166,7 +166,7 @@
                               <% checkbox_id = "rail_card_assignee_#{member.id}" %>
                               <li class="label-picker__item">
                                 <label class="label-picker__option" for="<%= checkbox_id %>">
-                                  <span class="member-name"><%= member_avatar(member, small: true) %> <%= member_label(member) %></span>
+                                  <span class="member-name"><%= member_avatar(member, size: :small) %> <%= member_label(member) %></span>
                                   <%= check_box_tag "card[assignee_ids][]", member.id, assigned_ids.include?(member.id),
                                         id: checkbox_id, data: { action: "change->auto-submit#submit" } %>
                                 </label>

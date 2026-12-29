@@ -1,11 +1,10 @@
 <%# A card on the board. Its data attributes drive drag and drop, filtering, and keyboard moves. %>
 <% done, total = card.progress %>
-<% indicators = local_assigns[:indicators] || @card_indicators %>
-<% has_description = indicators ? indicators.description?(card) : card.description.present? %>
-<% comments_count = indicators ? indicators.comments_count(card) : card.comments.size %>
-<% attachments_count = indicators ? indicators.attachments_count(card) : 0 %>
-<% active_work = indicators ? indicators.active_work(card) : nil %>
-<% blocked = indicators ? indicators.blocked?(card) : card.blocked? %>
+<% has_description = @card_indicators.description?(card) %>
+<% comments_count = @card_indicators.comments_count(card) %>
+<% attachments_count = @card_indicators.attachments_count(card) %>
+<% active_work = @card_indicators.active_work(card) %>
+<% blocked = @card_indicators.blocked?(card) %>
 <% github_links = card.github_links.sort_by(&:id) %>
 <% quiet_priority = priority_meta(card, quiet: true) %>
 <% has_meta = blocked || quiet_priority.present? || card.milestone.present? || github_links.any? || card.on_hold? || card.recurring? || total > 0 || card.due_on || card.assignees.any? || has_description || comments_count.positive? || attachments_count.positive? || active_work || card.vote.present? %>

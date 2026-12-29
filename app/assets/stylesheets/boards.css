@@ -760,11 +760,6 @@
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 
-.step__actions form {
-  display: flex;
-  margin: 0;
-}
-
 .step__edit {
   flex: none;
 }
@@ -788,7 +783,6 @@
 
 .step:hover .step__actions,
 .step:focus-within .step__actions,
-.step:has(.step__edit[open]) .step__actions,
 .step:hover .step__edit-toggle,
 .step:focus-within .step__edit-toggle,
 .step__edit[open] .step__edit-toggle {

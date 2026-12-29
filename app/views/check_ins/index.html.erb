@@ -34,7 +34,7 @@
           <% if participants.any? %>
             <div class="check-in-row__avatars" aria-label="<%= pluralize(participants.size, "participant") %>">
               <% participants.first(6).each do |participant| %>
-                <%= member_avatar(participant, small: true) %>
+                <%= member_avatar(participant, size: :small) %>
               <% end %>
               <% if participants.size > 6 %>
                 <span class="check-in-row__more tabular-nums">+<%= participants.size - 6 %></span>
