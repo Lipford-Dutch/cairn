@@ -30,7 +30,7 @@ module ApplicationHelper
       title: l(time, format: :cairn), **options)
   end
 
-  # The top of a page (docs/DESIGN.md section 7): a breadcrumb of [name, path]
+  # The top of a page (docs/DESIGN.md section 5): a breadcrumb of [name, path]
   # pairs, then the title row with an optional description on the left and the
   # block's actions on the right. A page inside a project (one whose crumbs
   # came from project_crumbs, or given tools:) ends its actions with the

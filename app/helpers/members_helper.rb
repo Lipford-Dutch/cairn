@@ -1,4 +1,4 @@
-# How a member is shown as a name, chip or avatar (docs/DESIGN.md section 8).
+# How a member is shown as a name, chip or avatar (docs/DESIGN.md section 6).
 # An agent always reads "Claude · Keith", its name then its owner's, on the
 # agent tint, so people and agents look alike but never get mixed up.
 module MembersHelper
