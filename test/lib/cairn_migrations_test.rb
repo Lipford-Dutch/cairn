@@ -27,4 +27,41 @@ class CairnMigrationsTest < ActiveSupport::TestCase
       assert_equal "[1, true, 0]", out.lines.last.strip
     end
   end
+
+  test "removing the sessions without a token keeps the others, and every program's token answers before and after" do
+    Dir.mktmpdir("cairn-migrations-test") do |data|
+      out, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, "runner", <<~'RUBY', chdir: Rails.root.to_s)
+        ActiveRecord::Migration.verbose = false
+        migrations = ActiveRecord::Base.connection_pool.migration_context
+        migrations.migrate(20261222110000)
+        owner = Member.create_owner!(name: "Pat", email_address: "pat@example.com", password: "password123")
+        project = Project.start(by: owner, name: "Alpha")
+        agent = Member.create!(name: "Agent", kind: "agent", owned_by: owner)
+        project.memberships.create!(member: agent)
+        bearers = [ AgentToken.issue!(agent), AccessToken.issue_personal!(owner, name: "CLI", by: owner).last ]
+        old, kept = Array.new(2) { owner.sessions.create! }
+        old.update_column(:token, nil)
+        [ old, kept ].each_with_index { |session, n| PushSubscription.insert!({ member_id: owner.id, session_id: session.id, endpoint: "https://push.example/#{n}", p256dh: "x", auth: "x", device_name: "x", created_at: Time.current, updated_at: Time.current }) }
+
+        app = ActionDispatch::Integration::Session.new(Rails.application)
+        call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "list_projects", arguments: {} } }.to_json
+        answers = lambda do
+          bearers.flat_map do |token|
+            headers = { "Authorization" => "Bearer #{token}", "Content-Type" => "application/json", "Accept" => "application/json, text/event-stream" }
+            app.get("/api/projects", headers: headers)
+            api = [ app.response.status, app.response.body.include?("Alpha") ]
+            app.post("/mcp", params: call, headers: headers)
+            api + [ app.response.status, app.response.body.include?("Alpha") ]
+          end
+        end
+
+        before = answers.call
+        migrations.migrate
+        puts [ before, answers.call, Session.ids == [ kept.id ], PushSubscription.pluck(:session_id) == [ kept.id ], Session.resume(kept.token) == kept ].inspect
+      RUBY
+      assert status.success?, err
+      answered = [ 200, true ] * 4
+      assert_equal [ answered, answered, true, true, true ].inspect, out.lines.last.strip
+    end
+  end
 end

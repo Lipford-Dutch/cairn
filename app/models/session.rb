@@ -6,12 +6,8 @@
 class Session < ApplicationRecord
   LIFETIME = 30.days
   REFRESH_AFTER = 1.hour
-  # The signed cookie that names a session (#cookie_value). It was session_id
-  # until v0.5, a name other apps on the same host use too, so one signed the
-  # other out. LEGACY_COOKIE is still read, when COOKIE is not sent, for one
-  # release, and swapped for COOKIE on first use; then it can go.
+  # The signed cookie that holds a session's token.
   COOKIE = :cairn_session_id
-  LEGACY_COOKIE = :session_id
 
   # In its cookie. Never the id: a restored backup starts numbering again
   # where it was, and a browser signed out by it would become whoever is given
@@ -24,30 +20,21 @@ class Session < ApplicationRecord
 
   scope :expired, -> { where(updated_at: ...LIFETIME.ago) }
 
-  # The live session a cookie's value names, or nil; a use refreshes it. A
-  # number is a session from before there were tokens, and only ever one that
-  # has none.
-  def self.resume(value)
-    return if value.blank?
-    session = where(updated_at: LIFETIME.ago..).find_by(value.is_a?(Integer) ? { id: value, token: nil } : { token: value.to_s })
+  # The live session a token names, or nil; a use refreshes it.
+  def self.resume(token)
+    return if token.blank?
+    session = where(updated_at: LIFETIME.ago..).find_by(token: token.to_s)
     session&.refresh
     session
   end
 
-  # The live session a browser's signed cookies name, and which cookie named
-  # it. COOKIE comes first: when it is sent, LEGACY_COOKIE is not looked at,
-  # so an old cookie can never stand in for a newer one that has ended.
+  # The live session a browser's signed cookie names, or nil.
   def self.from_cookies(cookies)
-    name = !cookies[COOKIE].to_s.empty? || cookies.signed[COOKIE].present? ? COOKIE : LEGACY_COOKIE
-    [ resume(cookies.signed[name]), name ]
+    resume(cookies.signed[COOKIE])
   end
 
   def self.expire_old
     expired.find_each(&:destroy)
-  end
-
-  def cookie_value
-    token || id
   end
 
   def expires_at

@@ -8,8 +8,7 @@ module ApplicationCable
 
     private
       def set_current_member
-        session, = Session.from_cookies(cookies)
-        if session
+        if session = Session.from_cookies(cookies)
           self.current_member = session.member
         end
       end
