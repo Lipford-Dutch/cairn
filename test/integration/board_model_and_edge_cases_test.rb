@@ -7,7 +7,7 @@ class BoardModelAndEdgeCasesTest < ActionDispatch::IntegrationTest
     @board = boards(:alpha_board)
   end
 
-  test "B14: bulk moving a trashed to-do is refused and does not lock its list" do
+  test "bulk moving a trashed to-do is refused and does not lock its list" do
     sign_in_as @pat
     todo = todos(:nails)
     todo.trash!(by: @pat)
@@ -26,7 +26,7 @@ class BoardModelAndEdgeCasesTest < ActionDispatch::IntegrationTest
     assert_equal 0, todos(:trim).reload.position
   end
 
-  test "B16: finishing column setting works on web, Project Hub, API, MCP and merged PRs" do
+  test "finishing column setting works on web, Project Hub, API, MCP and merged PRs" do
     sign_in_as @pat
     shipped = @board.add_column(by: @pat, name: "Shipped")
 
@@ -67,7 +67,7 @@ class BoardModelAndEdgeCasesTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
-  test "B17 & D8: What is next names overdue items, links overdue counts with ?overdue=1, and shows top waiting card when idle" do
+  test "What is next names overdue items, links overdue counts with ?overdue=1, and shows top waiting card when idle" do
     sign_in_as @pat
     assert cards(:frame_walls).revise(by: @pat, due_on: 4.days.ago.to_date)
     todos(:nails).update!(due_on: 2.days.ago.to_date)

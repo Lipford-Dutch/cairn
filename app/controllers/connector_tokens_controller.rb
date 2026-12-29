@@ -1,6 +1,5 @@
-# A person making and revoking their own connector tokens on the Agents page
-# (M9). The token is shown once, on the page the create returns; it is never
-# put in a redirect, the flash or the log.
+# A person making and revoking their own connector tokens on the Agents page.
+# The token appears only on the response page, never in a redirect, the flash or the log.
 class ConnectorTokensController < ApplicationController
   def create
     @connector_token, @token = ConnectorToken.issue!(Current.member, name: params.expect(connector_token: [ :name ])[:name],

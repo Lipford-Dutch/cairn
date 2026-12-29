@@ -53,7 +53,7 @@ class CommandPaletteControllerTest < ActionDispatch::IntegrationTest
     assert_select "a.header-tools__jump[href=?][aria-keyshortcuts]", command_palette_path
     assert_select "header button.theme-toggle[aria-label^='Theme:']"
     assert_select ".dock details#account-menu"
-    # D11: one way in for each place; Mentions is the inbox's filter, and
+    # Mentions is the inbox's filter, and
     # My notes and Bookmarks are in the account menu.
     assert_equal %w[ Projects Next Mine Calendar Agents Activity ], css_select("nav.dock__nav a").map { |link| link.text.squish }
     assert_select "#account-menu a", text: "My notes"

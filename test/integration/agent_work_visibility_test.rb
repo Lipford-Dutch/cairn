@@ -1,7 +1,7 @@
 require "test_helper"
 
-# What an agent can see of work and why it is refused (review 2026-12-21,
-# issue #90): MCP reads, starts and cancels work as HTTP does, a card or
+# What an agent can see of work and why it is refused.
+# MCP reads, starts and cancels work as HTTP does, a card or
 # to-do says what agent work is on it, refusals say why, and an agent that
 # pulls its own work is recorded as doing so.
 class AgentWorkVisibilityTest < ActionDispatch::IntegrationTest

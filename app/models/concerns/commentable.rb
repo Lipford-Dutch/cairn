@@ -1,5 +1,4 @@
-# Something people discuss: a card, a to-do, a message or a note. Comments
-# list oldest first, so the newest is last, and everyone viewing the item sees
+# Comments list oldest first. Everyone viewing the item sees
 # a new, edited or deleted comment without reloading. Deleting the item
 # deletes its comments and their files.
 module Commentable

@@ -1,6 +1,6 @@
 require "test_helper"
 
-# An optional priority on a card (#66): unset by default, one of urgent, high,
+# An optional priority on a card: unset by default, one of urgent, high,
 # normal or low when given, cleared by a blank, and refused when anything else.
 class CardPriorityTest < ActiveSupport::TestCase
   setup do

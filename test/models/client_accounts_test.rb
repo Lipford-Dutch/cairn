@@ -2,7 +2,7 @@ require "test_helper"
 
 # Client-only accounts (a client somewhere, on no team) and the lists that
 # offer people: nobody is made team by accident, and team-only things offer
-# the team only (2026-12-21 review, B8, B12, B13, B22).
+# the team only.
 class ClientAccountsTest < ActiveSupport::TestCase
   setup do
     @alpha = projects(:alpha)

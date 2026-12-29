@@ -1,4 +1,3 @@
-# Cards, to-dos, messages, and notes support per-item subscribe/mute toggles.
 module Subscribable
   extend ActiveSupport::Concern
 

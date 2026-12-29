@@ -38,7 +38,7 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
     assert_nil cookies[:cairn_session_id]
     assert_select ".flash--alert", /do not match/
-    # B44: the email address typed is still there to correct the password.
+    # The email address typed is still there to correct the password.
     assert_select "input[name=email_address][value=?]", @member.email_address
   end
 

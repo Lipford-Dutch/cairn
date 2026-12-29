@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Card priority (#66) on every surface: the card's edit form and detail rail,
+# Card priority on every surface: the card's edit form and detail rail,
 # the board's tiles and Table view, My assignments, the HTTP API and MCP.
 class CardPriorityIntegrationTest < ActionDispatch::IntegrationTest
   setup do

@@ -131,7 +131,7 @@ class CairnAgentApiShapesHtmlTest < ActiveSupport::TestCase
   end
 
   # A tag-like cell once sent the table parser round forever: the span_html
-  # parser it calls for cells answered without moving on (review B1, 2026-12-21).
+  # parser it calls for cells answered without moving on.
   test "renders a table whose cells hold angle brackets, and returns" do
     tables = {
       "tag-like cell" => "| Flag | Meaning |\n|---|---|\n| --out <path> | where to write |",
@@ -198,7 +198,7 @@ class CairnAgentApiShapesHtmlTest < ActiveSupport::TestCase
 
   # Tag-like text wherever Markdown nests it: cells, list items, link text and
   # targets, headings, quotes. Every mix must come back promptly as text,
-  # with no raw HTML let through (review B1 and its fuzz follow-up).
+  # with no raw HTML let through.
   test "fuzz: tag-like text in tables, lists and links always returns, and stays text" do
     random = Random.new(20261221)
     tags = [ "<path>", "<b>", "</td>", "<img src=x onerror=alert(1)>", "<!-- x -->", "<", ">", "<<a>>", "<a href='javascript:x'>",
