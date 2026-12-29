@@ -55,6 +55,13 @@ When a remote profile is active:
   recovery screen with **Retry**, **Switch Server…**, and **Use Local Workspace**
   instead of a dead browser error page.
 
+A saved server is refused when the app no longer accepts its address, for
+example one not written out in full (`https://127.1`). Cairn never opens it, but
+keeps it in the list with a note, so you can see which server it was and its
+name and address are not lost. Click **Edit** to correct the address, or
+**Remove** to forget it. If it was the server in use, Cairn opens on the list
+and starts nothing until you choose a server.
+
 You can switch back to **Local Workspace** at any time from the switcher; Cairn
 starts the local server again and navigates straight to your local workspace.
 
