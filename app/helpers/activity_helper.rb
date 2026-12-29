@@ -1,6 +1,6 @@
 # Links to items and the sentences of the activity feed (M7).
 module ActivityHelper
-  KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note",
+  KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "doc",
                  "Step" => "step", "CalendarEvent" => "event",
                  "CheckIn" => "check-in", "CheckInAnswer" => "check-in answer",
                  "ProjectFile" => "file", "ProjectLink" => "link" }.freeze
@@ -36,7 +36,7 @@ module ActivityHelper
       when "archived" then safe_join([ "archived ", item ])
       when "completed" then safe_join([ "completed ", item ])
       when "completed_step" then safe_join([ trashed ? "ticked a step on " : "ticked “#{detail}” on ", item ])
-      when "published" then safe_join([ event.eventable.is_a?(Message) ? "posted " : "published the note ", item ])
+      when "published" then safe_join([ event.eventable.is_a?(Message) ? "posted " : "published the doc ", item ])
       when "commented" then safe_join([ "commented on ", item, (": “#{detail}”" if detail && !trashed) ].compact)
       when "work_requested" then safe_join([ "asked #{event.work_request&.agent&.name || "an agent"} to work on ", item ])
       when "work_started" then safe_join([ "started work on ", item ])

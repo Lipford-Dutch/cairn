@@ -4,6 +4,13 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- Calendar deletion warns when it removes a whole series and its comments.
+  Project docs are called docs throughout, and Admin has one Download backup
+  button under Backups.
+- Tab stays in the open card drawer. Closing it returns focus to the card.
+
 ## 0.6.2 (2026-12-29)
 
 Fixes to sign-in, the trash, restores, the card drawer and what clients see.

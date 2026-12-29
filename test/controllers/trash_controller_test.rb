@@ -1,6 +1,14 @@
 require "test_helper"
 
 class TrashControllerTest < ActionDispatch::IntegrationTest
+  test "the trash calls a project document a doc" do
+    sign_in_as members(:person)
+    doc = notes(:spec)
+    doc.trash!(by: members(:person))
+    get project_trash_path(doc.project)
+    assert_select "#trash_note_#{doc.id} .trash-row__meta span", text: "Doc"
+  end
+
   test "member can trash, view, restore and permanently delete an item" do
     sign_in_as members(:person)
     alpha = projects(:alpha)

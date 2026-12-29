@@ -30,9 +30,9 @@
     <% else %>
       <%= form_with url: promote_personal_note_path(@personal_note), class: "personal-note-promote__form" do |form| %>
         <%= hidden_field_tag :as, "note" %>
-        <%= form.label :project_id, "As a note in", class: "personal-note-promote__label" %>
+        <%= form.label :project_id, "As a doc in", class: "personal-note-promote__label" %>
         <%= form.select :project_id, options_from_collection_for_select(@projects, :id, :name), {}, class: "input" %>
-        <%= form.submit "Copy as a note", name: nil, class: "button button--secondary" %>
+        <%= form.submit "Copy as a doc", name: nil, class: "button button--secondary" %>
       <% end %>
       <% if @boards.any? %>
         <%= form_with url: promote_personal_note_path(@personal_note), class: "personal-note-promote__form" do |form| %>

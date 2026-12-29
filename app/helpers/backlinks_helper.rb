@@ -1,8 +1,6 @@
 # "Referenced by": the items whose text points at an item, and where each
 # lives, for app/views/backlinks/_list.html.erb.
 module BacklinksHelper
-  KIND_LABELS = { "Card" => "Card", "Note" => "Note", "Message" => "Message", "Todo" => "To-do" }.freeze
-
   # The sources of links to an item that the member may see: a draft is its
   # author's alone, so it never shows to anyone else; one in the trash shows
   # to no one.
@@ -21,7 +19,7 @@ module BacklinksHelper
   end
 
   def backlink_kind(item)
-    KIND_LABELS.fetch(item.class.name)
+    LinkSuggestions::KIND_LABELS.fetch(item.class.name)
   end
 
   def markdown_export_path(project, item)

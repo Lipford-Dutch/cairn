@@ -15,7 +15,7 @@ class BookmarkTest < ActiveSupport::TestCase
 
     listed = Bookmark.visible_to(@pat)
     assert_equal records.reverse, listed.map(&:bookmarkable)
-    assert_equal [ "Note", "Message", "To-do", "To-do list", "Card", "Board", "Project" ], listed.map(&:kind_name)
+    assert_equal [ "Doc", "Message", "To-do", "To-do list", "Card", "Board", "Project" ], listed.map(&:kind_name)
     assert_equal "/projects/#{projects(:alpha).id}/cards/#{cards(:frame_walls).id}", Bookmark.for(cards(:frame_walls), @pat).path
     assert_equal "/projects/#{projects(:alpha).id}", Bookmark.for(projects(:alpha), @pat).path
   end

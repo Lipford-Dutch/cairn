@@ -58,6 +58,9 @@ class NotifierTest < ActiveSupport::TestCase
 
     cards(:hang_doors).revise(by: @pat, description: "<p>Ask #{mention(@sam)}</p>")
     assert_equal [ [ @sam, "mentioned" ] ], notices_for(cards(:hang_doors).mentions.sole)
+
+    doc = Note.write(project: projects(:alpha), by: @pat, title: "Schedule", body: "<p>Ask #{mention(@sam)}</p>")
+    assert_equal "Pat Person mentioned you in this doc", Notifier.new(doc.mentions.sole).notices.sole.body
   end
 
   test "a comment tells the item's assignees and its writer, but not someone it mentions twice over" do

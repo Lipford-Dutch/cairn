@@ -16,6 +16,7 @@ class InlineBacklinksTest < ActionDispatch::IntegrationTest
     get project_card_path(@alpha, @card)
     assert_response :success
     assert_select ".card-description a.backlink-chip[href=?][data-turbo-frame='_top']", project_note_path(@alpha, note), text: note.title
+    assert_select ".card-description a.backlink-chip[title=?]", "Doc: #{note.title}"
 
     get project_card_path(@alpha, @card), headers: { "Turbo-Frame" => "card_drawer" }
     assert_response :success

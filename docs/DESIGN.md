@@ -527,11 +527,6 @@ the rule, not the exception.
 
 - **An em-dash in UI copy:** the share panel's label "New link — copy it now,
   it is not shown again" (`app/views/integrations/_item_panel.html.erb`).
-- **"Note" where a person reads "doc":** the hub activity line "published the
-  note" (`ActivityHelper`), the History page's empty state "Each time the
-  note's title or text changes" (`note_revisions/index`), the client hub's
-  "Messages and notes" heading (`projects/sections/_messages`), and the
-  Basecamp import page's list of what it creates.
 - **One way in, except bookmarks:** the shell gives each thing one way in
   (section 5.1), but bookmarks still have three: the top bar's ribbon for the
   page, the dock's popover and the account menu's entry.

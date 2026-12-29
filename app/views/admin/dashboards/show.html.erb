@@ -8,9 +8,6 @@
     <%= link_to admin_import_path, class: "button button--secondary" do %>
       <%= icon "upload" %>Import from Basecamp
     <% end %>
-    <%= button_to admin_backup_path, method: :post, class: "button", data: { turbo: false } do %>
-      <%= icon "download" %>Download backup
-    <% end %>
   <% end %>
 
   <%= render "admin/dashboards/paused_by_restore" %>

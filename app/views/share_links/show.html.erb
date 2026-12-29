@@ -3,7 +3,7 @@
     Nothing else: no navigation, no comments, no links into the project. A
     mention shows as a plain name, with no signed id in the page. %>
 <% content_for :title, @item.title %>
-<% kind_label = { "Card" => "Card", "Note" => "Note", "Message" => "Message" }.fetch(@item.class.name) %>
+<% kind_label = @item.model_name.human %>
 <article class="share-item" id="shared-item">
   <h1 class="share-item__title"><%= @item.title %></h1>
   <% case @item %>

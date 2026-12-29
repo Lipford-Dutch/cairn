@@ -78,6 +78,7 @@ class CalendarsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Release party"
     assert_includes response.body, "Roof deck"
+    assert_select "button[data-turbo-confirm=?]", "Delete this event and its comments? This cannot be undone.", text: "Delete event"
 
     # Invalid URL scheme refused with 422
     patch project_calendar_event_path(@alpha, event), params: {
@@ -104,6 +105,19 @@ class CalendarsControllerTest < ActionDispatch::IntegrationTest
     delete project_calendar_event_path(@alpha, event)
     assert_redirected_to project_calendar_path(@alpha)
     assert_not CalendarEvent.exists?(event.id)
+  end
+
+  test "deleting a repeating event permanently removes the whole series and its comments" do
+    sign_in_as @pat
+    event = CalendarEvent.schedule(project: @alpha, by: @pat, title: "Weekly meeting",
+      starts_at: Time.zone.local(2026, 12, 10, 9), ends_at: Time.zone.local(2026, 12, 10, 10), recurrence_rule: "weekly")
+    comment = event.comment(by: @pat, body: "<p>Bring the plans.</p>")
+    get project_calendar_event_path(@alpha, event)
+    assert_select "button[data-turbo-confirm=?]", "Delete the entire series and its comments? This cannot be undone.", text: "Delete event"
+
+    delete project_calendar_event_path(@alpha, event)
+    assert_not CalendarEvent.exists?(event.id)
+    assert_not Comment.exists?(comment.id)
   end
 
   test "ics feed creation, public tokenized fetch, rotation, and revocation" do

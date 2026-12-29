@@ -6,7 +6,7 @@
       <%= label_tag :template_id, "Start from template" %>
       <%= select_tag :template_id, options_from_collection_for_select(templates, :id, :name, params[:template_id]),
             include_blank: "A blank project", class: "input", id: "template_id" %>
-      <p class="hint">Copies the template's boards and columns, open to-dos, published notes and messages, labels and tools.</p>
+      <p class="hint">Copies the template's boards and columns, open to-dos, published docs and messages, labels and tools.</p>
     </div>
   <% end %>
   <div class="field">
