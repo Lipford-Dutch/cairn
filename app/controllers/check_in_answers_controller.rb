@@ -7,6 +7,11 @@ class CheckInAnswersController < ApplicationController
 
   def create
     asked_on = parse_asked_on(answer_params[:asked_on])
+    # Never taken for today's round: that would replace the answer it has.
+    if asked_on.nil? && answer_params[:asked_on].present?
+      return redirect_to project_check_in_path(@project, @check_in), alert: "Answer not posted: its date is not one.", status: :see_other
+    end
+
     @answer = @check_in.answer(by: Current.member, body: answer_params[:body], asked_on: asked_on)
     if @answer.persisted?
       redirect_to project_check_in_path(@project, @check_in, anchor: helpers.dom_id(@answer)),

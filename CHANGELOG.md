@@ -38,9 +38,18 @@ change what an earlier one did.
   once.
 - **Fixed: in the desktop app, a server that cannot be removed says why.**
 - **Fixed: an activity, inbox or check-in address with an unreadable `before`**
-  shows the newest instead of an error page.
+  shows the newest instead of an error page or nothing. A check-in answer sent
+  with a date that is not one is refused, rather than replacing today's.
 - A Docker image built from a checkout with desktop builds in it no longer
   includes them.
+- **Fixed: a comment that mentions someone, posted through the API with only
+  the mention's id, can be edited** (#167).
+- **A person who became a client can see and revoke the personal access tokens
+  they made before**, on their profile (#163).
+- **Fixed: a card exported as Markdown lists what blocks it and what it
+  blocks**, as far as the reader may see those cards (#137).
+- **Fixed: clients keep the activity of someone since removed from the
+  project**, shown as "Someone" (#175).
 
 ## 0.6.1 (2026-12-24)
 

@@ -10,14 +10,21 @@ class CheckInsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as @pat
   end
 
-  test "a date too long to be one is read as none, not an error" do
+  test "a date that is not one shows the latest round, and is refused for an answer, which keeps the one there" do
     check_in = CheckIn.start(project: @alpha, by: @pat, question: "Progress?", frequency: "weekly", days_of_week: "1",
       ask_time: "09:00", timezone: "UTC", participant_ids: [ @pat.id ])
     long = "2026-12-24#{"0" * 200}"
     get project_check_in_path(@alpha, check_in), params: { before: long }
     assert_response :success
-    post project_check_in_answers_path(@alpha, check_in), params: { check_in_answer: { body: "<p>Done</p>", asked_on: long } }
+
+    post project_check_in_answers_path(@alpha, check_in), params: { check_in_answer: { body: "<p>Mine</p>", asked_on: "" } }
     assert_equal check_in.current_asked_on, check_in.answers.sole.asked_on
+    [ long, "nonsense", "2026-02-31" ].each do |date|
+      post project_check_in_answers_path(@alpha, check_in), params: { check_in_answer: { body: "<p>Other</p>", asked_on: date } }
+      assert_redirected_to project_check_in_path(@alpha, check_in)
+      assert_match(/its date is not one/, flash[:alert])
+      assert_equal "Mine", check_in.answers.sole.body.to_plain_text, date
+    end
   end
 
   test "creates, lists, shows, edits, pauses, resumes, and deletes a check-in" do

@@ -27,7 +27,7 @@ class Notification::Inbox
     @member = member
     @filter = filter.is_a?(String) ? filter.presence_in(FILTERS) || "all" : "all"
     @limit = limit
-    @before = before
+    @before = PageCursor.id(before)
   end
 
   def notifications
@@ -55,7 +55,7 @@ class Notification::Inbox
     def load_page
       access = Access.new(@member)
       query = scope.recent
-      query = query.where(id: ...@before.to_i) if @before.present? && @before.respond_to?(:to_i)
+      query = query.where(id: ...@before) if @before
       raw = query.limit(@limit + 1).includes(:subject, :actor).to_a
       if raw.size > @limit
         raw = raw.first(@limit)
