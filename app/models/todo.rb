@@ -35,6 +35,7 @@ class Todo < ApplicationRecord
   # Returns false with errors when invalid.
   def revise(by:, **attributes)
     todo_list.check_change!(by)
+    raise NotAllowed, "that to-do is in the trash" if trashed?
     assignee_ids = attributes.delete(:assignee_ids)
     self.edited_by = by
     attributes[:todo_group_id] = attributes[:todo_group_id].presence if attributes.key?(:todo_group_id)
@@ -46,10 +47,11 @@ class Todo < ApplicationRecord
   # Comments follow the list: none on an archived one. A client comments on a
   # to-do on a list shown to clients (Access#comment_on?).
   def commenting_allowed?(access)
-    !todo_list.archived? && access.comment_on?(todo_list)
+    !trashed? && !todo_list.archived? && access.comment_on?(todo_list)
   end
 
   def check_commenting!(by)
+    raise NotAllowed, "you cannot comment on an item in the trash" if trashed?
     Access.new(by).comment_on?(todo_list) or raise NotAllowed, "you cannot comment on that"
     raise NotAllowed, "this list is archived" if todo_list.archived?
   end

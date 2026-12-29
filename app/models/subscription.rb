@@ -13,6 +13,7 @@ class Subscription < ApplicationRecord
 
   def self.toggle(subscribable:, by:, subscribed: nil)
     Access.new(by).see!(subscribable)
+    raise NotAllowed, "that is in the trash" if subscribable.try(:trashed?)
     raise NotAllowed, "only people can subscribe or mute items" unless by&.person?
 
     record = find_or_initialize_by(member: by, subscribable: subscribable)

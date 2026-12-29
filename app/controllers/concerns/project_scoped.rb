@@ -37,8 +37,9 @@ module ProjectScoped
         status: :see_other
     end
 
-    # Not found, rather than refused, for a record the member cannot see.
+    # Not found, rather than refused, for a record the member cannot see or
+    # one in the trash.
     def require_sight!(record)
-      raise ActiveRecord::RecordNotFound unless access.see?(record)
+      raise ActiveRecord::RecordNotFound unless access.see?(record) && !access.in_trash?(record)
     end
 end

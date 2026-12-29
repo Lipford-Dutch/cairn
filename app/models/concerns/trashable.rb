@@ -78,7 +78,7 @@ module Trashable
       elsif is_a?(Card)
         board.check_change!(by)
       else
-        Access.new(by).change!(self)
+        Access.new(by).change_trashed!(self)
       end
     end
 

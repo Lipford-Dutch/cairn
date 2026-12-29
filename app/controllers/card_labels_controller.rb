@@ -31,7 +31,7 @@ class CardLabelsController < ApplicationController
 
   private
     def set_card
-      @card = Card.in_project(@project).find(params[:card_id])
+      @card = Card.in_project(@project).not_trashed.find(params[:card_id])
     end
 
     def respond_after_change

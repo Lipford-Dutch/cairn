@@ -22,7 +22,7 @@ class TrashController < ApplicationController
     record = TrashBin.new(@project, Current.member).find_trashed(params[:kind], params[:id])
     raise ActiveRecord::RecordNotFound unless record
 
-    access.change!(record)
+    access.change_trashed!(record)
     record.restore_from_trash!(by: Current.member)
     redirect_to project_trash_path(@project), notice: "Restored \"#{record.title}\".", status: :see_other
   end
@@ -31,7 +31,7 @@ class TrashController < ApplicationController
     record = TrashBin.new(@project, Current.member).find_trashed(params[:kind], params[:id])
     raise ActiveRecord::RecordNotFound unless record
 
-    access.change!(record)
+    access.change_trashed!(record)
     title = record.title
     record.purge!(by: Current.member)
     redirect_to project_trash_path(@project), notice: "Permanently deleted \"#{title}\".", status: :see_other

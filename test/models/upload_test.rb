@@ -101,6 +101,17 @@ class UploadTest < ActiveSupport::TestCase
     assert card.reload.revise(by: @pat, description: embed(blob)), "its author may"
   end
 
+  test "a file only on an item in the trash cannot be carried out of it by its signed id" do
+    blob = upload_file("notes.txt", by: @pat)
+    card = cards(:frame_walls)
+    assert card.revise(by: @pat, description: embed(blob))
+    card.trash!(by: @pat)
+    assert_not messages(:kickoff).comment(by: @pat, body: embed(blob)).persisted?
+
+    card.restore_from_trash!(by: @pat)
+    assert messages(:kickoff).comment(by: @pat, body: embed(blob)).persisted?
+  end
+
   test "images are shown inline only when their bytes agree; everything else is a download" do
     png = upload_file("photo.png", by: @pat)
     assert_equal [ "image/png", "inline" ], serving(png)

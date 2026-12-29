@@ -1,7 +1,7 @@
 # A lightweight reaction (boost) on a message, note, card, comment, or a
 # file or link in Docs & Files. Any
 # active project member (including agents) who can see the item may react on a
-# non-archived project.
+# non-archived project, unless the item is in the trash.
 class Reaction < ApplicationRecord
   EMOJIS = %w[ 👍 ✅ 👀 🎉 🚀 ❤️ ].freeze
   REACTABLE_TYPES = %w[ Card Message Note Comment CalendarEvent CheckInAnswer ProjectFile ProjectLink ].freeze
@@ -38,7 +38,7 @@ class Reaction < ApplicationRecord
   # A client (v0.4) reads and comments but does not react.
   def self.allowed?(reactable, by)
     access = Access.new(by)
-    access.see?(reactable) && !reactable.project.archived? && !access.client_on?(reactable.project) && !by.read_only?
+    access.see?(reactable) && !access.in_trash?(reactable) && !reactable.project.archived? && !access.client_on?(reactable.project) && !by.read_only?
   end
 
   def self.check_reacting!(reactable, by)

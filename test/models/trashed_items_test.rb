@@ -15,7 +15,7 @@ class TrashedItemsTest < ActiveSupport::TestCase
   test "a trashed card is not moved, so its column never locks" do
     @card.trash!(by: @pat)
     [ @card, @stale ].each do |card|
-      assert_raises(ArgumentError) { card.move_to(columns(:alpha_doing), position: 0, by: @pat) }
+      assert_raises(ArgumentError, NotAllowed) { card.move_to(columns(:alpha_doing), position: 0, by: @pat) }
     end
     assert_equal [ columns(:alpha_todo), nil ], [ @card.reload.column, @card.position ]
     assert_column_moves
@@ -44,6 +44,30 @@ class TrashedItemsTest < ActiveSupport::TestCase
     @card.archive!(by: @pat)
     @card.restore!(by: @pat)
     assert_not_nil @card.reload.position
+  end
+
+  test "a trashed item is not edited, reacted to, subscribed to or commented on, nor are its steps and comments" do
+    step, todo = steps(:studs), todos(:nails)
+    comment = @card.comment(by: @pat, body: "<p>Hello</p>")
+    [ @card, todo ].each { |item| item.trash!(by: @pat) }
+    access = Access.new(@pat)
+
+    [ @card, step, comment, todo ].each do |record|
+      assert_not access.change?(record.reload), record.class.name
+      assert access.change_trashed?(record), record.class.name
+    end
+    [ -> { @card.revise(by: @pat, title: "New") }, -> { todo.revise(by: @pat, title: "New") },
+      -> { @card.add_step(by: @pat, title: "New") }, -> { step.complete!(by: @pat) }, -> { step.remove(by: @pat) },
+      -> { comment.revise(by: @pat, body: "<p>New</p>") }, -> { comment.remove(by: @pat) },
+      -> { @card.comment(by: @pat, body: "<p>New</p>") }, -> { todo.comment(by: @pat, body: "<p>New</p>") },
+      -> { Reaction.toggle(reactable: @card, by: @pat, emoji: "👍") }, -> { Reaction.toggle(reactable: comment, by: @pat, emoji: "👍") },
+      -> { Subscription.toggle(subscribable: todo, by: @pat) } ].each { |write| assert_raises(NotAllowed, &write) }
+    assert_not access.comment_on?(@card)
+    assert_not todo.commenting_allowed?(access)
+
+    @card.restore_from_trash!(by: @pat)
+    assert access.change?(step.reload)
+    assert access.change?(comment.reload)
   end
 
   test "a merged pull request leaves a trashed card in the trash" do
