@@ -347,6 +347,26 @@ class CairnBackupTest < ActiveSupport::TestCase
     first.zip(second, old).each { |one, two, before| assert_operator two, :>, one; assert_operator one, :>, before }
   end
 
+  test "a backup restores into an empty data folder, and its feeds go on past the ids it came with" do
+    backup, empty = File.join(@dir, "first.tar.gz"), File.join(@dir, "empty")
+    old = feeds(File.join(@dir, "source"), <<~RUBY, last: 1).first.split.map(&:to_i)
+      ids = happen.("before")
+      Cairn::Backup.write(#{backup.inspect})
+      puts ids.join(" ")
+    RUBY
+    FileUtils.mkdir_p(empty)
+    _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => empty }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "restore", backup)
+    assert status.success?, err
+    assert_match(/Restored the backup made/, err)
+
+    ids, read = feeds(empty, <<~RUBY, last: 2)
+      puts happen.("after").join(" ")
+      puts titles.(feed.(after: #{old.first})).inspect
+    RUBY
+    ids.split.map(&:to_i).zip(old).each { |now, before| assert_operator now, :>, before }
+    assert_equal %(["after"]), read
+  end
+
   test "restoring an older backup and then the safety copy does not replay events already read" do
     lines = feeds(File.join(@dir, "round"), <<~RUBY, last: 3)
       backup = #{File.join(@dir, "round.tar.gz").inspect}

@@ -186,7 +186,7 @@ module Cairn
       # In the unpacked database, so there is no moment, not even after a
       # restore that fails halfway, when the ids could start over.
       def move_feed_ids_on(dir)
-        past = [ (Time.now.to_f * 1000).to_i, *Sequence.where(name: FEEDS).pluck(:seq) ].max
+        past = [ (Time.now.to_f * 1000).to_i, *ids_given_out ].max
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
         FEEDS.each do |table|
           highest = [ past, db.get_first_value("SELECT seq FROM sqlite_sequence WHERE name = ?", [ table ]).to_i ].max
@@ -195,6 +195,13 @@ module Cairn
         end
       ensure
         db&.close
+      end
+
+      # The last id each feed gave out here: none in a data folder that has no
+      # database yet, or one from before the feeds.
+      def ids_given_out
+        tables = FEEDS.select { |table| ActiveRecord::Base.connection.table_exists?(table) }
+        tables.empty? ? [] : Sequence.where(name: tables).pluck(:seq)
       end
 
       # Ends the sessions a backup from before sessions.token holds: their
