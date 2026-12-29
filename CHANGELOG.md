@@ -16,6 +16,13 @@ change what an earlier one did.
   removed sessions stay removed. But 0.6.2 refuses to restore a backup made
   after this update, because it is from a newer version, so keep a backup from
   before the update if you may need to restore one on 0.6.2.
+- **Formatted text shows only its own styles.** Of the style names (`class`)
+  in a saved, pasted or imported text, a page now uses only the ones formatted
+  text is written with: tables, images side by side, files, mentions, checklists,
+  footnotes and a code block's language. Any other is left out when the text is
+  shown; its words stay, and nothing stored is changed. A text pasted or
+  imported from another program may look plainer than before. The same holds for
+  the description of a file or a link, which keeps its simple markup.
 
 ## 0.6.2 (2026-12-29)
 
