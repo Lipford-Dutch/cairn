@@ -31,7 +31,7 @@ module ActivityHelper
   end
 
   # "Pat moved Pour the footing to Doing", the item linked unless trashed.
-  def event_sentence(event)
+  def event_sentence(event, actor: event.actor)
     item = event_item(event.eventable)
     kind = KIND_NAMES.fetch(event.eventable_type)
     detail = event.detail
@@ -61,7 +61,7 @@ module ActivityHelper
     if event.action == "work_cancelled" && event.actor.nil?
       return safe_join([ "Work on ", item, " was cancelled", (": #{detail}" if detail) ].compact)
     end
-    safe_join([ tag.strong(event.actor ? member_label(event.actor) : "Someone"), " ", phrase ])
+    safe_join([ tag.strong(actor ? member_label(actor) : "Someone"), " ", phrase ])
   end
 
   def event_item(item)

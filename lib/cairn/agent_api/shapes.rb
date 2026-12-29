@@ -166,10 +166,11 @@ module Cairn
 
       # One thing that happened, on the pull feed. via names the personal
       # token a person acted through.
-      def event(event)
+      def event(event, access)
+        actor = event.actor_for(access)
         item = event.eventable
         { id: event.id, action: event.action, created_at: event.created_at, detail: event.detail, project: project(event.project),
-          actor: event.actor && member(event.actor), via: event.via && "#{event.actor&.display_name} · via #{event.via}",
+          actor: actor && member(actor), via: actor && event.via && "#{actor.display_name} · via #{event.via}",
           assignee: event.assignee && member(event.assignee), work_request_id: event.work_request_id,
           blocker: event.blocker && { type: "card", id: event.blocker_id, title: event.blocker.title },
           item: { type: event.eventable_type.underscore, id: item.id, title: item.title,

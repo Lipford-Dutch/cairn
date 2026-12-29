@@ -54,7 +54,7 @@ module Cairn
           events = events.select(&:eventable)
           ItemProjects.preload(events.flat_map { |event| [ event.eventable, event.blocker ] })
           events.select { |event| event.seen_by?(access) && (event.action == "trashed" || !event.eventable.try(:trashed?)) }
-            .map { |event| Shapes.event(event) }
+            .map { |event| Shapes.event(event, access) }
         end
 
         # Asks the block until it has an answer or the time is up, holding no

@@ -56,6 +56,14 @@ class Event < ApplicationRecord
     access.see?(eventable) && (blocker_id.nil? || access.see?(blocker))
   end
 
+  # Keep the history of an item when someone leaves, without naming
+  # people outside the project or their tokens to clients.
+  def actor_for(access)
+    return if actor && access.client_on?(project) && !access.client_sight(project).name?(actor)
+
+    actor
+  end
+
   # The name of the personal token a person acted through, or of the
   # connected chat an item was sent from, shown beside them ("via n8n",
   # "via Techat"); nil when they acted themselves, or an agent did.
