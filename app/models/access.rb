@@ -6,6 +6,8 @@
 #   access.change?(record)   # may they edit it? Always false in an archived project
 #   access.see!(record)      # the same two, raising NotAllowed instead of false
 #   access.change!(record)
+#   access.in_trash?(record) # is it, or the item it hangs off, in the trash?
+#   access.change_trashed?(record)  # may they restore it, or delete it for good?
 #   access.projects          # every project they can see, as a scope to find in
 #   access.readable(scope)   # narrows messages or notes to those they can see
 #   access.see_file?(blob)   # may they fetch this stored file?
@@ -31,6 +33,9 @@
 # sees an item it is on (a file uploaded straight to Docs & Files, a
 # ProjectFile, is such an item); before it is on one, by its uploader alone
 # for a day.
+# An item in the trash, and what hangs off it (its steps, its comments), is
+# changed and commented on by no one, and its files are fetched by no one,
+# until it is restored. #see? stays true for it, as the Trash Bin lists it.
 # An agent is a member like any other, seeing only the projects it is on, and
 # only while its owner is on them too (or is the install's owner): a person
 # taken off a project keeps no way in through their agent. One acting through
@@ -119,6 +124,12 @@ class Access
   end
 
   def change?(record)
+    !in_trash?(record) && change_trashed?(record)
+  end
+
+  # What change? would be were the record not in the trash: only for putting
+  # it there, restoring it and deleting it for good (Trashable).
+  def change_trashed?(record)
     project = project_of(record)
     return false unless see?(record) && !project.archived? && !read_only_on?(project)
     return false if archived_board?(record)
@@ -127,10 +138,17 @@ class Access
     writer?(project)
   end
 
+  # Is the record in the trash, or what it hangs off: a step's card, or what a
+  # comment is on?
+  def in_trash?(record)
+    item = TrashBin.item_of(record)
+    item.respond_to?(:trashed?) && item.trashed?
+  end
+
   # Commenting on an item: whoever may change it, and a client on what they see.
   def comment_on?(record)
     project = project_of(record)
-    return false unless see?(record) && !project.archived? && !read_only_on?(project)
+    return false unless see?(record) && !in_trash?(record) && !project.archived? && !read_only_on?(project)
     return false if archived_board?(record)
 
     commentable_by?(record, project)
@@ -149,7 +167,8 @@ class Access
   # A file attached to items is seen through them (an item's formatted text,
   # or a ProjectFile in Docs & Files); a fresh unattached one
   # (uploaded under a day ago, not yet saved into an item) by its uploader
-  # alone; an older unattached one by no one, until it is purged.
+  # alone; an older unattached one by no one, until it is purged. An item in
+  # the trash shows its files to no one until it is restored.
   def see_file?(blob)
     return false unless active?
 
@@ -157,7 +176,7 @@ class Access
     if items.empty?
       Upload.fresh?(blob) && Upload.uploader_id(blob) == @member.id
     else
-      items.any? { |item| see?(item) }
+      items.any? { |item| see?(item) && !in_trash?(item) }
     end
   end
 
@@ -187,8 +206,14 @@ class Access
     see?(record) or raise NotAllowed, "you cannot see that"
   end
 
+  # Asks the database again whether it is in the trash: the record may have
+  # been loaded before someone else put it there.
   def change!(record)
-    change?(record) or raise NotAllowed, "you cannot change that"
+    (change?(record) && !TrashBin.holds?(record)) or raise NotAllowed, "you cannot change that"
+  end
+
+  def change_trashed!(record)
+    change_trashed?(record) or raise NotAllowed, "you cannot change that"
   end
 
   # Any active person who is not a client-only account may start a project.

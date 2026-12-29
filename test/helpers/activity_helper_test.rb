@@ -14,4 +14,20 @@ class ActivityHelperTest < ActionView::TestCase
     assert_dom_equal %(<strong>Pat Person</strong> gave Sam Teammate the step “Brace” on <a class="event__item" href="#{project_card_path(projects(:alpha), cards(:frame_walls))}">Frame the walls</a>),
       event_sentence(Event.where(action: "assigned").last)
   end
+
+  test "of a trashed item only the title is shown, not a comment's words or a step's name" do
+    pat, card = members(:person), cards(:frame_walls)
+    card.comment(by: pat, body: "<p>Private words</p>")
+    card.add_step(by: pat, title: "Brace", assignee_id: members(:teammate).id).complete!(by: pat)
+    card.trash!(by: pat)
+    lines = card.events.for_people.map { |event| strip_tags(event_sentence(event)) }.join("\n")
+
+    assert_includes lines, "commented on Frame the walls (in trash)"
+    assert_includes lines, "ticked a step on Frame the walls (in trash)"
+    assert_includes lines, "gave Sam Teammate a step on Frame the walls (in trash)"
+    assert_no_match(/Private words|Brace/, lines)
+
+    commented = card.events.find_by!(action: "commented")
+    assert_equal "Someone commented on Frame the walls (in trash)", strip_tags(event_sentence(commented, actor: nil)), "nor who did it, when the reader may not see them"
+  end
 end

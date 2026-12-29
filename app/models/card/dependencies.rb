@@ -76,8 +76,10 @@ module Card::Dependencies
   end
 
   def remove_blocker(blocker, by:)
-    Access.new(by).change!(self)
-    removed = blocker_links.where(blocker: blocker).delete_all.positive?
+    removed = transaction do
+      Access.new(by).change!(self)
+      blocker_links.where(blocker: blocker).delete_all.positive?
+    end
     announce_dependency_change(blocker) if removed
     removed
   end

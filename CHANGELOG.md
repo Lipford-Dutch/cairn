@@ -22,6 +22,14 @@ change what an earlier one did.
   now moves the next ids on to the time of the restore, on the same machine or
   a new one, for `GET /api/events` and for connected apps. They stay whole
   numbers, only larger.
+- **Fixed: an item in the trash is out of reach until it is restored.** A
+  card, to-do, message, doc, file or link in the trash, with its steps,
+  comments, votes, reactions and labels, can no longer be changed or exported
+  as Markdown from the web, and its files are no longer served, to the team
+  or to clients. A page opened before it was trashed cannot change it either,
+  Activity shows its title but not its comments' words or its steps' names, and
+  work an agent was given on it reads cancelled, without the description.
+  Restoring it brings everything back.
 
 ## 0.6.1 (2026-12-24)
 

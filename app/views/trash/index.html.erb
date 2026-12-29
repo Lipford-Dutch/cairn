@@ -36,7 +36,7 @@
           </div>
           <% if archived_reason %>
             <span class="meta trash-row__archived"><%= archived_reason %></span>
-          <% elsif can_change && access.change?(entry.record) %>
+          <% elsif can_change && access.change_trashed?(entry.record) %>
             <div class="trash-row__actions">
               <%= button_to "Restore", project_restore_trash_item_path(@project, entry.kind, entry.record.id),
                     method: :patch, class: "button button--secondary button--small" %>

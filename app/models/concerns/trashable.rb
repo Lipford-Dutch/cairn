@@ -8,6 +8,10 @@ module Trashable
   RETENTION = 30.days
 
   included do
+    include TrashGuarded
+    # Putting it in the trash and taking it out are the writes it still takes.
+    before_update -> { refuse_in_trash(self) }, prepend: true, unless: :trashed_at_changed?
+
     belongs_to :trashed_by, class_name: "Member", optional: true
 
     scope :not_trashed, -> { where(trashed_at: nil) }
@@ -78,7 +82,7 @@ module Trashable
       elsif is_a?(Card)
         board.check_change!(by)
       else
-        Access.new(by).change!(self)
+        Access.new(by).change_trashed!(self)
       end
     end
 
