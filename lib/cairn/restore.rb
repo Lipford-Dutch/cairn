@@ -15,7 +15,7 @@ require "open3"
 # SPEC §6.3), so a restored copy can never post as the live install, not even
 # when the restore fails partway. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
-# Sessions from before they had tokens are ended either way.
+# Sessions from before they had tokens are ended there too, either way.
 #
 # The two event feeds never give out an id again that a program may already
 # have read past: before the backup's database is put in place, its next ids
@@ -73,9 +73,9 @@ module Cairn
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
         move_feed_ids_on(dir)
+        end_numbered_sessions(dir)
         paused = pause_outbound(dir) unless @keep_connections
         put_back(dir)
-        end_numbered_sessions
         { manifest: manifest, safety_copy: safety, paused: paused }
       end
     end
@@ -207,16 +207,15 @@ module Cairn
       # Ends the sessions a backup from before sessions.token holds: their
       # cookies are their numbers, and since it was made a number may have been
       # given to another browser, which would then be signed in as someone else.
-      def end_numbered_sessions
-        connection = ActiveRecord::Base.connection
-        return unless connection.table_exists?(:sessions)
+      def end_numbered_sessions(dir)
+        change_unpacked(dir) do |db, columns|
+          next if columns.("sessions").empty?
 
-        numbered = "SELECT id FROM sessions"
-        numbered += " WHERE token IS NULL" if connection.column_exists?(:sessions, :token)
-        if connection.table_exists?(:push_subscriptions)
-          connection.execute("DELETE FROM push_subscriptions WHERE session_id IN (#{numbered})")
+          numbered = "SELECT id FROM sessions"
+          numbered += " WHERE token IS NULL" if columns.("sessions").include?("token")
+          db.execute("DELETE FROM push_subscriptions WHERE session_id IN (#{numbered})") if columns.("push_subscriptions").any?
+          db.execute("DELETE FROM sessions WHERE id IN (#{numbered})")
         end
-        connection.execute("DELETE FROM sessions WHERE id IN (#{numbered})")
       end
 
       # Pauses, in the unpacked database, what would post to other apps: Link
@@ -226,11 +225,9 @@ module Cairn
       # paused never resumes it. Tables an older backup does not have yet hold
       # nothing to pause.
       def pause_outbound(dir)
-        db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
         now = ActiveRecord::Base.connection.quoted_date(@now)
-        columns = ->(table) { db.table_info(table).map { |column| column["name"] } }
         connections = webhooks = 0
-        db.transaction do
+        change_unpacked(dir) do |db, columns|
           if columns.("link_connections").any?
             db.execute("UPDATE link_connections SET status = 'paused', status_reason = 'restore', paused_at = ?, updated_at = ? WHERE status = 'active'", [ now, now ])
             connections = db.changes
@@ -244,6 +241,14 @@ module Cairn
           end
         end
         { connections: connections, webhooks: webhooks }
+      end
+
+      # Changes the backup's database before it is put in place, all or
+      # nothing. Yields it, and the names of a table's columns: none when an
+      # older backup does not have the table.
+      def change_unpacked(dir)
+        db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
+        db.transaction { yield db, ->(table) { db.table_info(table).map { |column| column["name"] } } }
       ensure
         db&.close
       end

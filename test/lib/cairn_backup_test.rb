@@ -277,6 +277,31 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal [ %([["restore", "owner"], 0, 1]), %([[nil, "owner"], 1, 0]), %({"connections":1,"webhooks":1}), "true" ], out.lines.last(4).map(&:strip)
   end
 
+  test "a session that is only a number is ended even when the restore fails once the database is in place" do
+    data, backup = File.join(@dir, "ended"), File.join(@dir, "ended.tar.gz")
+    assert rails("db:prepare", data: data)[2].success?
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+      kept, numbered = 2.times.map { owner.sessions.create! }
+      numbered.update_column(:token, nil)
+      [ kept, numbered ].each { |s| s.push_subscriptions.new(member: owner, endpoint: "https://push.example.com/\#{s.id}", p256dh: "x", auth: "x", device_name: "d").save!(validate: false) }
+      Cairn::Backup.write(#{backup.inspect})
+      # The files' swap failing, and then the step after it.
+      %i[ swap put_back_keys ].each_with_index do |step, index|
+        [ false, true ].each do |keep|
+          Cairn::Restore.class_eval { alias_method(:working, step); define_method(step) { |*| raise Errno::EACCES, step.to_s } }
+          Cairn::Restore.run(#{backup.inspect}, replace: true, keep_connections: keep, now: Time.now.utc + index * 2 + (keep ? 1 : 0))
+        rescue Errno::EACCES
+          puts [ step, Session.ids == [ kept.id ], PushSubscription.pluck(:session_id) == [ kept.id ] ].inspect
+        ensure
+          Cairn::Restore.alias_method(step, :working)
+        end
+      end
+    RUBY
+    assert status.success?, err
+    assert_equal [ "[:swap, true, true]" ] * 2 + [ "[:put_back_keys, true, true]" ] * 2, out.lines.last(4).map(&:strip)
+  end
+
   test "a restore ends the sessions that are only a number, and keeps those with a token" do
     data, backup = File.join(@dir, "sessions"), File.join(@dir, "sessions.tar.gz")
     assert rails("db:prepare", data: data)[2].success?
