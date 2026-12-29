@@ -6,6 +6,8 @@ change what an earlier one did.
 
 ## Unreleased
 
+- Choosing a command while search results are arriving no longer leaves
+  a cancelled search error in the browser console.
 - The deployment guide drops the old pmb migration steps. Research notes
   remain in the repository and no longer appear on the docs site.
 - **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
