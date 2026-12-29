@@ -157,8 +157,10 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   # Where an editor is typed in, once it takes input: that is a frame after it
-  # is drawn, and what comes before is lost.
+  # is drawn, and what comes before is lost. In the card drawer it is also once
+  # the drawer has put the focus on its first control, away from the editor.
   def ready_content(editor = find("lexxy-editor"))
+    page.document.assert_no_selector "#card-drawer[aria-busy]"
     editor.find(".lexxy-editor__content[data-lexical-editor]")
   end
 
