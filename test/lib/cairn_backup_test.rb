@@ -20,9 +20,13 @@ class CairnBackupTest < ActiveSupport::TestCase
     FileUtils.rm_rf(@dir)
   end
 
-  def rails(*args, data:)
-    Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, *args,
+  def rails(*args, data:, env: "test")
+    Open3.capture3(settings(data, env), RbConfig.ruby, Rails.root.join("bin/rails").to_s, *args,
       chdir: Rails.root.to_s)
+  end
+
+  def settings(data, env)
+    { "RAILS_ENV" => env, "CAIRN_DATA" => data, "SECRET_KEY_BASE" => "x" * 64, "CAIRN_URL" => "https://cairn.example.org" }
   end
 
   def tarball(path, entries)
@@ -473,16 +477,16 @@ class CairnBackupTest < ActiveSupport::TestCase
 
   KILL = 'Process.kill("KILL", Process.pid); sleep'
 
-  def cairn(*args, data:)
-    Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, *args)
+  def cairn(*args, data:, env: "test")
+    Open3.capture3(settings(data, env), RbConfig.ruby, Rails.root.join("bin/cairn").to_s, *args)
   end
 
   # A data folder whose database, files and keys all say name, and a backup of
   # it beside it.
-  def marked(name, keys: true)
-    data = File.join(@dir, name)
-    assert rails("db:prepare", data: data)[2].success?
-    _, err, status = rails("runner", <<~RUBY, data: data)
+  def marked(name, keys: true, data: File.join(@dir, name), env: "test")
+    _, err, status = rails("db:prepare", data: data, env: env)
+    assert status.success?, err
+    _, err, status = rails("runner", <<~RUBY, data: data, env: env)
       owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
       Project.start(by: owner, name: #{name.inspect})
       path = File.join(Cairn::Backup.files_root, "ab/cd/one")
@@ -501,9 +505,9 @@ class CairnBackupTest < ActiveSupport::TestCase
 
   # A copy of the data folder where restoring the backup of name was killed as
   # it came to step.
-  def killed(data, name, step)
+  def killed(data, name, step, env: "test")
     copy = File.join(@dir, "killed-#{SecureRandom.hex(4)}").tap { |path| FileUtils.cp_r(data, path) }
-    _, err, status = rails("runner", <<~RUBY, data: copy)
+    _, err, status = rails("runner", <<~RUBY, data: copy, env: env)
       Cairn::RestoreInstall.define_method(#{step.to_sym.inspect}) { #{KILL} }
       Cairn::Restore.run(#{backup_of(name).inspect}, replace: true)
     RUBY
@@ -511,8 +515,8 @@ class CairnBackupTest < ActiveSupport::TestCase
     copy
   end
 
-  def state(data)
-    out, err, status = rails("runner", STATE, data: data)
+  def state(data, env: "test")
+    out, err, status = rails("runner", STATE, data: data, env: env)
     assert status.success?, err
     [ JSON.parse(out.lines.last), err ]
   end
@@ -762,13 +766,77 @@ class CairnBackupTest < ActiveSupport::TestCase
     marked("old")
     marked("new")
     data = killed(File.join(@dir, "old"), "new", "place_files")
-    production = { "RAILS_ENV" => "production", "CAIRN_DATA" => data, "SECRET_KEY_BASE" => "x" * 64, "CAIRN_URL" => "https://cairn.example.org" }
+    production = settings(data, "production")
     [ [ "bin/cairn", "backup", File.join(@dir, "p.tar.gz") ], [ "bin/cairn", "restore", backup_of("new"), "--replace" ], [ "bin/rails", "db:prepare" ] ].each do |command|
       _, err, status = Open3.capture3(production, RbConfig.ruby, *command, chdir: Rails.root.to_s)
       assert_equal 1, status.exitstatus, err
       assert_match(/a restore of the test environment stopped partway .* RAILS_ENV=test/, err)
       assert_empty Dir.glob(File.join(data, "production*")) + Dir.glob(File.join(data, "files/production"))
     end
+    assert_equal whole("new"), state(data).first
+  end
+
+  # What can become of a plan: its text after, or nil when it is gone.
+  PLAN_STATES = {
+    "intact" => ->(plan, _) { plan.to_json },
+    "with a seal that does not match" => ->(plan, _) { plan.merge("floor" => 1).to_json },
+    "not JSON" => ->(plan, _) { plan.to_json[0, 20] },
+    "gone" => ->(_, _) { },
+    "with the environment changed" => ->(plan, other) { plan.merge("env" => other).to_json },
+    "of another Cairn's format" => ->(plan, _) { resealed(plan.merge("format" => 2)) },
+    "of a newer Cairn's database" => ->(plan, _) { resealed(plan.merge("schema" => "29990101000000")) }
+  }.freeze
+
+  def self.resealed(plan)
+    plan = plan.except("seal")
+    plan.merge("seal" => Cairn::RestoreInstall.allocate.send(:seal, plan)).to_json
+  end
+
+  { "test" => "production", "production" => "test" }.each do |owner, other|
+    test "an unfinished restore of #{owner} is never finished or discarded from #{other}, whatever its plan says" do
+      here = File.join(@dir, "shared")
+      marked("other", data: here, env: other)
+      marked("old", data: here, env: owner)
+      marked("new", env: owner)
+      from = killed(here, "new", "place_files", env: owner)
+
+      PLAN_STATES.each do |state, change|
+        data = File.join(@dir, state.tr(" '", "--")).tap { |path| FileUtils.cp_r(from, path) }
+        ready = Dir.glob(File.join(data, ".cairn-restore/pending-*")).sole
+        plan = File.join(ready, "install.json")
+        text = change.(JSON.parse(File.read(plan)), other)
+        text ? File.write(plan, text) : File.delete(plan)
+
+        commands = [ [ "restore", backup_of("other"), "--replace" ] ]
+        commands << [ "backup", File.join(@dir, "o.tar.gz") ] if text.nil? # an ordinary start, once
+        commands.each do |command|
+          _, err, status = cairn(*command, data: data, env: other)
+          assert_equal 1, status.exitstatus, "#{command.first}, plan #{state}"
+          assert_includes err, "RAILS_ENV=#{owner} bin/cairn restore FILE --replace", state
+          assert_equal "new", File.read(File.join(ready, "files/ab/cd/one")), "plan #{state}: nothing is lost"
+        end
+
+        _, err, status = cairn("restore", Dir.glob(File.join(data, "safety/*.tar.gz")).sole, "--replace", data: data, env: owner)
+        assert status.success?, "plan #{state}: #{err}"
+        assert_equal whole("old"), state(data, env: owner).first, state
+      end
+      assert_equal [ [ "other" ], [ "other" ] ], state(File.join(@dir, "gone"), env: other).first.first(2)
+    end
+  end
+
+  test "an unfinished restore that does not say whose it is stays until it does" do
+    old = marked("old")
+    marked("new")
+    data = killed(old, "new", "place_files")
+    ready = Dir.glob(File.join(data, ".cairn-restore/pending-*")).sole
+    File.rename(ready, unnamed = ready.delete_suffix("-test"))
+    [ [ "restore", backup_of("old"), "--replace" ], [ "backup", File.join(@dir, "u.tar.gz") ] ].each do |command|
+      _, err, status = cairn(*command, data: data)
+      assert_equal 1, status.exitstatus
+      assert_match(/does not say whose data it is of. Rename it to pending-1-ENV/, err)
+      assert File.directory?(unnamed)
+    end
+    File.rename(unnamed, ready)
     assert_equal whole("new"), state(data).first
   end
 

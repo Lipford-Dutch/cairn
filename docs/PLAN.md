@@ -575,7 +575,8 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
   The database, files folder and keys go in together
   (`Cairn::RestoreInstall`). Everything for that is in `.cairn-restore/` in the
   data folder: a restore is made ready in `staging/`, with a checksum of each
-  of the three, and one rename to `pending-N/` decides it. From then on it goes
+  of the three, and one rename to `pending-N-ENV/` decides it, named for
+  the environment, as no other one may finish it or take its place. From then on it goes
   forward, by a rename for each part, and is finished by the next start if it
   is interrupted; a part counts as done only when what is in place has its
   checksum. On any doubt Cairn does not start, and another restore can take its

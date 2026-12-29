@@ -15,16 +15,20 @@ module Cairn
   #               runs; a restore needs it alone. So nothing reads the data
   #               while it changes, and nothing starts until that is over.
   #   staging/    a restore being made ready. Worth nothing if it stops here.
-  #   pending-N/  one that is ready, renamed from staging/ in one step. That
+  #   pending-N-ENV/
+  #               one that is ready, renamed from staging/ in one step. That
   #               rename decides it: from then on it is finished, now or by
   #               the next start. The highest N counts; a later restore takes
-  #               the place of one that cannot be finished.
-  #   done-N/     finished, renamed again, and on its way out.
+  #               the place of one that cannot be finished. The name says whose
+  #               data it is of, as environments can share a data folder, so
+  #               that is known whatever becomes of the rest: no other
+  #               environment finishes it or takes its place.
+  #   done-N-ENV/ finished, renamed again, and on its way out.
   #
   # Nothing outside that folder is ever deleted, and where the three go is
   # worked out here, not read from it. Each of the three is moved by a rename,
   # and is only taken for done when what is in place has the checksum written
-  # down before anything was moved (PLAN). On any doubt pending-N/ stays and
+  # down before anything was moved (PLAN). On any doubt pending-N-ENV/ stays and
   # Cairn does not start.
   #
   # Plain Ruby, as it runs before Rails does.
@@ -36,6 +40,10 @@ module Cairn
     DATABASE = "database.sqlite3".freeze
     FILES = "files".freeze
     KEYS = "vapid.json".freeze
+
+    # Of a pending-N-ENV or done-N-ENV. The same whatever the FORMAT, so that
+    # the owner of one made by an older or newer Cairn is known too.
+    NAME = /\A(?:pending|done)-(?<number>\d{1,9})-(?<env>[\w-]+)\z/
 
     PROGRESS_EVERY = 10 # seconds
 
@@ -66,7 +74,8 @@ module Cairn
     # that environment's data as it is.
     class OtherEnvironment < Error
       def initialize(env)
-        super("a restore of the #{env} environment stopped partway in #{Data.root}. Start Cairn with RAILS_ENV=#{env} to finish it first")
+        super("a restore of the #{env} environment stopped partway in #{Data.root}, and only that environment can finish it. " \
+          "Start Cairn with RAILS_ENV=#{env} first or, if it cannot finish it, run RAILS_ENV=#{env} #{REPLACE}")
       end
     end
 
@@ -132,9 +141,12 @@ module Cairn
 
       # The restores that are ready but not finished, the one that counts last.
       # Only a folder that is not there means none: one that cannot be read
-      # raises.
+      # raises, and so does one of another environment, however damaged it is.
       def pending
-        numbered("pending")
+        numbered("pending").each do |path|
+          owner = path.basename.to_s[NAME, :env]
+          raise OtherEnvironment, owner unless owner == env
+        end
       end
 
       # The highest id the feeds had given out when an unfinished restore was
@@ -199,7 +211,8 @@ module Cairn
         end
 
         def numbered(kind)
-          names = Dir.children(folder).grep(/\A#{kind}-\d{1,9}\z/)
+          names = Dir.children(folder).grep(/\A#{kind}-\d/)
+          names.each { |name| raise Error, "#{folder.join(name)} does not say whose data it is of. Rename it to #{name[/\A\w+-\d+/]}-ENV, with the RAILS_ENV it belongs to for ENV, and try again" unless name.match?(NAME) }
           paths = names.map { |name| folder.join(name) }.sort_by { |path| number(path) }
           paths.each { |path| raise Unfinished, "#{path} is not a folder" unless File.lstat(path).directory? }
         rescue Errno::ENOENT
@@ -207,7 +220,7 @@ module Cairn
         end
 
         def number(path)
-          path.basename.to_s[/\d+\z/].to_i
+          path.basename.to_s[NAME, :number].to_i
         end
 
         # Opens the lock and yields it. Kept open while the process runs: the
@@ -250,7 +263,7 @@ module Cairn
         end
     end
 
-    # dir: staging/ or a pending-N/, holding the three under the names above.
+    # dir: staging/ or a pending-N-ENV/, holding the three under the names above.
     def initialize(dir)
       @dir = Pathname.new(dir)
     end
@@ -268,7 +281,9 @@ module Cairn
       [ DATABASE, FILES, KEYS ].each { |part| plan[part] = checksum(@dir.join(part)) }
       File.write(@dir.join(PLAN), JSON.generate(plan.merge("seal" => seal(plan))))
       sync_all(@dir)
-      ready = self.class.folder.join("pending-#{self.class.next_number}")
+      ready = self.class.folder.join("pending-#{self.class.next_number}-#{env}")
+      raise Error, "a restore cannot be made for an environment named #{env}" unless ready.basename.to_s.match?(NAME)
+
       File.rename(@dir, ready)
       @dir = ready
       finish
@@ -297,10 +312,11 @@ module Cairn
     end
 
     private
-      # A sound plan that is for this Cairn and this environment to finish.
+      # A sound plan, of the environment its folder is named for, that this
+      # Cairn can finish.
       def usable_plan
         plan = read_plan
-        raise OtherEnvironment, plan["env"] unless plan["env"] == self.class.env
+        doubt("its plan is of another environment than its folder") unless plan["env"] == @dir.basename.to_s[NAME, :env]
         doubt("it is of a newer Cairn than this one; start that version, which finishes it") if plan["schema"].to_i > newest_schema
 
         plan
@@ -465,7 +481,7 @@ module Cairn
       end
 
       # On the disk itself, not only handed to the system, so that a
-      # pending-N/ which survives a power cut is whole.
+      # pending-N-ENV/ which survives a power cut is whole.
       def sync_all(path)
         if File.directory?(path)
           Dir.children(path).each { |name| sync_all(File.join(path, name)) }
