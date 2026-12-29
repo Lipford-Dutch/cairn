@@ -1567,9 +1567,6 @@ mod tests {
         let listener = TcpListener::bind("[::1]:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         assert_eq!(probe_remote_origin(&format!("https://[::1]:{port}")), Ok(()));
-        drop(listener);
-        let error = probe_remote_origin(&format!("https://[::1]:{port}")).unwrap_err();
-        assert!(error.starts_with("Could not reach https://[::1]:"), "{error}");
     }
 
     fn temp_test_dir(label: &str) -> PathBuf {

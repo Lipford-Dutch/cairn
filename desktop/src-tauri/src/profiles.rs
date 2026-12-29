@@ -184,15 +184,21 @@ fn disguised_host(typed: &str, host: &Host<&str>) -> bool {
     match host {
         // The parser also takes 127.1, 0x7f000001 and 2130706433.
         Host::Ipv4(ip) => typed_host != ip.to_string(),
-        // Only upper case may differ, except in an international name, which
-        // the parser turns into its xn-- form. One with no such label was a
-        // plain name in look-alike characters.
+        // Only upper case may differ, except in an international label, which
+        // the parser turns into its xn-- form.
         Host::Domain(name) if typed_host.is_ascii() => !typed_host.eq_ignore_ascii_case(name),
-        Host::Domain(name) => {
-            typed_host.contains('%') || !name.split('.').any(|label| label.starts_with("xn--"))
-        }
+        Host::Domain(_) => typed_host.contains('%') || typed_host.chars().any(stands_for_ascii),
         Host::Ipv6(_) => false,
     }
+}
+
+/// Whether the parser takes `c` for plain ASCII characters or drops it: a
+/// full-width letter, a ligature, a soft hyphen, another kind of full stop.
+/// A letter of an international name makes its label an xn-- one instead.
+fn stands_for_ascii(c: char) -> bool {
+    !c.is_ascii()
+        && Url::parse(&format!("https://a{c}a"))
+            .is_ok_and(|url| url.host_str().is_some_and(|host| !host.starts_with("xn--")))
 }
 
 /// Extracts the canonical `scheme://host[:port]` origin from an http(s) URL.
@@ -701,7 +707,7 @@ mod tests {
     }
 
     /// Other spellings of 127.0.0.1 and of cairn.example.org.
-    const DISGUISED_HOSTS: [&str; 13] = [
+    const DISGUISED_HOSTS: [&str; 19] = [
         "https://127.1",
         "https://127.0.1:8443",
         "https://0x7f000001",
@@ -715,6 +721,13 @@ mod tests {
         "https://cairn%2Eexample.org",
         "https://ｃairn.example.org",
         "https://ca\u{ad}irn.example.org",
+        // Beside, or inside, a genuine international name.
+        "https://ｃairn.bücher.example",
+        "https://ca\u{ad}irn.bücher.example",
+        "https://bücher.ｃairn.example",
+        "https://cairn。bücher.example",
+        "https://bü\u{ad}cher.example",
+        "https://büｃher.example",
     ];
 
     #[test]
@@ -723,6 +736,9 @@ mod tests {
         let good = store
             .add_remote("Good", "https://team.example.org")
             .unwrap();
+        let bucher = store
+            .add_remote("International", "https://team.bücher.example")
+            .unwrap();
         for input in DISGUISED_HOSTS {
             assert!(store.add_remote("Bad", input).is_err(), "added {input}");
             assert!(
@@ -730,8 +746,11 @@ mod tests {
                 "edited to {input}"
             );
         }
-        assert_eq!(store.remote_profiles.len(), 1);
-        assert_eq!(store.remote_profiles[0].url, "https://team.example.org");
+        let kept = store.remote_profiles.clone();
+        assert_eq!(kept.len(), 2);
+        assert_eq!(kept[0].url, "https://team.example.org");
+        assert_eq!(kept[1].id, bucher.id);
+        assert_eq!(kept[1].url, "https://team.xn--bcher-kva.example");
 
         // The same addresses in a hand-edited file.
         for (i, input) in DISGUISED_HOSTS.iter().enumerate() {
@@ -745,8 +764,8 @@ mod tests {
         let path = temp_config_path("disguised");
         store.save(&path).unwrap();
         let loaded = ProfileStore::load(&path);
-        assert_eq!(loaded.remote_profiles.len(), 1);
-        assert_eq!(loaded.remote_profiles[0].id, good.id);
+        assert_eq!(loaded.remote_profiles, kept);
+        assert_eq!(loaded.rejected_profiles.len(), DISGUISED_HOSTS.len());
         assert_eq!(loaded.active_profile_id, LOCAL_PROFILE_ID);
         let _ = fs::remove_dir_all(path.parent().unwrap());
     }
@@ -864,6 +883,16 @@ mod tests {
                 "https://BÜCHER.example:8443",
                 "https://xn--bcher-kva.example:8443",
             ),
+            (
+                "https://Cairn.Bücher.example",
+                "https://cairn.xn--bcher-kva.example",
+            ),
+            // The same name typed as u and a combining mark.
+            (
+                "https://bu\u{308}cher.example",
+                "https://xn--bcher-kva.example",
+            ),
+            ("https://例え.テスト", "https://xn--r8jz45g.xn--zckzah"),
             (
                 "https://xn--bcher-kva.example",
                 "https://xn--bcher-kva.example",
