@@ -18,7 +18,7 @@ class AgentCommandCenterSystemTest < ApplicationSystemTestCase
     @card.revise(by: @pat, assignee_ids: [ @agent.id ])
     handed = WorkRequest.hand_out([ @agent.id ])
     handed.start!(claim: handed.claim)
-    handed.log_progress!(message: "Checking migrations", claim: handed.claim, kind: "step")
+    handed.log_progress!(message: "Read", claim: handed.claim, kind: "step")
 
     sign_in @pat
 
@@ -31,7 +31,10 @@ class AgentCommandCenterSystemTest < ApplicationSystemTestCase
     # Card page shows Online · omarchy and live progress log
     visit project_card_path(@project, @card)
     assert_selector "#agent-work .connector-presence--online", text: "Online · omarchy"
-    assert_selector "#agent-work .agent-work__log", text: "Checking migrations"
+    assert_selector "#agent-work .agent-work__log", text: "Read"
+
+    logs = find("#agent-work .agent-work__logs")
+    assert_in_delta 0, logs.evaluate_script("this.getBoundingClientRect().left - this.closest('.agent-work__request').getBoundingClientRect().left"), 0.5
 
     # Once finished, Re-run with note appears and works
     handed.finish!(0, claim: handed.claim)
