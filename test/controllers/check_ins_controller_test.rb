@@ -19,11 +19,15 @@ class CheckInsControllerTest < ActionDispatch::IntegrationTest
 
     post project_check_in_answers_path(@alpha, check_in), params: { check_in_answer: { body: "<p>Mine</p>", asked_on: "" } }
     assert_equal check_in.current_asked_on, check_in.answers.sole.asked_on
-    [ long, "nonsense", "2026-02-31" ].each do |date|
+    [ long, "nonsense", "2026-02-31", [ "2026-12-24" ], [ "" ], { day: "2026-12-24" }, [ { day: "x" } ] ].each do |date|
       post project_check_in_answers_path(@alpha, check_in), params: { check_in_answer: { body: "<p>Other</p>", asked_on: date } }
       assert_redirected_to project_check_in_path(@alpha, check_in)
       assert_match(/its date is not one/, flash[:alert])
-      assert_equal "Mine", check_in.answers.sole.body.to_plain_text, date
+      assert_equal "Mine", check_in.answers.sole.body.to_plain_text, date.inspect
+    end
+    [ [], {}, 20261224, false ].each do |date|
+      post project_check_in_answers_path(@alpha, check_in), params: { check_in_answer: { body: "<p>Other</p>", asked_on: date } }, as: :json
+      assert_equal "Mine", check_in.answers.sole.body.to_plain_text, "#{date.inspect} as JSON"
     end
   end
 

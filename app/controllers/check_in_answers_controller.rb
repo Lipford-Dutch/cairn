@@ -6,9 +6,10 @@ class CheckInAnswersController < ApplicationController
   before_action :set_answer, only: %i[ edit update destroy ]
 
   def create
-    asked_on = parse_asked_on(answer_params[:asked_on])
+    given = given_asked_on
+    asked_on = parse_asked_on(given)
     # Never taken for today's round: that would replace the answer it has.
-    if asked_on.nil? && answer_params[:asked_on].present?
+    if asked_on.nil? && !(given.nil? || given.is_a?(String) && given.blank?)
       return redirect_to project_check_in_path(@project, @check_in), alert: "Answer not posted: its date is not one.", status: :see_other
     end
 
@@ -54,8 +55,15 @@ class CheckInAnswersController < ApplicationController
       params.expect(check_in_answer: [ :body, :asked_on ])
     end
 
+    # As it was sent: expect drops a list or a hash, which would then read as
+    # no date given.
+    def given_asked_on
+      answer = params[:check_in_answer]
+      answer[:asked_on] if answer.is_a?(ActionController::Parameters)
+    end
+
     def parse_asked_on(value)
-      Date.iso8601(value.to_s) if value.present?
+      Date.iso8601(value) if value.is_a?(String) && value.present?
     rescue ArgumentError # Date::Error, or a text too long to read
       nil
     end
