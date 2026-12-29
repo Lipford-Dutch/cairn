@@ -65,11 +65,55 @@ class OpsAndTrashTest < ApplicationSystemTestCase
     end
   end
 
-  test "installed web app offline page renders cleanly" do
-    visit "/offline.html"
-    assert_selector "h1", text: "You're offline"
-    assert_text "Cairn could not reach the server"
-    assert_link "Try again"
+  test "the installed service worker caches an offline page with a retry link" do
+    sign_in members(:person)
+    visit notification_settings_path
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "service worker has not claimed the page" unless page.evaluate_script("!!navigator.serviceWorker.controller")
+    end
+
+    # Chrome's offline emulation can leave the worker online. Run its fetch
+    # handler with a failed request against the real cache it just installed.
+    html = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      const handlers = {}
+      const self = { addEventListener: (name, handler) => handlers[name] = handler }
+      const fetch = () => Promise.reject(new TypeError("Offline"))
+      #{Rails.root.join("app/views/pwa/service-worker.js").read}
+      handlers.fetch({
+        request: { mode: "navigate" },
+        respondWith: result => result.then(response => response?.text()).then(done, () => done(null))
+      })
+    JS
+    assert html, "the service worker did not cache the offline page"
+    offline = Capybara.string(html)
+    assert offline.has_selector?("h1", text: "You're offline")
+    assert offline.has_text?("Cairn could not reach the server")
+    assert offline.has_link?("Try again")
+  end
+
+  test "a push opens its item when tapped and stays on Cairn for an external path" do
+    visit new_session_path
+    paths = page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      const handlers = {}
+      const self = {
+        location,
+        addEventListener: (name, handler) => handlers[name] = handler,
+        registration: { showNotification: async (title, options) => options },
+        clients: { matchAll: async () => [], openWindow: url => new URL(url).href }
+      }
+      #{Rails.root.join("app/views/pwa/service-worker.js").read}
+      async function tap(path) {
+        let pending
+        const waitUntil = promise => pending = promise
+        handlers.push({ data: { json: () => ({ path }) }, waitUntil })
+        handlers.notificationclick({ notification: { ...await pending, close() {} }, waitUntil })
+        return pending
+      }
+      Promise.all([tap("/projects"), tap("https://example.org/outside")]).then(done, () => done(null))
+    JS
+    assert_equal [ page.current_url.sub(new_session_path, projects_path), page.current_url.sub(new_session_path, "/") ], paths
   end
 
   test "member moves a card to trash and restores it from the Trash Bin" do
