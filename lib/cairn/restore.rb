@@ -45,6 +45,11 @@ module Cairn
     # v1's pull feed.
     FEEDS = %w[ events link_events ].freeze
 
+    # SQLite's own table of the highest id each table has given out.
+    class Sequence < ActiveRecord::Base
+      self.table_name = "sqlite_sequence"
+    end
+
     def self.run(source, replace: false, keep_connections: false, now: Time.now.utc)
       new(source, replace: replace, keep_connections: keep_connections, now: now).run
     end
@@ -176,24 +181,19 @@ module Cairn
 
       # The highest id each feed has given out, deleted rows included, by table.
       def feed_ids
-        connection = ActiveRecord::Base.connection
-        tables = FEEDS.select { |table| connection.table_exists?(table) }
-        return {} if tables.empty?
-
-        names = tables.map { |table| connection.quote(table) }.join(", ")
-        connection.select_rows("SELECT name, seq FROM sqlite_sequence WHERE name IN (#{names})").to_h
+        tables = FEEDS.select { |table| ActiveRecord::Base.connection.table_exists?(table) }
+        tables.any? ? Sequence.where(name: tables).pluck(:name, :seq).to_h : {}
       end
 
       # The restored database would give out again the ids used since the backup
       # was made: go on after them instead.
       def move_feed_ids_past(used)
-        connection = ActiveRecord::Base.connection
         restored = feed_ids
         used.each do |table, id|
-          next unless connection.table_exists?(table) && id > restored[table].to_i
+          next unless ActiveRecord::Base.connection.table_exists?(table) && id > restored[table].to_i
 
-          connection.execute("DELETE FROM sqlite_sequence WHERE name = #{connection.quote(table)}")
-          connection.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (#{connection.quote(table)}, #{Integer(id)})")
+          Sequence.where(name: table).delete_all
+          Sequence.insert_all!([ { name: table, seq: id } ])
         end
       end
 
