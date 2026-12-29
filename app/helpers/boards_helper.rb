@@ -3,12 +3,12 @@ module BoardsHelper
   # Column breakdown for stacked distribution bar and inline counts ("5 To do · 0 Doing · 16 Done").
   def board_column_distribution(board)
     columns = board.columns.includes(:active_cards).to_a
-    last = columns.size - 1
-    columns.each_with_index.map do |column, index|
+    finishing = board.finishing_column(columns)
+    columns.map do |column|
       {
         name: column.name,
         count: column.active_cards.size,
-        stage: Board::Stage.of(index, last)
+        stage: Board::Stage.for(column, columns: columns, finishing_column: finishing)
       }
     end
   end

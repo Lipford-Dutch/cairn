@@ -85,7 +85,7 @@ class CheckInsController < ApplicationController
     # The round to show answers before ("Earlier"), or nil for the latest.
     def before_param
       Date.iso8601(params[:before]) if params[:before].is_a?(String)
-    rescue Date::Error
+    rescue ArgumentError # Date::Error, or a text too long to read
       nil
     end
 

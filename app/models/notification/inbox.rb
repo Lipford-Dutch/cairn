@@ -55,7 +55,7 @@ class Notification::Inbox
     def load_page
       access = Access.new(@member)
       query = scope.recent
-      query = query.where(id: ...@before.to_i) if @before.present?
+      query = query.where(id: ...@before.to_i) if @before.present? && @before.respond_to?(:to_i)
       raw = query.limit(@limit + 1).includes(:subject, :actor).to_a
       if raw.size > @limit
         raw = raw.first(@limit)

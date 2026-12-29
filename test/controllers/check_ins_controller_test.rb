@@ -10,6 +10,16 @@ class CheckInsControllerTest < ActionDispatch::IntegrationTest
     sign_in_as @pat
   end
 
+  test "a date too long to be one is read as none, not an error" do
+    check_in = CheckIn.start(project: @alpha, by: @pat, question: "Progress?", frequency: "weekly", days_of_week: "1",
+      ask_time: "09:00", timezone: "UTC", participant_ids: [ @pat.id ])
+    long = "2026-12-24#{"0" * 200}"
+    get project_check_in_path(@alpha, check_in), params: { before: long }
+    assert_response :success
+    post project_check_in_answers_path(@alpha, check_in), params: { check_in_answer: { body: "<p>Done</p>", asked_on: long } }
+    assert_equal check_in.current_asked_on, check_in.answers.sole.asked_on
+  end
+
   test "creates, lists, shows, edits, pauses, resumes, and deletes a check-in" do
     get project_check_ins_path(@alpha)
     assert_response :success

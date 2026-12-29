@@ -42,5 +42,8 @@
 /.dockerignore
 /Dockerfile*
 
+# The desktop app, whose builds run to gigabytes; the image has no use for it.
+/desktop/
+
 # The built documentation site (mkdocs build).
 /site/

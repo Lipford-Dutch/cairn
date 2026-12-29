@@ -51,7 +51,7 @@ class CheckInAnswersController < ApplicationController
 
     def parse_asked_on(value)
       Date.iso8601(value.to_s) if value.present?
-    rescue Date::Error
+    rescue ArgumentError # Date::Error, or a text too long to read
       nil
     end
 end

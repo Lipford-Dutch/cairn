@@ -37,6 +37,18 @@ class OverviewPagesTest < ActionDispatch::IntegrationTest
     assert_no_match(/Beta plans|Secret talk|Beta Secret/, response.body)
   end
 
+  test "a cursor that is not one value starts the feeds and the inbox from the newest" do
+    todos(:nails).complete!(by: @pat)
+    [ activity_path, project_activity_path(projects(:alpha)), inbox_path ].each do |path|
+      [ { before: [ "1" ] }, { before: { id: "1" } } ].each do |query|
+        get path, params: query
+        assert_response :success, "#{path} #{query}"
+      end
+    end
+    get activity_path, params: { before: [ "1" ] }
+    assert_select ".event", text: /completed Buy nails/
+  end
+
   test "a project's feed and the project home show its activity" do
     todos(:nails).complete!(by: @pat)
     get project_activity_path(projects(:alpha))
