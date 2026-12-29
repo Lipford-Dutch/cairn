@@ -125,6 +125,24 @@ export default class extends Controller {
       // request until we can keep the existing page instead.
       if (this.offlineDrawerBack) event.preventDefault()
     }
+    // A failed restore normally makes Turbo reload the whole page. The
+    // browser can still report online after the connection has gone.
+    this.onRestoreError = (event) => {
+      const visit = Turbo.session.navigator.currentVisit
+      if (visit?.action !== "restore" || visit.request !== event.detail.request ||
+          visit.location.pathname !== this.boardPath || visit.location.searchParams.has("card")) return
+
+      event.preventDefault()
+      if (this.hasFrameTarget && this.frameTarget.openCard) {
+        this.cardId = this.frameTarget.openCard
+        this.setCardQueryParam(this.cardId, true)
+        if (!this.isOpen) this.revealDrawer()
+      }
+      visit.complete()
+    }
+    this.onBeforeCache = () => {
+      if (!this.isOpen && this.hasFrameTarget) this.clearFrame()
+    }
     // Turbo loads the board again for an entry of its own, and the card opens
     // with it (frameTargetConnected); here too, it would be cut short.
     this.onPopstate = (event) => {
@@ -139,7 +157,7 @@ export default class extends Controller {
       if (cardId) {
         if (!event.state?.turbo) this.openCardById(cardId, { pushUrl: false })
       } else if (this.isOpen) {
-        this.close({ syncUrl: false })
+        this.close({ back: true })
       }
     }
   }
@@ -150,6 +168,8 @@ export default class extends Controller {
     document.addEventListener("turbo:morph", this.onMorph)
     document.addEventListener("turbo:load", this.onLoad)
     document.addEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
+    document.addEventListener("turbo:fetch-request-error", this.onRestoreError)
+    document.addEventListener("turbo:before-cache", this.onBeforeCache)
     window.addEventListener("popstate", this.onPopstate)
     window.addEventListener("online", this.onOnline)
     document.addEventListener("cairn:drawer-saved", this.onSaved)
@@ -188,6 +208,8 @@ export default class extends Controller {
     document.removeEventListener("turbo:morph", this.onMorph)
     document.removeEventListener("turbo:load", this.onLoad)
     document.removeEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
+    document.removeEventListener("turbo:fetch-request-error", this.onRestoreError)
+    document.removeEventListener("turbo:before-cache", this.onBeforeCache)
     window.removeEventListener("popstate", this.onPopstate)
     window.removeEventListener("online", this.onOnline)
     if (this.boardStale) staleBoards.add(this.boardPath)
@@ -237,25 +259,33 @@ export default class extends Controller {
 
   showDrawer({ cardId = null, pushUrl = true } = {}) {
     this.cardId = cardId
-    this.drawerTarget.hidden = false
-    this.backdropTarget.hidden = false
     this.drawerTarget.setAttribute("aria-busy", "true")
     if (this.hasFrameTarget) {
+      if (this.frameTarget.openCard) this.clearFrame()
       this.frameTarget.openCard = cardId
       this.frameTarget.innerHTML = '<div class="card-drawer__loading" role="status" aria-live="polite"><p class="muted">Loading card…</p></div>'
     }
+    this.revealDrawer()
+    if (cardId && pushUrl) this.setCardQueryParam(cardId, true)
+  }
+
+  revealDrawer() {
+    this.drawerTarget.hidden = false
+    this.backdropTarget.hidden = false
     requestAnimationFrame(() => {
       this.drawerTarget.classList.add("card-drawer--open")
       this.backdropTarget.classList.add("card-drawer-backdrop--open")
       this.drawerTarget.focus()
     })
-
-    if (cardId && pushUrl) {
-      this.setCardQueryParam(cardId, true)
-    }
   }
 
-  close({ syncUrl = true } = {}) {
+  clearFrame() {
+    this.frameTarget.openCard = null
+    this.frameTarget.innerHTML = ""
+    this.frameTarget.removeAttribute("src")
+  }
+
+  close({ back = false } = {}) {
     if (!this.isOpen) return
     this.cardRequest?.abort()
     const returnTo = this.linkFor(this.cardId) || this.previousFocus
@@ -265,17 +295,15 @@ export default class extends Controller {
     this.drawerTarget.hidden = true
     this.backdropTarget.hidden = true
     this.drawerTarget.removeAttribute("aria-busy")
-    if (this.hasFrameTarget) {
-      this.frameTarget.openCard = null
-      this.frameTarget.innerHTML = ""
-      this.frameTarget.removeAttribute("src")
-    }
-    if (syncUrl) {
+    // Back hides the drawer immediately, but only discard the draft when
+    // the board arrives or another card takes its place.
+    if (!back) {
+      if (this.hasFrameTarget) this.clearFrame()
       this.setCardQueryParam(null, false)
     }
     if (this.boardStale) this.refreshBoard()
     returnTo?.focus()
-    this.previousFocus = null
+    if (!back) this.previousFocus = null
   }
 
   setCardQueryParam(cardId, push) {

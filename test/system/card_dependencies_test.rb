@@ -45,6 +45,42 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_no_selector "html[aria-busy]", visible: :all
   end
 
+  test "Back keeps a drawer draft when the network fails before the browser reports it offline" do
+    open_drawer_with_slow_saves
+    find("#new_step_title").send_keys("Half a step")
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { get: () => true })
+      window.fetch = () => new Promise((resolve, reject) => {
+        window.dropConnection = () => reject(new TypeError("Failed to fetch"))
+      })
+      document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
+    JS
+    page.go_back
+    assert_no_selector "#card-drawer"
+    page.execute_script("window.dropConnection()")
+    assert_selector "body[data-back=done] #card-drawer #new_step_title" do |input|
+      input.value == "Half a step"
+    end
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+    assert_no_selector "html[aria-busy]", visible: :all
+  end
+
+  test "offline Back after closing the drawer keeps the board on screen" do
+    open_drawer_with_slow_saves
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, "onLine", { get: () => false })
+      window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+      document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
+    JS
+    find("#card-drawer").send_keys(:escape)
+    assert_no_selector "#card-drawer"
+    page.go_back
+    assert_selector "body[data-back=done] #card_#{@doors.id}"
+    assert_no_selector "#card-drawer"
+    assert_current_path project_board_path(@project, @board)
+    assert_no_selector "html[aria-busy]", visible: :all
+  end
+
   test "offline Back after a board morph restores the previous page" do
     sign_in @pat
     visit project_path(@project)
