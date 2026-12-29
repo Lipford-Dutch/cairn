@@ -143,11 +143,4 @@ class Link::OutboxTest < ActiveSupport::TestCase
     assert_nil @connection.outgoing_token
     assert_no_enqueued_jobs(only: Link::DisconnectJob)
   end
-
-  test "restoring pauses every connection that is not revoked" do
-    revoked, = link_connection(status: "revoked", peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J00")
-    Link::Connection.pause_all_for_restore!
-    assert_equal [ "paused", "restore" ], @connection.reload.values_at(:status, :status_reason)
-    assert revoked.reload.revoked?
-  end
 end

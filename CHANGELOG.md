@@ -56,6 +56,10 @@ change what an earlier one did.
   board or loses a draft** (#179).
 - Gems with published security advisories are updated, and the acceptance now
   checks for new ones. Cairn no longer needs libvips.
+- **A restore pauses connected apps and webhooks first**, before the backup's
+  database is put in place, so they are paused even if the restore then fails.
+  `--keep-connections` leaves them on, as before.
+  Old sessions that a restore ends are ended at the same point.
 
 ## 0.6.1 (2026-12-24)
 

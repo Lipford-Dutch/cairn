@@ -243,6 +243,76 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal "[0, 1, true]", out.lines.last.strip
   end
 
+  test "a restore pauses the active connected apps and webhooks and no others, even when it fails once the database is in place" do
+    data, backup = File.join(@dir, "partway"), File.join(@dir, "partway.tar.gz")
+    assert rails("db:prepare", data: data)[2].success?
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+      project = Project.start(by: owner, name: "Partway")
+      Webhook.add(project: project, by: owner, url: "https://hooks.example.com/cairn", events: [ "card.created" ])
+      connect = ->(peer, **rest) do
+        Link::Connection.create!(role: "issuer", created_by: owner, local_origin: "https://cairn.example.com", peer_app: "rapport",
+          peer_version: "0.3.0", peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J0\#{peer}", peer_origin: "https://crm\#{peer.downcase}.example.com",
+          incoming_token_digest: Link::Credentials.digest(Link::Credentials.new_token), **rest)
+      end
+      connect.("K")
+      connect.("M", status: "paused", status_reason: "owner", paused_at: Time.current)
+      connect.("N", status: "paused", status_reason: "delivery_failures", paused_at: Time.current)
+      connect.("P", status: "revoked", status_reason: "owner", revoked_at: Time.current)
+      states = -> { Link::Connection.order(:id).pluck(:status, :status_reason).map { |state| state.compact.join(" ") } }
+      Cairn::Backup.write(#{backup.inspect})
+      swap = Cairn::Restore.instance_method(:swap)
+      fails = ->(**options) do
+        Cairn::Restore.define_method(:swap) { |*| raise Errno::EACCES, "files" }
+        Cairn::Restore.run(#{backup.inspect}, replace: true, **options)
+      rescue Errno::EACCES
+        [ states.call, Webhook.active.count, Link::RestorePauses.webhooks.count ]
+      ensure
+        Cairn::Restore.define_method(:swap, swap)
+      end
+      puts fails.(now: Time.now.utc + 1).to_json
+      puts fails.(now: Time.now.utc + 2, keep_connections: true).to_json
+      puts Cairn::Restore.run(#{backup.inspect}, replace: true, now: Time.now.utc + 3)[:paused].to_json
+      puts states.call.to_json
+      # What Resume all on /admin would resume: only what the restore paused.
+      listed = Link::RestorePauses.connections.sole
+      puts listed == Link::Connection.order(:id).first && listed.paused_at.between?(1.minute.ago, 1.minute.from_now)
+    RUBY
+    assert status.success?, err
+    kept = [ "paused owner", "paused delivery_failures", "revoked owner" ]
+    partway, left_on, counts, whole, listed = out.lines.last(5).map { |line| JSON.parse(line) }
+    assert_equal [ [ "paused restore", *kept ], 0, 1 ], partway
+    assert_equal [ [ "active", *kept ], 1, 0 ], left_on, "--keep-connections leaves them on"
+    assert_equal({ "connections" => 1, "webhooks" => 1 }, counts)
+    assert_equal [ "paused restore", *kept ], whole, "one paused on purpose, or revoked, keeps its state and reason"
+    assert listed
+  end
+
+  test "a session that is only a number is ended even when the restore fails once the database is in place" do
+    data, backup = File.join(@dir, "ended"), File.join(@dir, "ended.tar.gz")
+    assert rails("db:prepare", data: data)[2].success?
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+      kept, numbered = 2.times.map { owner.sessions.create! }
+      numbered.update_column(:token, nil)
+      [ kept, numbered ].each { |s| s.push_subscriptions.new(member: owner, endpoint: "https://push.example.com/\#{s.id}", p256dh: "x", auth: "x", device_name: "d").save!(validate: false) }
+      Cairn::Backup.write(#{backup.inspect})
+      # The files' swap failing, and then the step after it.
+      %i[ swap put_back_keys ].each_with_index do |step, index|
+        [ false, true ].each do |keep|
+          Cairn::Restore.class_eval { alias_method(:working, step); define_method(step) { |*| raise Errno::EACCES, step.to_s } }
+          Cairn::Restore.run(#{backup.inspect}, replace: true, keep_connections: keep, now: Time.now.utc + index * 2 + (keep ? 1 : 0))
+        rescue Errno::EACCES
+          puts [ step, Session.ids == [ kept.id ], PushSubscription.pluck(:session_id) == [ kept.id ] ].inspect
+        ensure
+          Cairn::Restore.alias_method(step, :working)
+        end
+      end
+    RUBY
+    assert status.success?, err
+    assert_equal [ "[:swap, true, true]" ] * 2 + [ "[:put_back_keys, true, true]" ] * 2, out.lines.last(4).map(&:strip)
+  end
+
   test "a restore ends the sessions that are only a number, and keeps those with a token" do
     data, backup = File.join(@dir, "sessions"), File.join(@dir, "sessions.tar.gz")
     assert rails("db:prepare", data: data)[2].success?

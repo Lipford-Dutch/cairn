@@ -71,7 +71,7 @@ class ConnectedAppsAdminTest < ActionDispatch::IntegrationTest
 
   test "on a restored copy Disconnect is not offered beside Forget locally" do
     connection, = link_connection
-    Link::Connection.pause_all_for_restore!
+    Link::Connection.active.update_all(status: "paused", status_reason: "restore", paused_at: Time.current)
     get connected_apps_path
     within_connection = "##{ActionView::RecordIdentifier.dom_id(connection)}"
     assert_select "#{within_connection} .link-status", text: "Paused by a restore"
@@ -83,22 +83,13 @@ class ConnectedAppsAdminTest < ActionDispatch::IntegrationTest
     assert_select "#{within_connection} form[action=?]", disconnect_connected_app_path(connection)
   end
 
-  test "a restore leaves a connection paused on purpose as it was, so Resume all never resumes it" do
-    by_owner, = link_connection(status: "paused")
-    failing, = techat_connection(status: "paused", status_reason: "delivery_failures")
-    live, = link_connection(peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J00")
-    assert_equal 1, Link::Connection.pause_all_for_restore!
-    assert_equal [ "owner", "delivery_failures", "restore" ], [ by_owner, failing, live ].map { |connection| connection.reload.status_reason }
-    assert_equal [ live ], Link::RestorePauses.connections.to_a
-  end
-
   test "what a restore paused is listed on /admin and resumed all at once" do
     connection, = link_connection
     project = projects(:alpha)
     webhook, = Webhook.add(project: project, by: members(:owner), url: "https://hooks.example.com/cairn", events: [ "card.created" ])
     owner_paused, = Webhook.add(project: project, by: members(:owner), url: "https://hooks.example.com/other", events: [ "card.created" ])
     owner_paused.update!(active: false)
-    Link::Connection.pause_all_for_restore!
+    Link::Connection.active.update_all(status: "paused", status_reason: "restore", paused_at: Time.current)
     webhook.update_columns(active: false, paused_by_restore_at: Time.current)
 
     get admin_path
