@@ -55,13 +55,9 @@ export default class extends Controller {
   }
 
   open() {
-    this.stepUrl = null
-    this.enterOnLoad = false
-    this.chosen = null
     if (!this.dialogTarget.open) this.dialogTarget.showModal()
-    this.inputTarget.focus()
+    this.enterStep(null, this.inputTarget.value)
     this.inputTarget.select()
-    this.load()
   }
 
   close() {
@@ -84,6 +80,7 @@ export default class extends Controller {
     this.enterOnLoad = false
     this.releasePointer()
     this.chosen = null
+    this.typed = this.inputTarget.value.trim() !== ""
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.load(), 120)
   }
@@ -101,12 +98,16 @@ export default class extends Controller {
       url.searchParams.delete("q")
     }
 
-    const nextSrc = url.href
-    if (this.frameTarget.getAttribute("src") === nextSrc) {
-      if (!this.frameTarget.innerHTML.trim()) this.frameTarget.reload()
-    } else {
-      this.frameTarget.src = nextSrc
-    }
+    this.failed = false
+    if (this.frameTarget.src === url.href) this.frameTarget.reload()
+    else this.frameTarget.src = url.href
+  }
+
+  requestFailed(event) {
+    if (event.detail.fetchResponse?.succeeded) return
+    event.preventDefault()
+    this.failed = true
+    if (this.enterOnLoad && this.dialogTarget.open) this.searchEverything()
   }
 
   loaded() {
@@ -115,7 +116,9 @@ export default class extends Controller {
       autofocus.focus()
       return
     }
-    this.index = Math.max(0, this.optionTargets.findIndex((option) => option.getAttribute("href") === this.chosen))
+    const chosen = this.optionTargets.findIndex((option) => option.getAttribute("href") === this.chosen)
+    if (chosen < 0) this.chosen = null
+    this.index = Math.max(0, chosen)
     this.highlight()
     if (this.enterOnLoad && this.dialogTarget.open) this.go()
   }
@@ -128,6 +131,7 @@ export default class extends Controller {
     this.pointed = event.currentTarget
     const index = this.optionTargets.indexOf(event.currentTarget)
     if (index >= 0) {
+      this.chosen = event.currentTarget.getAttribute("href")
       this.index = index
       this.highlight(false)
     }
@@ -137,12 +141,14 @@ export default class extends Controller {
   // dialog out from under it. Finish the gesture before replacing that link.
   beforeRender(event) {
     if (!this.pointed) return
-    const href = this.pointed.getAttribute("href")
-    const matches = event.detail.newFrame.querySelectorAll("[role=option]")
-    if (![...matches].some(option => option.getAttribute("href") === href)) return
-
     event.preventDefault()
     this.resume = event.detail.resume
+    // Choosing a step can make the held results obsolete before they render.
+    const src = this.frameTarget.src
+    const render = event.detail.render
+    event.detail.render = (frame, incoming) => {
+      if (frame.src === src) render(frame, incoming)
+    }
   }
 
   releasePointer() {
@@ -165,13 +171,8 @@ export default class extends Controller {
 
   back(event) {
     event.preventDefault()
-    this.chosen = null
-    clearTimeout(this.timer)
     const link = event.currentTarget
-    this.stepUrl = link.dataset.paletteRoot === "true" ? null : link.getAttribute("href")
-    this.inputTarget.value = ""
-    this.load()
-    this.inputTarget.focus()
+    this.enterStep(link.dataset.paletteRoot === "true" ? null : link.getAttribute("href"))
   }
 
   setFormAction(event) {
@@ -179,11 +180,15 @@ export default class extends Controller {
     if (select.form && select.value) select.form.action = select.value
   }
 
-  enterStep(href) {
+  enterStep(href, query = "") {
+    this.releasePointer()
+    this.enterOnLoad = false
+    this.typed = false
     this.chosen = null
-    clearTimeout(this.timer)
     this.stepUrl = href
-    this.inputTarget.value = ""
+    this.inputTarget.value = query
+    this.frameTarget.replaceChildren()
+    this.inputTarget.removeAttribute("aria-activedescendant")
     this.load()
     this.inputTarget.focus()
   }
@@ -230,15 +235,19 @@ export default class extends Controller {
   }
 
   go() {
-    // Enter can beat both the debounce and the response. Never act on the
-    // previous query, or on a result the person has since dismissed.
+    // A deliberate selection wins immediately. Only typing at this step can
+    // queue Enter, never opening the palette or advancing to a project picker.
     this.releasePointer()
-    if (this.timer) this.load()
+    this.enterOnLoad = false
+    if (!this.chosen && this.timer) this.load()
     const list = this.frameTarget.querySelector("[role=listbox]")
-    this.enterOnLoad = !list || location.origin + list.dataset.resultsFor !== this.frameTarget.src
-    if (this.enterOnLoad) return
+    if (!this.chosen && (!list || location.origin + list.dataset.resultsFor !== this.frameTarget.src)) {
+      if (this.failed) return this.searchEverything()
+      this.enterOnLoad = this.typed
+      return
+    }
 
-    const option = list.querySelector('[aria-selected="true"]')
+    const option = list?.querySelector('[aria-selected="true"]')
     if (option && option.dataset.paletteStep === "true") {
       this.enterStep(option.getAttribute("href"))
       return

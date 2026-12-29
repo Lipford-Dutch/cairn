@@ -41,7 +41,9 @@
       <kbd class="header-tools__key" aria-hidden="true">Esc</kbd>
     <% end %>
     <turbo-frame id="command_palette_results" target="_top" class="command-palette__results"
-        data-command-palette-target="frame" data-action="turbo:before-frame-render->command-palette#beforeRender turbo:frame-load->command-palette#loaded"></turbo-frame>
+        data-command-palette-target="frame"
+        data-action="turbo:before-frame-render->command-palette#beforeRender turbo:frame-load->command-palette#loaded
+                     turbo:before-fetch-response->command-palette#requestFailed turbo:fetch-request-error->command-palette#requestFailed"></turbo-frame>
     <%# Keys are no help on a touch screen, so the line hides there (CSS). %>
     <p class="command-palette__help meta" aria-hidden="true">
       <span><kbd>↑</kbd><kbd>↓</kbd> to move</span> <span><kbd>Enter</kbd> to open or create</span>
