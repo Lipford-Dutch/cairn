@@ -6,6 +6,8 @@ change what an earlier one did.
 
 ## Unreleased
 
+- Choosing a command while search results are arriving no longer leaves
+  a cancelled search error in the browser console.
 - **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
   app still using one must sign in once, with the same password, and turn push
   notifications on again if it used them. On an install that has run for a while
