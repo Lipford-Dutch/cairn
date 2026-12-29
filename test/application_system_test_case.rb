@@ -97,11 +97,14 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     puts "diagnostics failed: #{e.class}: #{e.message}"
   end
 
-  # Chrome keeps its log across Capybara resets. Read it after the reset so
-  # even an exception during navigation belongs to the test that caused it.
+  # Chrome keeps its log across resets. Drain it even when Capybara raises
+  # a server error, and let that error reach the test runner.
   def after_teardown
-    super
-    errors = browser_console_log.select { |entry| entry.message.include?("Uncaught") }
+    begin
+      super
+    ensure
+      errors = browser_console_log.select { |entry| entry.message.include?("Uncaught") }
+    end
     flunk errors.map(&:message).join("\n") if passed? && errors.any?
   end
 
