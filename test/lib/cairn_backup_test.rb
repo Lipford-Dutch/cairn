@@ -839,7 +839,7 @@ class CairnBackupTest < ActiveSupport::TestCase
     RUBY
     env = { "CAIRN_DATA" => data, "RAILS_ENV" => "test" }
     Open3.popen2(env, RbConfig.ruby, "-e", script) do |first_in, first_out, first|
-      Open3.popen2(env, RbConfig.ruby, "-e", script) do |second_in, second_out, _|
+      Open3.popen2(env, RbConfig.ruby, "-e", script) do |second_in, second_out, second|
         both = [ first_out, second_out ].map { |out| out.wait_readable(20) && out.gets }
         assert_equal [ "about to\n" ] * 2, both
         first_in.puts
@@ -850,6 +850,9 @@ class CairnBackupTest < ActiveSupport::TestCase
         assert_equal "started\n", second_out.gets
         assert first.alive?
         [ first_in, second_in ].each(&:puts)
+      ensure
+        # popen2 waits for them, so one that is stuck would never be reported.
+        [ first, second ].each { |start| Process.kill("KILL", start.pid) if start.alive? }
       end
     end
     assert_equal whole("new"), state(data).first
