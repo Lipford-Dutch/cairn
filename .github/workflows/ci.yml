@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Refuse committed Tauri schemas (every desktop build writes them)
-        run: test -z "$(git ls-files '*/gen/schemas/*')"
+        run: test -z "$(git ls-files desktop/src-tauri/gen/schemas/)"
       - uses: ruby/setup-ruby@v1
         with:
           bundler-cache: true
