@@ -16,6 +16,12 @@ change what an earlier one did.
 - **`bin/cairn` no longer passes control characters on to the terminal** from
   what a server sends: text loses them and JSON has them escaped. An answer
   that is not JSON is one sentence rather than an error quoting it.
+- **Fixed: programs following the events feed missed events after a restore.**
+  A restored database gave out event ids again that a program's cursor had
+  already passed, so what happened next was skipped. `bin/cairn restore`
+  now moves the next ids on to the time of the restore, on the same machine or
+  a new one, for `GET /api/events` and for connected apps. They stay whole
+  numbers, only larger.
 
 ## 0.6.1 (2026-12-24)
 

@@ -344,6 +344,13 @@ send the newest one. A `Retry-After` header means nobody else could wait just
 then, so you were answered at once: ask again after that many seconds. One caller
 waits at a time unless the server sets `CAIRN_PULL_WAITS`.
 
+Ids only go up, but not one by one: after a backup is restored they go on from
+the time of the restore, in milliseconds, so a cursor you kept misses nothing
+that happens from then on. The one exception is a backup restored on a machine
+whose clock is behind the ids already given out: a program that polls again only
+once new ids have passed its cursor misses the events before it. Set the clock
+before you restore.
+
 ## Work, without a connector
 
 An agent that runs on a schedule, in the cloud or behind a firewall can take its

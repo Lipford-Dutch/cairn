@@ -17,6 +17,12 @@ require "open3"
 # --keep-connections) skips that, for a genuine recovery of the live install.
 # Sessions from before they had tokens are ended either way.
 #
+# The two event feeds never give out an id again that a program may already
+# have read past: before the backup's database is put in place, its next ids
+# are moved on to the time of the restore in milliseconds, or past the last
+# one used here if that is higher. That also holds on a machine that never
+# saw the old ids, as long as its clock is not behind them.
+#
 # The database is copied in with SQLite's backup API, page by page under
 # SQLite's own locks, so a running app sees the restored data rather than a
 # file swapped under it; stopping the app first is still the safer way and
@@ -39,6 +45,16 @@ module Cairn
     # Tables every Cairn database has had since the first release.
     CAIRN_TABLES = %w[ schema_migrations members projects memberships ].freeze
 
+    # What programs read past a cursor that is an id: GET /api/events and Link
+    # v1's pull feed.
+    FEEDS = %w[ events link_events ].freeze
+
+    # SQLite's own table of the highest id each table has given out, rows
+    # deleted since included.
+    class Sequence < ActiveRecord::Base
+      self.table_name = "sqlite_sequence"
+    end
+
     def self.run(source, replace: false, keep_connections: false, now: Time.now.utc)
       new(source, replace: replace, keep_connections: keep_connections, now: now).run
     end
@@ -56,6 +72,7 @@ module Cairn
         unpack(dir)
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
+        move_feed_ids_on(dir)
         put_back(dir)
         end_numbered_sessions
         paused = pause_outbound unless @keep_connections
@@ -164,6 +181,27 @@ module Cairn
         path.dirname.mkpath
         Backup.write(path.to_s)
         path.to_s
+      end
+
+      # In the unpacked database, so there is no moment, not even after a
+      # restore that fails halfway, when the ids could start over.
+      def move_feed_ids_on(dir)
+        past = [ (Time.now.to_f * 1000).to_i, *ids_given_out ].max
+        db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
+        FEEDS.each do |table|
+          highest = [ past, db.get_first_value("SELECT seq FROM sqlite_sequence WHERE name = ?", [ table ]).to_i ].max
+          db.execute("DELETE FROM sqlite_sequence WHERE name = ?", [ table ])
+          db.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", [ table, highest ])
+        end
+      ensure
+        db&.close
+      end
+
+      # The last id each feed gave out here: none in a data folder that has no
+      # database yet, or one from before the feeds.
+      def ids_given_out
+        tables = FEEDS.select { |table| ActiveRecord::Base.connection.table_exists?(table) }
+        tables.empty? ? [] : Sequence.where(name: tables).pluck(:seq)
       end
 
       # Ends the sessions a backup from before sessions.token holds: their

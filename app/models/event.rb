@@ -71,6 +71,12 @@ class Event < ApplicationRecord
     token&.personal? ? token.name : link_connection&.name
   end
 
+  # The highest id an event was given, deleted ones included. A restore moves
+  # it on (Cairn::Restore), so it may be past every event.
+  def self.last_id_given
+    Cairn::Restore::Sequence.where(name: table_name).pick(:seq) || 0
+  end
+
   # As kept in detail.
   def self.short(text)
     text.to_s.squish.truncate(160)
