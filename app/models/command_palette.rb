@@ -9,6 +9,8 @@
 #
 #   CommandPalette.new(member, "frame").items  # => [CommandPalette::Item, ...]
 class CommandPalette
+  include Search::WordMatching
+
   Item = Data.define(:group, :kind, :title, :detail, :path, :step) do
     def initialize(group:, kind:, title:, detail: nil, path:, step: false)
       super
@@ -168,7 +170,7 @@ class CommandPalette
     end
 
     def projects_for_create
-      scope = query.empty? ? changeable_projects : name_matches(changeable_projects, Project)
+      scope = query.empty? ? changeable_projects : matching_words(changeable_projects, :name)
       pinned = Pin.where(member: @member).pluck(:project_id)
       ordered = scope.order(updated_at: :desc, id: :desc).to_a.sort_by do |project|
         if project.id == current_project_id
@@ -198,7 +200,7 @@ class CommandPalette
 
     def boards_for_create(project)
       scope = Board.active.where(project: project).by_name
-      scope = name_matches(scope, Board) unless query.empty?
+      scope = matching_words(scope, :name) unless query.empty?
       list = scope.to_a
       if list.empty? && query.empty?
         return [ Item.new(group: "Boards", kind: "Action", title: "Start a board", detail: project.name,
@@ -214,7 +216,7 @@ class CommandPalette
 
     def todo_lists_for_create(project)
       scope = TodoList.active.where(project: project).ordered
-      scope = name_matches(scope, TodoList) unless query.empty?
+      scope = matching_words(scope, :name) unless query.empty?
       list = scope.to_a
       if list.empty? && query.empty?
         return [ Item.new(group: "To-do lists", kind: "Action", title: "Start a to-do list", detail: project.name,
@@ -247,20 +249,20 @@ class CommandPalette
 
     def projects
       pinned = Pin.where(member: @member).pluck(:project_id)
-      name_matches(visible_projects, Project).by_name.limit(PER_GROUP * 3).to_a
+      matching_words(visible_projects, :name).by_name.limit(PER_GROUP * 3).to_a
         .sort_by { |project| pinned.include?(project.id) ? 0 : 1 }.first(PER_GROUP)
         .map { |project| project_item(project, group: "Projects") }
     end
 
     def boards
-      name_matches(Board.where(project_id: @access.team_projects.active.select(:id)), Board).includes(:project).by_name
+      matching_words(Board.where(project_id: @access.team_projects.active.select(:id)), :name).includes(:project).by_name
         .limit(PER_GROUP).map do |board|
           Item.new(group: "Boards", kind: "Board", title: board.name, detail: board.project.name, path: path_for(board))
         end
     end
 
     def todo_lists
-      name_matches(TodoList.active.where(project_id: @access.team_projects.active.select(:id)), TodoList).includes(:project)
+      matching_words(TodoList.active.where(project_id: @access.team_projects.active.select(:id)), :name).includes(:project)
         .order(:name, :id).limit(PER_GROUP).map do |list|
           Item.new(group: "To-do lists", kind: "To-do list", title: list.name, detail: list.project.name, path: path_for(list))
         end
@@ -297,19 +299,8 @@ class CommandPalette
       @can_create_in_any_project ||= !@member&.read_only? && changeable_projects.exists?
     end
 
-    # Every word typed must appear in the name, in any case.
-    def name_matches(scope, model)
-      words.reduce(scope) do |narrowed, word|
-        narrowed.where(model.arel_table[:name].matches("%#{model.sanitize_sql_like(word)}%", "\\"))
-      end
-    end
-
     def whole_number(value)
       value.to_i if value.is_a?(Integer) || (value.is_a?(String) && value.match?(/\A\d+\z/))
-    end
-
-    def words
-      @words ||= query.downcase.split.first(Search::MAX_WORDS)
     end
 
     def path_for(record)

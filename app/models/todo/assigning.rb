@@ -14,7 +14,7 @@ module Todo::Assigning
 
   # The members this to-do can be given to.
   def assignable_members
-    Member.active.where(id: project.memberships.team.select(:member_id)).by_name
+    project.active_team_members.by_name
   end
 
   # Stages the assignees, given as member ids; an empty list clears them.
