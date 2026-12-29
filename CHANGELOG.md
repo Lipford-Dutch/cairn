@@ -33,8 +33,8 @@ change what an earlier one did.
   edited or removed.** The list stays as it was, so you can try again.
 - **Formatted text shows only its own styles.** Of the style names (`class`)
   in a saved, pasted or imported text, a page now uses only the ones formatted
-  text is written with: tables, images side by side, files, mentions, checklists,
-  footnotes and a code block's language. Any other is left out when the text is
+  text is written with: nested lists, tables, images side by side, files,
+  mentions, checklists, footnotes and a code block's language. Any other is left out when the text is
   shown; its words stay, and nothing stored is changed. A text pasted or
   imported from another program may look plainer than before. The same holds for
   the description of a file or a link, which keeps its simple markup.
