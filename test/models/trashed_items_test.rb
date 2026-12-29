@@ -133,6 +133,24 @@ class TrashedItemsTest < ActiveSupport::TestCase
     assert_not Step.exists?(step.id)
   end
 
+  test "a work request read before its item went gives no description, in the trash or deleted for good" do
+    todo = todos(:nails)
+    [ [ @card, :description ], [ todo, :notes ] ].each do |item, field|
+      assert item.revise(by: @pat, field => "<p>Door code 4711</p>")
+      request = assign_agent(item)
+      read = -> { request.text("https://cairn.example.com") }
+      assert request.item
+      assert_match "4711", read.call
+
+      item.trash!(by: @pat)
+      assert_no_match "4711", read.call
+      item.purge!(by: @pat)
+      assert request.association(:item).loaded?
+      assert_no_match "4711", read.call
+      assert_match request.title, read.call
+    end
+  end
+
   test "a merged pull request leaves a trashed card in the trash" do
     link = GithubLink.add(card: @card, url: "https://github.com/a/b/pull/1", by: @pat)
     @card.trash!(by: @pat)

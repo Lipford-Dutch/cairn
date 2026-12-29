@@ -60,8 +60,9 @@ class WorkRequest < ApplicationRecord
     [ title, (description.presence unless item_gone?), url(base_url) ].compact.join("\n\n")
   end
 
+  # Asked of the database: the item may have been loaded before it went.
   def item_gone?
-    item.nil? || TrashBin.holds?(item)
+    item.nil? || item.class.uncached { item.class.not_trashed.where(id: item_id).none? }
   end
 
   def url(base_url)

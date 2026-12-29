@@ -26,5 +26,8 @@ class ActivityHelperTest < ActionView::TestCase
     assert_includes lines, "ticked a step on Frame the walls (in trash)"
     assert_includes lines, "gave Sam Teammate a step on Frame the walls (in trash)"
     assert_no_match(/Private words|Brace/, lines)
+
+    commented = card.events.find_by!(action: "commented")
+    assert_equal "Someone commented on Frame the walls (in trash)", strip_tags(event_sentence(commented, actor: nil)), "nor who did it, when the reader may not see them"
   end
 end
