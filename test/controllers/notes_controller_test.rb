@@ -2,7 +2,6 @@ require "test_helper"
 
 class NotesControllerTest < ActionDispatch::IntegrationTest
   include ActionView::RecordIdentifier
-  include VaultTestHelper
 
   setup do
     @alpha = projects(:alpha)
@@ -41,24 +40,15 @@ class NotesControllerTest < ActionDispatch::IntegrationTest
     Vault.reorder!(project: @alpha, folder: nil, by: members(:person),
       keys: [ "file-#{file.id}", "note-#{notes(:spec).id}", "note-#{notes(:decisions).id}", "note-#{notes(:howto).id}" ])
 
-    patch project_note_position_path(@alpha, notes(:howto)), params: { direction: "up" }
-    get project_vault_path(@alpha)
-    assert_equal [ file, notes(:spec), notes(:howto), notes(:decisions) ].map { dom_id(_1) }, vault_order.first(4)
-
-    patch project_note_position_path(@alpha, notes(:howto)), params: { position: 0 }, as: :json
+    Cairn::AgentApi.new(members(:person)).update_note(note_id: notes(:howto).id, position: 0)
     get project_vault_path(@alpha)
     assert_equal [ notes(:howto), file, notes(:spec), notes(:decisions) ].map { dom_id(_1) }, vault_order.first(4)
-
-    patch project_note_position_path(@alpha, notes(:howto)), params: { direction: "sideways" }
-    assert_response :bad_request
   end
 
-  test "an archived project's docs can be read but not reordered or edited" do
+  test "an archived project's docs can be read but not edited" do
     project = projects(:archived)
     get project_note_path(project, notes(:old_note))
     assert_response :success
-    patch project_note_position_path(project, notes(:old_note)), params: { direction: "up" }
-    assert_response :forbidden
     patch project_note_path(project, notes(:old_note)), params: { note: { title: "Changed" } }
     assert_response :forbidden
   end

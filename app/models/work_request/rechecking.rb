@@ -8,12 +8,6 @@
 module WorkRequest::Rechecking
   extend ActiveSupport::Concern
 
-  class_methods do
-    def recheck_all
-      unfinished.find_each(&:recheck!)
-    end
-  end
-
   # Why the work may not go on, or nil when it may.
   def lost_access_reason
     return "its agent was revoked" unless agent.active?

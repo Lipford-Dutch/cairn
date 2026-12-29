@@ -92,7 +92,7 @@ class ProjectsController < ApplicationController
         boards: @project.tool_enabled?(:boards) ? load_board_previews : [],
         todo_lists: @project.tool_enabled?(:todos) ? TodoList.where(project: @project).active.ordered.includes(:todos).to_a : [],
         milestones: load_milestone_previews,
-        vault: (@project.tool_enabled?(:vault) || @project.tool_enabled?(:notes)) ? load_vault_preview : nil,
+        vault: @project.tool_enabled?(:vault) ? load_vault_preview : nil,
         messages: @project.tool_enabled?(:messages) ? load_messages_preview : nil,
         calendar: @project.tool_enabled?(:calendar) ? load_calendar_preview : nil,
         check_ins: @project.tool_enabled?(:check_ins) ? load_check_ins_preview : nil,

@@ -5,8 +5,6 @@
 class NoteRevision::Diff
   Line = Data.define(:change, :text) do
     def kept? = change == :kept
-    def added? = change == :added
-    def removed? = change == :removed
   end
 
   # Lines times lines above this are not compared line by line.

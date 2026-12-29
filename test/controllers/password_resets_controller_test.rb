@@ -1,8 +1,6 @@
 require "test_helper"
 
 class PasswordResetsControllerTest < ActionDispatch::IntegrationTest
-  include ActiveJob::TestHelper
-
   def with_smtp_configured
     previous = ENV["CAIRN_SMTP_HOST"]
     ENV["CAIRN_SMTP_HOST"] = "smtp.example.test"

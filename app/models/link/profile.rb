@@ -52,8 +52,4 @@ module Link::Profile
     types = PREVIEWABLE_TYPES[app]
     types.nil? || types.include?(type)
   end
-
-  def techat?(connection)
-    connection.peer_app == "techat"
-  end
 end

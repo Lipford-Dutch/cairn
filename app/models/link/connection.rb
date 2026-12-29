@@ -10,8 +10,6 @@
 # never an agent's or a person's, and it can never start an agent.
 class Link::Connection < ApplicationRecord
   STATUSES = %w[ active paused revoked ].freeze
-  PAUSE_REASONS = %w[ restore owner delivery_failures ].freeze
-  REVOKE_REASONS = %w[ owner peer_revoked ].freeze
 
   belongs_to :created_by, class_name: "Member"
   has_many :events, class_name: "Link::Event", foreign_key: :link_connection_id, dependent: :delete_all, inverse_of: :connection

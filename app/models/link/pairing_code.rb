@@ -40,8 +40,4 @@ class Link::PairingCode < ApplicationRecord
   def record_failure!
     self.class.where(id: id).update_all([ "failed_attempts = failed_attempts + 1, updated_at = ?", Time.current ])
   end
-
-  def void!
-    update!(voided_at: Time.current)
-  end
 end

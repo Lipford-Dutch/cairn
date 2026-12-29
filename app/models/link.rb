@@ -45,9 +45,4 @@ module Link
     port = uri.port == uri.default_port ? "" : ":#{uri.port}"
     "#{uri.scheme}://#{uri.host.downcase}#{port}"
   end
-
-  # Are there any connections at all? Nothing about Link shows until there is one.
-  def self.connected?
-    Connection.not_revoked.exists?
-  end
 end

@@ -7,7 +7,7 @@ class CommentsController < ApplicationController
   open_to_clients :create, :edit, :update, :destroy
 
   COMMENTABLES = { card_id: :cards, todo_id: :todos, message_id: :messages, note_id: :notes,
-                   calendar_event_id: :calendar_events, event_id: :calendar_events,
+                   calendar_event_id: :calendar_events,
                    check_in_answer_id: :check_in_answers,
                    project_file_id: :project_files, project_link_id: :project_links }.freeze
 

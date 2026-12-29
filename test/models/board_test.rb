@@ -25,9 +25,9 @@ class BoardTest < ActiveSupport::TestCase
   test "only someone who may change the project starts or renames a board" do
     assert_raises(NotAllowed) { Board.start(project: projects(:beta), by: @pat, name: "Mine") }
     assert_raises(NotAllowed) { Board.start(project: projects(:archived), by: @pat, name: "Mine") }
-    assert_raises(NotAllowed) { @board.rename(by: members(:other), name: "Taken") }
-    assert_raises(NotAllowed) { boards(:archived_board).rename(by: @pat, name: "New") }
-    assert @board.rename(by: @pat, name: "Framing")
+    assert_raises(NotAllowed) { @board.revise(by: members(:other), name: "Taken") }
+    assert_raises(NotAllowed) { boards(:archived_board).revise(by: @pat, name: "New") }
+    assert @board.revise(by: @pat, name: "Framing")
     assert_equal "Framing", @board.reload.name
   end
 

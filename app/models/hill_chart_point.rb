@@ -39,10 +39,6 @@ class HillChartPoint < ApplicationRecord
     end
   end
 
-  def uphill?
-    position <= UPHILL_END
-  end
-
   # Where it was before the last move, or nil when it has not moved yet.
   def previous_position
     snapshots.first&.position

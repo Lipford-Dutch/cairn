@@ -47,10 +47,6 @@ class TodoList < ApplicationRecord
     update(attrs).tap { |saved| announce_change if saved }
   end
 
-  def rename(by:, name:)
-    revise(by: by, name: name)
-  end
-
   # Puts the list at a place (0 is first) among the project's active lists.
   def move_to(position, by:)
     check_change!(by)

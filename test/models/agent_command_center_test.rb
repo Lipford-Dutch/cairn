@@ -29,25 +29,24 @@ class AgentCommandCenterTest < ActiveSupport::TestCase
     assert_equal "Entry 104", request.logs.last.message
   end
 
-  test "ConnectorToken presence tracks last_seen_at, machine_name, and Member#connector_online?" do
+  test "ConnectorToken presence tracks last_seen_at, machine_name, and Member#online_connector" do
     token, = ConnectorToken.issue!(@pat, name: "Workstation", by: @pat)
     assert_not token.online?
-    assert_not @agent.connector_online?
+    assert_nil @agent.online_connector
 
     token.record_presence!(machine_name: "omarchy")
     assert token.reload.online?
     assert_equal "omarchy", token.machine_name
-    assert @agent.connector_online?
     assert_equal token, @agent.online_connector
 
     travel 3.minutes do
       assert_not token.online?
-      assert_not @agent.connector_online?
+      assert_nil @agent.online_connector
     end
 
     token.revoke!(by: @pat)
     assert_not token.online?
-    assert_not @agent.connector_online?
+    assert_nil @agent.online_connector
   end
 
   test "ColumnAutomation validates active project agent and start permission" do

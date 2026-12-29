@@ -19,7 +19,7 @@ class HoldableTest < ActiveSupport::TestCase
     todo = todos(:nails)
     assert todo.revise(by: @pat, on_hold: true, on_hold_reason: "Store closed")
     assert todo.reload.on_hold?
-    assert_equal [ todo ], Todo.on_hold.to_a
+    assert_equal "On hold: Store closed", todo.on_hold_label
   end
 
   test "the reason is one short line" do

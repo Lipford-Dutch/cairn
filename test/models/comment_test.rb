@@ -1,8 +1,6 @@
 require "test_helper"
 
 class CommentTest < ActiveSupport::TestCase
-  include ActiveJob::TestHelper
-
   setup do
     @pat = members(:person)
     @sam = members(:teammate)

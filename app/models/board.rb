@@ -44,10 +44,6 @@ class Board < ApplicationRecord
     saved
   end
 
-  def rename(by:, name:)
-    revise(by: by, name: name)
-  end
-
   def add_column(by:, name:)
     check_change!(by)
     previous_finishing_id = finishing_column&.id

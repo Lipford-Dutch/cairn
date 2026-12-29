@@ -20,10 +20,10 @@ class TodoListTest < ActiveSupport::TestCase
   end
 
   test "rename" do
-    assert todo_lists(:punch).rename(by: @pat, name: "Snag list")
+    assert todo_lists(:punch).revise(by: @pat, name: "Snag list")
     assert_equal "Snag list", todo_lists(:punch).reload.name
-    assert_not todo_lists(:punch).rename(by: @pat, name: " ")
-    assert_raises(NotAllowed) { todo_lists(:punch).rename(by: @quinn, name: "Taken") }
+    assert_not todo_lists(:punch).revise(by: @pat, name: " ")
+    assert_raises(NotAllowed) { todo_lists(:punch).revise(by: @quinn, name: "Taken") }
   end
 
   test "move_to reorders the project's active lists" do
@@ -44,19 +44,19 @@ class TodoListTest < ActiveSupport::TestCase
     assert_equal [ [ "Later", 0 ] ], TodoList.active.where(project: @alpha).ordered.pluck(:name, :position)
     assert_not_includes TodoList.active, list
 
-    assert_raises(NotAllowed) { list.rename(by: @pat, name: "No") }
+    assert_raises(NotAllowed) { list.revise(by: @pat, name: "No") }
     assert_raises(NotAllowed) { list.add_todo(by: @pat, title: "No") }
     assert_raises(NotAllowed) { todos(:nails).complete!(by: @pat) }
     assert_raises(NotAllowed) { list.archive!(by: @pat) }
 
     list.restore!(by: @pat)
     assert_not list.reload.archived?
-    assert list.rename(by: @pat, name: "Back again")
+    assert list.revise(by: @pat, name: "Back again")
   end
 
   test "everything is read-only in an archived project" do
     list = todo_lists(:old)
-    assert_raises(NotAllowed) { list.rename(by: @pat, name: "No") }
+    assert_raises(NotAllowed) { list.revise(by: @pat, name: "No") }
     assert_raises(NotAllowed) { list.add_todo(by: @pat, title: "No") }
     assert_raises(NotAllowed) { list.archive!(by: @pat) }
     assert_raises(NotAllowed) { todos(:stale).complete!(by: @pat) }

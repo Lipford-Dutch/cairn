@@ -10,8 +10,6 @@ module Holdable
     normalizes :on_hold_reason, with: ->(reason) { reason.squish.presence }
     validates :on_hold_reason, length: { maximum: REASON_MAX }
     before_save { self.on_hold_reason = nil unless on_hold? }
-
-    scope :on_hold, -> { where(on_hold: true) }
   end
 
   # "On hold" or "On hold: waiting on the inspector".

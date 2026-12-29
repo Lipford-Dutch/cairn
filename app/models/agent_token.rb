@@ -3,7 +3,6 @@
 class AgentToken < AccessToken
   PREFIX = AGENT_PREFIX
 
-  alias_attribute :agent_id, :member_id
   belongs_to :agent, class_name: "Member", foreign_key: :member_id, inverse_of: :agent_tokens
 
   # The agent is the token's member, the same object.

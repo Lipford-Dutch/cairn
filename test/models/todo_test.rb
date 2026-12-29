@@ -98,6 +98,6 @@ class TodoTest < ActiveSupport::TestCase
     stream = TodoList.stream(projects(:alpha))
     refreshes = capture_turbo_stream_broadcasts(stream) { todos(:nails).complete!(by: @pat) }
     assert_equal [ "refresh" ], refreshes.map { |stream_tag| stream_tag["action"] }
-    assert_turbo_stream_broadcasts(stream, count: 1) { todo_lists(:punch).rename(by: @pat, name: "Snags") }
+    assert_turbo_stream_broadcasts(stream, count: 1) { todo_lists(:punch).revise(by: @pat, name: "Snags") }
   end
 end

@@ -1,7 +1,6 @@
 # A member's own shortlist of things to come back to (v0.2): a project, board,
 # card, to-do list, to-do, message or note. Bookmarks are personal, like pins.
 #
-#   Bookmark.toggle!(record, by: member)  # => the bookmark, or nil once removed
 #   Bookmark.visible_to(member)           # => [Bookmark, ...], newest first
 #
 # A bookmark is made only on something Access says the member can see, and
@@ -40,13 +39,6 @@ class Bookmark < ApplicationRecord
     find_or_create_by!(member: by, bookmarkable: record)
   rescue ActiveRecord::RecordNotUnique
     find_by!(member: by, bookmarkable: record)
-  end
-
-  # Adds the bookmark, or removes it when there is one. Returns the bookmark
-  # when it is on, nil when it is off.
-  def self.toggle!(record, by:)
-    existing = find_by(member: by, bookmarkable: record)
-    existing ? existing.destroy! && nil : add!(record, by: by)
   end
 
   def self.for(record, member)

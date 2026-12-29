@@ -82,7 +82,7 @@ class ProjectFileTest < ActiveSupport::TestCase
     comment = file.comment(by: members(:teammate), body: "<p>Looks right</p>")
     assert comment.persisted?
     assert_equal :added, Reaction.toggle(reactable: file, by: members(:teammate), emoji: "👍")
-    assert Bookmark.toggle!(file, by: members(:teammate))
+    assert Bookmark.add!(file, by: members(:teammate))
     assert_equal "File", Bookmark.for(file, members(:teammate)).kind_name
     assert_raises(NotAllowed) { file.comment(by: members(:other), body: "<p>Hi</p>") }
   end

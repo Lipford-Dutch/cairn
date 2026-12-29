@@ -20,12 +20,9 @@ class BookmarkTest < ActiveSupport::TestCase
     assert_equal "/projects/#{projects(:alpha).id}", Bookmark.for(projects(:alpha), @pat).path
   end
 
-  test "adding twice keeps one bookmark, and toggling takes it off" do
+  test "adding twice keeps one bookmark" do
     first = Bookmark.add!(cards(:frame_walls), by: @pat)
     assert_equal first, Bookmark.add!(cards(:frame_walls), by: @pat)
-    assert_nil Bookmark.toggle!(cards(:frame_walls), by: @pat)
-    assert_not Bookmark.exists?(first.id)
-    assert Bookmark.toggle!(cards(:frame_walls), by: @pat)
   end
 
   test "bookmarks are personal" do

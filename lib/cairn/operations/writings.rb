@@ -26,7 +26,7 @@ module Cairn
         routes: [ [ "POST", "projects/:project_id/notes" ] ]
 
       operation "update_note", "Edits a note (its earlier version is kept), publishes your draft, or moves it.",
-        tool: TOOL, returns: :writing, covers: %w[ notes#update notes/positions#update ], versioned: [ "note", :note_id ], idempotent: true,
+        tool: TOOL, returns: :writing, covers: %w[ notes#update ], versioned: [ "note", :note_id ], idempotent: true,
         params: { note_id: id!("The note's id"), title: text("New title"), body: text("New text, #{BODY}"), publish: flag("Publish a draft"),
           folder_id: id_or_none("The folder to move it to; null for none"), position: whole("Its place among the notes, 0 for first", minimum: 0) },
         routes: [ [ "PATCH", "notes/:note_id" ] ]

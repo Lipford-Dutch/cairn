@@ -44,7 +44,7 @@ class BoardsController < ApplicationController
   end
 
   def edit
-    access.change?(@project) ? true : access.change!(@board)
+    access.change!(@project)
   end
 
   def update

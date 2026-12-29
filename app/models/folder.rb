@@ -22,7 +22,6 @@ class Folder < ApplicationRecord
   validate :parent_in_project, :parent_not_inside_itself, :not_too_deep
 
   scope :ordered, -> { order(:position, :id) }
-  scope :at_top, -> { where(parent_id: nil) }
 
   # Makes a folder in a project, inside parent when given. Returns it,
   # unsaved with errors when invalid.

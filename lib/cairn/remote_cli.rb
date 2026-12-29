@@ -13,8 +13,6 @@ module Cairn
   # ~/.config/cairn/profiles.json. A saved token is only ever sent to the
   # address it was saved with.
   class RemoteCli
-    COMMANDS = %w[ login projects board card todo note file events work api mcp ].freeze
-
     USAGE = <<~TEXT
       Usage: cairn <command> [options]
 
