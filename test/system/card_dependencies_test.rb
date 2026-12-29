@@ -48,16 +48,10 @@ class CardDependenciesTest < ApplicationSystemTestCase
   test "Back keeps a drawer draft when the network fails before the browser reports it offline" do
     open_drawer_with_slow_saves
     find("#new_step_title").send_keys("Half a step")
-    page.execute_script(<<~JS)
-      Object.defineProperty(navigator, "onLine", { get: () => true })
-      window.fetch = () => new Promise((resolve, reject) => {
-        window.dropConnection = () => reject(new TypeError("Failed to fetch"))
-      })
-      document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
-    JS
+    hold_board_request
     page.go_back
     assert_no_selector "#card-drawer"
-    page.execute_script("window.dropConnection()")
+    page.execute_script("window.failBack()")
     assert_selector "body[data-back=done] #card-drawer #new_step_title" do |input|
       input.value == "Half a step"
     end
@@ -160,18 +154,16 @@ class CardDependenciesTest < ApplicationSystemTestCase
   test "a failed Back leaves focus in a new card started while waiting" do
     open_drawer_with_slow_saves
     find("#new_step_title").send_keys("Half a step")
-    page.execute_script(<<~JS)
-      window.fetch = () => new Promise((resolve, reject) => {
-        window.failBack = () => reject(new TypeError("Failed to fetch"))
-      })
-      document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
-    JS
+    hold_board_request
     page.go_back
     assert_no_selector "#card-drawer"
     first(".column-add__trigger").click
     find_field("New card in To do").send_keys("Still typing")
     page.execute_script("window.failBack()")
-    assert_selector "body[data-back=done] .column-add input:focus"
+    assert_selector "body[data-back=done] .column-add input:focus" do |input|
+      input.value == "Still typing"
+    end
+    assert_no_selector "html[aria-busy]", visible: :all
     assert_no_selector "#card-drawer"
     click_on "Hang the doors"
     assert_field "new_step_title", with: "Half a step"
@@ -541,6 +533,24 @@ class CardDependenciesTest < ApplicationSystemTestCase
   end
 
   private
+    # A card link under the pointer can prefetch after Back hides the drawer.
+    # Only hold the board restore, so that prefetch cannot replace failBack.
+    def hold_board_request
+      page.execute_script(<<~JS)
+        Object.defineProperty(navigator, "onLine", { get: () => true })
+        const send = window.fetch
+        window.fetch = (input, options) => {
+          const url = new URL(input.url || input, location.href)
+          if (url.pathname !== location.pathname) return send(input, options)
+          window.fetch = send
+          return new Promise((resolve, reject) => {
+            window.failBack = () => reject(new TypeError("Failed to fetch"))
+          })
+        }
+        document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
+      JS
+    end
+
     # Saves reach the server send_after ms late and answer answer_after ms late,
     # and one the page gives up on is saved all the same, as on a slow network.
     def open_drawer_with_slow_saves(send_after: 0, answer_after: 0, only_first: false)
