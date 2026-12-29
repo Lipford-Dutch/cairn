@@ -10,6 +10,11 @@ require_relative "../lib/cairn/version"
 require_relative "../lib/cairn/data"
 require_relative "../lib/cairn/client_ip"
 require_relative "../lib/cairn/deployment"
+require_relative "../lib/cairn/restore_install"
+
+# Before anything opens the database: a restore that was interrupted is
+# finished, or Cairn does not start.
+Cairn::RestoreInstall.finish_pending
 
 module Cairn
   class Application < Rails::Application
@@ -19,7 +24,7 @@ module Cairn
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks cairn/version.rb cairn/data.rb cairn/client_ip.rb cairn/deployment.rb cairn/queue_mode.rb cairn/remote_cli.rb])
+    config.autoload_lib(ignore: %w[assets tasks cairn/version.rb cairn/data.rb cairn/client_ip.rb cairn/deployment.rb cairn/queue_mode.rb cairn/remote_cli.rb cairn/restore_install.rb])
 
     # Configuration for the application, engines, and railties goes here.
     #

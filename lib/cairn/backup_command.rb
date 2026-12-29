@@ -21,7 +21,7 @@ module Cairn
       return usage_error unless file.size == 1 && (@command == "restore" || @argv.size == 1)
 
       @command == "backup" ? backup(file.first) : restore(file.first)
-    rescue Cairn::Backup::Failed, Cairn::Restore::Refused => e
+    rescue Cairn::Backup::Failed, Cairn::Restore::Refused, Cairn::RestoreInstall::Unfinished => e
       @stderr.puts "cairn: #{e.message}"
       1
     end

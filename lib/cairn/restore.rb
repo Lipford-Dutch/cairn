@@ -27,6 +27,8 @@ require "open3"
 # SQLite's own locks, so a running app sees the restored data rather than a
 # file swapped under it; stopping the app first is still the safer way and
 # what docs/DEPLOY.md says. Stored files and push keys are swapped in whole.
+# The three go in together: Cairn::RestoreInstall finishes, at the next start,
+# what was interrupted.
 module Cairn
   class Restore
     class Refused < StandardError; end
@@ -68,7 +70,21 @@ module Cairn
     # there was nothing to keep; paused counts the connections and webhooks
     # paused, and is nil with keep_connections).
     def run
-      Dir.mktmpdir(".restore", Cairn::Data.root.tap(&:mkpath)) do |dir|
+      Cairn::Data.root.mkpath
+      result = nil
+      ran = RestoreInstall.locked(wait: false) do
+        RestoreInstall.remove_leftovers
+        result = restore
+        true
+      end
+      raise Refused, "another restore is running in #{Cairn::Data.root}" unless ran
+
+      result
+    end
+
+    private
+      def restore
+        dir = Dir.mktmpdir(RestoreInstall::SCRATCH, Cairn::Data.root)
         unpack(dir)
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
@@ -77,10 +93,12 @@ module Cairn
         paused = pause_outbound(dir) unless @keep_connections
         put_back(dir)
         { manifest: manifest, safety_copy: safety, paused: paused }
+      ensure
+        # All but the folder the marker names, whatever stopped this: the next
+        # start needs that one.
+        RestoreInstall.remove_leftovers
       end
-    end
 
-    private
       def unpack(dir)
         left = ceiling(dir)
         open_source do |io|
@@ -254,44 +272,13 @@ module Cairn
       end
 
       def put_back(dir)
-        copy_database(File.join(dir, Backup::DATABASE))
-        swap(File.join(dir, Backup::FILES), Backup.files_root, dir)
-        put_back_keys(File.join(dir, Backup::KEYS), dir)
-      end
-
-      # The backup's push keys, or none when it held none: keys left from
-      # before would not be the restored install's. The old ones are moved
-      # into the scratch folder (and the safety copy holds them).
-      def put_back_keys(keys, dir)
-        if File.exist?(keys)
-          File.rename(keys, Backup.keys_path)
-        elsif File.exist?(Backup.keys_path)
-          File.rename(Backup.keys_path, File.join(dir, "#{Backup::KEYS}-before"))
-        end
-      end
-
-      def copy_database(snapshot)
         ActiveRecord::Base.connection_handler.clear_all_connections!(:all)
-        live = SQLite3::Database.new(Backup.database_path)
-        live.busy_timeout = 10_000
-        from = SQLite3::Database.new(snapshot, readonly: true)
-        copy = SQLite3::Backup.new(live, "main", from, "main")
-        result = copy.step(-1)
-        raise Refused, "copying the database stopped early (SQLite code #{result})" unless result == SQLite3::Constants::ErrorCode::DONE
+        RestoreInstall.new(dir, keys: File.exist?(File.join(dir, Backup::KEYS)),
+          to: { RestoreInstall::DATABASE => Backup.database_path, RestoreInstall::FILES => Backup.files_root, RestoreInstall::KEYS => Backup.keys_path }).start
+      rescue RestoreInstall::Elsewhere => e
+        raise Refused, e.message
       ensure
-        copy&.finish
-        from&.close
-        live&.close
         ActiveRecord::Base.connection_handler.connection_pool_list(:all).each(&:clear_query_cache)
-      end
-
-      # Puts the restored files folder where the live one is, the old one moved
-      # aside into the scratch folder (and so removed with it).
-      def swap(restored, live, dir)
-        FileUtils.mkdir_p(restored)
-        FileUtils.mkdir_p(File.dirname(live))
-        File.rename(live, File.join(dir, "files-before")) if File.exist?(live)
-        File.rename(restored, live)
       end
   end
 end

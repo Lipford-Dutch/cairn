@@ -574,7 +574,13 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
   `safety/` first. The database goes in through SQLite's backup API, under
   SQLite's locks, so even a running app sees the restored data rather than a
   file swapped under it (the guide still stops the app first); the files
-  folder and the keys are swapped in whole. `-` streams a backup through
+  folder and the keys are swapped in whole. The three go in together
+  (`Cairn::RestoreInstall`): once all is ready and on the disk, a marker,
+  `restore-unfinished.json`, is written; it is removed after the last of them.
+  Loading Cairn (`config/application.rb`) finishes what a marker names before
+  the database is opened, or raises, so no start serves a mix. It goes on
+  rather than back, as every step can be repeated and the backup was already
+  checked. A lock keeps it to one restore at a time. `-` streams a backup through
   stdout or stdin, which is how the guide moves it in and out of the
   container. The search index is in the main database, so it comes back
   with it.

@@ -382,6 +382,13 @@ them as they were (`docs/LINK.md`). Cairn brings an older backup's
 database up to date as it starts. Everyone stays signed in as they were when
 the backup was made, except that one made before 0.6.0 signs everyone out.
 
+If a restore is interrupted (the machine stops, the disk fills up), Cairn
+finishes it the next time it starts, before it serves anything, and says so in
+its log. If it cannot, it does not start, and says why: free some space and
+start it again, or run the restore again with `--replace`, from the same
+backup or from the safety copy. Everything has to be restored to one disk: a
+restore is refused when `files/` is on another one than the data folder.
+
 To get a safety copy back out of the volume:
 
 ```zsh
