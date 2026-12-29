@@ -65,6 +65,12 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_selector "dialog.command-palette [role=option]", text: "New to-do"
     find("dialog.command-palette [role=option]", text: "New to-do").click
     assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
+
+    # The board can refresh behind the palette while a project is being picked.
+    assert_selector "main turbo-cable-stream-source[connected]", visible: :all
+    cards(:hang_doors).revise(by: members(:owner), title: "Hang the porch door")
+    assert_selector ".card-tile", text: "Hang the porch door"
+    assert_selector "dialog.command-palette[open] .command-palette__step-title", text: "New to-do · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
     assert_selector ".command-palette__step-title", text: "New to-do · Alpha Build · Choose a to-do list"
     find("dialog.command-palette [role=option]", text: "Punch list").click
