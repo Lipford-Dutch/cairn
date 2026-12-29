@@ -1,4 +1,4 @@
-/* Card, backlink, vote-menu, GitHub badge, and Kanban column polish (v0.4.1).
+/* Card, backlink, reaction, vote-menu, GitHub badge, and Kanban column polish (v0.4.1).
    Uses Cairn DESIGN.md tokens only; never redefines :root theme tokens. */
 
 /* ── Inline Clickable [[Backlinks]] ───────────────────────────── */
@@ -49,6 +49,45 @@
   font-size: var(--text-sm);
   font-weight: 500;
   color: var(--color-muted);
+}
+
+/* ── Polished Reaction Pill & "+ React" Trigger ───────────────── */
+
+.reactions-bar .reactions-bar__btn {
+  height: 28px;
+  padding: 0 0.625rem;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+}
+
+.reactions-bar .reactions-bar__btn--active {
+  background-color: var(--color-accent-tint);
+}
+
+.reactions-bar .reactions-picker__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--color-muted);
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.reactions-bar .reactions-picker__trigger:hover,
+.reactions-bar .reactions-picker[open] .reactions-picker__trigger {
+  color: var(--color-text);
+  background-color: var(--color-surface-2);
+  border-color: var(--color-border);
+}
+
+.reactions-picker__icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex: none;
 }
 
 /* ── GitHub PR/Issue Badges on Card Tiles & Drawer Header ─────── */

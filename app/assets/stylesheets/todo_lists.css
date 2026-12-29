@@ -416,3 +416,16 @@ h1.todo--done {
   font-size: var(--text-sm);
   color: var(--color-muted);
 }
+
+.todo-page .detail-layout__rail .agent-work {
+  margin: 0;
+}
+
+.todo-page .detail-layout__rail .agent-work h2 {
+  font-size: var(--text-body);
+  margin-bottom: var(--space-2);
+}
+
+.todo-page .detail-layout__rail .agent-work .list {
+  margin-bottom: 0;
+}

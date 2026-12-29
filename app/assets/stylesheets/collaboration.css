@@ -333,15 +333,15 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 28px;
-  padding: 0 0.625rem;
+  height: 26px;
+  padding: 0 var(--space-2);
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
-  background-color: var(--color-surface);
+  background-color: transparent;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
@@ -372,9 +372,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 var(--space-2);
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-muted);
@@ -397,12 +397,6 @@
   color: var(--color-text);
   background-color: var(--color-surface-2);
   border-color: var(--color-border);
-}
-
-.reactions-picker__icon {
-  width: 0.9375rem;
-  height: 0.9375rem;
-  flex: none;
 }
 
 .reactions-picker__menu {
@@ -469,7 +463,8 @@
   flex-shrink: 0;
 }
 
-/* Stone is the base above. */
+.card-label--stone { color: var(--label-stone-fg); background-color: var(--label-stone-bg); }
+.card-label--stone .card-label__dot { background-color: var(--label-stone-dot); }
 .card-label--pine { color: var(--label-pine-fg); background-color: var(--label-pine-bg); }
 .card-label--pine .card-label__dot { background-color: var(--label-pine-dot); }
 .card-label--cobalt { color: var(--label-cobalt-fg); background-color: var(--label-cobalt-bg); }
