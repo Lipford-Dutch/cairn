@@ -37,6 +37,7 @@ fi
 echo "== gate"
 bin/rubocop
 bin/brakeman --quiet --no-pager
+bin/bundler-audit check --update --database "$scratch/advisories"
 bin/rails db:test:prepare
 bin/rails test
 # Each worker runs its own Chrome and its own server; with one for every core
