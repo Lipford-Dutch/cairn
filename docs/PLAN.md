@@ -550,13 +550,10 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
   devices (M10).
 - **The session cookie is `cairn_session_id`** (after v0.5.0, #64). It was
   `session_id`, a name other apps on the same host use too, so one signed the
-  other out on `localhost`. Both the web and Action Cable read it through
-  `Session.from_cookies`: `cairn_session_id` when it is sent, and only then
-  the old `session_id`, so an ended session is never rescued by an older
-  cookie. A page reached through the old cookie is answered with the new one
-  and the old one cleared; signing out clears both. A `session_id` cookie
-  Cairn did not sign is another app's and is left alone. The old name is read
-  for one release and then dropped.
+  other out on `localhost`. It holds the session's token, and the web and
+  Action Cable both read it through `Session.from_cookies`. The old name was
+  read for 0.6 and is no longer; sessions from before 0.6.0, which have no
+  token, were removed after it.
 - **Upload quotas.** Files on items have no per-member quota: everyone on the
   project sees them, and Cairn has no per-seat limits. A member's files waiting
   unattached, which no one else sees, may total ten times the file limit

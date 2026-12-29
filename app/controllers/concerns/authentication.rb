@@ -29,24 +29,14 @@ module Authentication
     end
 
     # A session is used and so refreshed here; its cookie expires with it.
-    # One found by the old cookie name moves to the new one (Session::COOKIE).
     def find_session_by_cookie
-      session, name = Session.from_cookies(cookies)
-      if session && (session.refreshed? || name == Session::LEGACY_COOKIE)
-        set_session_cookie(session)
+      Session.from_cookies(cookies).tap do |session|
+        set_session_cookie(session) if session&.refreshed?
       end
-      session
     end
 
     def set_session_cookie(session)
-      cookies.signed[Session::COOKIE] = { value: session.cookie_value, httponly: true, same_site: :lax, expires: session.expires_at }
-      delete_legacy_session_cookie
-    end
-
-    # Only a session_id cookie Cairn signed is Cairn's; another app's on the
-    # same host is left alone.
-    def delete_legacy_session_cookie
-      cookies.delete(Session::LEGACY_COOKIE) if cookies.signed[Session::LEGACY_COOKIE].present?
+      cookies.signed[Session::COOKIE] = { value: session.token, httponly: true, same_site: :lax, expires: session.expires_at }
     end
 
     def request_authentication
@@ -72,7 +62,6 @@ module Authentication
     def terminate_session
       Current.session.destroy
       cookies.delete(Session::COOKIE)
-      delete_legacy_session_cookie
       # "View as client" ends with the sign-in it was switched on in.
       session.delete(:client_view)
     end
