@@ -18,7 +18,9 @@ class ProjectsTest < ApplicationSystemTestCase
     assert_selector "h1", text: "People"
     select "Pat Person", from: "Add someone"
     click_on "Add to project"
-    assert_selector "#project-members", text: "Pat Person"
+    # In the list, not the "Add someone" menu beside it, which names Pat before
+    # the form is saved: leaving then lets the save bring this page back.
+    assert_selector "#project-members .member-row__name", text: "Pat Person"
 
     within("nav.breadcrumb") { click_on "Kitchen Remodel" }
     assert_real_page
