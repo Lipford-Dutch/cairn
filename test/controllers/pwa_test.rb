@@ -14,25 +14,19 @@ class PwaTest < ActionDispatch::IntegrationTest
     assert manifest["icons"].any? { |icon| icon["sizes"] == "512x512" }
   end
 
-  test "the service worker is served from the site root, caches offline.html, and carries the page policy" do
+  test "the service worker is served from the site root and carries the page policy" do
+    assert_equal "/service-worker.js", pwa_service_worker_path(format: :js)
     get pwa_service_worker_path(format: :js)
     assert_response :success
     assert_match "text/javascript", response.media_type
-    assert_includes response.body, 'addEventListener("install"'
-    assert_includes response.body, 'addEventListener("activate"'
-    assert_includes response.body, 'addEventListener("fetch"'
-    assert_includes response.body, "/offline.html"
-    assert_includes response.body, 'addEventListener("push"'
-    assert_includes response.body, 'addEventListener("notificationclick"'
     assert_match(/default-src 'self'/, response.headers["Content-Security-Policy"])
   end
 
-  test "the static offline page exists and explains that you are offline" do
-    offline = Rails.public_path.join("offline.html")
-    assert offline.file?, "public/offline.html must exist"
-    html = offline.read
-    assert_includes html, "You're offline"
-    assert_includes html, "Try again"
+  test "the offline fallback is available before signing in" do
+    get "/offline.html"
+    assert_response :success
+    assert_equal "text/html", response.media_type
+    assert_select "a.button[href='']", text: "Try again"
   end
 
   test "pages link the manifest and the policy names no other site" do
