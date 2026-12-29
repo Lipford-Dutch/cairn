@@ -6,6 +6,8 @@ change what an earlier one did.
 
 ## Unreleased
 
+- Returning to Notifications in Chrome no longer leaves the page stuck
+  checking whether the browser can get push notifications.
 - Choosing a command while search results are arriving no longer leaves
   a cancelled search error in the browser console.
 - The deployment guide drops the old pmb migration steps. Research notes
