@@ -63,9 +63,7 @@ module Cairn
       @source, @replace, @now, @keep_connections = source, replace, now, keep_connections
     end
 
-    # Returns { manifest:, safety_copy:, paused:, superseded:, ids_unsure: }
-    # (ids_unsure is true when nothing was left to tell the last event id given
-    # out here, so that the new ones go by this machine's clock; safety_copy is
+    # Returns { manifest:, safety_copy:, paused:, superseded: } (safety_copy is
     # nil when there was nothing to keep; paused counts the connections and
     # webhooks paused, and is nil with keep_connections; superseded is true
     # when this took the place of a restore that could not be finished).
@@ -90,7 +88,7 @@ module Cairn
         end_numbered_sessions(dir)
         paused = pause_outbound(dir) unless @keep_connections
         put_back(dir)
-        { manifest: manifest, safety_copy: safety, paused: paused, superseded: superseded, ids_unsure: @ids_unsure == true }
+        { manifest: manifest, safety_copy: safety, paused: paused, superseded: superseded }
       ensure
         # Renamed by now, if it got as far as being put in place.
         RestoreInstall.remove(dir) if dir
@@ -245,8 +243,18 @@ module Cairn
         rescue ActiveRecord::ActiveRecordError, SQLite3::Exception
           []
         end
-        @ids_unsure = ids.empty?
+        warn_of_ids if ids.empty?
         ids
+      end
+
+      # Here and not in the result: from the commit point on, a restore that is
+      # killed is finished by a start that cannot know this.
+      def warn_of_ids
+        warn <<~TEXT
+          WARNING: the last event id given out here could not be read, so new ones go on from this machine's clock (now #{Time.now.utc.iso8601}).
+          If that is behind, programs following GET /api/events miss what happens from now on: set the clock and restore again,
+          or have each start again without its cursor (docs/AGENTS-API.md, "What happened").
+        TEXT
       end
 
       def ids_in_database

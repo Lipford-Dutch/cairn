@@ -47,8 +47,8 @@ module Cairn
     NAME = /\Apending-(?<number>\d{1,9})-(?<env>[\w-]+)\z/
     # Of one that is over, whoever's it was.
     DONE = /\Adone-(?<number>\d{1,9})(?:-[\w-]+)?\z/
-    # What else belongs in FOLDER. (.DS_Store is macOS's, from looking at it.)
-    OTHERS = [ "lock", "staging", ".DS_Store" ].freeze
+    # What only a restore's folder has in it, whatever that is called.
+    HOLDS = /\A(?:install\.json|database\.sqlite3|files|vapid\.json|before-.*)\z/
 
     PROGRESS_EVERY = 10 # seconds
 
@@ -151,7 +151,9 @@ module Cairn
       # environment's, that raises too, however damaged it is; one of this
       # environment goes first, so that with both there is a way on.
       def pending
-        names = children
+        # A restore is a folder. The files are the lock, and what systems leave
+        # anywhere (macOS writes ._lock beside it on an exFAT drive).
+        names = children.select { |name| folder?(folder.join(name)) }
         names.each { |name| check_name(name) }
         all = names.grep(NAME).sort_by { |name| name[NAME, :number].to_i }
         own = all.select { |name| name[NAME, :env] == env }
@@ -179,13 +181,16 @@ module Cairn
       def remove(path)
         raise Error, "#{path} is not a restore's own folder" unless path.dirname == folder
 
-        FileUtils.remove_entry_secure(path.to_s) if exists?(path)
+        # Again for the error, if there was one. The first goes on past a file
+        # that went with another, as macOS's ._ files do.
+        FileUtils.rm_rf(path)
+        FileUtils.remove_entry(path) if exists?(path)
       end
 
       # The same for what only takes up room: a warning is enough.
       def discard(path)
         remove(path)
-      rescue SystemCallError, ArgumentError => error
+      rescue SystemCallError => error
         warn "cairn: #{path} is no longer needed, but could not be deleted: #{error.message}"
       end
 
@@ -227,16 +232,25 @@ module Cairn
           []
         end
 
-        # Raises unless the name is one of Cairn's own and, for a restore, fits
-        # its plan. Nothing else is passed over: it may be an unfinished restore
-        # that was renamed, and to start would be to start on half of it.
+        def folder?(path)
+          File.stat(path).directory?
+        rescue Errno::ENOENT
+          false
+        end
+
+        # Raises for a folder that holds a restore, unless its name is one of
+        # Cairn's own and fits its plan: it may be an unfinished one that was
+        # renamed, and to start would be to start on half of it. Any other
+        # folder is none of Cairn's business.
         def check_name(name)
-          return if OTHERS.include?(name) || name.match?(DONE)
+          return if name == "staging" || name.match?(DONE)
 
           path = folder.join(name)
-          owner = new(path).owner
           named = name[NAME, :env]
-          if named && File.lstat(path).directory?
+          return unless named || Dir.children(path).any?(HOLDS)
+
+          owner = new(path).owner
+          if named
             return if owner.nil? || owner == named
 
             raise Error, "#{path} is a restore of the #{owner} environment, by its plan, but is named for #{named}. " \
@@ -244,7 +258,7 @@ module Cairn
           end
           raise Error, "#{path} is an unfinished restore of the #{owner} environment under another name. #{rename(name, owner)}" if owner
 
-          raise Error, "#{path} is not something Cairn put there by that name, and may be an unfinished restore, so Cairn does not start. " \
+          raise Error, "#{path} looks like an unfinished restore, but does not say of which environment, so Cairn does not start. " \
             "If you put it there and it is not one, move it out of #{folder}. If it is one, name it pending-1-ENV, where ENV is the " \
             "RAILS_ENV the restore was run with (production, unless you set another). Be sure of that: from the wrong one, " \
             "--replace would lose the files of the right one"
@@ -473,13 +487,15 @@ module Cairn
       end
 
       # Of a file's bytes, or of every path and file in a folder. nil when there
-      # is nothing there; one that cannot be read raises.
+      # is nothing there; one that cannot be read raises. Names with a dot first
+      # are not counted: no file of Cairn's has one, and the system adds and
+      # changes its own (._name and .DS_Store on macOS).
       def checksum(path)
         kind = File.stat(path)
         return read_through(path) if kind.file?
 
         doubt("#{path} is not a file or a folder") unless kind.directory?
-        Dir.children(path).sort.each_with_object(Digest::SHA256.new) do |name, sum|
+        Dir.children(path).reject { |name| name.start_with?(".") }.sort.each_with_object(Digest::SHA256.new) do |name, sum|
           inside = File.join(path, name)
           doubt("#{inside} is missing") unless (one = checksum(inside))
           sum << [ File.directory?(inside) ? "d" : "f", name.b.unpack1("H*"), one ].join(" ") << "\n"

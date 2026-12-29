@@ -40,11 +40,6 @@ module Cairn
         @stderr.puts "Kept a safety copy of what was here in #{result[:safety_copy]}" if result[:safety_copy]
         @stderr.puts "This took the place of a restore that had stopped partway, so no new safety copy was made; " \
           "the ones from before are in #{Cairn::Data.root.join("safety")}" if result[:superseded]
-        @stderr.puts <<~TEXT if result[:ids_unsure]
-          WARNING: the last event id given out here could not be read, so new ones go on from this machine's clock (now #{Time.now.utc.iso8601}).
-          If that is behind, programs following GET /api/events miss what happens from now on: set the clock and restore again,
-          or have each start again without its cursor (docs/AGENTS-API.md, "What happened").
-        TEXT
         if (paused = result[:paused]) && (paused[:connections] + paused[:webhooks]).positive?
           @stderr.puts "Paused #{paused[:connections]} connected #{paused[:connections] == 1 ? "app" : "apps"} and #{paused[:webhooks]} " \
             "#{paused[:webhooks] == 1 ? "webhook" : "webhooks"} so this copy cannot post as the live install; resume them in Cairn if it is the live one."

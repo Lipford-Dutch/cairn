@@ -860,24 +860,52 @@ class CairnBackupTest < ActiveSupport::TestCase
     ready = File.join(from, ".cairn-restore/pending-1-test")
     File.write(File.join(ready, "install.json"), "{}")
     File.rename(ready, File.join(from, ".cairn-restore/pending-1"))
-    refused(/may be an unfinished restore.* name it pending-1-ENV/, from)
+    refused(/looks like an unfinished restore.* name it pending-1-ENV/, from)
   end
 
-  test "only what is Cairn's own may be with the restores, and what is over is in no one's way" do
-    data = marked("own")
-    folder = File.join(data, ".cairn-restore")
-    assert cairn("restore", backup_of("own"), "--replace", data: data)[2].success?
-    %w[ note pending-notes ].each do |name|
-      File.write(File.join(folder, name), "mine")
-      refused(/#{name} is not something Cairn put there/, data)
-      File.delete(File.join(folder, name))
+  # What systems leave in any folder, ._lock being macOS's on an exFAT drive,
+  # and what a person may.
+  LEFT_BY_OTHERS = [ "._lock", "._.DS_Store", ".DS_Store", "lost+found", "@eaDir", ".nfs000000000001", "Thumbs.db", "desktop.ini",
+    "note", "pending-notes", "pending-1", "restore" ].freeze
+
+  test "what is not a restore does not stop Cairn from starting or restoring, and is left alone" do
+    from = marked("own")
+    { "files" => LEFT_BY_OTHERS, "folders" => LEFT_BY_OTHERS.map { |name| "#{name}/inside" } }.each do |kind, names|
+      data = File.join(@dir, "left-#{kind}").tap { |path| FileUtils.cp_r(from, path) }
+      # The folder open to all, as everything is on such a drive.
+      File.chmod(0o777, folder = File.join(data, ".cairn-restore"))
+      paths = names.map { |name| File.join(folder, name) }
+      paths.each do |path|
+        FileUtils.mkdir_p(File.dirname(path))
+        File.write(path, "mine")
+      end
+      assert_equal [ [ "own" ], [ "own" ], "own" ], state(data).first.first(3)
+      _, err, status = cairn("restore", backup_of("own"), "--replace", data: data)
+      assert status.success?, err
+      assert_equal [ "mine" ], paths.map { |path| File.read(path) }.uniq
     end
 
+    # A new install, where ._lock is there as soon as the lock is.
+    data = File.join(@dir, "fresh")
+    FileUtils.mkdir_p(File.join(data, ".cairn-restore"))
+    File.write(File.join(data, ".cairn-restore/._lock"), "")
+    _, err, status = rails("db:prepare", data: data)
+    assert status.success?, err
+  end
+
+  test "a restore is finished though the system adds files of its own to it, and what is over is in no one's way" do
+    data = marked("own")
+    marked("new")
+    data = killed(data, "new", "install_database")
+    folder = File.join(data, ".cairn-restore")
+    ready = File.join(folder, "pending-1-test")
+    [ "._install.json", "files/.DS_Store", "files/ab/._cd" ].each { |path| File.write(File.join(ready, path), "x") }
+    assert_equal whole("new"), state(data).first
+
     FileUtils.mkdir_p([ File.join(folder, "done-1/x"), File.join(folder, "done-2-test") ])
-    File.write(File.join(folder, ".DS_Store"), "")
     _, err, status = cairn("restore", backup_of("own"), "--replace", data: data)
     assert status.success?, err
-    assert_equal [ ".DS_Store" ], state(data).first.last
+    assert_equal whole("own"), state(data).first
   end
 
   test "with unfinished restores of two environments, each finishes its own" do
@@ -930,6 +958,27 @@ class CairnBackupTest < ActiveSupport::TestCase
       sound ? assert_no_match(/WARNING/, err) : assert_match(/WARNING: the last event id given out here could not be read/, err)
       assert_operator given.min, :>=, sound ? far : 1.hour.ago.to_i * 1000
     end
+  end
+
+  test "a restore killed once it is decided has already warned of event ids it could not tell" do
+    old = marked("old")
+    marked("new")
+    data = killed(old, "new", "set_aside_files")
+    File.write(File.join(data, "test.sqlite3"), "not a database, " * 8, 0)
+    File.write(Dir.glob(File.join(data, ".cairn-restore/pending-*/install.json")).sole, "{}")
+    # As bin/cairn restore does it, killed as it comes to the files.
+    script = <<~RUBY
+      require "./config/boot"
+      require "./lib/cairn/restore_install"
+      Cairn::RestoreInstall.enter_to_restore
+      require "./config/environment"
+      Cairn::RestoreInstall.define_method(:place_files) { #{KILL} }
+      Cairn::Restore.run(#{backup_of("old").inspect}, replace: true)
+    RUBY
+    _, err, status = Open3.capture3(settings(data, "test"), RbConfig.ruby, "-e", script, chdir: Rails.root.to_s)
+    assert_equal Signal.list["KILL"], status.termsig, err
+    assert_match(/WARNING: the last event id given out here could not be read/, err)
+    assert_equal whole("old"), state(data).first
   end
 
   test "the safety copy is on the disk before the restore is decided" do

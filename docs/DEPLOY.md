@@ -407,9 +407,10 @@ docker compose run --rm -T cairn bin/cairn restore /data/safety/before-restore-2
 That makes no new safety copy, since there is only a mix to copy. Do not
 delete `/data/.cairn-restore` yourself: while a restore is unfinished it holds
 the only sign of it, and part of the data. Do not rename or add anything in it
-either: a folder there is named for the environment (`RAILS_ENV`) whose data it
-is, and Cairn does not start on a name it does not know; the message says what
-to do, with the right name when the folder tells it. And let it finish before going
+either: a restore's folder there is named for the environment (`RAILS_ENV`)
+whose data it is, and Cairn does not start when it finds one under another
+name; the message says what to do, with the right name when the folder tells
+it. And let it finish before going
 back to an older version of Cairn: those before this one do not look for it.
 
 **A start that finishes a restore can be slow.** It reads the whole restored
