@@ -626,7 +626,6 @@ class CairnBackupTest < ActiveSupport::TestCase
   test "a restore deletes nothing in the data folder that is not its own" do
     data = marked("mine")
     kept = %w[ .restore-manual .restore .cairn-restore-old restore-pending ].map { |name| File.join(data, name, "note") }
-    kept << File.join(data, ".cairn-restore", "pending-notes", "note") << File.join(data, ".cairn-restore", "note")
     kept.each do |path|
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, "mine")
@@ -824,20 +823,83 @@ class CairnBackupTest < ActiveSupport::TestCase
     end
   end
 
-  test "an unfinished restore that does not say whose it is stays until it does" do
+  # Neither to start nor to restore from env, each for the same reason, and
+  # nothing lost.
+  def refused(reason, data, env: "test")
+    folder = File.join(data, ".cairn-restore")
+    before = Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).sort
+    [ [ "restore", Dir.glob(File.join(data, "safety/*.tar.gz")).first, "--replace" ], [ "backup", File.join(@dir, "u.tar.gz") ] ].each do |command|
+      _, err, status = cairn(*command, data: data, env: env)
+      assert_equal 1, status.exitstatus, err
+      assert_match reason, err
+      assert_no_match(/\.rb:\d+:in /, err)
+      assert_equal before, Dir.glob("**/*", File::FNM_DOTMATCH, base: folder).sort
+    end
+  end
+
+  test "an unfinished restore under a name that is not its own is refused with the right one" do
     old = marked("old")
     marked("new")
-    data = killed(old, "new", "place_files")
-    ready = Dir.glob(File.join(data, ".cairn-restore/pending-*")).sole
-    File.rename(ready, unnamed = ready.delete_suffix("-test"))
-    [ [ "restore", backup_of("old"), "--replace" ], [ "backup", File.join(@dir, "u.tar.gz") ] ].each do |command|
-      _, err, status = cairn(*command, data: data)
-      assert_equal 1, status.exitstatus
-      assert_match(/does not say whose data it is of. Rename it to pending-1-ENV/, err)
-      assert File.directory?(unnamed)
+    from = killed(old, "new", "place_files")
+    names = %w[ pending-1-production pending-1 pending-test pending-x-test Pending-1-test restore done-x ]
+    names.each do |name|
+      data = File.join(@dir, "as-#{name}").tap { |path| FileUtils.cp_r(from, path) }
+      ready = File.join(data, ".cairn-restore/pending-1-test")
+      renamed = File.join(data, ".cairn-restore", name)
+      File.rename(ready, renamed)
+      right = /Rename it to pending-1-test and start Cairn with RAILS_ENV=test/
+      refused(right, data)
+      refused(right, data, env: "production") if name == "pending-1-production"
+      next unless name.in?(%w[ pending-1-production Pending-1-test ])
+
+      File.rename(renamed, ready)
+      assert_equal whole("new"), state(data).first, name
     end
-    File.rename(unnamed, ready)
-    assert_equal whole("new"), state(data).first
+
+    # Nor can anything else say whose this one is.
+    ready = File.join(from, ".cairn-restore/pending-1-test")
+    File.write(File.join(ready, "install.json"), "{}")
+    File.rename(ready, File.join(from, ".cairn-restore/pending-1"))
+    refused(/may be an unfinished restore.* name it pending-1-ENV/, from)
+  end
+
+  test "only what is Cairn's own may be with the restores, and what is over is in no one's way" do
+    data = marked("own")
+    folder = File.join(data, ".cairn-restore")
+    assert cairn("restore", backup_of("own"), "--replace", data: data)[2].success?
+    %w[ note pending-notes ].each do |name|
+      File.write(File.join(folder, name), "mine")
+      refused(/#{name} is not something Cairn put there/, data)
+      File.delete(File.join(folder, name))
+    end
+
+    FileUtils.mkdir_p([ File.join(folder, "done-1/x"), File.join(folder, "done-2-test") ])
+    File.write(File.join(folder, ".DS_Store"), "")
+    _, err, status = cairn("restore", backup_of("own"), "--replace", data: data)
+    assert status.success?, err
+    assert_equal [ ".DS_Store" ], state(data).first.last
+  end
+
+  test "with unfinished restores of two environments, each finishes its own" do
+    data = File.join(@dir, "both")
+    marked("made", data: data, env: "production")
+    marked("old", data: data)
+    marked("new")
+    marked("live", env: "production")
+    # One of production, set aside while test is killed in one of its own.
+    data = killed(data, "live", "place_files", env: "production")
+    ready = File.join(data, ".cairn-restore/pending-1-production")
+    File.rename(ready, aside = File.join(@dir, "aside"))
+    data = killed(data, "new", "place_files")
+    FileUtils.mv(aside, File.join(data, ".cairn-restore/pending-1-production"))
+    File.rename(File.join(data, ".cairn-restore/pending-1-test"), File.join(data, ".cairn-restore/pending-2-test"))
+
+    _, err, status = cairn("backup", File.join(@dir, "both.tar.gz"), data: data)
+    assert_equal 1, status.exitstatus
+    assert_match(/finished a restore/, err)
+    assert_match(/a restore of the production environment stopped partway .*pending-1-production.* Start Cairn with RAILS_ENV=production/, err)
+    assert_equal [ [ "live" ], [ "live" ] ], state(data, env: "production").first.first(2)
+    assert_equal [ [ "new" ], [ "new" ] ], state(data).first.first(2)
   end
 
   test "a damaged database an unfinished restore left does not stop another taking its place, nor bring ids back" do
