@@ -26,6 +26,12 @@ export default class extends Controller {
       const current = event.target
       const incoming = event.detail.newElement
 
+      // The server sends closed dialogs with no palette results or draft.
+      if (current.tagName === "DIALOG" && current.open) {
+        event.preventDefault()
+        return
+      }
+
       if (current.tagName === "DETAILS" && current.open && !this.submittingDetails.has(current)) {
         incoming?.setAttribute("open", "")
         return

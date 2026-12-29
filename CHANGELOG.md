@@ -16,6 +16,8 @@ change what an earlier one did.
   removed sessions stay removed. But 0.6.2 refuses to restore a backup made
   after this update, because it is from a newer version, so keep a backup from
   before the update if you may need to restore one on 0.6.2.
+- Live updates keep the command palette on the current step and leave the
+  keyboard shortcuts dialog open.
 - **Formatted text shows only its own styles.** Of the style names (`class`)
   in a saved, pasted or imported text, a page now uses only the ones formatted
   text is written with: tables, images side by side, files, mentions, checklists,
