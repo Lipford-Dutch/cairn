@@ -403,13 +403,25 @@ delete `/data/.cairn-restore` yourself: while a restore is unfinished it holds
 the only sign of it, and part of the data. And let it finish before going
 back to an older version of Cairn: those before this one do not look for it.
 
+**A start that finishes a restore can be slow.** It reads the whole restored
+database and every file first, to be sure of them: about 1 second for every
+2 GiB on a fast disk, but 8 in a virtual machine such as Docker Desktop's, so
+some 7 minutes for 100 GiB. A restore reads it all twice. The log says every
+10 seconds how far it is. Let it run: `docker compose up --wait` may give up
+and call the container unhealthy, but Compose leaves it running, and it turns
+healthy when it is done. If something else watches Cairn and restarts what is
+slow to start (systemd's `TimeoutStartSec`, an auto-healer, an orchestrator's
+liveness check), turn that off or give it more time first: each restart begins
+the reading again, and it could go round for ever. Being stopped does no harm
+otherwise.
+
 `files/` has to be on the same disk as the rest of the data folder; a restore
 is refused, before anything changes, when it is not.
 
 To get a safety copy back out of the volume:
 
 ```zsh
-docker compose exec cairn ls /data/safety
+docker compose run --rm -T cairn ls /data/safety
 docker compose cp cairn:/data/safety/before-restore-20260101-031700.tar.gz ~/cairn-backups/
 ```
 

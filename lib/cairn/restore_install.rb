@@ -37,6 +37,8 @@ module Cairn
     FILES = "files".freeze
     KEYS = "vapid.json".freeze
 
+    PROGRESS_EVERY = 10 # seconds
+
     REPLACE = "bin/cairn restore FILE --replace".freeze
 
     # A sentence for the person running it.
@@ -59,9 +61,23 @@ module Cairn
       end
     end
 
+    # A restore of another environment's data (they can share a data folder):
+    # that one is to finish it. No other may take its place, as it would leave
+    # that environment's data as it is.
+    class OtherEnvironment < Error
+      def initialize(env)
+        super("a restore of the #{env} environment stopped partway in #{Data.root}. Start Cairn with RAILS_ENV=#{env} to finish it first")
+      end
+    end
+
     @locks = {}
 
     class << self
+      # As Rails works it out, which may not be loaded yet.
+      def env
+        [ ENV["RAILS_ENV"], ENV["RACK_ENV"], "development" ].find { |name| !name.to_s.strip.empty? }
+      end
+
       # Where each of the three goes.
       def places(env)
         { DATABASE => Data.path("#{env}.sqlite3"), FILES => Data.path(FILES, env), KEYS => Data.path(KEYS) }
@@ -75,12 +91,18 @@ module Cairn
         return if @locks[root]
 
         with_lock_file do |lock|
-          loop do
-            wait_for(lock, File::LOCK_SH)
-            break if pending.empty?
-
-            wait_for(lock, File::LOCK_EX)
-            finish_pending
+          share(lock)
+          until pending.empty?
+            # Never waits to have it alone: another start may have finished this
+            # meanwhile, and shares the lock for as long as it runs. So look
+            # again, after a moment of its own, as two that are at it together
+            # each keep the other from having it alone.
+            if alone?(lock)
+              finish_pending
+            else
+              sleep(rand(0.05..0.25))
+            end
+            share(lock)
           end
         end
       end
@@ -104,9 +126,7 @@ module Cairn
           alone!(lock)
           yield
         ensure
-          lock[:alone] = false
-          lock[:file].flock(File::LOCK_UN)
-          lock[:file].flock(File::LOCK_SH)
+          share(lock)
         end
       end
 
@@ -115,6 +135,13 @@ module Cairn
       # raises.
       def pending
         numbered("pending")
+      end
+
+      # The highest id the feeds had given out when an unfinished restore was
+      # made ready, by its plan: the database it left need not be readable. nil
+      # when the plan is not sound either.
+      def pending_floor
+        pending.filter_map { |path| new(path).floor }.max
       end
 
       # An empty folder to make a restore ready in. Only while alone.
@@ -164,6 +191,7 @@ module Cairn
         def finish_pending
           return if pending.empty?
 
+          warn "cairn: finishing a restore that stopped partway. This reads all of it first, which takes a while for a large one; let it run"
           new(pending.last).finish
           warn "cairn: finished a restore that had stopped partway"
         rescue SystemCallError => error
@@ -201,20 +229,24 @@ module Cairn
           file&.close unless @locks[root].equal?(lock)
         end
 
-        # Let go first: not every system can turn a shared lock into the other.
-        def wait_for(lock, mode)
+        # Waits for whatever has it alone. Let go first, here and below: not
+        # every system can turn one kind of lock into the other.
+        def share(lock)
+          lock[:alone] = false
           lock[:file].flock(File::LOCK_UN)
-          return if lock[:file].flock(mode | File::LOCK_NB)
+          return if lock[:file].flock(File::LOCK_SH | File::LOCK_NB)
 
-          warn "cairn: waiting for a restore to finish" if mode == File::LOCK_SH
-          lock[:file].flock(mode)
+          warn "cairn: waiting for a restore to finish"
+          raise Error, "#{folder.join("lock")} cannot be locked" unless lock[:file].flock(File::LOCK_SH)
+        end
+
+        def alone?(lock)
+          lock[:file].flock(File::LOCK_UN)
+          lock[:alone] = lock[:file].flock(File::LOCK_EX | File::LOCK_NB) ? true : false
         end
 
         def alone!(lock)
-          lock[:file].flock(File::LOCK_UN)
-          raise Busy unless lock[:file].flock(File::LOCK_EX | File::LOCK_NB)
-
-          lock[:alone] = true
+          raise Busy unless alone?(lock)
         end
     end
 
@@ -225,13 +257,16 @@ module Cairn
 
     # Decides it. Before the rename nothing has changed, and any error says so;
     # after it, Unfinished.
-    def start(env:, schema:)
+    # schema: the backup's newest migration. floor: the highest id its feeds
+    # count as given out.
+    def start(schema:, floor:)
+      env = self.class.env
       FileUtils.mkdir_p(@dir.join(FILES))
       @places = self.class.places(env)
       check_same_disk
-      plan = { "format" => FORMAT, "env" => env, "schema" => schema }
+      plan = { "format" => FORMAT, "env" => env, "schema" => schema, "floor" => floor }
       [ DATABASE, FILES, KEYS ].each { |part| plan[part] = checksum(@dir.join(part)) }
-      File.write(@dir.join(PLAN), JSON.generate(plan))
+      File.write(@dir.join(PLAN), JSON.generate(plan.merge("seal" => seal(plan))))
       sync_all(@dir)
       ready = self.class.folder.join("pending-#{self.class.next_number}")
       File.rename(@dir, ready)
@@ -242,7 +277,7 @@ module Cairn
     def finish
       sync_folder(@dir.dirname)
       sync_folder(Data.root)
-      @plan = read_plan
+      @plan = usable_plan
       @places = self.class.places(@plan["env"])
       @staged = [ DATABASE, FILES, KEYS ].select { |part| to_place?(part) }
       drop_superseded
@@ -255,21 +290,41 @@ module Cairn
       raise Unfinished, error
     end
 
+    def floor
+      read_plan["floor"]
+    rescue Unfinished, SystemCallError
+      nil
+    end
+
     private
-      # Strictly what start writes, for a Cairn that knows the database.
+      # A sound plan that is for this Cairn and this environment to finish.
+      def usable_plan
+        plan = read_plan
+        raise OtherEnvironment, plan["env"] unless plan["env"] == self.class.env
+        doubt("it is of a newer Cairn than this one; start that version, which finishes it") if plan["schema"].to_i > newest_schema
+
+        plan
+      end
+
+      # Strictly what start writes, unchanged since.
       def read_plan
         plan = JSON.parse(File.read(@dir.join(PLAN)))
         doubt("its plan is not one this Cairn made") unless plan.is_a?(Hash)
         doubt("it was started by another version of Cairn, which has to finish it") unless plan["format"] == FORMAT
-        sound = plan.keys.sort == [ "format", "env", "schema", DATABASE, FILES, KEYS ].sort &&
+        sound = plan.keys.sort == [ "format", "env", "schema", "floor", "seal", DATABASE, FILES, KEYS ].sort &&
+          plan["seal"] == seal(plan.except("seal")) && plan["floor"].is_a?(Integer) &&
           text?(plan["env"], /\A[\w-]+\z/) && text?(plan["schema"], /\A\d+\z/) &&
           [ DATABASE, FILES ].all? { |part| text?(plan[part], /\A\h{64}\z/) } &&
           (plan[KEYS].nil? || text?(plan[KEYS], /\A\h{64}\z/))
         doubt("its plan is damaged") unless sound
-        doubt("it is of a newer Cairn than this one; start that version, which finishes it") if plan["schema"].to_i > newest_schema
         plan
       rescue JSON::ParserError
         doubt("its plan is damaged")
+      end
+
+      # So that a plan changed in any part is known for it.
+      def seal(plan)
+        Digest::SHA256.hexdigest(JSON.generate(plan.sort.to_h))
       end
 
       def text?(value, shape)
@@ -362,7 +417,7 @@ module Cairn
       # is nothing there; one that cannot be read raises.
       def checksum(path)
         kind = File.stat(path)
-        return Digest::SHA256.file(path.to_s).hexdigest if kind.file?
+        return read_through(path) if kind.file?
 
         doubt("#{path} is not a file or a folder") unless kind.directory?
         Dir.children(path).sort.each_with_object(Digest::SHA256.new) do |name, sum|
@@ -372,6 +427,28 @@ module Cairn
         end.hexdigest
       rescue Errno::ENOENT
         nil
+      end
+
+      # Says how far it is every few seconds, so a long start does not look hung.
+      def read_through(path)
+        sum, chunk = Digest::SHA256.new, +""
+        File.open(path, "rb") do |file|
+          while file.read(1024 * 1024, chunk)
+            sum << chunk
+            @read = @read.to_i + chunk.bytesize
+            now = clock
+            @said ||= now
+            next if now - @said < PROGRESS_EVERY
+
+            @said = now
+            warn "cairn: checking the restore, #{(@read / 1024.0**3).round(1)} GiB read so far"
+          end
+        end
+        sum.hexdigest
+      end
+
+      def clock
+        Process.clock_gettime(Process::CLOCK_MONOTONIC)
       end
 
       # A rename does not cross disks, so one that would could never finish.

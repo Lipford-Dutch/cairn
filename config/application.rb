@@ -13,10 +13,10 @@ require_relative "../lib/cairn/deployment"
 require_relative "../lib/cairn/restore_install"
 
 # Before anything opens the database: wait for a restore that is running, finish
-# one that was interrupted, or do not start. Not when Rails only builds the
-# assets (SECRET_KEY_BASE_DUMMY), which has no data and may not write any.
+# one that was interrupted, or do not start. Only building the assets goes
+# without: it reads no data, and in an image there is none to lock.
 begin
-  Cairn::RestoreInstall.enter unless ENV["SECRET_KEY_BASE_DUMMY"]
+  Cairn::RestoreInstall.enter unless defined?(Rake.application) && Rake.application.top_level_tasks == [ "assets:precompile" ]
 rescue Cairn::RestoreInstall::Error => error
   abort "cairn: #{error.message}"
 end

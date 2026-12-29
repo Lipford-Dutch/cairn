@@ -197,6 +197,9 @@ module Cairn
         files = Pathname.new(Backup.files_root)
         (ActiveRecord::Base.connection.table_exists?(:members) && Member.exists?) ||
           (files.directory? && files.glob("**/*").any?(&:file?))
+      rescue ActiveRecord::ActiveRecordError, SQLite3::Exception => e
+        raise Refused, "the database here cannot be read, so no safety copy can be made of it (#{e.message}). " \
+          "To restore without one, move #{Backup.database_path} out of the data folder first"
       end
 
       def keep_safety_copy
@@ -211,9 +214,11 @@ module Cairn
       # restore that fails halfway, when the ids could start over.
       def move_feed_ids_on(dir)
         past = [ (Time.now.to_f * 1000).to_i, *ids_given_out ].max
+        @floor = past
         db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
         FEEDS.each do |table|
           highest = [ past, db.get_first_value("SELECT seq FROM sqlite_sequence WHERE name = ?", [ table ]).to_i ].max
+          @floor = [ @floor, highest ].max
           db.execute("DELETE FROM sqlite_sequence WHERE name = ?", [ table ])
           db.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", [ table, highest ])
         end
@@ -222,8 +227,23 @@ module Cairn
       end
 
       # The last id each feed gave out here: none in a data folder that has no
-      # database yet, or one from before the feeds.
+      # database yet, or one from before the feeds. Over an unfinished restore,
+      # what its plan says, as the database it left may be damaged; without a
+      # sound plan, only what that database still tells.
       def ids_given_out
+        return ids_in_database if RestoreInstall.pending.empty?
+
+        floor = RestoreInstall.pending_floor
+        return [ floor ] if floor
+
+        begin
+          ids_in_database
+        rescue ActiveRecord::ActiveRecordError, SQLite3::Exception
+          []
+        end
+      end
+
+      def ids_in_database
         tables = FEEDS.select { |table| ActiveRecord::Base.connection.table_exists?(table) }
         tables.empty? ? [] : Sequence.where(name: tables).pluck(:seq)
       end
@@ -249,7 +269,7 @@ module Cairn
       # paused never resumes it. Tables an older backup does not have yet hold
       # nothing to pause.
       def pause_outbound(dir)
-        now = ActiveRecord::Base.connection.quoted_date(@now)
+        now = @now.getutc.strftime("%Y-%m-%d %H:%M:%S.%6N") # as Rails writes one
         connections = webhooks = 0
         change_unpacked(dir) do |db, columns|
           if columns.("link_connections").any?
@@ -278,13 +298,12 @@ module Cairn
       end
 
       def put_back(dir)
-        env = Rails.env.to_s
-        places = RestoreInstall.places(env)
+        places = RestoreInstall.places(RestoreInstall.env)
         unless places.values == [ Backup.database_path, Backup.files_root, Backup.keys_path ].map(&:to_s)
           raise Refused, "this Cairn keeps its database or files somewhere other than #{Cairn::Data.root} (is DATABASE_URL set?), so a restore cannot put them in place"
         end
         ActiveRecord::Base.connection_handler.clear_all_connections!(:all)
-        RestoreInstall.new(dir).start(env: env, schema: @schema)
+        RestoreInstall.new(dir).start(schema: @schema, floor: @floor)
       ensure
         ActiveRecord::Base.connection_handler.connection_pool_list(:all).each(&:clear_query_cache)
       end

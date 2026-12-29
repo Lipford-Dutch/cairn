@@ -10,8 +10,10 @@ and run `bin/cairn`, or put a link to it on your path.
 
 ## On the server
 
-These load Cairn itself, so run them where Cairn runs (in Docker, prefix them
-with `docker compose exec cairn`; see [Deploying](DEPLOY.md)).
+These load Cairn itself, so run them where Cairn runs. In Docker, prefix them
+with `docker compose exec cairn` while it runs, and with
+`docker compose run --rm -T cairn` while it is stopped, as it has to be for
+`restore`; see [Deploying](DEPLOY.md).
 
 ```bash
 bin/cairn user add --name NAME --email EMAIL      # add a person (the first is the owner); asks for a password
