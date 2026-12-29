@@ -1,216 +1,415 @@
-require "json"
+require "digest"
 require "fileutils"
-require "find"
+require "json"
 require "pathname"
 require_relative "data"
 
 module Cairn
   # The last part of a restore (Cairn::Restore): putting the unpacked backup's
   # database, files and push keys in place, all three or, when interrupted,
-  # the rest of them at the next start.
+  # the rest of them before Cairn next starts.
   #
-  # Everything is made ready in a scratch folder in the data folder first.
-  # Then a marker naming that folder is written in one step (MARKER), the
-  # three are put in place, and the marker is removed. While it is there the
-  # install is part old and part new, so anything that loads Cairn
-  # (config/application.rb) finishes the job before it opens the database, or
-  # does not start. Each step can be done again, or found done.
+  # All it needs is in one folder of its own in the data folder, .cairn-restore:
+  #
+  #   lock        shared by every process that loads Cairn, for as long as it
+  #               runs; a restore needs it alone. So nothing reads the data
+  #               while it changes, and nothing starts until that is over.
+  #   staging/    a restore being made ready. Worth nothing if it stops here.
+  #   pending-N/  one that is ready, renamed from staging/ in one step. That
+  #               rename decides it: from then on it is finished, now or by
+  #               the next start. The highest N counts; a later restore takes
+  #               the place of one that cannot be finished.
+  #   done-N/     finished, renamed again, and on its way out.
+  #
+  # Nothing outside that folder is ever deleted, and where the three go is
+  # worked out here, not read from it. Each of the three is moved by a rename,
+  # and is only taken for done when what is in place has the checksum written
+  # down before anything was moved (PLAN). On any doubt pending-N/ stays and
+  # Cairn does not start.
   #
   # Plain Ruby, as it runs before Rails does.
   class RestoreInstall
-    MARKER = "restore-unfinished.json".freeze
-    # Held by a restore as long as it runs, and let go by the system when it is
-    # killed, so a Cairn that starts meanwhile waits rather than doing it too.
-    LOCK = ".restore.lock".freeze
-    SCRATCH = ".restore".freeze
+    FOLDER = ".cairn-restore".freeze
+    PLAN = "install.json".freeze
+    FORMAT = 1
 
     DATABASE = "database.sqlite3".freeze
     FILES = "files".freeze
     KEYS = "vapid.json".freeze
 
-    # The three are not all in place. Cairn must not run until they are.
-    class Unfinished < StandardError
-      def initialize(cause)
-        super("a restore stopped partway (#{cause.message}). Make sure the disk has room, then start Cairn again: " \
-          "it finishes the restore first. Or restore a backup, such as the copy in #{Data.root.join("safety")}, with --replace")
+    REPLACE = "bin/cairn restore FILE --replace".freeze
+
+    # A sentence for the person running it.
+    class Error < StandardError; end
+
+    # Something else has the data open.
+    class Busy < Error
+      def initialize
+        super("Cairn is running on #{Data.root} (a server, its jobs, a console, a backup or another restore). Stop it first, then restore")
       end
     end
 
-    # A place the files cannot be moved to in one step. Said before anything changes.
-    class Elsewhere < StandardError; end
+    # The three are not all in place. Cairn must not run until they are.
+    class Unfinished < Error
+      def initialize(cause)
+        safety = Data.root.join("safety")
+        super("a restore stopped partway and cannot be finished: #{cause.is_a?(Exception) ? cause.message : cause}. " \
+          "Cairn does not start until it is. Put that right (a full disk needs room) and start Cairn again, " \
+          "or restore a backup in its place: #{REPLACE}. Copies of the data from before a restore are in #{safety}")
+      end
+    end
+
+    @locks = {}
 
     class << self
-      # bin/cairn restore sets this: what it restores takes the place of what
-      # an earlier restore could not finish.
-      attr_accessor :superseding
-
-      def marker
-        Data.root.join(MARKER)
+      # Where each of the three goes.
+      def places(env)
+        { DATABASE => Data.path("#{env}.sqlite3"), FILES => Data.path(FILES, env), KEYS => Data.path(KEYS) }
       end
 
-      # Finishes what an interrupted restore left. Raises Unfinished when it
-      # cannot.
-      def finish_pending
-        return unless marker.exist?
+      # Called once by whatever loads Cairn, before the database is opened:
+      # waits for a restore that is running, finishes one that was
+      # interrupted, and keeps any other from starting while this process
+      # runs. Raises Error when Cairn must not start.
+      def enter
+        return if @locks[root]
 
-        # Gone by now when it was a restore still running, not one interrupted.
-        locked do
-          next unless pending&.finish
+        with_lock_file do |lock|
+          loop do
+            wait_for(lock, File::LOCK_SH)
+            break if pending.empty?
 
-          remove_leftovers
-          warn "cairn: finished a restore that had stopped partway"
+            wait_for(lock, File::LOCK_EX)
+            finish_pending
+          end
         end
-      rescue Unfinished => error
-        raise unless superseding
+      end
 
+      # The same for bin/cairn restore, which needs the lock alone, and goes on
+      # when an earlier restore cannot be finished: it may take its place.
+      def enter_to_restore
+        with_lock_file { |lock| alone!(lock) }
+        finish_pending
+      rescue Unfinished => error
         warn "cairn: #{error.message}"
       end
 
-      # Runs the block holding the lock. With wait: false, returns false
-      # without running it when another process holds it.
-      def locked(wait: true)
-        File.open(Data.root.join(LOCK), File::RDWR | File::CREAT, 0o600) do |file|
-          return false unless file.flock(wait ? File::LOCK_EX : File::LOCK_EX | File::LOCK_NB)
+      # Runs the block with nothing else running on the data. Raises Busy.
+      def alone
+        enter unless @locks[root]
+        lock = @locks.fetch(root)
+        return yield if lock[:alone]
 
+        begin
+          alone!(lock)
           yield
+        ensure
+          lock[:alone] = false
+          lock[:file].flock(File::LOCK_UN)
+          lock[:file].flock(File::LOCK_SH)
         end
       end
 
-      # Scratch folders left by restores that were killed. Only with the lock held.
-      def remove_leftovers
-        current = pending&.dir
-        Data.root.glob("#{SCRATCH}*").select(&:directory?).each { |dir| FileUtils.rm_rf(dir) unless dir == current }
-      rescue Unfinished
-        nil # its marker cannot be read: leave everything where it is
+      # The restores that are ready but not finished, the one that counts last.
+      # Only a folder that is not there means none: one that cannot be read
+      # raises.
+      def pending
+        numbered("pending")
+      end
+
+      # An empty folder to make a restore ready in. Only while alone.
+      def new_staging
+        numbered("done").each { |done| discard(done) }
+        staging = folder.join("staging")
+        remove(staging)
+        staging.tap { |path| Dir.mkdir(path, 0o700) }
+      end
+
+      # Deletes a folder of this class's own, and says so if it cannot.
+      def remove(path)
+        raise Error, "#{path} is not a restore's own folder" unless path.dirname == folder
+
+        FileUtils.remove_entry_secure(path.to_s) if exists?(path)
+      end
+
+      # The same for what only takes up room: a warning is enough.
+      def discard(path)
+        remove(path)
+      rescue SystemCallError, ArgumentError => error
+        warn "cairn: #{path} is no longer needed, but could not be deleted: #{error.message}"
+      end
+
+      def folder
+        Data.root.join(FOLDER)
+      end
+
+      # Whether there is anything by that name. Unlike File.exist?, one that
+      # cannot be looked at raises rather than being taken for missing.
+      def exists?(path)
+        File.lstat(path)
+        true
+      rescue Errno::ENOENT
+        false
+      end
+
+      def next_number
+        [ "pending", "done" ].flat_map { |kind| numbered(kind) }.map { |path| number(path) }.max.to_i + 1
       end
 
       private
-        def pending
-          return unless marker.exist?
+        def root
+          Data.root.to_s
+        end
 
-          plan = JSON.parse(marker.read)
-          new(Data.root.join(plan.fetch("scratch")), keys: plan.fetch("keys"),
-            to: plan.fetch("to").transform_values { |path| Data.root.join(path).to_s })
-        rescue JSON::ParserError, KeyError, SystemCallError => error
+        def finish_pending
+          return if pending.empty?
+
+          new(pending.last).finish
+          warn "cairn: finished a restore that had stopped partway"
+        rescue SystemCallError => error
           raise Unfinished, error
+        end
+
+        def numbered(kind)
+          names = Dir.children(folder).grep(/\A#{kind}-\d{1,9}\z/)
+          paths = names.map { |name| folder.join(name) }.sort_by { |path| number(path) }
+          paths.each { |path| raise Unfinished, "#{path} is not a folder" unless File.lstat(path).directory? }
+        rescue Errno::ENOENT
+          []
+        end
+
+        def number(path)
+          path.basename.to_s[/\d+\z/].to_i
+        end
+
+        # Opens the lock and yields it. Kept open while the process runs: the
+        # system lets it go when that ends, however it ends.
+        def with_lock_file
+          FileUtils.mkdir_p(root)
+          begin
+            Dir.mkdir(folder, 0o700)
+          rescue Errno::EEXIST
+            raise Error, "#{folder} is not a folder; move it away" unless File.lstat(folder).directory?
+          end
+          file = File.open(folder.join("lock"), File::RDWR | File::CREAT, 0o600)
+          lock = { file: file, alone: false }
+          yield lock
+          @locks[root] = lock
+        rescue SystemCallError => error
+          raise Error, "the data folder #{root} cannot be used: #{error.message}. The user Cairn runs as needs to own it and all in it"
+        ensure
+          file&.close unless @locks[root].equal?(lock)
+        end
+
+        # Let go first: not every system can turn a shared lock into the other.
+        def wait_for(lock, mode)
+          lock[:file].flock(File::LOCK_UN)
+          return if lock[:file].flock(mode | File::LOCK_NB)
+
+          warn "cairn: waiting for a restore to finish" if mode == File::LOCK_SH
+          lock[:file].flock(mode)
+        end
+
+        def alone!(lock)
+          lock[:file].flock(File::LOCK_UN)
+          raise Busy unless lock[:file].flock(File::LOCK_EX | File::LOCK_NB)
+
+          lock[:alone] = true
         end
     end
 
-    attr_reader :dir
-
-    # dir: the scratch folder, inside the data folder. to: where each goes, by
-    # name (DATABASE, FILES, KEYS). keys: whether the backup holds push keys.
-    def initialize(dir, to:, keys:)
-      @dir, @to, @keys = Pathname.new(dir), to, keys
+    # dir: staging/ or a pending-N/, holding the three under the names above.
+    def initialize(dir)
+      @dir = Pathname.new(dir)
     end
 
-    # From here on it is finished, now or at the next start.
-    def start
+    # Decides it. Before the rename nothing has changed, and any error says so;
+    # after it, Unfinished.
+    def start(env:, schema:)
       FileUtils.mkdir_p(@dir.join(FILES))
-      check_places
-      save_to_disk(@dir)
-      places = @to.transform_values { |path| Pathname.new(path).relative_path_from(Data.root).to_s }
-      draft = @dir.join("marker")
-      File.write(draft, JSON.generate("scratch" => @dir.basename.to_s, "keys" => @keys, "to" => places))
-      save_to_disk(draft)
-      File.rename(draft, self.class.marker)
-      save_folder(Data.root)
+      @places = self.class.places(env)
+      check_same_disk
+      plan = { "format" => FORMAT, "env" => env, "schema" => schema }
+      [ DATABASE, FILES, KEYS ].each { |part| plan[part] = checksum(@dir.join(part)) }
+      File.write(@dir.join(PLAN), JSON.generate(plan))
+      sync_all(@dir)
+      ready = self.class.folder.join("pending-#{self.class.next_number}")
+      File.rename(@dir, ready)
+      @dir = ready
       finish
     end
 
     def finish
-      raise Errno::ENOENT, @dir.to_s unless @dir.directory?
-
+      sync_folder(@dir.dirname)
+      sync_folder(Data.root)
+      @plan = read_plan
+      @places = self.class.places(@plan["env"])
+      @staged = [ DATABASE, FILES, KEYS ].select { |part| to_place?(part) }
+      drop_superseded
       install_database
       set_aside_files
       place_files
       install_keys
       close
-      true
-    rescue SystemCallError, SQLite3::Exception => error
+    rescue SystemCallError, IOError => error
       raise Unfinished, error
     end
 
     private
-      # A rename does not cross disks, so one that would could never finish.
-      def check_places
-        @to.values_at(FILES, KEYS).each do |path|
-          FileUtils.mkdir_p(File.dirname(path))
-          [ File.dirname(path), *(path if File.exist?(path)) ].each do |place|
-            next if (File.symlink?(place) ? File.lstat(place) : File.stat(place)).dev == File.stat(@dir).dev
-
-            raise Elsewhere, "#{place} is on another disk than #{Data.root}, so a restore cannot put it in place"
-          end
-        end
+      # Strictly what start writes, for a Cairn that knows the database.
+      def read_plan
+        plan = JSON.parse(File.read(@dir.join(PLAN)))
+        doubt("its plan is not one this Cairn made") unless plan.is_a?(Hash)
+        doubt("it was started by another version of Cairn, which has to finish it") unless plan["format"] == FORMAT
+        sound = plan.keys.sort == [ "format", "env", "schema", DATABASE, FILES, KEYS ].sort &&
+          text?(plan["env"], /\A[\w-]+\z/) && text?(plan["schema"], /\A\d+\z/) &&
+          [ DATABASE, FILES ].all? { |part| text?(plan[part], /\A\h{64}\z/) } &&
+          (plan[KEYS].nil? || text?(plan[KEYS], /\A\h{64}\z/))
+        doubt("its plan is damaged") unless sound
+        doubt("it is of a newer Cairn than this one; start that version, which finishes it") if plan["schema"].to_i > newest_schema
+        plan
+      rescue JSON::ParserError
+        doubt("its plan is damaged")
       end
 
-      # Through SQLite's backup API, under SQLite's own locks: all of it or,
-      # when killed, none of it. Renamed once done, so it is not done again
-      # over what was written since.
+      def text?(value, shape)
+        value.is_a?(String) && value.match?(shape)
+      end
+
+      def newest_schema
+        Dir.children(File.expand_path("../../db/migrate", __dir__)).map(&:to_i).max
+      end
+
+      # True when the part is here, still to be put in place, and false when it
+      # is in place already. Neither, or not the same as when it was made
+      # ready: no guess, and nothing is touched.
+      def to_place?(part)
+        here, wanted = checksum(@dir.join(part)), @plan[part]
+        if here
+          return true if here == wanted
+
+          doubt("its #{part} is not as it was made ready")
+        end
+        there = checksum(@places[part])
+        return false if there == wanted
+        return true if wanted.nil? # no push keys in the backup: the old ones go
+
+        doubt("its #{part} is missing")
+      end
+
+      # An earlier one that this takes the place of. Gone before this one is
+      # done, or it would be found, and finished, after it.
+      def drop_superseded
+        self.class.pending.each { |other| retire(other) unless other == @dir }
+      end
+
+      # Nothing has it open (see lock), so the file is replaced. What SQLite
+      # kept beside the old one belongs to that, and goes first.
       def install_database
-        snapshot = @dir.join(DATABASE)
-        return unless snapshot.exist?
+        return unless @staged.include?(DATABASE)
 
-        FileUtils.mkdir_p(File.dirname(@to[DATABASE]))
-        live = SQLite3::Database.new(@to[DATABASE])
-        live.busy_timeout = 10_000
-        from = SQLite3::Database.new(snapshot.to_s, readonly: true)
-        copy = SQLite3::Backup.new(live, "main", from, "main")
-        result = copy.step(-1)
-        unless result == SQLite3::Constants::ErrorCode::DONE
-          raise SQLite3::Exception, "copying the database stopped early (SQLite code #{result})"
+        [ "-wal", "-shm", "-journal" ].each do |suffix|
+          beside = @places[DATABASE] + suffix
+          File.delete(beside) if self.class.exists?(beside)
         end
-        copy.finish
-        copy = nil
-        File.rename(snapshot, @dir.join("#{DATABASE}-installed"))
-      ensure
-        copy&.finish
-        from&.close
-        live&.close
+        sync_folder(File.dirname(@places[DATABASE]))
+        move(@dir.join(DATABASE), @places[DATABASE])
       end
 
-      # The old folder goes into the scratch folder, and so is removed with it.
       def set_aside_files
-        return unless @dir.join(FILES).exist? && File.exist?(@to[FILES])
-
-        File.rename(@to[FILES], @dir.join("files-before-#{@dir.glob("files-before-*").size}"))
+        set_aside(FILES) if @staged.include?(FILES)
       end
 
       def place_files
-        return unless @dir.join(FILES).exist?
-
-        FileUtils.mkdir_p(File.dirname(@to[FILES]))
-        File.rename(@dir.join(FILES), @to[FILES])
+        move(@dir.join(FILES), @places[FILES]) if @staged.include?(FILES)
       end
 
       # The backup's push keys, or none when it held none: keys left from
       # before would not be the restored install's.
       def install_keys
-        if !@keys
-          File.rename(@to[KEYS], @dir.join("#{KEYS}-before")) if File.exist?(@to[KEYS])
-        elsif @dir.join(KEYS).exist?
-          File.rename(@dir.join(KEYS), @to[KEYS])
-        end
+        return unless @staged.include?(KEYS)
+
+        @plan[KEYS] ? move(@dir.join(KEYS), @places[KEYS]) : set_aside(KEYS)
       end
 
       def close
-        [ @dir, *@to.values.map { |path| File.dirname(path) } ].uniq.each { |folder| save_folder(folder) }
-        File.delete(self.class.marker)
-        save_folder(Data.root)
-        FileUtils.rm_rf(@dir)
+        retire(@dir)
       end
 
-      # On the disk itself, not only handed to the system, so that a marker
-      # which survives a power cut names a folder which did too.
-      def save_to_disk(path)
-        Find.find(path.to_s) { |found| File.directory?(found) ? save_folder(found) : File.open(found, "r+b", &:fsync) }
+      # The rename ends it, in one step and even for a folder that cannot be
+      # read; deleting it can then stop anywhere.
+      def retire(pending)
+        done = pending.dirname.join(pending.basename.to_s.sub("pending", "done"))
+        move(pending, done)
+        self.class.discard(done)
       end
 
-      # Not every system can do this for a folder (Windows cannot).
-      def save_folder(path)
-        File.open(path.to_s, &:fsync)
-      rescue SystemCallError
+      def set_aside(part)
+        return unless self.class.exists?(@places[part])
+
+        number = 1
+        number += 1 while self.class.exists?(@dir.join("before-#{number}-#{part}"))
+        move(@places[part], @dir.join("before-#{number}-#{part}"))
+      end
+
+      def move(from, to)
+        FileUtils.mkdir_p(File.dirname(to))
+        File.rename(from, to)
+        [ File.dirname(to), File.dirname(from) ].uniq.each { |folder| sync_folder(folder) }
+      end
+
+      # Of a file's bytes, or of every path and file in a folder. nil when there
+      # is nothing there; one that cannot be read raises.
+      def checksum(path)
+        kind = File.stat(path)
+        return Digest::SHA256.file(path.to_s).hexdigest if kind.file?
+
+        doubt("#{path} is not a file or a folder") unless kind.directory?
+        Dir.children(path).sort.each_with_object(Digest::SHA256.new) do |name, sum|
+          inside = File.join(path, name)
+          doubt("#{inside} is missing") unless (one = checksum(inside))
+          sum << [ File.directory?(inside) ? "d" : "f", name.b.unpack1("H*"), one ].join(" ") << "\n"
+        end.hexdigest
+      rescue Errno::ENOENT
         nil
+      end
+
+      # A rename does not cross disks, so one that would could never finish.
+      def check_same_disk
+        here = File.stat(@dir).dev
+        @places.each_value do |path|
+          parent = File.dirname(path)
+          FileUtils.mkdir_p(parent)
+          # Through a link for the folder it goes in; the thing itself is moved
+          # as it is, link or not.
+          same = File.stat(parent).dev == here && (!self.class.exists?(path) || File.lstat(path).dev == here)
+          raise Error, "#{path} is on another disk than #{Data.root}, so a restore cannot put it in place" unless same
+        end
+      end
+
+      # On the disk itself, not only handed to the system, so that a
+      # pending-N/ which survives a power cut is whole.
+      def sync_all(path)
+        if File.directory?(path)
+          Dir.children(path).each { |name| sync_all(File.join(path, name)) }
+          sync_folder(path)
+        else
+          File.open(path, "r+b", &:fsync)
+        end
+      end
+
+      # Windows cannot do this for a folder, nor can some shared file systems
+      # (EINVAL, ENOTSUP). Any other error is the disk's.
+      def sync_folder(path)
+        return if Gem.win_platform?
+
+        File.open(path.to_s, &:fsync)
+      rescue Errno::EINVAL, Errno::ENOTSUP
+        nil
+      end
+
+      def doubt(why)
+        raise Unfinished, why
       end
   end
 end

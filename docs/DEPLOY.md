@@ -363,8 +363,8 @@ crontab -l
 `bin/cairn restore` checks the backup whole before it changes anything. On an
 install that already has people or files it refuses unless given `--replace`,
 and then first writes a safety copy of what is there to `/data/safety/` in
-the volume. Stop both containers first, so nobody is working while the data
-changes under them:
+the volume. It also refuses while anything has the data open (the server, its
+jobs, a console, a backup), so stop both containers first:
 
 ```zsh
 cd ~/cairn
@@ -382,12 +382,29 @@ them as they were (`docs/LINK.md`). Cairn brings an older backup's
 database up to date as it starts. Everyone stays signed in as they were when
 the backup was made, except that one made before 0.6.0 signs everyone out.
 
-If a restore is interrupted (the machine stops, the disk fills up), Cairn
-finishes it the next time it starts, before it serves anything, and says so in
-its log. If it cannot, it does not start, and says why: free some space and
-start it again, or run the restore again with `--replace`, from the same
-backup or from the safety copy. Everything has to be restored to one disk: a
-restore is refused when `files/` is on another one than the data folder.
+**If a restore is interrupted** (the machine stops, the disk fills up), the
+data is never left half old and half new. Until the backup is unpacked and
+ready, nothing has changed. After that, the next start of Cairn finishes the
+restore before it opens the database, and says so in its log.
+
+If it cannot finish, or something in its folder is not as it left it, Cairn
+does not start, and its log says why (`docker compose logs cairn`). Either put
+that right, such as by making room on the disk, and start Cairn again; or
+restore over it, from the same backup or from the safety copy, which holds the
+data and push keys from before. With both containers stopped:
+
+```zsh
+docker compose run --rm -T cairn ls /data/safety
+docker compose run --rm -T cairn bin/cairn restore /data/safety/before-restore-20260101-031700.tar.gz --replace --keep-connections
+```
+
+That makes no new safety copy, since there is only a mix to copy. Do not
+delete `/data/.cairn-restore` yourself: while a restore is unfinished it holds
+the only sign of it, and part of the data. And let it finish before going
+back to an older version of Cairn: those before this one do not look for it.
+
+`files/` has to be on the same disk as the rest of the data folder; a restore
+is refused, before anything changes, when it is not.
 
 To get a safety copy back out of the volume:
 

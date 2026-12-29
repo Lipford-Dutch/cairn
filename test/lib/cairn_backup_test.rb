@@ -8,8 +8,17 @@ require "open3"
 class CairnBackupTest < ActiveSupport::TestCase
   PROBE = Rails.root.join("test/test_helpers/backup_probe.rb").to_s
 
-  setup { @dir = Dir.mktmpdir("cairn-backup-test") }
-  teardown { FileUtils.rm_rf(@dir) }
+  setup do
+    @dir = Dir.mktmpdir("cairn-backup-test")
+    # For the restores run here: not where a server may be running.
+    @data, ENV["CAIRN_DATA"] = ENV["CAIRN_DATA"], File.join(@dir, "here")
+  end
+
+  teardown do
+    ENV["CAIRN_DATA"] = @data
+    FileUtils.chmod_R("u+rwX", @dir)
+    FileUtils.rm_rf(@dir)
+  end
 
   def rails(*args, data:)
     Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, *args,
@@ -455,15 +464,21 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal [ "true", "[]", %(["new"]) ], lines
   end
 
-  # What each of the three holds, read as Cairn starts, and what is left over.
+  # What each of the three holds as Cairn starts, and what a restore left.
   STATE = <<~RUBY
     file = Dir.glob(File.join(Cairn::Backup.files_root, "**/*")).select { |path| File.file?(path) }.map { |path| File.read(path) }
     keys = File.exist?(Cairn::Backup.keys_path) ? File.read(Cairn::Backup.keys_path) : nil
-    left = Dir.children(Cairn::Data.root).grep(/restore/) - [ Cairn::RestoreInstall::LOCK ]
-    puts [ Project.pluck(:name), file, keys, left ].to_json
+    puts [ Project.pluck(:name), file, keys, Dir.children(Cairn::RestoreInstall.folder) - [ "lock" ] ].to_json
   RUBY
 
-  # A data folder whose database, files and keys all say name.
+  KILL = 'Process.kill("KILL", Process.pid); sleep'
+
+  def cairn(*args, data:)
+    Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, *args)
+  end
+
+  # A data folder whose database, files and keys all say name, and a backup of
+  # it beside it.
   def marked(name, keys: true)
     data = File.join(@dir, name)
     assert rails("db:prepare", data: data)[2].success?
@@ -474,31 +489,67 @@ class CairnBackupTest < ActiveSupport::TestCase
       FileUtils.mkdir_p(File.dirname(path))
       File.write(path, #{name.inspect})
       #{"File.write(Cairn::Backup.keys_path, #{name.inspect})" if keys}
-      Cairn::Backup.write(#{"#{data}.tar.gz".inspect})
+      Cairn::Backup.write(#{backup_of(name).inspect})
     RUBY
     assert status.success?, err
     data
+  end
+
+  def backup_of(name)
+    File.join(@dir, "#{name}.tar.gz")
+  end
+
+  # A copy of the data folder where restoring the backup of name was killed as
+  # it came to step.
+  def killed(data, name, step)
+    copy = File.join(@dir, "killed-#{SecureRandom.hex(4)}").tap { |path| FileUtils.cp_r(data, path) }
+    _, err, status = rails("runner", <<~RUBY, data: copy)
+      Cairn::RestoreInstall.define_method(#{step.to_sym.inspect}) { #{KILL} }
+      Cairn::Restore.run(#{backup_of(name).inspect}, replace: true)
+    RUBY
+    assert_equal Signal.list["KILL"], status.termsig, "#{step}: #{err}"
+    copy
+  end
+
+  def state(data)
+    out, err, status = rails("runner", STATE, data: data)
+    assert status.success?, err
+    [ JSON.parse(out.lines.last), err ]
+  end
+
+  def whole(name, keys: true)
+    [ [ name ], [ name ], (name if keys), [] ]
   end
 
   test "a restore killed at any point is finished whole when Cairn next starts" do
     old = marked("old")
     marked("new")
     marked("keyless", keys: false)
-    [ [ "install_database", "new" ], [ "set_aside_files", "new" ], [ "place_files", "new" ], [ "install_keys", "new" ], [ "close", "new" ], [ "close", "keyless" ] ].each do |step, name|
-      data = File.join(@dir, "killed-#{step}-#{name}")
-      FileUtils.cp_r(old, data)
-      _, _, status = rails("runner", <<~RUBY, data: data)
-        Cairn::RestoreInstall.define_method(#{step.to_sym.inspect}) { Process.kill("KILL", Process.pid); sleep }
-        Cairn::Restore.run(#{File.join(@dir, "#{name}.tar.gz").inspect}, replace: true)
-      RUBY
-      assert_equal Signal.list["KILL"], status.termsig, "#{step}: it was killed"
-      assert File.exist?(File.join(data, "restore-unfinished.json")), step
-
-      out, err, status = rails("runner", STATE, data: data)
-      assert status.success?, err
+    %w[ install_database set_aside_files place_files install_keys close ].each do |step|
+      found, err = state(killed(old, "new", step))
+      assert_equal whole("new"), found, step
       assert_match(/finished a restore that had stopped partway/, err)
-      assert_equal [ [ name ], [ name ], (name if name == "new"), [] ], JSON.parse(out.lines.last), step
     end
+    assert_equal whole("keyless", keys: false), state(killed(old, "keyless", "close")).first
+
+    # Killed again while the next start was finishing it.
+    data = killed(old, "new", "place_files")
+    again = File.join(@dir, "again.rb")
+    File.write(again, <<~RUBY)
+      require #{Rails.root.join("lib/cairn/restore_install").to_s.inspect}
+      Cairn::RestoreInstall.define_method(:install_keys) { #{KILL} }
+      Cairn::RestoreInstall.enter
+    RUBY
+    assert_equal Signal.list["KILL"], Open3.capture3({ "CAIRN_DATA" => data }, RbConfig.ruby, again)[2].termsig
+    assert_equal whole("new"), state(data).first
+
+    # Before it was ready, nothing has changed.
+    _, _, status = rails("runner", <<~RUBY, data: old)
+      Cairn::RestoreInstall.define_method(:sync_all) { |*| #{KILL} }
+      Cairn::Restore.run(#{backup_of("new").inspect}, replace: true)
+    RUBY
+    assert_equal Signal.list["KILL"], status.termsig
+    assert_equal [ [ "old" ], [ "old" ], "old", [ "staging" ] ], state(old).first
   end
 
   test "a restore stopped with Ctrl-C partway is finished when Cairn next starts" do
@@ -506,91 +557,209 @@ class CairnBackupTest < ActiveSupport::TestCase
     marked("is")
     _, _, status = rails("runner", <<~RUBY, data: data)
       Cairn::RestoreInstall.define_method(:place_files) { raise Interrupt }
-      Cairn::Restore.run(#{File.join(@dir, "is.tar.gz").inspect}, replace: true)
+      Cairn::Restore.run(#{backup_of("is").inspect}, replace: true)
     RUBY
     assert_not status.success?
-    out, err, status = rails("runner", STATE, data: data)
+    assert_equal whole("is"), state(data).first
+  end
+
+  test "Cairn does not start on a restore it is not sure of, keeps it, and a restore with --replace takes its place" do
+    skip "root can read everything" if Process.uid.zero?
+
+    old = marked("old")
+    marked("new")
+    before = killed(old, "new", "install_database")
+    between = killed(old, "new", "place_files")
+    plan = ->(change) { ->(dir) { File.write("#{dir}/install.json", change.(JSON.parse(File.read("#{dir}/install.json")))) } }
+    faults = {
+      "scratch unreadable" => [ between, ->(dir) { File.chmod(0, dir) } ],
+      "all unreadable" => [ between, ->(dir) { File.chmod(0, File.dirname(dir)) } ],
+      "files unreadable" => [ between, ->(dir) { File.chmod(0, "#{dir}/files/ab") } ],
+      "database gone" => [ before, ->(dir) { File.delete("#{dir}/database.sqlite3") } ],
+      "database damaged" => [ before, ->(dir) { File.write("#{dir}/database.sqlite3", "x", 100) } ],
+      "files gone" => [ before, ->(dir) { FileUtils.rm_r("#{dir}/files") } ],
+      "one file gone" => [ between, ->(dir) { File.delete("#{dir}/files/ab/cd/one") } ],
+      "keys gone" => [ before, ->(dir) { File.delete("#{dir}/vapid.json") } ],
+      "plan gone" => [ before, ->(dir) { File.delete("#{dir}/install.json") } ],
+      "plan cut short" => [ before, ->(dir) { File.truncate("#{dir}/install.json", 20) } ],
+      "plan a list" => [ before, plan.(->(_) { "[]" }) ],
+      "plan null" => [ before, plan.(->(_) { "null" }) ],
+      "plan with a list in it" => [ before, plan.(->(was) { was.merge("files" => []).to_json }) ],
+      "plan with more in it" => [ before, plan.(->(was) { was.merge("to" => "/").to_json }) ],
+      "plan for a path" => [ before, plan.(->(was) { was.merge("env" => "../../x").to_json }) ],
+      "another format" => [ before, plan.(->(was) { was.merge("format" => 2).to_json }) ],
+      "a newer Cairn's" => [ before, plan.(->(was) { was.merge("schema" => "29990101000000").to_json }) ]
+    }
+    faults.each do |name, (from, spoil)|
+      data = File.join(@dir, name.tr(" '", "--")).tap { |path| FileUtils.cp_r(from, path, preserve: true) }
+      ready = Dir.glob(File.join(data, ".cairn-restore/pending-*")).sole
+      spoil.(ready)
+      out = File.join(@dir, "mixed.tar.gz")
+      _, err, status = cairn("backup", out, data: data)
+      assert_equal 1, status.exitstatus, name
+      assert_no_match(/\.rb:\d+:in /, err, name)
+      assert_not File.exist?(out), "#{name}: no backup of a mix"
+      next if name == "all unreadable" # nothing can be said about it, or put in its place
+
+      assert_includes err, "bin/cairn restore FILE --replace", name
+      assert File.directory?(ready), "#{name}: it is kept"
+
+      _, err, status = cairn("restore", backup_of("old"), data: data)
+      assert_equal 1, status.exitstatus, name
+      assert_match(/add --replace/, err, name)
+      safety = Dir.glob(File.join(data, "safety/*.tar.gz")).sole
+      _, err, status = cairn("restore", safety, "--replace", data: data)
+      assert status.success?, "#{name}: #{err}"
+      assert_match(/took the place of a restore/, err)
+      # What could not be deleted takes up room and no more.
+      found = state(data).first
+      assert_equal whole("old").first(3), found.first(3), name
+      assert_empty found.last.grep(/pending|staging/), name
+    end
+  end
+
+  test "a restore deletes nothing in the data folder that is not its own" do
+    data = marked("mine")
+    kept = %w[ .restore-manual .restore .cairn-restore-old restore-pending ].map { |name| File.join(data, name, "note") }
+    kept << File.join(data, ".cairn-restore", "pending-notes", "note") << File.join(data, ".cairn-restore", "note")
+    kept.each do |path|
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "mine")
+    end
+    assert_equal 1, cairn("restore", File.join(@dir, "missing.tar.gz"), "--replace", data: data)[2].exitstatus
+    assert_equal [ "mine" ], kept.map { |path| File.read(path) }.uniq
+    assert cairn("restore", backup_of("mine"), "--replace", data: data)[2].success?
+    assert_equal [ "mine" ], kept.map { |path| File.read(path) }.uniq
+  end
+
+  test "a restore is refused while Cairn runs, and a start waits for a restore, whatever that has done yet" do
+    data = marked("old")
+    marked("new")
+    Open3.popen2({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, "runner", "$stdout.sync = true; puts :up; $stdin.read") do |stdin, stdout, running|
+      assert_equal "up\n", stdout.gets
+      _, err, status = cairn("restore", backup_of("new"), "--replace", data: data)
+      assert_equal 1, status.exitstatus
+      assert_match(/Cairn is running on .* Stop it first/, err)
+      assert_no_match(/\.rb:\d+:in /, err)
+      assert cairn("backup", File.join(@dir, "while.tar.gz"), data: data)[2].success?, "a backup does not mind"
+      stdin.close
+      running.value
+    end
+
+    # Nothing is ready yet when the other starts; then it is killed between
+    # the renames.
+    script = <<~RUBY
+      $stdout.sync = true
+      Cairn::Restore.prepend(Module.new { def check(dir) = super.tap { puts :checked; $stdin.gets } })
+      Cairn::RestoreInstall.define_method(:place_files) { #{KILL} }
+      Cairn::Restore.run(#{backup_of("new").inspect}, replace: true)
+    RUBY
+    Open3.popen2({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, "runner", script) do |stdin, stdout, restoring|
+      assert_equal "checked\n", stdout.gets
+      assert_empty Dir.glob(File.join(data, ".cairn-restore/pending-*"))
+      Open3.popen3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, "runner", STATE) do |_, out, err, starting|
+        line = err.gets until line.nil? == false && line.include?("waiting for a restore")
+        assert starting.alive?
+        stdin.puts
+        assert_equal Signal.list["KILL"], restoring.value.termsig
+        assert_equal whole("new"), JSON.parse(out.read.lines.last)
+        assert starting.value.success?
+      end
+    end
+  end
+
+  test "an error writing to the disk is never taken for success" do
+    data = marked("disk")
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      module FailingSync
+        class << self; attr_accessor :left; end
+        def fsync
+          raise Errno::EIO if stat.directory? && (FailingSync.left -= 1).zero?
+          super
+        end
+      end
+      File.prepend(FailingSync)
+      seen = (1..100).each_with_object([]) do |nth, results|
+        FailingSync.left = nth
+        Cairn::Restore.run(#{backup_of("disk").inspect}, replace: true, now: Time.now.utc + nth)
+        break results if FailingSync.left.positive?
+        results << "success"
+      rescue Cairn::Restore::Refused
+        results << (Cairn::RestoreInstall.pending.empty? ? "refused" : "refused with one pending")
+      rescue Cairn::RestoreInstall::Unfinished
+        results << "unfinished"
+      end
+      puts seen.to_json
+    RUBY
     assert status.success?, err
-    assert_equal [ [ "is" ], [ "is" ], "is", [] ], JSON.parse(out.lines.last)
+    seen = JSON.parse(out.lines.last)
+    assert_operator seen.size, :>=, 9
+    assert_empty seen - [ "refused", "refused with one pending", "unfinished" ]
+    assert_includes seen, "unfinished"
+    assert_equal whole("disk").first(3), state(data).first.first(3)
   end
 
-  test "Cairn does not start on a restore it cannot finish, and restoring the safety copy puts everything back" do
-    fresh = marked("before")
-    marked("after")
-    cannot_finish(fresh, "place_files") { |scratch| FileUtils.rm_rf(scratch) }
-    cannot_finish(fresh, "install_database") { |scratch| File.write(File.join(scratch, "database.sqlite3"), "not a database" * 100) }
+  test "a data folder Cairn cannot use is a sentence, not a traceback" do
+    skip "root can write everywhere" if Process.uid.zero?
+
+    data = File.join(@dir, "locked")
+    FileUtils.mkdir_p(File.join(data, ".cairn-restore"))
+    File.write(File.join(data, ".cairn-restore/lock"), "")
+    File.chmod(0o400, File.join(data, ".cairn-restore/lock"))
+    [ [ "backup", File.join(@dir, "x.tar.gz") ], [ "restore", File.join(@dir, "x.tar.gz") ] ].each do |args|
+      _, err, status = cairn(*args, data: data)
+      assert_equal 1, status.exitstatus
+      assert_match(/cairn: the data folder .* cannot be used: Permission denied/, err)
+      assert_no_match(/\.rb:\d+:in /, err)
+    end
   end
 
-  test "a restore is refused before it changes anything when a folder is on another disk" do
+  test "bin/cairn loads no gem before Bundler has set up the Gemfile's" do
+    # As outside bundle exec, where Ruby's own json would be the one found first.
+    first = File.join(@dir, "first.rb")
+    File.write(first, <<~RUBY)
+      module Kernel
+        alias_method :require_as_before, :require
+        def require(name)
+          abort "json was loaded before Bundler" if name == "bundler/setup" && defined?(JSON)
+          require_as_before(name)
+        end
+      end
+    RUBY
+    data = File.join(@dir, "bare")
+    assert rails("db:prepare", data: data)[2].success?
+    [ [ "backup", File.join(@dir, "bare.tar.gz") ], [ "restore", File.join(@dir, "bare.tar.gz") ] ].each do |args|
+      _, err, status = Bundler.with_unbundled_env do
+        Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, "-r", first, Rails.root.join("bin/cairn").to_s, *args)
+      end
+      assert status.success?, err
+    end
+  end
+
+  test "building the assets touches no data folder" do
+    data = File.join(@dir, "none")
+    _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data, "SECRET_KEY_BASE_DUMMY" => "1" }, RbConfig.ruby, Rails.root.join("bin/rails").to_s, "runner", "1")
+    assert status.success?, err
+    assert_not File.exist?(data)
+  end
+
+  test "a restore is refused before it changes anything when a folder is on another disk, behind a link too" do
     elsewhere = [ "/dev/shm", Dir.tmpdir ].find { |path| File.directory?(path) && File.writable?(path) && File.stat(path).dev != File.stat(Rails.root).dev }
     skip "no second disk here" unless elsewhere
 
     Dir.mktmpdir("cairn", elsewhere) do |other|
       Dir.mktmpdir("data", Rails.root.join("tmp")) do |root|
-        with_env("CAIRN_DATA" => root) do
-          scratch = File.join(root, ".restore-x").tap { |path| Dir.mkdir(path) }
-          install = Cairn::RestoreInstall.new(scratch, keys: false, to: { "database.sqlite3" => File.join(root, "db"), "files" => File.join(other, "files"), "vapid.json" => File.join(root, "vapid.json") })
-          assert_match(/on another disk/, assert_raises(Cairn::RestoreInstall::Elsewhere) { install.start }.message)
-          assert_equal [ ".restore-x" ], Dir.children(root)
+        ENV["CAIRN_DATA"] = root
+        File.symlink(other, File.join(root, "files"))
+        Cairn::RestoreInstall.alone do
+          staging = Cairn::RestoreInstall.new_staging
+          staging.join("database.sqlite3").write("x")
+          error = assert_raises(Cairn::RestoreInstall::Error) { Cairn::RestoreInstall.new(staging).start(env: "test", schema: "1") }
+          assert_match(%r{files/test is on another disk}, error.message)
+          assert_empty Cairn::RestoreInstall.pending
         end
+        assert_empty Dir.children(other)
       end
-    end
-  end
-
-  # Kills a restore of "after" at step, spoils its scratch folder, and expects
-  # Cairn to refuse to start until the safety copy is restored.
-  def cannot_finish(fresh, step)
-    data = File.join(@dir, "stuck-#{step}")
-    FileUtils.cp_r(fresh, data)
-    rails("runner", <<~RUBY, data: data)
-      Cairn::RestoreInstall.define_method(#{step.to_sym.inspect}) { Process.kill("KILL", Process.pid); sleep }
-      Cairn::Restore.run(#{File.join(@dir, "after.tar.gz").inspect}, replace: true)
-    RUBY
-    yield Dir.glob(File.join(data, ".restore*/")).sole
-
-    [ [ "runner", STATE ], [ "db:prepare" ] ].each do |command|
-      _, err, status = rails(*command, data: data)
-      assert_not status.success?, command.first
-      assert_match(/a restore stopped partway/, err)
-      assert_match(%r{#{Regexp.escape(data)}/safety}, err)
-    end
-
-    safety = Dir.glob(File.join(data, "safety/*.tar.gz")).sole
-    _, err, status = Open3.capture3({ "RAILS_ENV" => "test", "CAIRN_DATA" => data }, RbConfig.ruby, Rails.root.join("bin/cairn").to_s, "restore", safety, "--replace")
-    assert status.success?, err
-    out, err, status = rails("runner", STATE, data: data)
-    assert status.success?, err
-    assert_equal [ [ "before" ], [ "before" ], "before", [] ], JSON.parse(out.lines.last)
-  end
-
-  test "a restore that fails before anything is put in place leaves no marker, and one at a time runs" do
-    root = Pathname.new(@dir).join("alone").tap(&:mkpath)
-    with_env("CAIRN_DATA" => root.to_s) do
-      assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(tarball(File.join(@dir, "none.tar.gz"), "readme.txt" => "hi")) }
-      assert_equal [ Cairn::RestoreInstall::LOCK ], Dir.children(root)
-      Cairn::RestoreInstall.locked do
-        error = assert_raises(Cairn::Restore::Refused) { Cairn::Restore.run(File.join(@dir, "none.tar.gz")) }
-        assert_match(/another restore is running/, error.message)
-      end
-    end
-  end
-
-  test "Cairn starting while a restore still runs waits for it, and does nothing itself" do
-    root = Pathname.new(@dir).join("busy").tap(&:mkpath)
-    script = %(require #{Rails.root.join("lib/cairn/restore_install").to_s.inspect}; Cairn::RestoreInstall.finish_pending; puts "started")
-    with_env("CAIRN_DATA" => root.to_s) do
-      marker = root.join(Cairn::RestoreInstall::MARKER)
-      Open3.popen2e(RbConfig.ruby, "-e", script) { |_, out, _| assert_equal "started\n", out.read }
-      Cairn::RestoreInstall.locked do
-        marker.write("{}")
-        @reader, writer = IO.pipe
-        @starting = Process.spawn(RbConfig.ruby, "-e", script, out: writer, err: writer)
-        writer.close
-        assert_nil @reader.wait_readable(1), "it waits"
-        marker.delete
-      end
-      Process.wait(@starting)
-      assert_equal "started\n", @reader.read
     end
   end
 

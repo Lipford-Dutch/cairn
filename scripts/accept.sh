@@ -70,16 +70,19 @@ until [ -s "$scratch/fake-ports" ]; do
   sleep 0.25
 done
 read -r push_port smtp_port < "$scratch/fake-ports"
-CAIRN_DATA="$live" CAIRN_TUNNEL=cloudflare CAIRN_TEST_JOBS=async CAIRN_SMTP_HOST=127.0.0.1 CAIRN_SMTP_PORT="$smtp_port" CAIRN_SMTP_TLS=none CAIRN_SMTP_FROM=cairn@example.test CAIRN_URL="$base" \
-  bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" >"$scratch/server.log" 2>&1 &
-server_pid=$!
-tries=0
-until curl -fsS -o /dev/null "$base/up" 2>/dev/null; do
-  tries=$((tries + 1))
-  [ "$tries" -lt 60 ] || fail "the app did not start on $base"
-  kill -0 "$server_pid" 2>/dev/null || fail "the app exited"
-  sleep 0.5
-done
+start_server() {
+  CAIRN_DATA="$live" CAIRN_TUNNEL=cloudflare CAIRN_TEST_JOBS=async CAIRN_SMTP_HOST=127.0.0.1 CAIRN_SMTP_PORT="$smtp_port" CAIRN_SMTP_TLS=none CAIRN_SMTP_FROM=cairn@example.test CAIRN_URL="$base" \
+    bin/rails server -b 127.0.0.1 -p "$port" -P "$scratch/server.pid" >>"$scratch/server.log" 2>&1 &
+  server_pid=$!
+  tries=0
+  until curl -fsS -o /dev/null "$base/up" 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 60 ] || fail "the app did not start on $base"
+    kill -0 "$server_pid" 2>/dev/null || fail "the app exited"
+    sleep 0.5
+  done
+}
+start_server
 
 # M1: an unauthenticated request to a signed-in page is redirected to sign-in;
 #     after signing in the page loads.
@@ -478,8 +481,9 @@ done
 echo "M10: Cairn installs, pushes to the right device and not for your own actions, tells you when agent work ends, drops expired subscriptions, and emails through SMTP"
 # M12: behind the tunnel each visitor has their own sign-in limit, by the
 #      address Cloudflare saw; a backup taken while the app runs is restored
-#      over changed data (refused without --replace, with a safety copy kept),
-#      and the earlier card and its file are back.
+#      over changed data once it is stopped (refused while it runs and without
+#      --replace, with a safety copy kept), and the earlier card and its file
+#      are back.
 tunnel_sign_in() { # visitor address, password; prints the page signed in to or the flash
   curl -s -L -b "$scratch/tunnel-$1" -c "$scratch/tunnel-$1" -H "CF-Connecting-IP: $1" --data-urlencode email_address=live@example.com --data-urlencode "password=$2" "$base/session"
 }
@@ -490,11 +494,17 @@ tunnel_sign_in 203.0.113.11 live-check-pass | grep -q "Too many attempts" && fai
 cairn_live backup "$scratch/live-backup.tar.gz" 2>/dev/null || fail "bin/cairn backup failed while the app runs"
 got="$(curl -s -b "$jar" -o /dev/null -w '%{http_code}' -X PATCH --data-urlencode 'card[title]=Live after backup' "$card_url")"
 [ "$got" = "303" ] || fail "renaming the card after the backup gave $got"
+cairn_live restore "$scratch/live-backup.tar.gz" --replace 2>"$scratch/restore.err" && fail "a restore went ahead while the app runs"
+grep -q "Cairn is running" "$scratch/restore.err" || fail "the restore refused while the app runs said: $(cat "$scratch/restore.err")"
+kill "$server_pid"
+wait "$server_pid" 2>/dev/null || true
+server_pid=""
 cairn_live restore "$scratch/live-backup.tar.gz" 2>"$scratch/restore.err" && fail "a restore over existing data went ahead without --replace"
 grep -q "add --replace" "$scratch/restore.err" || fail "the refused restore said: $(cat "$scratch/restore.err")"
-curl -s -b "$jar" "$card_url" | grep -q "Live after backup" || fail "a refused restore changed the data"
+[ "$(CAIRN_DATA="$live" bin/rails runner 'print Card.exists?(title: "Live after backup")')" = "true" ] || fail "a refused restore changed the data"
 cairn_live restore "$scratch/live-backup.tar.gz" --replace 2>/dev/null || fail "bin/cairn restore --replace failed"
 ls "$live"/safety/before-restore-*.tar.gz >/dev/null 2>&1 || fail "the restore kept no safety copy"
+start_server
 card_page="$(curl -s -b "$jar" "$card_url")"
 echo "$card_page" | grep -q "Live work" || fail "the card's title from before the backup is not back"
 echo "$card_page" | grep -q "Live after backup" && fail "the card still has the title from after the backup"

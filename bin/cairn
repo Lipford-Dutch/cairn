@@ -49,7 +49,11 @@ when "agent"
 when "backup", "restore"
   require_relative "../config/boot" # first, so the Gemfile's json is the one loaded
   require_relative "../lib/cairn/restore_install"
-  Cairn::RestoreInstall.superseding = ARGV.first == "restore"
+  begin
+    Cairn::RestoreInstall.enter_to_restore if ARGV.first == "restore"
+  rescue Cairn::RestoreInstall::Error => error
+    abort "cairn: #{error.message}"
+  end
   require_relative "../config/environment"
   exit Cairn::BackupCommand.new(ARGV.first, ARGV.drop(1)).run
 when "import"

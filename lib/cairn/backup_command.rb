@@ -21,7 +21,7 @@ module Cairn
       return usage_error unless file.size == 1 && (@command == "restore" || @argv.size == 1)
 
       @command == "backup" ? backup(file.first) : restore(file.first)
-    rescue Cairn::Backup::Failed, Cairn::Restore::Refused, Cairn::RestoreInstall::Unfinished => e
+    rescue Cairn::Backup::Failed, Cairn::Restore::Refused, Cairn::RestoreInstall::Error => e
       @stderr.puts "cairn: #{e.message}"
       1
     end
@@ -38,6 +38,8 @@ module Cairn
         result = Cairn::Restore.run(file == "-" ? @stdin.binmode : file, replace: @argv.include?("--replace"),
           keep_connections: @argv.include?("--keep-connections"))
         @stderr.puts "Kept a safety copy of what was here in #{result[:safety_copy]}" if result[:safety_copy]
+        @stderr.puts "This took the place of a restore that had stopped partway, so no new safety copy was made; " \
+          "the ones from before are in #{Cairn::Data.root.join("safety")}" if result[:superseded]
         if (paused = result[:paused]) && (paused[:connections] + paused[:webhooks]).positive?
           @stderr.puts "Paused #{paused[:connections]} connected #{paused[:connections] == 1 ? "app" : "apps"} and #{paused[:webhooks]} " \
             "#{paused[:webhooks] == 1 ? "webhook" : "webhooks"} so this copy cannot post as the live install; resume them in Cairn if it is the live one."

@@ -34,6 +34,15 @@ A restore pauses connected apps and webhooks unless `--keep-connections` is
 given, in case the install is a copy. `calendar rezone` only shows what it
 would move until `--apply`; ZONE is the old zone (UTC if it was never set).
 
+A restore is refused while Cairn runs on the same data folder: stop the server
+first. One that is interrupted is finished the next time Cairn, or any of the
+commands above, starts. If that cannot be done they all stop with the reason;
+put it right, or restore over it with `bin/cairn restore FILE --replace`, from
+the same backup or the safety copy in `safety/` in the data folder. The push
+keys come from the backup too, so a device that turned notifications on after
+it was made has to do so again. Let an interrupted restore finish before going
+back to an older version. [Deploying](DEPLOY.md#restore) has the steps.
+
 ## Sign in
 
 Make a token on the **Agents** page (under **Your personal access tokens**, or

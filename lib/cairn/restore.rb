@@ -23,12 +23,9 @@ require "open3"
 # one used here if that is higher. That also holds on a machine that never
 # saw the old ids, as long as its clock is not behind them.
 #
-# The database is copied in with SQLite's backup API, page by page under
-# SQLite's own locks, so a running app sees the restored data rather than a
-# file swapped under it; stopping the app first is still the safer way and
-# what docs/DEPLOY.md says. Stored files and push keys are swapped in whole.
-# The three go in together: Cairn::RestoreInstall finishes, at the next start,
-# what was interrupted.
+# It runs only when nothing else has the data open, and the database, stored
+# files and push keys go in together: Cairn::RestoreInstall sees to both, and
+# finishes, before the next start, what was interrupted.
 module Cairn
   class Restore
     class Refused < StandardError; end
@@ -66,37 +63,45 @@ module Cairn
       @source, @replace, @now, @keep_connections = source, replace, now, keep_connections
     end
 
-    # Returns { manifest:, safety_copy:, paused: } (safety_copy is nil when
-    # there was nothing to keep; paused counts the connections and webhooks
-    # paused, and is nil with keep_connections).
+    # Returns { manifest:, safety_copy:, paused:, superseded: } (safety_copy is
+    # nil when there was nothing to keep; paused counts the connections and
+    # webhooks paused, and is nil with keep_connections; superseded is true
+    # when this took the place of a restore that could not be finished).
     def run
-      Cairn::Data.root.mkpath
-      result = nil
-      ran = RestoreInstall.locked(wait: false) do
-        RestoreInstall.remove_leftovers
-        result = restore
-        true
-      end
-      raise Refused, "another restore is running in #{Cairn::Data.root}" unless ran
-
-      result
+      RestoreInstall.alone { restore }
+    rescue RestoreInstall::Unfinished
+      raise
+    rescue RestoreInstall::Error => e
+      raise Refused, e.message
+    rescue SystemCallError => e
+      raise Refused, "the restore could not go ahead, and nothing was changed: #{e.message}"
     end
 
     private
       def restore
-        dir = Dir.mktmpdir(RestoreInstall::SCRATCH, Cairn::Data.root)
+        dir = RestoreInstall.new_staging
         unpack(dir)
         manifest = check(dir)
-        safety = keep_safety_copy if existing_data?
+        superseded = superseding?
+        safety = keep_safety_copy if !superseded && existing_data?
         move_feed_ids_on(dir)
         end_numbered_sessions(dir)
         paused = pause_outbound(dir) unless @keep_connections
         put_back(dir)
-        { manifest: manifest, safety_copy: safety, paused: paused }
+        { manifest: manifest, safety_copy: safety, paused: paused, superseded: superseded }
       ensure
-        # All but the folder the marker names, whatever stopped this: the next
-        # start needs that one.
-        RestoreInstall.remove_leftovers
+        # Renamed by now, if it got as far as being put in place.
+        RestoreInstall.remove(dir) if dir
+      end
+
+      # Over a restore that could not be finished there is no safety copy to
+      # make: what is here is half of one state and half of another, and the
+      # data from before is in the copy that restore made.
+      def superseding?
+        return false if RestoreInstall.pending.empty?
+        raise Refused, "an earlier restore stopped partway; add --replace to restore this backup in its place" unless @replace
+
+        true
       end
 
       def unpack(dir)
@@ -181,6 +186,7 @@ module Cairn
         newest = db.get_first_value("SELECT MAX(version) FROM schema_migrations").to_s
         raise Refused, "the backup's database is not Cairn's (it was never set up)" if newest.empty?
         raise Refused, "that backup was made by a newer Cairn than this one (#{Cairn::VERSION}); update Cairn first" if newest.to_i > newest_known
+        @schema = newest
       end
 
       def newest_known
@@ -272,11 +278,13 @@ module Cairn
       end
 
       def put_back(dir)
+        env = Rails.env.to_s
+        places = RestoreInstall.places(env)
+        unless places.values == [ Backup.database_path, Backup.files_root, Backup.keys_path ].map(&:to_s)
+          raise Refused, "this Cairn keeps its database or files somewhere other than #{Cairn::Data.root} (is DATABASE_URL set?), so a restore cannot put them in place"
+        end
         ActiveRecord::Base.connection_handler.clear_all_connections!(:all)
-        RestoreInstall.new(dir, keys: File.exist?(File.join(dir, Backup::KEYS)),
-          to: { RestoreInstall::DATABASE => Backup.database_path, RestoreInstall::FILES => Backup.files_root, RestoreInstall::KEYS => Backup.keys_path }).start
-      rescue RestoreInstall::Elsewhere => e
-        raise Refused, e.message
+        RestoreInstall.new(dir).start(env: env, schema: @schema)
       ensure
         ActiveRecord::Base.connection_handler.connection_pool_list(:all).each(&:clear_query_cache)
       end

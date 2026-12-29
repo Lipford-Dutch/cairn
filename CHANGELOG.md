@@ -65,7 +65,10 @@ There is no database change and no setting to change.
   numbers, only larger.
 - **Fixed: an interrupted restore no longer leaves records, attachments and
   push keys from different states.** Cairn finishes it the next time it
-  starts, or does not start and says why. Two restores cannot run at once.
+  starts, or does not start and says why.
+- **`bin/cairn restore` is refused while Cairn is running** on the same data
+  folder, or another restore is. Stop it first, as the guide always said. A
+  Cairn started during a restore waits for it.
 - **Fixed: an item in the trash is out of reach until it is restored.** A
   card, to-do, message, doc, file or link in the trash, with its steps,
   comments, votes, reactions and labels, can no longer be changed or exported

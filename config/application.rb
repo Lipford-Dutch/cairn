@@ -12,9 +12,14 @@ require_relative "../lib/cairn/client_ip"
 require_relative "../lib/cairn/deployment"
 require_relative "../lib/cairn/restore_install"
 
-# Before anything opens the database: a restore that was interrupted is
-# finished, or Cairn does not start.
-Cairn::RestoreInstall.finish_pending
+# Before anything opens the database: wait for a restore that is running, finish
+# one that was interrupted, or do not start. Not when Rails only builds the
+# assets (SECRET_KEY_BASE_DUMMY), which has no data and may not write any.
+begin
+  Cairn::RestoreInstall.enter unless ENV["SECRET_KEY_BASE_DUMMY"]
+rescue Cairn::RestoreInstall::Error => error
+  abort "cairn: #{error.message}"
+end
 
 module Cairn
   class Application < Rails::Application
