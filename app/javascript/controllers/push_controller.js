@@ -8,13 +8,14 @@ export default class extends Controller {
   static values = { key: String, url: String }
 
   async connect() {
+    this.buttonTarget.hidden = true
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
       this.say("This browser cannot get push here. On an iPhone or iPad, open Cairn from the Home Screen.")
       return
     }
     try {
-      const registration = await this.pushRegistration()
-      const subscription = await registration.pushManager.getSubscription()
+      this.registration = await this.pushRegistration()
+      const subscription = await this.registration.pushManager.getSubscription()
       const row = subscription && document.querySelector(`[data-endpoint="${CSS.escape(subscription.endpoint)}"]`)
       if (row) {
         row.classList.add("device--this")
@@ -32,10 +33,20 @@ export default class extends Controller {
 
   async pushRegistration() {
     // Chrome can leave register() pending even when Cairn's worker is active.
-    const registration = await navigator.serviceWorker.getRegistration("/")
-    if (registration?.active?.scriptURL === `${location.origin}/service-worker.js`) return registration
+    const scriptURL = `${location.origin}/service-worker.js`
+    let registration = await navigator.serviceWorker.getRegistration("/")
+    if (registration?.active?.scriptURL !== scriptURL) {
+      registration = await navigator.serviceWorker.register(scriptURL, { scope: "/" })
+    }
 
-    return navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
+    // serviceWorker.ready can resolve to a different worker scoped to /settings/.
+    const worker = [registration.active, registration.waiting, registration.installing]
+      .find(candidate => candidate?.scriptURL === scriptURL)
+    while (worker && worker.state !== "activated" && worker.state !== "redundant") {
+      await new Promise(resolve => worker.addEventListener("statechange", resolve, { once: true }))
+    }
+    if (worker?.state !== "activated") throw new Error("Cairn's service worker did not start.")
+    return registration
   }
 
   async enable() {
@@ -43,12 +54,13 @@ export default class extends Controller {
     try {
       const permission = await Notification.requestPermission()
       if (permission !== "granted") {
+        this.buttonTarget.hidden = permission === "denied"
         this.say("Notifications were not allowed, so push stays off.")
         return
       }
-      const registration = await navigator.serviceWorker.ready
-      const subscription = await registration.pushManager.getSubscription() ||
-        await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.applicationServerKey })
+      const { pushManager } = this.registration
+      const subscription = await pushManager.getSubscription() ||
+        await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.applicationServerKey })
       const response = await fetch(this.urlValue, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Accept": "application/json", "X-CSRF-Token": this.csrfToken },

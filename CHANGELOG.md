@@ -8,6 +8,8 @@ change what an earlier one did.
 
 - Returning to Notifications in Chrome no longer leaves the page stuck
   checking whether the browser can get push notifications.
+- The Notifications page hides the option to turn on push when it is already
+  on or blocked. Turning it on uses the same service worker that checks its status.
 - Choosing a command while search results are arriving no longer leaves
   a cancelled search error in the browser console.
 - The deployment guide drops the old pmb migration steps. Research notes

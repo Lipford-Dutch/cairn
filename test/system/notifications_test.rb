@@ -11,13 +11,21 @@ class NotificationsTest < ApplicationSystemTestCase
     subscription = { endpoint: @browser.endpoint, expirationTime: nil, keys: { p256dh: @browser.p256dh, auth: @browser.auth } }
     @stub = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
       (() => {
-        const saved = () => JSON.parse(sessionStorage.getItem("fake-push") || "null")
+        const subscription = #{subscription.to_json}
+        // Each registration has its own subscription, even for the same script.
+        const key = async (manager) => {
+          const registrations = await navigator.serviceWorker.getRegistrations()
+          const registration = registrations.find(r => r.pushManager === manager)
+          return `fake-push:${subscription.endpoint}:${registration.scope}`
+        }
         const wrap = (json) => json && { endpoint: json.endpoint, toJSON: () => json }
-        PushManager.prototype.getSubscription = async function () { return wrap(saved()) }
+        PushManager.prototype.getSubscription = async function () {
+          return wrap(JSON.parse(sessionStorage.getItem(await key(this))))
+        }
         PushManager.prototype.subscribe = async function (options) {
           if (options.applicationServerKey.byteLength !== 65) throw new Error("not a P-256 key")
-          sessionStorage.setItem("fake-push", JSON.stringify(#{subscription.to_json}))
-          return wrap(saved())
+          sessionStorage.setItem(await key(this), JSON.stringify(subscription))
+          return wrap(subscription)
         }
         Notification.requestPermission = async () => "granted"
       })()
@@ -45,6 +53,7 @@ class NotificationsTest < ApplicationSystemTestCase
     click_on "Turn on push for this device"
 
     assert_text "Push is on for this device."
+    assert_no_button "Turn on push for this device", disabled: :all
     assert_selector ".device.device--this .device__name", text: device
     assert page.evaluate_async_script(<<~JS), "Cairn's service worker is registered at the root"
       const done = arguments[arguments.length - 1]
@@ -60,6 +69,64 @@ class NotificationsTest < ApplicationSystemTestCase
     assert_text "That device no longer gets push."
     assert_text "No device gets push yet."
     assert_equal [], csp_refusals
+  end
+
+  test "a browser blocking notifications does not offer to turn on push" do
+    sign_in members(:person)
+    visit profile_path
+    page.execute_script('Object.defineProperty(Notification, "permission", { value: "denied" })')
+    click_on "Notifications"
+    assert_text "Notifications are blocked for Cairn in this browser's settings."
+    assert_no_button "Turn on push for this device", disabled: :all
+  end
+
+  test "blocking push at the permission prompt hides the button" do
+    sign_in members(:person)
+    visit notification_settings_path
+    assert_text "Push is off for this device."
+    page.execute_script('Notification.requestPermission = async () => "denied"')
+    click_on "Turn on push for this device"
+    assert_text "Notifications were not allowed, so push stays off."
+    assert_no_button "Turn on push for this device", disabled: :all
+  end
+
+  test "turning on push uses the root worker even when another worker controls Settings" do
+    sign_in members(:person)
+    visit notification_settings_path
+    assert_text "Push is off for this device."
+    assert page.evaluate_async_script(<<~JS), "the Settings worker took control"
+      const done = arguments[0]
+      navigator.serviceWorker.register("/service-worker.js", { scope: "/settings/" }).then(r => {
+        const check = () => {
+          if (r.active && r.active === navigator.serviceWorker.controller) {
+            navigator.serviceWorker.removeEventListener("controllerchange", check)
+            done(true)
+          }
+        }
+        navigator.serviceWorker.addEventListener("controllerchange", check)
+        check()
+      }, () => done(false))
+    JS
+    page.refresh
+    assert_text "Push is off for this device."
+    assert_equal "/settings/", page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      navigator.serviceWorker.ready.then(r => done(new URL(r.scope).pathname))
+    JS
+
+    click_on "Turn on push for this device"
+    assert_text "Push is on for this device."
+    assert page.evaluate_async_script(<<~JS), "the root worker has the subscription"
+      const done = arguments[0]
+      navigator.serviceWorker.getRegistration("/").then(r => r.pushManager.getSubscription()).then(s => done(!!s))
+    JS
+  ensure
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      navigator.serviceWorker.getRegistration("/settings/").then(r => {
+        if (r?.scope === location.origin + "/settings/") return r.unregister()
+      }).then(() => done(true))
+    JS
   end
 
   test "returning to Notifications checks push even if registering again would stall" do
