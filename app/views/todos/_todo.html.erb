@@ -1,5 +1,5 @@
 <%# One to-do row: the hover-only drag handle, the checkbox, the title, then
-    its chips and meta on the right (docs/DESIGN.md section 8). %>
+    its chips and meta on the right (docs/DESIGN.md section 6). %>
 <% bulk_form = local_assigns[:bulk_form] %>
 <% indicators = local_assigns[:indicators] %>
 <li class="todo<%= " todo--done" if todo.completed? %><%= " todo--on-hold" if todo.on_hold? %>" id="<%= dom_id(todo) %>"

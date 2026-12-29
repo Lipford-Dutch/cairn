@@ -107,8 +107,7 @@ so it hands over to a real Cairn that is already open.
 - SMTP unset means email notifications are off, not broken.
 - Old `PMB_*` settings are not read, on purpose; tokens made before the rename
   still work (looked up by digest).
-- Open issues #26, #28 and #33 (an open menu closes when the page refreshes
-  itself) are known; do not report them again.
+- Open issues #26 and #28 are known; do not report them again.
 - `docs/DESIGN.md` is the Cairn v2 design; the restyle (the nine commits
   before `ee6af43`) had no edge-case pass, so judge the UI against that file.
 

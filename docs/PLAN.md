@@ -1,16 +1,6 @@
 # Cairn — Build Plan
 
-Status: **active**. M0 to M12 (`v0.1.0`) and `v0.2.0` to `v0.6.2` are
-released: Lexxy, Docs & Files, Calendar and `.ics` feeds, Check-ins, the
-Agent Command Center, Hill charts, `[[` backlinks, client access, the Basecamp
-importer, the bottom dock and Project Hub (to `v0.4.1`), then the desktop
-apps, personal access tokens and the whole API over HTTP, MCP and `bin/cairn`
-(`v0.5.0`), then the fixes from the 2026-12-21 review, milestones, card
-dependencies, the Agents page, View as client and the Public links lists,
-handing over ownership, nightly backups, and Connected apps (Link v1, row 25)
-(`v0.6.0`), then a fix for a `null` in a list of ids clearing the list (`v0.6.1`),
-then fixes to sign-in, the trash, restores and the card drawer (`v0.6.2`).
-`CHANGELOG.md` has each version.
+Status: **active**. M0 to M12 are released; `CHANGELOG.md` has each version since.
 
 The plan was written from the original brief,
 the decisions made the same day (section 9) and the research in `docs/RESEARCH.md`,
@@ -104,7 +94,6 @@ app/views/           ERB with Turbo frames and streams
 app/javascript/      a few Stimulus controllers (drag and drop); no bundler
 lib/cairn/mcp/         MCP tools over the same model calls as the web UI
 lib/cairn/work/        work requests and the connector queue
-lib/tasks/           rake tasks behind bin/cairn
 test/                models, controllers, system tests, fixtures
 bin/cairn              the command-line entry point
 ```
@@ -115,10 +104,10 @@ Rules:
 - Access is decided in one place for the member acting, person or agent: a member
   sees a project only if they are on it. That place is `Access`
   (`app/models/access.rb`, from M2); see "The access check" below.
-- Each project tool adds itself without editing shared lines: its routes go in its
+- Each project tool keeps to its own files: its routes go in its
   own `config/routes/<tool>.rb` (drawn from `config/routes.rb`) and its part of the
-  project home in `app/views/projects/sections/_<tool>.html.erb`. M2 made both
-  files for boards, to-do lists and messages; M3 to M5 fill in their own.
+  project home in `app/views/projects/sections/_<tool>.html.erb`, which
+  `app/views/projects/show.html.erb` lists.
 - A change is saved before it is broadcast, so a browser that reconnects catches up
   from the database.
 - SQLite is the only database; attachments live on disk under the data folder. The
@@ -200,7 +189,7 @@ comments attach files one way. Cairn serves them itself; nothing new is added.
   rows of its comments too. Positions are written with `update_all` and touch
   no text, so they skip the index.
 - `Search.new(member, query, project_id:, kind:)` is the one way in, for the
-  web page now and the HTTP API and MCP endpoint (M8) later. It narrows rows
+  web page, the HTTP API and the MCP endpoint. It narrows rows
   to `Access#projects` and to drafts of the member's own, then loads every hit
   and keeps only what `Access#see?` allows, so a stale row cannot leak.
   Results are best first (FTS5's bm25), at most 50.
@@ -589,37 +578,26 @@ How to run it is `docs/DEPLOY.md`; what was decided, and why:
   container. The search index is in the main database, so it comes back
   with it.
 
+### The desktop app
+
+`desktop/` is a small, self-contained pattern the other Lipford-Dutch Tauri v2
+apps can copy; `docs/DESKTOP.md` is how to use it.
+
+| File | Responsibility |
+| --- | --- |
+| `desktop/src-tauri/src/profiles.rs` | Pure-Rust `ProfileStore` (persisted as `server-profiles.json` with `0600` permissions on Unix), `validate_and_normalize_origin`, `evaluate_navigation`, and `plan_switch` state machine with unit tests. |
+| `desktop/src-tauri/src/main.rs` | Native menu (`Switch Server / Workspace…` on `CmdOrCtrl+Shift+S`, `Reload` on `CmdOrCtrl+R`), programmatic `WebviewWindowBuilder::from_config` with `.on_navigation(...)`, generation-guarded lifecycle transitions (stopping the bundled local server when remote), remote TCP/HTTP reachability probe, and Tauri IPC commands. |
+| `desktop/src-tauri/tauri.conf.json` | Enables `"withGlobalTauri": true` for the zero-bundler UI and sets `"create": false` on the `main` window so `setup()` attaches the navigation guard before first load. |
+| `desktop/ui/index.html` | Zero-dependency launcher, offline/error recovery screen, and profile switcher UI (add, edit, remove, connect, and return to active workspace). |
+
+Keep `desktop/src-tauri/capabilities/default.json` scoped to local bundled
+assets only (no `"remote"` capability entries) so remote origins remain isolated
+from desktop commands.
+
 ### Design v2 (pre-deployment polish)
 
-The full visual and component specification lives in `docs/DESIGN.md`. The UI/UX
-architecture decisions that affect views, controllers, CSS and tests:
-
-- **Palette:** Alpine Pine primary accent (`#166534` light / `#1d7a46` dark) on
-  cool architectural stone and slate neutrals, with Steel Cobalt (`#1d4ed8` light /
-  `#60a5fa` dark) reserved strictly for Agents.
-- **Typography:** Self-hosted Figtree (served from `'self'` via Propshaft, no
-  external font CDN or Node build), a strict 3-size body scale (`18px / 15px /
-  13px`), `tabular-nums` for dates, counts and progress, and zero `< 13px` text
-  above the fold.
-- **Layout upgrades:**
-  - Sticky, aligned top header.
-  - Full-bleed horizontal boards with calm click-to-expand `+ Add card` and
-    `+ Add column` triggers, plus a header `•••` column menu.
-  - Two-column detail layout for Cards and To-dos, with a sticky right metadata
-    rail holding Column/Move, Due, Assignees and Agent work (removing the
-    mid-page Move form).
-  - Centered reading column (`<= 65ch`) for messages and docs.
-  - Single-line Step rows with hover-revealed drag and edit controls.
-  - Unified Lexxy composer surface for descriptions, notes, messages and comments.
-  - Segmented `Kind` filter control on Search (backing `Search`'s `kind:` filter).
-  - Centered Auth and first-run Setup surface.
-- **No decorative pill soup:** Plain typographic and avatar metadata for humans
-  and due dates. The chips and badges Cairn does use are listed in
-  `docs/DESIGN.md` section 6.
-- **Visual verification gate:** Every v2 UI pass is verified at desktop
-  (`1440x900`) and mobile (`390x844`) viewports in both light and dark modes, and
-  `docs/images/cairn-light.png`, `docs/images/cairn-dark.png`, and
-  `docs/images/guide/*.png` are regenerated once the v2 UI pass lands.
+The visual and component specification, and the check every UI change gets before
+it ships, are in `docs/DESIGN.md`.
 
 ### Dependencies and why
 
@@ -733,9 +711,9 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   file name or address, description; kinds `file` and `link`). The page
   (`Vault`) lists folders first, then docs, files and links mixed, by a manual
   order (`position` in each table, written whole for one folder by
-  `Vault.reorder!`), newest or title; a note's `position` is shared with the
-  Notes list, so reordering either affects the other. The Notes routes, API and
-  MCP are unchanged.
+  `Vault.reorder!`), newest or title; a note's `position` is also its
+  place in the API and MCP, so ordering in either affects the other. The old
+  Notes page sends you to Docs & Files.
 - **Comment**: on a card, to-do, message or note.
   Decided in M6: one `comments` table with a polymorphic `commentable`, an
   author, an Action Text body and `edited_at`. The `Commentable` concern gives the
@@ -866,8 +844,7 @@ GET   /up
 Since v0.5 these are some of the API's calls and tools; all of them are in
 `Cairn::Operations` and served at `/api/openapi.json`.
 
-MCP tools: `list_projects`, `read_project`, `read_item`, `my_assignments`,
-`create_card`, `move_card`, `update_step`, `complete_todo`, `add_comment`, `search`.
+The MCP tools are listed in `docs/AGENTS-API.md`.
 
 Built in M8, with `docs/AGENTS-API.md` as the reference: everything above but
 the connector routes, which M9 built with `docs/CONNECTOR-API.md` as the

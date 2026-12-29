@@ -141,19 +141,3 @@ sessions for that account.
 - **Scoped desktop IPC:** Tauri commands (`connect_profile`,
   `add_remote_profile`, etc.) are available only to the bundled local switcher
   UI via `capabilities/default.json` and are never exposed to remote web pages.
-
-## Pattern for other Lipford-Dutch desktop apps
-
-Cairn's implementation in `desktop/` is designed as a minimal, self-contained
-pattern that can be replicated cleanly across other Lipford-Dutch Tauri v2 apps:
-
-| File | Responsibility |
-| --- | --- |
-| `desktop/src-tauri/src/profiles.rs` | Pure-Rust `ProfileStore` (persisted as `server-profiles.json` with `0600` permissions on Unix), `validate_and_normalize_origin`, `evaluate_navigation`, and `plan_switch` state machine with unit tests. |
-| `desktop/src-tauri/src/main.rs` | Native menu (`Switch Server / Workspace…` on `CmdOrCtrl+Shift+S`, `Reload` on `CmdOrCtrl+R`), programmatic `WebviewWindowBuilder::from_config` with `.on_navigation(...)`, generation-guarded lifecycle transitions (stopping the bundled local server when remote), remote TCP/HTTP reachability probe, and Tauri IPC commands. |
-| `desktop/src-tauri/tauri.conf.json` | Enables `"withGlobalTauri": true` for the zero-bundler UI and sets `"create": false` on the `main` window so `setup()` attaches the navigation guard before first load. |
-| `desktop/ui/index.html` | Zero-dependency launcher, offline/error recovery screen, and profile switcher UI (add, edit, remove, connect, and return to active workspace). |
-
-Keep `desktop/src-tauri/capabilities/default.json` scoped to local bundled
-assets only (no `"remote"` capability entries) so remote origins remain isolated
-from desktop commands.

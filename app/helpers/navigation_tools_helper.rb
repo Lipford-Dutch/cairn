@@ -1,5 +1,4 @@
-# The header's tools and the phone's bottom bar (v0.2): the command palette,
-# bookmarks, the inbox and the scratchpad.
+# The header's tools: the bookmark ribbon, and the inbox and its count.
 module NavigationToolsHelper
   # The record a show page is about, for the header's bookmark ribbon: the
   # most specific of the ones the page set, when it can be bookmarked and

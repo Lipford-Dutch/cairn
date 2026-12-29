@@ -42,7 +42,7 @@ module CalendarsHelper
     tag.attributes(data: { time_zone_target: "laidOut", time_zone_used: ViewerTimeZone.sent(cookies) })
   end
 
-  # Compact range label for the 6-week window, e.g. "2026-12-06 to 2027-01-16".
+  # Compact range label for the 6-week window, e.g. "Dec 6 – Jan 16, 2027".
   def calendar_range_label(grid)
     "#{grid.start_date.strftime("%b %-d")} – #{grid.end_date.strftime("%b %-d, %Y")}"
   end
