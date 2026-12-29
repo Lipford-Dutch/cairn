@@ -1,5 +1,4 @@
-# Links to items and the sentences of the activity feed, the assignments and
-# the mentions pages (M7).
+# Links to items and the sentences of the activity feed (M7).
 module ActivityHelper
   KIND_NAMES = { "Card" => "card", "Todo" => "to-do", "Message" => "message", "Note" => "note",
                  "Step" => "step", "CalendarEvent" => "event",
@@ -20,14 +19,6 @@ module ActivityHelper
     when CheckInAnswer then project_check_in_path(item.project, item.check_in, anchor: dom_id(item))
     else polymorphic_path([ item.project, item ])
     end
-  end
-
-  def item_title(item)
-    item.is_a?(Comment) ? item_title(item.commentable) : item.title
-  end
-
-  def item_kind(item)
-    item.is_a?(Comment) ? "a comment on a #{item_kind(item.commentable)}" : KIND_NAMES.fetch(item.class.name)
   end
 
   # "Pat moved Pour the footing to Doing", the item linked unless trashed.
