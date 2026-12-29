@@ -6,11 +6,16 @@ change what an earlier one did.
 
 ## Unreleased
 
-- **Some people are asked to sign in again, once.** If you last signed in before
-  0.6.0, sign in again with the same password, and turn notifications on again
-  on that device if you had them. The old `session_id` cookie is no longer read,
-  and sessions without a token are removed. Everyone else stays signed in, and
-  agent, API and MCP tokens keep working.
+- **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
+  app still using one must sign in once, with the same password, and turn push
+  notifications on again if it used them. On an install that has run for a while
+  this may be nearly everyone. The old `session_id` cookie is no longer read, and
+  sessions without a token are removed. Sign-ins made on 0.6.0 or later carry on,
+  and agent, API and MCP tokens keep working.
+- **Going back to 0.6.2.** Putting 0.6.2 back on the same data works, and the
+  removed sessions stay removed. But 0.6.2 refuses to restore a backup made
+  after this update, because it is from a newer version, so keep a backup from
+  before the update if you may need to restore one on 0.6.2.
 
 ## 0.6.2 (2026-12-29)
 
