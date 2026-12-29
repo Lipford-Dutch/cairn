@@ -157,6 +157,13 @@ pub fn validate_and_normalize_origin(raw: &str) -> Result<String, String> {
         .split_once("://")
         .map(|(_, rest)| rest.strip_suffix('/').unwrap_or(rest))
         .unwrap_or_default();
+    // The full stops the parser takes for a period.
+    if typed.contains(['。', '．', '｡']) {
+        return Err(
+            "Use a period (.) between the parts of the server name (for example, https://cairn.example.org)."
+                .to_string(),
+        );
+    }
     if typed.is_empty()
         || typed.contains(['/', '\\', '@'])
         || trimmed.contains(char::is_control)
@@ -906,6 +913,21 @@ mod tests {
                 "{input}"
             );
         }
+    }
+
+    #[test]
+    fn another_full_stop_between_labels_gets_a_hint() {
+        for input in ["https://例え。jp", "https://例え．jp", "https://例え｡jp"] {
+            let error = validate_and_normalize_origin(input).unwrap_err();
+            assert!(error.contains("Use a period (.)"), "{input}: {error}");
+        }
+        assert_eq!(
+            validate_and_normalize_origin("https://例え.jp").as_deref(),
+            Ok("https://xn--r8jz45g.jp")
+        );
+        // Any other refusal keeps the general message.
+        let error = validate_and_normalize_origin("https://127.1").unwrap_err();
+        assert!(!error.contains("period"), "{error}");
     }
 
     #[test]
