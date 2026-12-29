@@ -159,7 +159,11 @@ comments attach files one way. Cairn serves them itself; nothing new is added.
   (`<pre data-language>`), tables, highlights, strike-through and underline;
   the render sanitiser allows exactly those, keeps a `style` attribute only on
   `<mark>`/`<span>` and only for Lexxy's own `var(--highlight-N)` colours, and
-  drops everything else as before. A remote video attachment (Lexxy's
+  drops everything else as before. Of a `class` it keeps only the names formatted
+  text is written with (`FormattedText::Scrubber::CLASSES`), as the text is drawn,
+  so nothing stored is rewritten; a class the editor or a converter starts to
+  write is added there. The editor is given a file's look from Cairn's own view of
+  it, not from the stored markup. A remote video attachment (Lexxy's
   `RemoteVideo`) is dropped on save like a remote image. Code is coloured in
   the reader's browser by Lexxy's bundled highlighter; nothing is fetched.
   `@` opens a `<lexxy-prompt>` listing the project's mentionable members, and

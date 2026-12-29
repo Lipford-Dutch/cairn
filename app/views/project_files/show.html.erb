@@ -41,7 +41,7 @@
   </figure>
 
   <% if @project_file.description.present? %>
-    <div class="vault-detail__description"><%= simple_format(@project_file.description) %></div>
+    <div class="vault-detail__description"><%= plain_description(@project_file.description) %></div>
   <% end %>
 
   <%= render "integrations/item_panel", item: @project_file, project: @project, share: false %>

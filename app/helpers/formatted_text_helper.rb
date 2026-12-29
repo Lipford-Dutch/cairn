@@ -56,6 +56,12 @@ module FormattedTextHelper
     fragment.to_html.html_safe # rubocop:disable Rails/OutputSafety -- sanitized Action Text HTML with Nokogiri-escaped links
   end
 
+  # A file's or link's description: plain text in paragraphs, with little of any
+  # markup typed into it (FormattedText::DescriptionScrubber).
+  def plain_description(text)
+    simple_format(text, {}, sanitize_options: { scrubber: FormattedText::DescriptionScrubber.new })
+  end
+
   # The editor for formatted text in a project (Lexxy). Files come in by the
   # attach button, drag and drop or paste and upload through
   # UploadsController; typing @ offers the project's members to mention
@@ -64,6 +70,7 @@ module FormattedTextHelper
   # the team only on an item not shown to clients; mentions_for names the
   # item when the form's own record does not (a new comment).
   def formatted_text_field(form, attribute, project:, mentions_for: nil, **options)
+    options[:value] ||= editor_value(form.object.public_send(attribute))
     tag.div class: "formatted-text", data: { controller: "formatted-text", formatted_text_limit_value: Upload.limit,
       action: "lexxy:file-accept->formatted-text#accept lexxy:upload-end->formatted-text#uploaded" } do
       safe_join([
@@ -84,6 +91,19 @@ module FormattedTextHelper
   end
 
   private
+    EditorValue = Struct.new(:body)
+    private_constant :EditorValue
+
+    # The text as the editor opens it. How an attachment looks comes from Cairn's
+    # own view of it, which Lexxy asks for, never from the stored markup.
+    def editor_value(rich_text)
+      return unless body = rich_text&.body
+
+      EditorValue.new(body.fragment.update do |source|
+        source.css(ActionText::Attachment.tag_name).each { |node| node.remove_attribute("content") }
+      end)
+    end
+
     def mention_prompt(project, item)
       items = project.mentionable_members(on: item).map do |member|
         tag.lexxy_prompt_item(search: member.name, sgid: member.attachable_sgid) do

@@ -3,13 +3,28 @@
 # the editor (Lexxy) writes — code blocks with their language, tables,
 # struck-through and underlined text, highlighted text — and an image only
 # when it is one of Cairn's stored files (FilesController), so a page never
-# asks another site for anything. Saved text is cleaned already
+# asks another site for anything. Of an element's classes it keeps only the ones
+# formatted text is written with (CLASSES). Saved text is cleaned already
 # (FormattedText::Cleaning); this holds for whatever is in the database.
 class FormattedText::Scrubber < Rails::HTML::PermitScrubber
   FILE_PATH = %r{\A/files/[^/?#]+/[^?#]+\z}
 
   EDITOR_TAGS = %w[ figure figcaption s u table thead tbody tfoot tr th td caption ].freeze
   EDITOR_ATTRIBUTES = %w[ data-language data-highlight-language colspan rowspan start ].freeze
+
+  # Every class formatted text is written with. Any other is dropped when the
+  # text is drawn; its element and words stay, and so does what is stored.
+  CLASSES = [
+    # The editor (Lexxy): tables, and images side by side.
+    *%w[ lexxy-content__table-wrapper lexxy-content__table-cell--header attachment-gallery ],
+    # Cairn's own views of a file and a mention, drawn before the text is scrubbed.
+    *%w[ attachment attachment--preview attachment--file attachment__caption attachment__name attachment__size mention ],
+    # Markdown from an agent (Kramdown): checklists and footnotes.
+    *%w[ task-list task-list-item footnote footnotes reversefootnote ]
+  ].freeze
+  # The same for the names that vary: how many images are side by side, and a
+  # code block's language.
+  CLASS_PATTERN = /\A(?:attachment-gallery--\d+|language-[\w+#.-]+)\z/
 
   # The only inline style kept: the editor's text and background highlight
   # colours, which name one of its own colour variables.
@@ -32,11 +47,19 @@ class FormattedText::Scrubber < Rails::HTML::PermitScrubber
       # its files itself (active_storage/blobs/_blob).
       %w[ url href ].each { |name| node.remove_attribute(name) } if node.name == ActionText::Attachment.tag_name
       keep_highlight_style(node)
+      keep_known_classes(node)
     end
     super
   end
 
   private
+    def keep_known_classes(node)
+      return unless node["class"]
+
+      kept = node["class"].split.select { |name| CLASSES.include?(name) || CLASS_PATTERN.match?(name) }
+      kept.any? ? node["class"] = kept.join(" ") : node.remove_attribute("class")
+    end
+
     def keep_highlight_style(node)
       return unless node["style"]
 
