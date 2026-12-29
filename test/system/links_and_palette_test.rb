@@ -38,9 +38,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     visit project_path(@project)
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "new card"
-    assert_selector "dialog.command-palette [role=option]", text: "New card"
-    find("dialog.command-palette [role=option]", text: "New card").click
+    choose_action "New card"
 
     assert_selector ".command-palette__step-title", text: "New card · Choose a project"
     options = all("dialog.command-palette [role=option]")
@@ -61,9 +59,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     # New to-do creates a to-do in the chosen project and list.
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "new to-do"
-    assert_selector "dialog.command-palette [role=option]", text: "New to-do"
-    find("dialog.command-palette [role=option]", text: "New to-do").click
+    choose_action "New to-do"
     assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
     assert_selector ".command-palette__step-title", text: "New to-do · Alpha Build · Choose a to-do list"
@@ -78,9 +74,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     # New doc opens the new-doc form in the project's Docs & Files.
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "new doc"
-    assert_selector "dialog.command-palette [role=option]", text: "New doc"
-    find("dialog.command-palette [role=option]", text: "New doc").click
+    choose_action "New doc"
     assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
     assert_current_path new_project_note_path(@project)
@@ -89,9 +83,60 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     # Calendar is offered as a place in the palette.
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "calendar"
-    assert_selector "dialog.command-palette [role=option]", text: "Calendar"
-    find("dialog.command-palette [role=option]", text: "Calendar").click
+    choose_action "Calendar"
     assert_current_path calendar_path
   end
+
+  %i[hover press].each do |gesture|
+    test "Calendar stays under the pointer when matches arrive during a #{gesture}" do
+      sign_in @pat
+      visit new_project_note_path(@project)
+      find("[data-command-palette-open]").click
+      option = find("dialog.command-palette [href='#{calendar_path}']")
+      # Hold the filtered request until the pointer reaches the original link.
+      page.execute_script(<<~JS)
+        const frame = document.querySelector("#command_palette_results")
+        const ready = () => document.body.dataset.matches = "ready"
+        frame.addEventListener("turbo:before-frame-render", event => {
+          if (event.defaultPrevented) ready()
+          else frame.addEventListener("turbo:frame-render", ready, { once: true })
+        }, { once: true })
+        frame.addEventListener("turbo:before-fetch-request", event => {
+          event.preventDefault()
+          window.sendQuery = event.detail.resume
+          document.body.dataset.matches = "waiting"
+        }, { once: true })
+      JS
+      fill_in "command-palette-q", with: "calendar"
+      action = page.driver.browser.action.move_to(option.native, duration: 0)
+      action.pointer_down(:left) if gesture == :press
+      action.perform
+      assert_selector "body[data-matches=waiting]"
+      page.execute_script("window.sendQuery()")
+      assert_selector "body[data-matches=ready]"
+      if gesture == :press
+        page.driver.browser.action.release.perform
+      else
+        page.driver.browser.action.click.perform
+      end
+      assert_current_path calendar_path
+    end
+  end
+
+  test "Enter opens the match for the query just typed" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    assert_selector "dialog.command-palette [role=option]", text: "New card"
+    find("#command-palette-q").send_keys("calendar", :enter)
+    assert_current_path calendar_path
+  end
+
+  private
+    def choose_action(title)
+      query = title.downcase
+      fill_in "command-palette-q", with: query
+      # All four actions are also in the unfiltered suggestions.
+      assert_selector "dialog.command-palette [role=option]", text: "Search everything for “#{query}”"
+      find("dialog.command-palette [role=option]", text: title).click
+    end
 end

@@ -27,6 +27,7 @@ export default class extends Controller {
   }
 
   disconnect() {
+    this.releasePointer()
     window.removeEventListener("keydown", this.shortcut, true)
     document.removeEventListener("click", this.openFromLink)
     clearTimeout(this.timer)
@@ -55,6 +56,7 @@ export default class extends Controller {
 
   open() {
     this.stepUrl = null
+    this.enterOnLoad = false
     this.chosen = null
     if (!this.dialogTarget.open) this.dialogTarget.showModal()
     this.inputTarget.focus()
@@ -67,6 +69,8 @@ export default class extends Controller {
   }
 
   closed() {
+    this.enterOnLoad = false
+    this.releasePointer()
     clearTimeout(this.timer)
     this.stepUrl = null
   }
@@ -77,6 +81,8 @@ export default class extends Controller {
   }
 
   search() {
+    this.enterOnLoad = false
+    this.releasePointer()
     this.chosen = null
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.load(), 120)
@@ -85,6 +91,8 @@ export default class extends Controller {
   // `chosen` is the match the person moved to. Matches that arrive after that
   // (a slow answer to the last letter typed) keep it, if it is still there.
   load() {
+    clearTimeout(this.timer)
+    this.timer = null
     const url = new URL(this.stepUrl || this.urlValue, window.location.origin)
     const query = this.inputTarget.value.trim()
     if (query) {
@@ -93,7 +101,7 @@ export default class extends Controller {
       url.searchParams.delete("q")
     }
 
-    const nextSrc = url.pathname + url.search
+    const nextSrc = url.href
     if (this.frameTarget.getAttribute("src") === nextSrc) {
       if (!this.frameTarget.innerHTML.trim()) this.frameTarget.reload()
     } else {
@@ -109,9 +117,15 @@ export default class extends Controller {
     }
     this.index = Math.max(0, this.optionTargets.findIndex((option) => option.getAttribute("href") === this.chosen))
     this.highlight()
+    if (this.enterOnLoad && this.dialogTarget.open) this.go()
   }
 
+  // Only a deliberate move or press counts. Typing can put a new result
+  // under a stationary mouse, which must not hold up the next search.
   hover(event) {
+    if (this.pointed === event.currentTarget) return
+    this.enterOnLoad = false
+    this.pointed = event.currentTarget
     const index = this.optionTargets.indexOf(event.currentTarget)
     if (index >= 0) {
       this.index = index
@@ -119,7 +133,27 @@ export default class extends Controller {
     }
   }
 
+  // A filtered list can move a link onto another row or even shrink the
+  // dialog out from under it. Finish the gesture before replacing that link.
+  beforeRender(event) {
+    if (!this.pointed) return
+    const href = this.pointed.getAttribute("href")
+    const matches = event.detail.newFrame.querySelectorAll("[role=option]")
+    if (![...matches].some(option => option.getAttribute("href") === href)) return
+
+    event.preventDefault()
+    this.resume = event.detail.resume
+  }
+
+  releasePointer() {
+    this.pointed = null
+    this.resume?.()
+    this.resume = null
+  }
+
   choose(event) {
+    this.enterOnLoad = false
+    this.releasePointer()
     const option = event.currentTarget
     if (option.dataset.paletteStep === "true") {
       event.preventDefault()
@@ -155,6 +189,8 @@ export default class extends Controller {
   }
 
   navigate(event) {
+    this.enterOnLoad = false
+    this.releasePointer()
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault()
@@ -188,14 +224,21 @@ export default class extends Controller {
     }
   }
 
-  // Enter before any matches have loaded searches for what was typed.
   submit(event) {
     event.preventDefault()
     this.go()
   }
 
   go() {
-    const option = this.optionTargets[this.index]
+    // Enter can beat both the debounce and the response. Never act on the
+    // previous query, or on a result the person has since dismissed.
+    this.releasePointer()
+    if (this.timer) this.load()
+    const list = this.frameTarget.querySelector("[role=listbox]")
+    this.enterOnLoad = !list || location.origin + list.dataset.resultsFor !== this.frameTarget.src
+    if (this.enterOnLoad) return
+
+    const option = list.querySelector('[aria-selected="true"]')
     if (option && option.dataset.paletteStep === "true") {
       this.enterStep(option.getAttribute("href"))
       return

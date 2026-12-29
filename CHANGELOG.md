@@ -4,6 +4,12 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- In the command palette, a match stays under the pointer while you
+  click it. Pressing Enter right after typing opens the match for the
+  new search.
+
 ## 0.6.2 (2026-12-29)
 
 Fixes to sign-in, the trash, restores, the card drawer and what clients see.
