@@ -14,7 +14,8 @@ change what an earlier one did.
   connection's private-address switch allow: all of `169.254.0.0/16`, the
   Azure, Oracle and Google IPv6 ones, and any of them written as IPv6.
 - **`bin/cairn` no longer passes control characters on to the terminal** from
-  what a server sends: text loses them and JSON has them escaped.
+  what a server sends: text loses them and JSON has them escaped. An answer
+  that is not JSON is one sentence rather than an error quoting it.
 
 ## 0.6.1 (2026-12-24)
 

@@ -78,6 +78,23 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_url, "another account is not held up"
   end
 
+  test "an account held up from several addresses opens again after three minutes, and no other is held up meanwhile" do
+    freeze_time
+    3.times { |n| 10.times { post session_path, params: { email_address: @member.email_address, password: "wrong" }, env: { "REMOTE_ADDR" => "203.0.113.#{n}" } } }
+    sign_in = ->(member, n) { post session_path, params: { email_address: member.email_address, password: "password123" }, env: { "REMOTE_ADDR" => "198.51.100.#{n}" } }
+
+    travel 179.seconds
+    sign_in.(@member, 1)
+    assert_redirected_to new_session_path
+    sign_in.(members(:teammate), 2)
+    assert_redirected_to root_url
+    delete session_path
+
+    travel 2.seconds
+    sign_in.(@member, 3)
+    assert_redirected_to root_url
+  end
+
   test "attempts that name no account are limited by address alone" do
     30.times { |n| post session_path, params: { password: "x" }, env: { "REMOTE_ADDR" => "203.0.113.#{n}" } }
     post session_path, params: { password: "x" }, env: { "REMOTE_ADDR" => "203.0.113.200" }

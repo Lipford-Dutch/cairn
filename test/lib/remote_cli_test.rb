@@ -184,6 +184,28 @@ class RemoteCliTest < ActiveSupport::TestCase
     end
   end
 
+  test "an answer that is not the JSON expected is a sentence, with nothing of it on the terminal" do
+    commands = [ %w[ events ], %w[ events --follow ], %w[ login --token cairnp_x ] + [ "--url", @url ], %w[ card list 3 --all ], %w[ file download 9 ] ]
+    [ "\e]0;owned\a\u009b31m", "{\"data\": \e[2J", "[]", "{}", "" ].each do |body|
+      commands.each do |words|
+        next if body == "{}" && (words.first == "file" || words == %w[ events ])
+
+        answer 200, "bytes" if words.first == "file"
+        answer 200, body
+        assert_equal 1, run_cli(*words, **as_token), "#{words} #{body.inspect}"
+        assert_match(/\Acairn: Cairn's answer was not (JSON|what this command expects); .*\n\z/, @err)
+        assert_no_match(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]|owned/, @out + @err)
+        @answers.clear
+      end
+    end
+    assert_not File.exist?("#{@home}/.config/cairn/profiles.json")
+
+    # Bytes that are no text at all.
+    answer 200, "\xFF\e[2J".b
+    assert_equal 0, run_cli("card", "show", "3", **as_token), @err
+    assert_no_match(/\e/, @out)
+  end
+
   test "it warns of a token sent in the open" do
     run_cli("projects", env: { "CAIRN_URL" => "http://cairn.invalid", "CAIRN_TOKEN" => "cairnp_x" })
     assert_match(/not https/, @err)

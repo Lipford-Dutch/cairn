@@ -36,10 +36,17 @@ module Webhook::Address
   ].map { |range| IPAddr.new(range) }.freeze
   ALWAYS_BLOCKED_NAMES = /\Ametadata\.(google\.internal|goog)\.?\z/i
 
-  # IPv6 ranges that carry an IPv4 address, and how far from the right it
-  # sits: IPv4-compatible, NAT64 (well-known and local) and 6to4.
-  CARRIES_IPV4 = { "::/96" => 0, "64:ff9b::/96" => 0, "64:ff9b:1::/48" => 0, "2002::/16" => 80 }
-    .transform_keys { |range| IPAddr.new(range) }.freeze
+  # IPv6 ranges that carry an IPv4 address, and which of the 16 bytes may hold
+  # it: IPv4-compatible, NAT64's well-known range, 6to4, and NAT64's local
+  # range. A network cuts that last one (RFC 8215) into a prefix of its own, of
+  # 48, 56, 64 or 96 bits, and each puts the address elsewhere, around the
+  # unused byte 8 (RFC 6052, 2.2). Which one is not to be seen, so all are read.
+  CARRIES_IPV4 = {
+    "::/96" => [ [ 12, 13, 14, 15 ] ],
+    "64:ff9b::/96" => [ [ 12, 13, 14, 15 ] ],
+    "2002::/16" => [ [ 2, 3, 4, 5 ] ],
+    "64:ff9b:1::/48" => [ [ 6, 7, 9, 10 ], [ 7, 9, 10, 11 ], [ 9, 10, 11, 12 ], [ 12, 13, 14, 15 ] ]
+  }.transform_keys { |range| IPAddr.new(range) }.freeze
 
   # An address that could not be connected to at all: nothing was sent.
   UNREACHED = [ Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::EADDRNOTAVAIL, Errno::ECONNREFUSED, Net::OpenTimeout ].freeze
@@ -118,7 +125,7 @@ module Webhook::Address
 
   def always_blocked_ip?(address)
     ip = normalize_ip(address)
-    [ ip, carried_ipv4(ip) ].compact.any? do |candidate|
+    [ ip, *carried_ipv4s(ip) ].any? do |candidate|
       ALWAYS_BLOCKED_IPS.any? { |range| range.family == candidate.family && range.include?(candidate) }
     end
   rescue IPAddr::InvalidAddressError
@@ -188,12 +195,13 @@ module Webhook::Address
     ip.ipv6? && ip.ipv4_mapped? ? ip.native : ip
   end
 
-  # The IPv4 address an IPv6 one leads to by translation, or nil.
-  def carried_ipv4(ip)
-    return unless ip.ipv6?
+  # The IPv4 addresses an IPv6 one may lead to by translation.
+  def carried_ipv4s(ip)
+    return [] unless ip.ipv6?
 
-    _, shift = CARRIES_IPV4.find { |range, _| range.include?(ip) }
-    IPAddr.new((ip.to_i >> shift) & 0xffffffff, Socket::AF_INET) if shift
+    _, places = CARRIES_IPV4.find { |range, _| range.include?(ip) }
+    bytes = ip.hton.bytes
+    Array(places).map { |place| IPAddr.new_ntoh(bytes.values_at(*place).pack("C4")) }
   end
 
   def parse_ip_range(entry)

@@ -45,6 +45,7 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
   METADATA = %w[
     169.254.169.254 169.254.170.2 169.254.170.23 100.100.100.200 168.63.129.16 192.0.0.192 fd00:ec2::254 fd00:ec2::23 fd20:ce::254
     ::ffff:169.254.169.254 ::169.254.169.254 64:ff9b::a9fe:a9fe 64:ff9b:1::a9fe:a9fe 2002:a9fe:a9fe::1 64:ff9b::6464:64c8
+    64:ff9b:1:a9fe:a9:fe00:: 64:ff9b:1:aaa9:fe:a9fe:: 64:ff9b:1:bb:a9:fea9:fe00:: 64:ff9b:1:cc::a9fe:a9fe
   ].freeze
 
   test "no switch or list lets a webhook or a connected app reach cloud metadata" do
@@ -63,6 +64,15 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
         assert_nil Webhook::Address.problem_with("http://[fd12::1]/hook")
       end
     end
+  end
+
+  test "the IPv4 address in a translated one is read from where each standard format puts it" do
+    # 192.0.2.33, as in the table of RFC 6052, 2.4, on NAT64's local range.
+    { "64:ff9b:1:c000:2:2100::" => 48, "64:ff9b:1:aac0:0:221::" => 56, "64:ff9b:1:bb:c0:2:2100:0" => 64, "64:ff9b:1:cc::192.0.2.33" => 96,
+      "64:ff9b::192.0.2.33" => 96, "2002:c000:221::1" => 16, "::192.0.2.33" => 96 }.each do |ip, prefix|
+      assert_includes Webhook::Address.carried_ipv4s(IPAddr.new(ip)).map(&:to_s), "192.0.2.33", "#{ip} (/#{prefix})"
+    end
+    assert_empty Webhook::Address.carried_ipv4s(IPAddr.new("2606:4700:4700::1111"))
   end
 
   test "every way of writing an internal address in IPv6 is blocked, and a public one is not" do
