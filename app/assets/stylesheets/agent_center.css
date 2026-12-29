@@ -146,6 +146,13 @@
   cursor: pointer;
 }
 
+.mcp-setup__body {
+  margin-top: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
 .mcp-setup__code {
   margin: 0;
   padding: var(--space-2) var(--space-3);

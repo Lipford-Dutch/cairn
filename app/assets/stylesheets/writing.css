@@ -100,11 +100,36 @@
   line-height: 1.6;
 }
 
-.writing__body .lexxy-content > * + * {
+.writing__body .lexxy-content > * + *,
+.writing__body .trix-content > * + * {
   margin-top: 0.75rem;
 }
 
 .writing-form lexxy-editor {
   min-height: 12rem;
   color: var(--color-text);
+}
+
+.writing-item > .actions {
+  display: flex;
+  flex-wrap: nowrap;
+}
+
+.writing-item--movable {
+  position: relative;
+  padding-left: 1.75rem;
+}
+
+.writing-item__handle {
+  left: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.writing-item--movable:hover .writing-item__handle,
+.writing-item--movable:focus-within .writing-item__handle {
+  color: var(--color-muted);
 }
