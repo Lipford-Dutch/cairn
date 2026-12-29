@@ -5,8 +5,9 @@
 class MarkdownExport
   attr_reader :item
 
-  def initialize(item)
+  def initialize(item, seen_by: Access.new(nil))
     @item = item
+    @access = seen_by
   end
 
   def filename
@@ -48,6 +49,8 @@ class MarkdownExport
         lines << "- Labels: #{item.labels.map(&:name).join(', ')}" if item.labels.any?
         lines << "- Due: #{item.due_on.iso8601}" if item.due_on
         lines << "- Priority: #{item.priority_label}" if item.priority
+        lines.concat dependency_lines("Blocked by", item.blockers_with_state(seen_by: @access))
+        lines.concat dependency_lines("Blocking", item.blocking_with_state(seen_by: @access))
       when Todo
         lines << "- List: #{item.todo_list.name}" << "- Status: #{item.completed? ? 'Done' : 'Open'}"
         lines << "- Due: #{item.due_on.iso8601}" if item.due_on
@@ -56,6 +59,12 @@ class MarkdownExport
         lines << (item.draft? ? "- Draft" : "- Published: #{item.published_at.to_date.iso8601}")
       end
       lines
+    end
+
+    def dependency_lines(label, dependencies)
+      dependencies.map do |card, finished|
+        "- #{label}: #{card.title}#{" (Finished)" if finished}"
+      end
     end
 
     # Walks the HTML tree. Block elements end with a blank line; inline ones

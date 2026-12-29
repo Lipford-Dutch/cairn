@@ -10,7 +10,7 @@ class MarkdownExportsController < ApplicationController
   def show
     item = find_item
     require_sight!(item)
-    export = MarkdownExport.new(item)
+    export = MarkdownExport.new(item, seen_by: access)
     send_data export.to_markdown, filename: export.filename, type: "text/markdown; charset=utf-8", disposition: "attachment"
   end
 

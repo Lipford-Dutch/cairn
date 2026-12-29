@@ -34,6 +34,19 @@ class MarkdownExportTest < ActiveSupport::TestCase
     assert_match(/^- \[ \] /, markdown)
   end
 
+  test "a card export marks finished dependencies in both directions" do
+    pat = members(:person)
+    walls, footing, doors = cards(:frame_walls, :pour_footing, :hang_doors)
+    walls.add_blocker(footing, by: pat)
+    doors.add_blocker(walls, by: pat)
+    footing.move_to(columns(:alpha_done), position: 0, by: pat)
+    doors.move_to(columns(:alpha_done), position: 1, by: pat)
+
+    markdown = MarkdownExport.new(walls, seen_by: Access.new(pat)).to_markdown
+    assert_includes markdown, "- Blocked by: Pour the footing (Finished)"
+    assert_includes markdown, "- Blocking: Hang the doors (Finished)"
+  end
+
   test "a note exports with its author" do
     markdown = MarkdownExport.new(notes(:spec)).to_markdown
     assert_includes markdown, "# Spec"
