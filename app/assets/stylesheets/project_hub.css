@@ -524,15 +524,3 @@
   max-width: 100%;
   padding: var(--space-1) 0;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .project-tools-menu__caret,
-  .hub-card,
-  .hub-card__icon,
-  .hub-card__item-link,
-  .hub-card__bar-fill,
-  .hub-card__sublink,
-  .hub-card__action {
-    transition-duration: 0.01ms;
-  }
-}

@@ -333,15 +333,15 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 26px;
-  padding: 0 var(--space-2);
+  height: 28px;
+  padding: 0 0.625rem;
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
-  background-color: transparent;
+  background-color: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-full);
   cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out),
     border-color var(--duration-fast) var(--ease-out),
@@ -372,9 +372,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 26px;
-  height: 26px;
-  padding: 0 var(--space-2);
+  width: 28px;
+  height: 28px;
+  padding: 0;
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--color-muted);
@@ -397,6 +397,12 @@
   color: var(--color-text);
   background-color: var(--color-surface-2);
   border-color: var(--color-border);
+}
+
+.reactions-picker__icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex: none;
 }
 
 .reactions-picker__menu {
@@ -463,8 +469,7 @@
   flex-shrink: 0;
 }
 
-.card-label--stone { color: var(--label-stone-fg); background-color: var(--label-stone-bg); }
-.card-label--stone .card-label__dot { background-color: var(--label-stone-dot); }
+/* Stone is the base above. */
 .card-label--pine { color: var(--label-pine-fg); background-color: var(--label-pine-bg); }
 .card-label--pine .card-label__dot { background-color: var(--label-pine-dot); }
 .card-label--cobalt { color: var(--label-cobalt-fg); background-color: var(--label-cobalt-bg); }
@@ -714,19 +719,4 @@
   width: 15px;
   height: 15px;
   flex-shrink: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .vote-panel__bar-fill,
-  .vote-panel__note-input,
-  .vote-btn,
-  .reactions-bar__btn,
-  .reactions-picker__trigger,
-  .reactions-picker__option,
-  .label-picker__trigger,
-  .label-picker__option,
-  .category-filter__item,
-  .subscription-toggle__btn {
-    transition-duration: 0.01ms !important;
-  }
 }
