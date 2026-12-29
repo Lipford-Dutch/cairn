@@ -63,7 +63,7 @@ class CollaborationControllersTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "project labels CRUD and card label attach/detach via Turbo Stream with project isolation" do
+  test "create and delete project labels and attach and detach them within the project" do
     post project_labels_path(@alpha), params: { label: { name: "Launch", color: "pine" } }
     assert_redirected_to project_labels_path(@alpha)
     label = @alpha.labels.find_by!(name: "Launch")
@@ -81,6 +81,14 @@ class CollaborationControllersTest < ActionDispatch::IntegrationTest
     beta_label = Label.create_for(project: @beta, by: members(:owner), name: "Secret", color: "plum")
     post project_card_labels_path(@alpha, @card), params: { label_id: beta_label.id }
     assert_response :not_found
+
+    delete project_label_path(@alpha, beta_label)
+    assert_response :not_found
+    assert Label.exists?(beta_label.id)
+
+    delete project_label_path(@alpha, label)
+    assert_redirected_to project_labels_path(@alpha)
+    assert_not Label.exists?(label.id)
   end
 
   test "message categories filter and notify specific people picker" do

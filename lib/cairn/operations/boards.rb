@@ -47,7 +47,7 @@ module Cairn
         routes: [ [ "POST", "projects/:project_id/labels" ] ]
 
       operation "update_label", "Renames or recolors a label.",
-        tool: TOOL, covers: %w[ labels#update ], idempotent: true,
+        tool: TOOL, idempotent: true,
         params: { label_id: id!("The label's id"), name: text("Its new name"), color: choice(Label::COLORS, "Its new color") },
         routes: [ [ "PATCH", "labels/:label_id" ] ]
 
