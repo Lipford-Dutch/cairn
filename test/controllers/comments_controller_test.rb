@@ -19,6 +19,16 @@ class CommentsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "edit a comment with a mention missing its content type" do
+    sgid = members(:teammate).attachable_sgid
+    body = %(<action-text-attachment sgid="#{sgid}"></action-text-attachment>)
+    post project_card_comments_path(@alpha, cards(:frame_walls)), params: { comment: { body: body } }
+
+    get edit_project_comment_path(@alpha, cards(:frame_walls).comments.last)
+    assert_response :success
+    assert_includes css_select("lexxy-editor").first["value"], 'content-type="application/vnd.cairn.mention"'
+  end
+
   test "edit and delete your own comment" do
     comment = cards(:frame_walls).comment(by: members(:person), body: "<p>Old</p>")
     get edit_project_comment_path(@alpha, comment)
