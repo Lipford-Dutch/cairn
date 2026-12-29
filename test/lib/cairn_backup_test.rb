@@ -243,7 +243,7 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal "[0, 1, true]", out.lines.last.strip
   end
 
-  test "connected apps and webhooks are paused even when the restore fails once the database is in place" do
+  test "a restore pauses the active connected apps and webhooks and no others, even when it fails once the database is in place" do
     data, backup = File.join(@dir, "partway"), File.join(@dir, "partway.tar.gz")
     assert rails("db:prepare", data: data)[2].success?
     out, err, status = rails("runner", <<~RUBY, data: data)
@@ -257,24 +257,35 @@ class CairnBackupTest < ActiveSupport::TestCase
       end
       connect.("K")
       connect.("M", status: "paused", status_reason: "owner", paused_at: Time.current)
+      connect.("N", status: "paused", status_reason: "delivery_failures", paused_at: Time.current)
+      connect.("P", status: "revoked", status_reason: "owner", revoked_at: Time.current)
+      states = -> { Link::Connection.order(:id).pluck(:status, :status_reason).map { |state| state.compact.join(" ") } }
       Cairn::Backup.write(#{backup.inspect})
       swap = Cairn::Restore.instance_method(:swap)
       fails = ->(**options) do
         Cairn::Restore.define_method(:swap) { |*| raise Errno::EACCES, "files" }
         Cairn::Restore.run(#{backup.inspect}, replace: true, **options)
       rescue Errno::EACCES
-        [ Link::Connection.order(:id).pluck(:status_reason), Webhook.active.count, Link::RestorePauses.webhooks.count ]
+        [ states.call, Webhook.active.count, Link::RestorePauses.webhooks.count ]
       ensure
         Cairn::Restore.define_method(:swap, swap)
       end
-      puts fails.(now: Time.now.utc + 1).inspect
-      puts fails.(now: Time.now.utc + 2, keep_connections: true).inspect
+      puts fails.(now: Time.now.utc + 1).to_json
+      puts fails.(now: Time.now.utc + 2, keep_connections: true).to_json
       puts Cairn::Restore.run(#{backup.inspect}, replace: true, now: Time.now.utc + 3)[:paused].to_json
-      paused = Link::Connection.order(:id).first
-      puts paused.paused_at.between?(1.minute.ago, 1.minute.from_now)
+      puts states.call.to_json
+      # What Resume all on /admin would resume: only what the restore paused.
+      listed = Link::RestorePauses.connections.sole
+      puts listed == Link::Connection.order(:id).first && listed.paused_at.between?(1.minute.ago, 1.minute.from_now)
     RUBY
     assert status.success?, err
-    assert_equal [ %([["restore", "owner"], 0, 1]), %([[nil, "owner"], 1, 0]), %({"connections":1,"webhooks":1}), "true" ], out.lines.last(4).map(&:strip)
+    kept = [ "paused owner", "paused delivery_failures", "revoked owner" ]
+    partway, left_on, counts, whole, listed = out.lines.last(5).map { |line| JSON.parse(line) }
+    assert_equal [ [ "paused restore", *kept ], 0, 1 ], partway
+    assert_equal [ [ "active", *kept ], 1, 0 ], left_on, "--keep-connections leaves them on"
+    assert_equal({ "connections" => 1, "webhooks" => 1 }, counts)
+    assert_equal [ "paused restore", *kept ], whole, "one paused on purpose, or revoked, keeps its state and reason"
+    assert listed
   end
 
   test "a session that is only a number is ended even when the restore fails once the database is in place" do
