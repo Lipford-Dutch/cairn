@@ -15,7 +15,8 @@ change what an earlier one did.
 - Calendar deletion warns when it removes a whole series and its comments.
   Project docs are called docs throughout, and Admin has one Download backup
   button under Backups.
-- Tab stays in the open card drawer. Closing it returns focus to the card.
+- Tab stays in the open card drawer. Escape and the close button
+  return focus to the card.
 - **Going back to 0.6.2.** Putting 0.6.2 back on the same data works, and the
   removed sessions stay removed. But 0.6.2 refuses to restore a backup made
   after this update, because it is from a newer version, so keep a backup from

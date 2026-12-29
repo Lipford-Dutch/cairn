@@ -188,11 +188,11 @@ module Cairn
       def run_note
         case action("list", "show", "create", "update")
         when "list" then list("/api/projects/#{id("a project's id")}/notes")
-        when "show" then show("notes", id("a note's id"))
+        when "show" then show("notes", id("a doc's id"))
         when "create"
           project = id("a project's id")
           say post("/api/projects/#{project}/notes", { "title" => words("a title"), "draft" => @options.key?("draft") }.merge(fields("body" => "body")))
-        when "update" then say patch("/api/notes/#{id("a note's id")}", fields("title" => "title", "body" => "body"))
+        when "update" then say patch("/api/notes/#{id("a doc's id")}", fields("title" => "title", "body" => "body"))
         end
       end
 

@@ -89,7 +89,7 @@ for MCP, and a field of the wrong shape is a 422 that names it:
 
 The API ignores fields it does not know; an MCP tool refuses an argument it does
 not take with JSON-RPC error -32602 naming it. Sizes, on the web as well:
-a comment holds at most 10,000 characters, a message or note body 50,000, and a
+a comment holds at most 10,000 characters, a message or doc body 50,000, and a
 search at most 200 characters.
 
 | Status | When |
@@ -140,7 +140,7 @@ refused with a 412 when someone changed the thing first.
 
 ### Markdown
 
-`?format=markdown` on a card, to-do, message, note and the like gives it as
+`?format=markdown` on a card, to-do, message, doc and the like gives it as
 Markdown, comments included. What you send in a description, notes, body or
 comment is read as Markdown (headings, lists, tables, links, code); tags in it,
 like `<path>`, stay text, never HTML. Text that takes more than 3 seconds to
@@ -153,7 +153,7 @@ read is refused with a 422 saying so, rather than holding up the server.
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects
 # {"projects":[{"id":1,"name":"Website","description":null,"archived":false}]}
 
-# One project: members, boards with columns and cards, to-do lists, latest messages and notes
+# One project: members, boards with columns and cards, to-do lists, latest messages and docs
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/projects/1
 
 # One card with its description, columns, steps, assignees, comments and files
@@ -162,7 +162,7 @@ curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/cards/7
 # A to-do list with all its to-dos, open ones in order and completed ones
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/todo_lists/3
 
-# A to-do, a message, a note. A card and a to-do also carry "work": the agent
+# A to-do, a message, a doc. A card and a to-do also carry "work": the agent
 # work on them (id, status, agent, requested_by, requested_at, started_at,
 # ended_at, reason, cancelled_by), so you can see what is already running.
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" $CAIRN/api/todos/3
@@ -294,7 +294,7 @@ curl -s -X PATCH -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: appli
 
 ## Comments
 
-On a card, to-do, message or note:
+On a card, to-do, message or doc:
 
 ```bash
 curl -s -H "Authorization: Bearer $CAIRN_TOKEN" -H "Content-Type: application/json" \

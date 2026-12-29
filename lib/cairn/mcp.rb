@@ -11,7 +11,7 @@ module Cairn
       "manage_board" => "Makes and changes boards, their columns, a project's labels and its hill chart.",
       "manage_cards" => "Archives, labels, copies and bulk-changes cards, and links them to GitHub. To create, edit or move one, use create_card, update_card and move_card.",
       "manage_todos" => "Makes and changes to-do lists and their groups, and copies or bulk-changes to-dos. For one to-do, use create_todo and update_todo.",
-      "write" => "Writes and edits messages and notes.",
+      "write" => "Writes and edits messages and docs.",
       "manage_docs" => "Organizes a project's Docs & Files: folders, web links and files already uploaded.",
       "manage_calendar" => "Adds, edits and deletes calendar events.",
       "manage_check_ins" => "Starts, edits, pauses and deletes automatic check-ins. To answer one, use answer_check_in.",

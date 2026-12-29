@@ -40,12 +40,12 @@ module Cairn
 
       TEMPLATES = [
         template("cairn://projects/{id}/skill", "project_skill", "How to work in one project: its boards, columns, lists and people.", MARKDOWN_TYPE) { |api, id| Skill.new(api, project: api.find("project", id)).to_s },
-        template("cairn://projects/{id}", "project", "One project: its boards and cards, to-do lists, messages and notes.", JSON_TYPE) { |api, id| api.read_project(id) },
+        template("cairn://projects/{id}", "project", "One project: its boards and cards, to-do lists, messages and docs.", JSON_TYPE) { |api, id| api.read_project(id) },
         template("cairn://cards/{id}", "card", "A card, with its steps and comments.", JSON_TYPE) { |api, id| api.read_item("card", id) },
         template("cairn://todos/{id}", "todo", "A to-do, with its comments.", JSON_TYPE) { |api, id| api.read_item("todo", id) },
         template("cairn://todo_lists/{id}", "todo_list", "A to-do list with its to-dos.", JSON_TYPE) { |api, id| api.read_item("todo_list", id) },
         template("cairn://messages/{id}", "message", "A message, with its comments.", JSON_TYPE) { |api, id| api.read_item("message", id) },
-        template("cairn://notes/{id}", "note", "A note, with its comments.", JSON_TYPE) { |api, id| api.read_item("note", id) }
+        template("cairn://notes/{id}", "note", "A doc, with its comments.", JSON_TYPE) { |api, id| api.read_item("note", id) }
       ].freeze
 
       SKILL = MCP::Skill.new(uri: SKILL_URI, frontmatter: { "name" => Skill::NAME, "description" => Skill::DESCRIPTION }, resources: MCP::Skill::DYNAMIC)

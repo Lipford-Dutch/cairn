@@ -27,7 +27,7 @@ module Cairn
       Result = ::Data.define(:project, :boards, :cards, :todo_lists, :todos, :messages, :notes, :events, :comments) do
         def summary
           "Created project \"#{project.name}\": #{boards} boards, #{cards} cards, " \
-            "#{todo_lists} to-do lists, #{messages} messages, #{notes} notes, #{events} events"
+            "#{todo_lists} to-do lists, #{messages} messages, #{notes} #{"doc".pluralize(notes)}, #{events} events"
         end
       end
 

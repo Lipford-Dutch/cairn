@@ -35,7 +35,7 @@ export default class extends Controller {
       this.drawerTarget.focus()
     }
     this.onKeydown = (event) => {
-      if (!this.isOpen || event.target.closest?.("dialog[open]")) return
+      if (!this.isOpen || event.defaultPrevented || event.target.closest?.("dialog")) return
       if (event.key === "Tab") {
         this.keepTabInside(event)
       } else if (event.key === "Escape") {
@@ -401,7 +401,7 @@ export default class extends Controller {
     const drawer = this.drawerTarget
     const candidates = drawer.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex], [contenteditable=true]")
     const controls = Array.from(candidates).filter((el) =>
-      (el.tabIndex >= 0 || el.isContentEditable) && !el.matches(":disabled") && !el.closest("[inert]") && el.getClientRects().length
+      (el.tabIndex >= 0 || el.isContentEditable) && !el.matches(":disabled") && !el.closest("[inert]") && el.checkVisibility({ visibilityProperty: true })
     )
     const edge = event.shiftKey ? controls[0] : controls.at(-1)
     if (event.target !== edge && event.target !== drawer && drawer.contains(event.target)) return
