@@ -261,6 +261,12 @@
       white-space: nowrap;
       user-select: text;
     }
+    .profile-note {
+      font-size: 12px;
+      color: #fca5a5;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
     .profile-actions {
       display: flex;
       align-items: center;
@@ -558,8 +564,12 @@
         showError(listError, "");
         if (!state || !Array.isArray(state.profiles)) return;
 
-        state.profiles.forEach(function (profile) {
-          var isActive = profile.id === state.active_profile_id;
+        // Saved servers whose address the app no longer accepts: kept to edit
+        // or remove, with no way to connect.
+        var refused = state.rejected_profiles || [];
+        state.profiles.concat(refused).forEach(function (profile) {
+          var isRefused = refused.indexOf(profile) !== -1;
+          var isActive = !state.choice_pending && profile.id === state.active_profile_id;
           var item = document.createElement("div");
           item.className = "profile-item" + (isActive ? " active" : "");
 
@@ -598,19 +608,28 @@
               : profile.url || "";
           meta.appendChild(urlDiv);
 
+          if (isRefused) {
+            var note = document.createElement("div");
+            note.className = "profile-note";
+            note.textContent = "Cairn no longer accepts this address. Edit or remove it.";
+            meta.appendChild(note);
+          }
+
           var actions = document.createElement("div");
           actions.className = "profile-actions";
 
-          var connectBtn = document.createElement("button");
-          connectBtn.type = "button";
-          connectBtn.className = isActive ? "small" : "primary small";
-          connectBtn.textContent = isActive ? "Open" : "Connect";
-          connectBtn.addEventListener("click", function () {
-            connectProfile(profile.id);
-          });
-          actions.appendChild(connectBtn);
+          if (!isRefused) {
+            var connectBtn = document.createElement("button");
+            connectBtn.type = "button";
+            connectBtn.className = isActive ? "small" : "primary small";
+            connectBtn.textContent = isActive ? "Open" : "Connect";
+            connectBtn.addEventListener("click", function () {
+              connectProfile(profile.id);
+            });
+            actions.appendChild(connectBtn);
+          }
 
-          if (profile.mode === "remote") {
+          if (profile.mode === "remote" || isRefused) {
             var editBtn = document.createElement("button");
             editBtn.type = "button";
             editBtn.className = "small";
@@ -882,6 +901,8 @@
         } else if (requestedView === "reset-password") {
           setView("reset-password");
           resetEmail.focus();
+        } else if (state && state.choice_pending) {
+          setView("switcher");
         } else if (requestedView === "stopped" || (state && state.local_stopped)) {
           renderError(state && state.last_error, true);
         } else if (state && state.last_error) {
