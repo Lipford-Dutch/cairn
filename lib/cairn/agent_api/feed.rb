@@ -19,6 +19,10 @@ module Cairn
         project = find("project", project_id).id if project_id.present?
         return latest_events(project, limit) if after.nil?
 
+        # A cursor past every event is from before a backup was restored on
+        # another machine: go on from the newest there is, or it would skip
+        # what happens until the ids catch up with it.
+        after = [ after, Event.maximum(:id) || 0 ].min
         waiting(wait) { events_past(after, project, limit) } || { data: [], next_cursor: after.to_s }
       end
 

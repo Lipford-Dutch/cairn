@@ -67,6 +67,13 @@ class EventFeedTest < ActionDispatch::IntegrationTest
     Cairn::Work::Waiting.hold(pull: true) { |slot| assert slot }
   end
 
+  test "a cursor past every event, as after a restore elsewhere, goes on from the newest" do
+    page = feed(after: @cursor.to_i + 1000)
+    assert_equal({ "data" => [], "next_cursor" => @cursor }, page)
+    @card.comment(by: members(:person), body: "<p>x</p>")
+    assert_equal %w[ commented ], feed(after: page["next_cursor"])["data"].map { |event| event["action"] }
+  end
+
   test "a cursor must be a number" do
     get "/api/events?after=yesterday", headers: bearer(@token)
     assert_response :unprocessable_entity

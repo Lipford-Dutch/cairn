@@ -264,6 +264,33 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal [ "[true, true]", "0" ], out.lines.last(2).map(&:strip)
   end
 
+  test "event ids used before a restore are not used again after it, so a feed cursor misses nothing" do
+    data, backup = File.join(@dir, "events"), File.join(@dir, "events.tar.gz")
+    assert rails("db:prepare", data: data)[2].success?
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+      project = Project.start(by: owner, name: "Events")
+      column = Board.start(project: project, by: owner, name: "Board").columns.first
+      link = Link::Connection.create!(role: "issuer", created_by: owner, local_origin: "https://cairn.example.com", peer_app: "rapport",
+        peer_version: "0.3.0", peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J0K", peer_origin: "https://crm.example.com",
+        incoming_token_digest: Link::Credentials.digest(Link::Credentials.new_token))
+      emit = ->(id) { link.events.create!(event_id: id, event_type: "project.archived", body: "{}", occurred_at: Time.current) }
+      feed = ->(**query) { Cairn::AgentApi.new(owner, base_url: "https://cairn.example.com").list_events(**query) }
+      emit.("evt_before")
+      Cairn::Backup.write(#{backup.inspect})
+
+      3.times { |i| column.add_card(by: owner, title: "Lost \#{i}"); emit.("evt_lost_\#{i}") }
+      cursor, linked = feed.()[:next_cursor], Link::Event.maximum(:id)
+      Cairn::Restore.run(#{backup.inspect}, replace: true)
+      Column.find(column.id).add_card(by: Member.find(owner.id), title: "After")
+      link = Link::Connection.find(link.id)
+      puts feed.(after: cursor.to_i)[:data].map { |event| event.dig(:item, :title) }.inspect
+      puts emit.("evt_after").id > linked
+    RUBY
+    assert status.success?, err
+    assert_equal [ %(["After"]), "true" ], out.lines.last(2).map(&:strip)
+  end
+
   test "usage" do
     err = StringIO.new
     assert_equal 2, Cairn::BackupCommand.new("backup", [], stderr: err).run
