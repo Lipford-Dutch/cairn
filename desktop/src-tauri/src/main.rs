@@ -3,8 +3,8 @@
 mod profiles;
 
 use profiles::{
-    evaluate_navigation, plan_switch, NavigationDecision, ProfileStore, RuntimeSnapshot,
-    ServerMode, ServerProfile, SwitchPlan,
+    evaluate_navigation, plan_switch, NavigationDecision, ProfileStore, RemoteProfileRecord,
+    RuntimeSnapshot, ServerMode, ServerProfile, SwitchPlan,
 };
 use rand::RngCore;
 use serde::Serialize;
@@ -62,6 +62,10 @@ struct AppState {
 #[derive(Debug, Clone, Serialize)]
 struct DesktopStateSnapshot {
     profiles: Vec<ServerProfile>,
+    /// Saved servers whose address is no longer accepted.
+    rejected_profiles: Vec<RemoteProfileRecord>,
+    /// The person has still to choose a server: show the list, open nothing.
+    choice_pending: bool,
     active_profile_id: String,
     active_profile: ServerProfile,
     active_origin: Option<String>,
@@ -78,6 +82,8 @@ impl AppState {
         let active_profile = rt.store.active_profile();
         DesktopStateSnapshot {
             profiles: rt.store.all_profiles(),
+            rejected_profiles: rt.store.rejected_profiles.clone(),
+            choice_pending: rt.store.choice_pending,
             active_profile_id: active_profile.id.clone(),
             active_profile,
             active_origin: rt.active_origin.clone(),
@@ -321,7 +327,9 @@ fn probe_remote_origin(origin: &str) -> Result<(), String> {
         .port_or_known_default()
         .ok_or_else(|| "Server URL has no port.".to_string())?;
 
-    let addrs: Vec<_> = (host, port)
+    // url keeps IPv6 hosts in brackets; the resolver wants them bare.
+    let lookup_host = host.trim_start_matches('[').trim_end_matches(']');
+    let addrs: Vec<_> = (lookup_host, port)
         .to_socket_addrs()
         .map_err(|e| format!("Could not resolve {host}: {e}"))?
         .collect();
@@ -1166,9 +1174,11 @@ fn connect_profile(
 fn retry_active(handle: AppHandle, state: State<'_, AppState>) -> DesktopStateSnapshot {
     let target = {
         let rt = state.runtime.lock().expect("runtime mutex poisoned");
-        rt.store.active_profile()
+        rt.store.startup_profile()
     };
-    activate_profile(handle, state.inner().clone(), target);
+    if let Some(target) = target {
+        activate_profile(handle, state.inner().clone(), target);
+    }
     state.snapshot()
 }
 
@@ -1180,8 +1190,8 @@ fn add_remote_profile(
 ) -> Result<DesktopStateSnapshot, String> {
     {
         let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
-        rt.store.add_remote(&name, &url)?;
-        rt.store.save(&state.config_path)?;
+        rt.store
+            .change_and_save(&state.config_path, |store| store.add_remote(&name, &url))?;
     }
     Ok(state.snapshot())
 }
@@ -1195,12 +1205,13 @@ fn update_remote_profile(
 ) -> Result<DesktopStateSnapshot, String> {
     {
         let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
-        let updated = rt.store.update_remote(&id, &name, &url)?;
+        let updated = rt.store.change_and_save(&state.config_path, |store| {
+            store.update_remote(&id, &name, &url)
+        })?;
         if rt.store.active_profile_id == updated.id {
             rt.allowed_origin = updated.url.clone();
             rt.active_origin = None;
         }
-        rt.store.save(&state.config_path)?;
     }
     Ok(state.snapshot())
 }
@@ -1213,12 +1224,13 @@ fn remove_remote_profile(
 ) -> Result<DesktopStateSnapshot, String> {
     let (was_active, fallback_profile) = {
         let mut rt = state.runtime.lock().expect("runtime mutex poisoned");
-        let was_active = rt.store.remove_remote(&id)?;
+        let was_active = rt
+            .store
+            .change_and_save(&state.config_path, |store| store.remove_remote(&id))?;
         if was_active {
             rt.allowed_origin = None;
             rt.active_origin = None;
         }
-        rt.store.save(&state.config_path)?;
         (was_active, rt.store.active_profile())
     };
     if was_active {
@@ -1269,7 +1281,10 @@ fn reset_local_owner_password(
 fn return_to_active(handle: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
     let (origin, profile) = {
         let rt = state.runtime.lock().expect("runtime mutex poisoned");
-        (rt.active_origin.clone(), rt.store.active_profile())
+        (rt.active_origin.clone(), rt.store.startup_profile())
+    };
+    let Some(profile) = profile else {
+        return Ok(());
     };
     if let Some(origin) = origin {
         update_window_title(&handle, &profile);
@@ -1406,12 +1421,12 @@ fn main() {
             fs::create_dir_all(&app_config_dir)?;
             let config_path = app_config_dir.join("server-profiles.json");
             let store = ProfileStore::load(&config_path);
-            let initial_profile = store.active_profile();
+            let startup_profile = store.startup_profile();
 
             let runtime = Arc::new(Mutex::new(RuntimeState {
                 store,
                 local_port: None,
-                allowed_origin: initial_profile.url.clone(),
+                allowed_origin: startup_profile.as_ref().and_then(|p| p.url.clone()),
                 active_origin: None,
                 generation: 0,
                 status_message: "Starting Cairn…".to_string(),
@@ -1502,7 +1517,10 @@ fn main() {
             #[cfg(unix)]
             quit_on_signals(handle.clone());
 
-            activate_profile(handle, state, initial_profile);
+            // With the server in use refused, the person chooses what to open.
+            if let Some(profile) = startup_profile {
+                activate_profile(handle, state, profile);
+            }
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -1542,6 +1560,16 @@ mod tests {
         let closed_port = pick_free_port().unwrap();
         let closed_origin = format!("http://127.0.0.1:{closed_port}");
         assert!(probe_remote_origin(&closed_origin).is_err());
+    }
+
+    #[test]
+    fn probe_remote_origin_reaches_an_ipv6_address() {
+        let listener = TcpListener::bind("[::1]:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        assert_eq!(probe_remote_origin(&format!("https://[::1]:{port}")), Ok(()));
+        drop(listener);
+        let error = probe_remote_origin(&format!("https://[::1]:{port}")).unwrap_err();
+        assert!(error.starts_with("Could not reach https://[::1]:"), "{error}");
     }
 
     fn temp_test_dir(label: &str) -> PathBuf {

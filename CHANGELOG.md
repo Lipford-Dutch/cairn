@@ -4,6 +4,18 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **The desktop app takes a server address only written out in full**, such as
+  `https://cairn.example.org` or `https://cairn.example.org:8443`. A saved
+  server whose address it no longer accepts stays in the list, marked to edit
+  or remove, and is not opened. If it was the one in use, the app opens on the
+  list and waits for you to choose. Every other saved server works as before.
+- **Fixed: the desktop app reaches servers at an IPv6 address**, such as
+  `https://[2001:db8::1]`.
+- **Fixed: a server the desktop app could not save is not left half added,
+  edited or removed.** The list stays as it was, so you can try again.
+
 ## 0.6.2 (2026-12-29)
 
 Fixes to sign-in, the trash, restores, the card drawer and what clients see.
