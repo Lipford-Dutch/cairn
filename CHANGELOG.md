@@ -4,6 +4,14 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **Some people are asked to sign in again, once.** If you last signed in before
+  0.6.0, sign in again with the same password, and turn notifications on again
+  on that device if you had them. The old `session_id` cookie is no longer read,
+  and sessions without a token are removed. Everyone else stays signed in, and
+  agent, API and MCP tokens keep working.
+
 ## 0.6.2 (2026-12-29)
 
 Fixes to sign-in, the trash, restores, the card drawer and what clients see.
