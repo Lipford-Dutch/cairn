@@ -321,6 +321,12 @@ Cairn updates its databases as it starts. cloudflared is recreated so it joins
 the new Cairn container's network. `docker image prune -f` removes the previous
 image's layers.
 
+Make sure the old version has stopped before you restore anything with the new
+one. Cairn 0.6.2 and older do not take the lock that keeps a restore from
+running under a live server, so a newer `bin/cairn restore` will not notice one
+that is still up. The commands above replace it; a second container, or a
+server started by hand, has to be stopped by you.
+
 ## 8. Backups
 
 Cairn writes a nightly backup automatically into `backups/` inside its data
@@ -414,6 +420,17 @@ slow to start (systemd's `TimeoutStartSec`, an auto-healer, an orchestrator's
 liveness check), turn that off or give it more time first: each restart begins
 the reading again, and it could go round for ever. Being stopped does no harm
 otherwise.
+
+**What the lock does not see.** A restore is kept from running under a live
+Cairn by a file lock in the data folder, which works between processes and
+containers on one machine that share a local disk or a Docker volume. It has not
+been tried on a network share, or between a program on a Mac or Windows computer
+and a container using the same folder, and little on Windows: there, stop
+everything yourself before a restore. The first time you start several
+containers during a restore, check that each logs "waiting for a restore to
+finish" and comes up once it ends. On macOS, Cairn asks the drive to empty its
+cache as well; elsewhere, how much survives a power cut is up to the drive and
+its settings.
 
 `files/` has to be on the same disk as the rest of the data folder; a restore
 is refused, before anything changes, when it is not.

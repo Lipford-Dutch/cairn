@@ -549,7 +549,7 @@ class CairnBackupTest < ActiveSupport::TestCase
 
     # Before it was ready, nothing has changed.
     _, _, status = rails("runner", <<~RUBY, data: old)
-      Cairn::RestoreInstall.define_method(:sync_all) { |*| #{KILL} }
+      Cairn::Disk.define_singleton_method(:sync_tree) { |*| #{KILL} }
       Cairn::Restore.run(#{backup_of("new").inspect}, replace: true)
     RUBY
     assert_equal Signal.list["KILL"], status.termsig
@@ -865,7 +865,33 @@ class CairnBackupTest < ActiveSupport::TestCase
       assert_equal whole("old"), state(data).first
       given = SQLite3::Database.new(File.join(data, "test.sqlite3")) { |db| break db.execute("SELECT seq FROM sqlite_sequence WHERE name IN ('events', 'link_events')").flatten }
       assert_equal 2, given.size
+      sound ? assert_no_match(/WARNING/, err) : assert_match(/WARNING: the last event id given out here could not be read/, err)
       assert_operator given.min, :>=, sound ? far : 1.hour.ago.to_i * 1000
+    end
+  end
+
+  test "the safety copy is on the disk before the restore is decided" do
+    data = marked("safe")
+    out, err, status = rails("runner", <<~RUBY, data: data)
+      seen = []
+      File.prepend(Module.new do
+        define_method(:fsync) { super().tap { seen << path } }
+      end)
+      File.singleton_class.prepend(Module.new do
+        define_method(:rename) { |from, to| super(from, to).tap { seen << "renamed to \#{to}" } }
+      end)
+      Cairn::Restore.run(#{backup_of("safe").inspect}, replace: true)
+      puts seen.to_json
+    RUBY
+    assert status.success?, err
+    seen = JSON.parse(out.lines.last)
+    decided = seen.index { |line| line.match?(%r{renamed to .*/pending-1-test\z}) }
+    copy = seen.index { |line| line.match?(%r{\A[^ ]*/safety/before-restore-.*partial\z}) }
+    named = seen.index { |line| line.match?(%r{renamed to .*/safety/before-restore-}) }
+    assert_operator copy, :<, named
+    [ File.join(data, "safety"), data ].each do |folder|
+      synced = seen.each_index.find { |index| index > named && seen[index] == folder }
+      assert_operator synced, :<, decided
     end
   end
 

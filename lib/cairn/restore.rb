@@ -63,7 +63,9 @@ module Cairn
       @source, @replace, @now, @keep_connections = source, replace, now, keep_connections
     end
 
-    # Returns { manifest:, safety_copy:, paused:, superseded: } (safety_copy is
+    # Returns { manifest:, safety_copy:, paused:, superseded:, ids_unsure: }
+    # (ids_unsure is true when nothing was left to tell the last event id given
+    # out here, so that the new ones go by this machine's clock; safety_copy is
     # nil when there was nothing to keep; paused counts the connections and
     # webhooks paused, and is nil with keep_connections; superseded is true
     # when this took the place of a restore that could not be finished).
@@ -88,7 +90,7 @@ module Cairn
         end_numbered_sessions(dir)
         paused = pause_outbound(dir) unless @keep_connections
         put_back(dir)
-        { manifest: manifest, safety_copy: safety, paused: paused, superseded: superseded }
+        { manifest: manifest, safety_copy: safety, paused: paused, superseded: superseded, ids_unsure: @ids_unsure == true }
       ensure
         # Renamed by now, if it got as far as being put in place.
         RestoreInstall.remove(dir) if dir
@@ -199,7 +201,7 @@ module Cairn
           (files.directory? && files.glob("**/*").any?(&:file?))
       rescue ActiveRecord::ActiveRecordError, SQLite3::Exception => e
         raise Refused, "the database here cannot be read, so no safety copy can be made of it (#{e.message}). " \
-          "To restore without one, move #{Backup.database_path} out of the data folder first"
+          "To restore without one, move #{Backup.database_path} out of the data folder first. Event ids then go on from this machine's clock, so check that it is right"
       end
 
       def keep_safety_copy
@@ -207,6 +209,8 @@ module Cairn
         path = Cairn::Data.root.join("safety", "before-restore-#{@now.strftime("%Y%m%d-%H%M%S")}.tar.gz")
         path.dirname.mkpath
         Backup.write(path.to_s)
+        # What it copies is deleted next, so it has to be on the disk by name.
+        [ path.dirname, Cairn::Data.root ].each { |folder| Cairn::Disk.sync_folder(folder) }
         path.to_s
       end
 
@@ -236,11 +240,13 @@ module Cairn
         floor = RestoreInstall.pending_floor
         return [ floor ] if floor
 
-        begin
+        ids = begin
           ids_in_database
         rescue ActiveRecord::ActiveRecordError, SQLite3::Exception
           []
         end
+        @ids_unsure = ids.empty?
+        ids
       end
 
       def ids_in_database

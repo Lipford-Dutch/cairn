@@ -112,7 +112,8 @@ release:
 1. Take a fresh backup first (**Admin → Download backup**, or copy the latest
    file from `data/backups/`). On first launch after an upgrade, Cairn runs
    `bin/rails db:prepare`, which migrates your local SQLite database in place.
-2. Quit Cairn completely.
+2. Quit Cairn completely. An old version still running is not noticed if you
+   restore a backup with the new one.
 3. Download the new installer from GitHub Releases and replace the app
    (macOS Apple silicon `.dmg`, Windows x64 `.exe`, or Linux x86_64 `.AppImage`
    / `.deb`).

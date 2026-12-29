@@ -201,7 +201,10 @@ module Cairn
         raise Failed, "#{path} already exists" if File.exist?(path)
         raise Failed, "there is no folder #{File.dirname(path)} to write #{File.basename(path)} in" unless File.directory?(File.dirname(path))
         partial = "#{path}.partial"
-        File.open(partial, "wb", 0o600) { |file| archive(file, snapshot) }
+        File.open(partial, "wb", 0o600) do |file|
+          archive(file, snapshot)
+          Cairn::Disk.sync(file)
+        end
         File.rename(partial, path)
         @counts
       ensure

@@ -349,7 +349,13 @@ the time of the restore, in milliseconds, so a cursor you kept misses nothing
 that happens from then on. The one exception is a backup restored on a machine
 whose clock is behind the ids already given out: a program that polls again only
 once new ids have passed its cursor misses the events before it. Set the clock
-before you restore.
+before you restore. `bin/cairn restore` prints a warning when it could not tell
+which ids were given out, as after a restore that was interrupted and damaged.
+
+If the server's owner tells you ids may have gone back, or your cursor is higher
+than the `next_cursor` of a call without `after`, drop it: call once without
+`after`, keep the `next_cursor` from that, and read again whatever you keep a
+copy of, as you cannot tell which events you missed.
 
 ## Work, without a connector
 

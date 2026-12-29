@@ -3,6 +3,7 @@ require "fileutils"
 require "json"
 require "pathname"
 require_relative "data"
+require_relative "disk"
 
 module Cairn
   # The last part of a restore (Cairn::Restore): putting the unpacked backup's
@@ -285,7 +286,7 @@ module Cairn
       plan = { "format" => FORMAT, "env" => env, "schema" => schema, "floor" => floor }
       [ DATABASE, FILES, KEYS ].each { |part| plan[part] = checksum(@dir.join(part)) }
       File.write(@dir.join(PLAN), JSON.generate(plan.merge("seal" => seal(plan))))
-      sync_all(@dir)
+      Disk.sync_tree(@dir) # so that a pending-N-ENV/ is whole, even after a power cut
       ready = self.class.folder.join("pending-#{self.class.next_number}-#{env}")
       raise Error, "a restore cannot be made for an environment named #{env}" unless ready.basename.to_s.match?(NAME)
 
@@ -295,8 +296,8 @@ module Cairn
     end
 
     def finish
-      sync_folder(@dir.dirname)
-      sync_folder(Data.root)
+      Disk.sync_folder(@dir.dirname)
+      Disk.sync_folder(Data.root)
       @plan = usable_plan
       @places = self.class.places(@plan["env"])
       @staged = [ DATABASE, FILES, KEYS ].select { |part| to_place?(part) }
@@ -388,7 +389,7 @@ module Cairn
           beside = @places[DATABASE] + suffix
           File.delete(beside) if self.class.exists?(beside)
         end
-        sync_folder(File.dirname(@places[DATABASE]))
+        Disk.sync_folder(File.dirname(@places[DATABASE]))
         move(@dir.join(DATABASE), @places[DATABASE])
       end
 
@@ -431,7 +432,7 @@ module Cairn
       def move(from, to)
         FileUtils.mkdir_p(File.dirname(to))
         File.rename(from, to)
-        [ File.dirname(to), File.dirname(from) ].uniq.each { |folder| sync_folder(folder) }
+        [ File.dirname(to), File.dirname(from) ].uniq.each { |folder| Disk.sync_folder(folder) }
       end
 
       # Of a file's bytes, or of every path and file in a folder. nil when there
@@ -483,27 +484,6 @@ module Cairn
           same = File.stat(parent).dev == here && (!self.class.exists?(path) || File.lstat(path).dev == here)
           raise Error, "#{path} is on another disk than #{Data.root}, so a restore cannot put it in place" unless same
         end
-      end
-
-      # On the disk itself, not only handed to the system, so that a
-      # pending-N-ENV/ which survives a power cut is whole.
-      def sync_all(path)
-        if File.directory?(path)
-          Dir.children(path).each { |name| sync_all(File.join(path, name)) }
-          sync_folder(path)
-        else
-          File.open(path, "r+b", &:fsync)
-        end
-      end
-
-      # Windows cannot do this for a folder, nor can some shared file systems
-      # (EINVAL, ENOTSUP). Any other error is the disk's.
-      def sync_folder(path)
-        return if Gem.win_platform?
-
-        File.open(path.to_s, &:fsync)
-      rescue Errno::EINVAL, Errno::ENOTSUP
-        nil
       end
 
       def doubt(why)
