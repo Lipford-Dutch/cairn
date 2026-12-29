@@ -50,6 +50,12 @@ change what an earlier one did.
   blocks**, as far as the reader may see those cards (#137).
 - **Fixed: clients keep the activity of someone since removed from the
   project**, shown as "Someone" (#175).
+- **Fixed: a save refused in the card drawer keeps the form and what was
+  typed, and says why** (#172).
+- **Fixed: going Back while a card saves, or offline, no longer shows an old
+  board or loses a draft** (#179).
+- Gems with published security advisories are updated, and the acceptance now
+  checks for new ones. Cairn no longer needs libvips.
 
 ## 0.6.1 (2026-12-24)
 
