@@ -1,7 +1,12 @@
-# Sign in and sign out. Sign-in attempts are rate limited per address.
+# Sign in and sign out. Sign-in attempts are rate limited per address, and per
+# account tried, so changing address buys no more guesses at one account. The
+# account's limit is the higher, and counts only what the address's let
+# through, so no one address can keep someone else from signing in.
 class SessionsController < ApplicationController
   allow_unauthenticated_access only: %i[ new create ]
-  rate_limit to: 10, within: 3.minutes, only: :create, with: -> { redirect_to new_session_path, alert: "Too many attempts. Try again in a few minutes." }
+  TOO_MANY = -> { redirect_to new_session_path, alert: "Too many attempts. Try again in a few minutes." }
+  rate_limit to: 10, within: 3.minutes, only: :create, with: TOO_MANY, name: "address"
+  rate_limit to: 30, within: 3.minutes, only: :create, with: TOO_MANY, name: "account", by: -> { account_tried }
 
   # Someone already signed in goes home rather than to a second sign-in.
   def new
@@ -27,4 +32,12 @@ class SessionsController < ApplicationController
     terminate_session
     redirect_to new_session_path, status: :see_other
   end
+
+  private
+    # The email address given, as Member keeps it, hashed for the cache's key.
+    # Attempts that give none count by address alone.
+    def account_tried
+      email = Member.normalize_value_for(:email_address, params[:email_address].to_s)
+      email.present? ? OpenSSL::Digest::SHA256.hexdigest(email) : "address:#{request.remote_ip}"
+    end
 end

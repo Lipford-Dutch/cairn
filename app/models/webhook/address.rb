@@ -22,13 +22,24 @@ module Webhook::Address
   ].map { |range| IPAddr.new(range) }.freeze
   BLOCKED_NAMES = /\A(localhost|.*\.localhost|.*\.local|.*\.internal|metadata\.google\.internal)\z/i
 
-  # Cloud instance metadata endpoints: never reachable even with CAIRN_WEBHOOK_ALLOW.
+  # Where clouds serve an instance its metadata and credentials: never reachable
+  # even with CAIRN_WEBHOOK_ALLOW. All of IPv4 link-local (most clouds'
+  # metadata, and AWS's container credentials), AWS over IPv6 (fd00:ec2::/32),
+  # Google over IPv6, Alibaba, Azure's WireServer and Oracle's older address.
   ALWAYS_BLOCKED_IPS = %w[
-    169.254.169.254/32
-    fd00:ec2::254/128
+    169.254.0.0/16
+    fd00:ec2::/32
+    fd20:ce::254/128
     100.100.100.200/32
+    168.63.129.16/32
+    192.0.0.192/32
   ].map { |range| IPAddr.new(range) }.freeze
-  ALWAYS_BLOCKED_NAMES = /\Ametadata\.google\.internal\z/i
+  ALWAYS_BLOCKED_NAMES = /\Ametadata\.(google\.internal|goog)\.?\z/i
+
+  # IPv6 ranges that carry an IPv4 address, and how far from the right it
+  # sits: IPv4-compatible, NAT64 (well-known and local) and 6to4.
+  CARRIES_IPV4 = { "::/96" => 0, "64:ff9b::/96" => 0, "64:ff9b:1::/48" => 0, "2002::/16" => 80 }
+    .transform_keys { |range| IPAddr.new(range) }.freeze
 
   # An address that could not be connected to at all: nothing was sent.
   UNREACHED = [ Errno::EHOSTUNREACH, Errno::ENETUNREACH, Errno::EADDRNOTAVAIL, Errno::ECONNREFUSED, Net::OpenTimeout ].freeze
@@ -107,7 +118,9 @@ module Webhook::Address
 
   def always_blocked_ip?(address)
     ip = normalize_ip(address)
-    ALWAYS_BLOCKED_IPS.any? { |range| range.family == ip.family && range.include?(ip) }
+    [ ip, carried_ipv4(ip) ].compact.any? do |candidate|
+      ALWAYS_BLOCKED_IPS.any? { |range| range.family == candidate.family && range.include?(candidate) }
+    end
   rescue IPAddr::InvalidAddressError
     true
   end
@@ -173,6 +186,14 @@ module Webhook::Address
   def normalize_ip(address)
     ip = IPAddr.new(address)
     ip.ipv6? && ip.ipv4_mapped? ? ip.native : ip
+  end
+
+  # The IPv4 address an IPv6 one leads to by translation, or nil.
+  def carried_ipv4(ip)
+    return unless ip.ipv6?
+
+    _, shift = CARRIES_IPV4.find { |range, _| range.include?(ip) }
+    IPAddr.new((ip.to_i >> shift) & 0xffffffff, Socket::AF_INET) if shift
   end
 
   def parse_ip_range(entry)

@@ -63,6 +63,27 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "sign-in attempts at one account are limited however many addresses they come from" do
+    from = ->(n) { { "REMOTE_ADDR" => "203.0.113.#{n}" } }
+    30.times do |n|
+      typed = n.even? ? @member.email_address : " #{@member.email_address.upcase} "
+      post session_path, params: { email_address: typed, password: "wrong" }, env: from.(n)
+      assert_response :unprocessable_entity
+    end
+    post session_path, params: { email_address: @member.email_address, password: "password123" }, env: from.(100)
+    assert_redirected_to new_session_path
+    assert_nil cookies[:cairn_session_id]
+
+    post session_path, params: { email_address: members(:teammate).email_address, password: "password123" }, env: from.(101)
+    assert_redirected_to root_url, "another account is not held up"
+  end
+
+  test "attempts that name no account are limited by address alone" do
+    30.times { |n| post session_path, params: { password: "x" }, env: { "REMOTE_ADDR" => "203.0.113.#{n}" } }
+    post session_path, params: { password: "x" }, env: { "REMOTE_ADDR" => "203.0.113.200" }
+    assert_response :unprocessable_entity
+  end
+
   test "sign out" do
     sign_in_as(@member)
 

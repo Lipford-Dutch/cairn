@@ -71,7 +71,7 @@ module Cairn
       send(:"run_#{command}")
       0
     rescue Failure => error
-      @stderr.puts "cairn: #{error.message}"
+      @stderr.puts "cairn: #{plain(error.message)}"
       error.status
     rescue Interrupt
       130
@@ -218,11 +218,11 @@ module Cairn
           wait = @options.key?("follow") ? LONGEST_WAIT : @options["wait"]
           page = JSON.parse(get("/api/events", { "after" => after, "wait" => wait }.compact).body)
           if @options.key?("follow")
-            page["data"].each { |event| @stdout.puts JSON.generate(event) }
+            page["data"].each { |event| @stdout.puts escaped(JSON.generate(event)) }
             @stdout.flush
             pause(page, after)
           else
-            return @stdout.puts(JSON.pretty_generate(page))
+            return @stdout.puts(escaped(JSON.pretty_generate(page)))
           end
           after = page["next_cursor"]
         end
@@ -261,7 +261,7 @@ module Cairn
         @token = (@options["token"] || @env["CAIRN_TOKEN"] || ask("Your token (made at #{@url}/connect): ", hidden: true)).to_s.strip
         me = JSON.parse(get("/api/me").body)
         save_profile(profile_name, "url" => @url, "token" => @token)
-        @stdout.puts "Signed in to #{@url} as #{me.dig("member", "name")} (#{me["scopes"].join(", ")})."
+        @stdout.puts plain("Signed in to #{@url} as #{me.dig("member", "name")} (#{me["scopes"].join(", ")}).")
       end
 
       # Each line on stdin is a JSON-RPC message, passed to POST /mcp; the
@@ -307,7 +307,7 @@ module Cairn
       def show(kind, id)
         return say(get("/api/#{kind}/#{id}")) unless @options["markdown"]
 
-        @stdout.puts get("/api/#{kind}/#{id}", "format" => "markdown").body.dup.force_encoding("UTF-8")
+        @stdout.puts plain(get("/api/#{kind}/#{id}", "format" => "markdown").body)
       end
 
       # One page from --cursor on, or with --all every page as one list.
@@ -323,7 +323,7 @@ module Cairn
 
           query["cursor"] = page["next_cursor"]
         end
-        @stdout.puts JSON.pretty_generate("data" => data, "next_cursor" => nil)
+        @stdout.puts escaped(JSON.pretty_generate("data" => data, "next_cursor" => nil))
       end
 
       def whole(name, value)
@@ -339,7 +339,7 @@ module Cairn
         return @stdout.binmode.write(response.body) if @options["output"] == "-"
 
         # The server's name for it, kept to a plain file name in this folder.
-        named = @options["output"] || File.basename(JSON.parse(get("/api/files/#{id}").body)["filename"].to_s.tr("\\", "/")).sub(/\A\.+/, "")
+        named = @options["output"] || File.basename(plain(JSON.parse(get("/api/files/#{id}").body)["filename"]).delete("\n\t").tr("\\", "/")).sub(/\A\.+/, "")
         named = "file-#{id}" if named.empty? || named == "/"
         raise Failure, "#{named} is already here; say where with --output" if !@options["output"] && File.exist?(named)
 
@@ -365,9 +365,21 @@ module Cairn
 
       def say(response)
         body = response.body.to_s.dup.force_encoding("UTF-8")
-        @stdout.puts(response["Content-Type"].to_s.include?("json") ? JSON.pretty_generate(JSON.parse(body)) : body)
+        @stdout.puts(response["Content-Type"].to_s.include?("json") ? escaped(JSON.pretty_generate(JSON.parse(body))) : plain(body))
       rescue JSON::ParserError
-        @stdout.puts body
+        @stdout.puts plain(body)
+      end
+
+      # What people wrote in Cairn reaches a terminal, which obeys control
+      # characters: text loses them, all but line ends and tabs.
+      def plain(text)
+        text.to_s.dup.force_encoding("UTF-8").scrub.gsub(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/, "")
+      end
+
+      # JSON has the ones below a space escaped already; the rest are escaped
+      # the same way, so nothing is lost.
+      def escaped(json)
+        json.gsub(/[\u007f-\u009f]/) { |character| format("\\u%04x", character.ord) }
       end
 
       def get(path, query = {})

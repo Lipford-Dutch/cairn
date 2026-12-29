@@ -148,6 +148,42 @@ class RemoteCliTest < ActiveSupport::TestCase
     assert_match(/409 Refused: it was cancelled by Pat Person/, @err)
   end
 
+  test "what the server says cannot drive the terminal: control characters are dropped or escaped" do
+    nasty = "a\e]0;owned\a\u009b31mb\u007fc\r"
+    clean = "a]0;owned31mbc"
+    answer 200, "# #{nasty}\n\tindented\n"
+    assert_equal 0, run_cli("card", "show", "3", "--markdown", **as_token)
+    assert_equal "# #{clean}\n\tindented\n", @out
+
+    answer 200, nasty
+    run_cli("api", "get", "/x", **as_token)
+    assert_equal "#{clean}\n", @out
+
+    answer 404, { error: nasty }
+    run_cli("card", "show", "3", **as_token)
+    assert_equal "cairn: 404 #{clean}\n", @err
+
+    answer 200, { member: { name: nasty }, scopes: [ "read" ] }
+    run_cli("login", "--url", @url, "--token", "cairnp_x")
+    assert_match(/ as #{Regexp.escape(clean)} \(read\)/, @out)
+
+    # JSON keeps every character, escaped.
+    { [ "card", "show", "3" ] => { title: nasty }, [ "card", "list", "3", "--all" ] => { data: [ nasty ], next_cursor: nil },
+      [ "events", "--after", "1" ] => { data: [ nasty ] } }.each do |words, body|
+      answer 200, body
+      assert_equal 0, run_cli(*words, **as_token), @err
+      assert_no_match(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/, @out, words.inspect)
+      assert_equal JSON.parse(body.to_json), JSON.parse(@out)
+    end
+
+    Dir.chdir(@home) do
+      answer 200, "bytes"
+      answer 200, { filename: "plan\e[2J.txt" }
+      assert_equal 0, run_cli("file", "download", "9", **as_token)
+      assert_equal [ "plan[2J.txt\n", "bytes" ], [ @out, File.read("plan[2J.txt") ]
+    end
+  end
+
   test "it warns of a token sent in the open" do
     run_cli("projects", env: { "CAIRN_URL" => "http://cairn.invalid", "CAIRN_TOKEN" => "cairnp_x" })
     assert_match(/not https/, @err)

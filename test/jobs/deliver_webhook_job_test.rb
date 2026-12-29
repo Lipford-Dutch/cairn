@@ -41,6 +41,30 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
     end
   end
 
+  # What reaches a cloud's metadata or credentials, by any way of writing it.
+  METADATA = %w[
+    169.254.169.254 169.254.170.2 169.254.170.23 100.100.100.200 168.63.129.16 192.0.0.192 fd00:ec2::254 fd00:ec2::23 fd20:ce::254
+    ::ffff:169.254.169.254 ::169.254.169.254 64:ff9b::a9fe:a9fe 64:ff9b:1::a9fe:a9fe 2002:a9fe:a9fe::1 64:ff9b::6464:64c8
+  ].freeze
+
+  test "no switch or list lets a webhook or a connected app reach cloud metadata" do
+    [ { "CAIRN_ALLOW_LOCAL_WEBHOOKS" => "1", "CAIRN_WEBHOOK_ALLOW" => nil },
+      { "CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => "0.0.0.0/0,::/0,metadata.goog" } ].each do |env|
+      with_env(env) do
+        METADATA.each do |ip|
+          assert_match(/cloud metadata/, Webhook::Address.problem_with("http://#{ip.include?(":") ? "[#{ip}]" : ip}/").to_s, ip)
+          assert_raises(Webhook::Address::Refused, ip) { Webhook::Address.resolve!(ip) }
+          assert_raises(Link::Address::Refused, ip) { Link::Address.resolve!(ip, allow_private: true) }
+        end
+        %w[ metadata.goog metadata.google.internal METADATA.google.internal. ].each do |name|
+          assert_match(/cloud metadata/, Webhook::Address.problem_with("http://#{name}/").to_s, name)
+        end
+        assert_nil Webhook::Address.problem_with("http://10.0.0.5/hook")
+        assert_nil Webhook::Address.problem_with("http://[fd12::1]/hook")
+      end
+    end
+  end
+
   test "every way of writing an internal address in IPv6 is blocked, and a public one is not" do
     with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => nil) do
       %w[ :: ::1 ::127.0.0.1 ::ffff:10.0.0.5 fe80::1 fec0::1 fd12::1 64:ff9b::a00:5 64:ff9b:1::a00:5 2002:a00:5::1 ::ffff:0:10.0.0.5 2001::1 ].each do |ip|

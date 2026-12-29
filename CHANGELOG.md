@@ -4,6 +4,18 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **Sign-in attempts are limited per account too.** Thirty tries in three
+  minutes at one email address, from however many network addresses, then a
+  wait of a few minutes; before, only each network address was limited (to ten).
+- **Webhooks and connected apps are kept from more cloud metadata addresses**,
+  whatever `CAIRN_ALLOW_LOCAL_WEBHOOKS`, `CAIRN_WEBHOOK_ALLOW` or a
+  connection's private-address switch allow: all of `169.254.0.0/16`, the
+  Azure, Oracle and Google IPv6 ones, and any of them written as IPv6.
+- **`bin/cairn` no longer passes control characters on to the terminal** from
+  what a server sends: text loses them and JSON has them escaped.
+
 ## 0.6.1 (2026-12-24)
 
 One fix to the HTTP API.
