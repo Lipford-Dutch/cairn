@@ -108,10 +108,11 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
         }, { once: true })
       JS
       fill_in "command-palette-q", with: "calendar"
+      # Hovering can start a separate Turbo prefetch for Calendar.
+      assert_selector "body[data-matches=waiting]"
       action = page.driver.browser.action.move_to(option.native, duration: 0)
       action.pointer_down(:left) if gesture == :press
       action.perform
-      assert_selector "body[data-matches=waiting]"
       page.execute_script("window.sendQuery()")
       assert_selector "body[data-matches=ready]"
       if gesture == :press
