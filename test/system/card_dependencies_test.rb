@@ -63,6 +63,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     end
     assert_current_path project_board_path(@project, @board, card: @doors.id)
     assert_no_selector "html[aria-busy]", visible: :all
+    browser_console_log # Turbo logs the rejected fetch even when the restore error is handled.
   end
 
   test "offline Back after closing the drawer keeps the board on screen" do
@@ -79,6 +80,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_no_selector "#card-drawer"
     assert_current_path project_board_path(@project, @board)
     assert_no_selector "html[aria-busy]", visible: :all
+    browser_console_log # Keep the simulated network failure out of the next test's log.
   end
 
   test "offline Back after a board morph restores the previous page" do
