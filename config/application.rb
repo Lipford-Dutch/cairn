@@ -37,6 +37,7 @@ module Cairn
     # uploads need). No previews or variants are made on the server.
     config.active_storage.draw_routes = false
     config.active_storage.previewers = []
+    config.active_storage.variant_processor = :disabled
 
     # The largest file anyone may upload, in megabytes (CAIRN_MAX_FILE_MB).
     config.x.max_file_size = Cairn::Deployment.max_file_mb.megabytes

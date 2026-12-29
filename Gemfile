@@ -31,9 +31,6 @@ gem "solid_cable"
 # Reduces boot times through caching; required in config/boot.rb
 gem "bootsnap", require: false
 
-# Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
-
 # The formatted-text editor for Action Text: code blocks, tables and Markdown
 # shortcuts, with no Node (docs/PLAN.md section 4)
 gem "lexxy", "~> 1.0"
