@@ -264,31 +264,105 @@ class CairnBackupTest < ActiveSupport::TestCase
     assert_equal [ "[true, true]", "0" ], out.lines.last(2).map(&:strip)
   end
 
-  test "event ids used before a restore are not used again after it, so a feed cursor misses nothing" do
-    data, backup = File.join(@dir, "events"), File.join(@dir, "events.tar.gz")
-    assert rails("db:prepare", data: data)[2].success?
-    out, err, status = rails("runner", <<~RUBY, data: data)
-      owner = Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
-      project = Project.start(by: owner, name: "Events")
-      column = Board.start(project: project, by: owner, name: "Board").columns.first
-      link = Link::Connection.create!(role: "issuer", created_by: owner, local_origin: "https://cairn.example.com", peer_app: "rapport",
+  # Pat's stand-in for the feeds: an owner, a column to add cards to, a
+  # connected app and the ways to read both feeds, in a fresh process.
+  FEEDS = <<~RUBY
+    owner = Member.find_by(email_address: "here@example.org") || Member.add!(name: "Here", email_address: "here@example.org", password: "here-pass-12", password_confirmation: "here-pass-12")
+    unless Column.exists?
+      Board.start(project: Project.start(by: owner, name: "Events"), by: owner, name: "Board")
+      Link::Connection.create!(role: "issuer", created_by: owner, local_origin: "https://cairn.example.com", peer_app: "rapport",
         peer_version: "0.3.0", peer_instance_id: "inst_01JF8Z9A8B7C6D5E4F3G2H1J0K", peer_origin: "https://crm.example.com",
         incoming_token_digest: Link::Credentials.digest(Link::Credentials.new_token))
-      emit = ->(id) { link.events.create!(event_id: id, event_type: "project.archived", body: "{}", occurred_at: Time.current) }
-      feed = ->(**query) { Cairn::AgentApi.new(owner, base_url: "https://cairn.example.com").list_events(**query) }
-      emit.("evt_before")
-      Cairn::Backup.write(#{backup.inspect})
+    end
+    happen = ->(name) do
+      Column.first.add_card(by: Member.find(owner.id), title: name)
+      Link::Connection.first.events.create!(event_id: "evt_\#{name}", event_type: "project.archived", body: { id: name }.to_json, occurred_at: Time.current)
+      [ Event.maximum(:id), Link::Event.maximum(:id) ]
+    end
+    feed = ->(**query) { Cairn::AgentApi.new(Member.find(owner.id), base_url: "https://cairn.example.com").list_events(**query) }
+    titles = ->(page) { page[:data].map { |event| event.dig(:item, :title) } }
+    linked = ->(after) { Link::Feed.new(Link::Connection.first).page(after: after)[:events].map { |event| event["id"] } rescue $!.message[/older than/] }
+  RUBY
 
-      3.times { |i| column.add_card(by: owner, title: "Lost \#{i}"); emit.("evt_lost_\#{i}") }
-      cursor, linked = feed.()[:next_cursor], Link::Event.maximum(:id)
-      Cairn::Restore.run(#{backup.inspect}, replace: true)
-      Column.find(column.id).add_card(by: Member.find(owner.id), title: "After")
-      link = Link::Connection.find(link.id)
-      puts feed.(after: cursor.to_i)[:data].map { |event| event.dig(:item, :title) }.inspect
-      puts emit.("evt_after").id > linked
-    RUBY
+  # The last lines a script run in this data folder printed.
+  def feeds(data, script, last:)
+    assert rails("db:prepare", data: data)[2].success?
+    out, err, status = rails("runner", FEEDS + script, data: data)
     assert status.success?, err
-    assert_equal [ %(["After"]), "true" ], out.lines.last(2).map(&:strip)
+    out.lines.last(last).map(&:strip)
+  end
+
+  test "event ids used before a restore are not used again after it, so a feed cursor misses nothing" do
+    lines = feeds(File.join(@dir, "events"), <<~RUBY, last: 3)
+      backup = #{File.join(@dir, "events.tar.gz").inspect}
+      happen.("before")
+      Cairn::Backup.write(backup)
+      used = 3.times.map { |i| happen.("lost_\#{i}") }.last
+      Cairn::Restore.run(backup, replace: true)
+      after = happen.("after")
+      puts after.zip(used).all? { |now, before| now > before }
+      puts titles.(feed.(after: used.first)).inspect
+      puts linked.("e\#{used.last}").inspect
+    RUBY
+    assert_equal [ "true", %(["after"]), %("older than") ], lines
+  end
+
+  test "a restore that fails once the database is in place does not give the ids out again" do
+    lines = feeds(File.join(@dir, "failed"), <<~RUBY, last: 2)
+      backup = #{File.join(@dir, "failed.tar.gz").inspect}
+      happen.("before")
+      Cairn::Backup.write(backup)
+      used = 3.times.map { |i| happen.("lost_\#{i}") }.last
+      Cairn::Restore.define_method(:swap) { |*| raise Errno::EACCES, "files" }
+      begin
+        Cairn::Restore.run(backup, replace: true)
+      rescue Errno::EACCES
+        puts "failed"
+      end
+      puts happen.("after").zip(used).all? { |now, before| now > before }
+    RUBY
+    assert_equal %w[ failed true ], lines
+  end
+
+  test "each empty machine a backup is restored on gives out ids of its own, past those of the machine it came from" do
+    backup = File.join(@dir, "moved.tar.gz")
+    old = feeds(File.join(@dir, "old"), <<~RUBY, last: 1).first.split.map(&:to_i)
+      happen.("before")
+      Cairn::Backup.write(#{backup.inspect})
+      puts 3.times.map { |i| happen.("lost_\#{i}") }.last.join(" ")
+    RUBY
+    first, second = %w[ first second ].map do |name|
+      ids, read, linked = feeds(File.join(@dir, name), <<~RUBY, last: 3)
+        Cairn::Restore.run(#{backup.inspect}, replace: true)
+        # Polled only after ids would have passed the old cursor.
+        ids = %w[ a b c d e ].map { |title| happen.(title) }
+        puts ids.first.join(" ")
+        puts titles.(feed.(after: #{old.first})).inspect
+        puts linked.("e#{old.last}").inspect
+      RUBY
+      assert_equal %(["a", "b", "c", "d", "e"]), read
+      assert_equal %("older than"), linked, "the peer is told to read afresh, not given a wrong place"
+      ids.split.map(&:to_i)
+    end
+    first.zip(second, old).each { |one, two, before| assert_operator two, :>, one; assert_operator one, :>, before }
+  end
+
+  test "restoring an older backup and then the safety copy does not replay events already read" do
+    lines = feeds(File.join(@dir, "round"), <<~RUBY, last: 3)
+      backup = #{File.join(@dir, "round.tar.gz").inspect}
+      happen.("before")
+      Cairn::Backup.write(backup)
+      3.times { |i| happen.("later_\#{i}") }
+      cursor = feed.()[:next_cursor]
+      safety = Cairn::Restore.run(backup, replace: true)[:safety_copy]
+      page = feed.(after: cursor.to_i)
+      puts page == { data: [], next_cursor: cursor }
+      Cairn::Restore.run(safety, replace: true, now: Time.now.utc + 60)
+      puts titles.(page = feed.(after: page[:next_cursor].to_i)).inspect
+      happen.("new")
+      puts titles.(feed.(after: page[:next_cursor].to_i)).inspect
+    RUBY
+    assert_equal [ "true", "[]", %(["new"]) ], lines
   end
 
   test "usage" do

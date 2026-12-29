@@ -15,9 +15,13 @@ require "open3"
 # active outbound webhook (Link v1 SPEC §6.3), so a restored copy can
 # never post as the live install. keep_connections: true (bin/cairn restore
 # --keep-connections) skips that, for a genuine recovery of the live install.
-# Sessions from before they had tokens are ended either way, and the ids of the
-# two event feeds go on from where the replaced data had got to, so a
-# cursor kept from before the restore never skips what happens after it.
+# Sessions from before they had tokens are ended either way.
+#
+# The two event feeds never give out an id again that a program may already
+# have read past: before the backup's database is put in place, its next ids
+# are moved on to the time of the restore in milliseconds, or past the last
+# one used here if that is higher. That also holds on a machine that never
+# saw the old ids, as long as its clock is not behind them.
 #
 # The database is copied in with SQLite's backup API, page by page under
 # SQLite's own locks, so a running app sees the restored data rather than a
@@ -45,7 +49,8 @@ module Cairn
     # v1's pull feed.
     FEEDS = %w[ events link_events ].freeze
 
-    # SQLite's own table of the highest id each table has given out.
+    # SQLite's own table of the highest id each table has given out, rows
+    # deleted since included.
     class Sequence < ActiveRecord::Base
       self.table_name = "sqlite_sequence"
     end
@@ -67,9 +72,8 @@ module Cairn
         unpack(dir)
         manifest = check(dir)
         safety = keep_safety_copy if existing_data?
-        used = feed_ids
+        move_feed_ids_on(dir)
         put_back(dir)
-        move_feed_ids_past(used)
         end_numbered_sessions
         paused = pause_outbound unless @keep_connections
         { manifest: manifest, safety_copy: safety, paused: paused }
@@ -179,22 +183,18 @@ module Cairn
         path.to_s
       end
 
-      # The highest id each feed has given out, deleted rows included, by table.
-      def feed_ids
-        tables = FEEDS.select { |table| ActiveRecord::Base.connection.table_exists?(table) }
-        tables.any? ? Sequence.where(name: tables).pluck(:name, :seq).to_h : {}
-      end
-
-      # The restored database would give out again the ids used since the backup
-      # was made: go on after them instead.
-      def move_feed_ids_past(used)
-        restored = feed_ids
-        used.each do |table, id|
-          next unless ActiveRecord::Base.connection.table_exists?(table) && id > restored[table].to_i
-
-          Sequence.where(name: table).delete_all
-          Sequence.insert_all!([ { name: table, seq: id } ])
+      # In the unpacked database, so there is no moment, not even after a
+      # restore that fails halfway, when the ids could start over.
+      def move_feed_ids_on(dir)
+        past = [ (Time.now.to_f * 1000).to_i, *Sequence.where(name: FEEDS).pluck(:seq) ].max
+        db = SQLite3::Database.new(File.join(dir, Backup::DATABASE))
+        FEEDS.each do |table|
+          highest = [ past, db.get_first_value("SELECT seq FROM sqlite_sequence WHERE name = ?", [ table ]).to_i ].max
+          db.execute("DELETE FROM sqlite_sequence WHERE name = ?", [ table ])
+          db.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", [ table, highest ])
         end
+      ensure
+        db&.close
       end
 
       # Ends the sessions a backup from before sessions.token holds: their
