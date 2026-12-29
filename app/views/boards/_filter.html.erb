@@ -1,0 +1,33 @@
+<%# The filter bar over a board's Board and Table views, for the Stimulus
+    controller named. count: the number of cards, shown on the Table view. %>
+<% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:milestone].present? || filter[:hold] || filter[:overdue] %>
+<div class="board-filter" role="search" aria-label="<%= name %>">
+  <div class="board-filter__search">
+    <%= icon "search" %>
+    <input type="search" class="input board-filter__input" placeholder="Filter cards..." value="<%= filter[:q] %>"
+           aria-label="Filter cards" data-<%= controller %>-target="query" data-action="input-><%= controller %>#filter">
+  </div>
+  <select class="input board-filter__select" aria-label="Filter by assignee"
+          data-<%= controller %>-target="assignee" data-action="change-><%= controller %>#filter">
+    <%= options_for_select([ [ "All assignees", "" ], [ "Unassigned", "unassigned" ] ] + members.map { |member| [ member_label(member), member.id.to_s ] }, filter[:assignee]) %>
+  </select>
+  <select class="input board-filter__select" aria-label="Filter by label"
+          data-<%= controller %>-target="label" data-action="change-><%= controller %>#filter">
+    <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
+  </select>
+  <% if milestones.any? || filter[:milestone].present? %>
+    <select class="input board-filter__select" aria-label="Filter by milestone"
+            data-<%= controller %>-target="milestone" data-action="change-><%= controller %>#filter">
+      <%= options_for_select([ [ "All milestones", "" ], [ "No milestone", "none" ] ] + milestones.map { |milestone| [ milestone.name, milestone.id.to_s ] }, filter[:milestone]) %>
+    </select>
+  <% end %>
+  <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:hold] %>"
+          aria-pressed="<%= filter[:hold] %>" data-<%= controller %>-target="onHold" data-action="<%= controller %>#toggleOnHold">On hold</button>
+  <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:overdue] %>"
+          aria-pressed="<%= filter[:overdue] %>" data-<%= controller %>-target="overdue" data-action="<%= controller %>#toggleOverdue">Overdue</button>
+  <button type="button" class="button button--quiet button--small" data-<%= controller %>-target="clear"
+          data-action="<%= controller %>#clear" <%= "hidden" unless filtering %>>Clear</button>
+  <% if local_assigns[:count] %>
+    <span class="meta board-table__count tabular-nums" data-<%= controller %>-target="count" aria-live="polite"><%= pluralize(count, "card") %></span>
+  <% end %>
+</div>

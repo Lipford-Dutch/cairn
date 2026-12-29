@@ -1,17 +1,20 @@
-import { Controller } from "@hotwired/stimulus"
 import Sortable from "sortablejs"
 import { saveOrder } from "controllers/save_order"
+import ViewToggleController from "controllers/view_toggle"
 
 // Docs & Files (v0.3): the Grid | List toggle (kept in localStorage), the
 // filter box, and dragging folders and items into a manual order. Folders
 // and items are ordered separately; each drop saves the whole order of its
 // list to the order URL. A handle also moves its row with the arrow keys.
-export default class extends Controller {
-  static targets = [ "input", "entry", "folders", "items", "viewOption", "empty" ]
+export default class extends ViewToggleController {
+  static targets = [ "input", "entry", "folders", "items", "empty" ]
+  static viewStorageKey = "cairn-vault-view"
+  static viewAttribute = "vaultView"
+  static defaultView = "grid"
   static values = { orderUrl: String, folderId: String, movable: Boolean }
 
   connect() {
-    this.applyView(this.savedView)
+    super.connect()
     this.sortables = []
     if (!this.movableValue) return
 
@@ -46,33 +49,6 @@ export default class extends Controller {
     })
     this.sortables.forEach((sortable) => sortable.option("disabled", query !== ""))
     if (this.hasEmptyTarget) this.emptyTarget.hidden = query === "" || visible > 0
-  }
-
-  switchView(event) {
-    const mode = event.currentTarget.dataset.viewMode === "list" ? "list" : "grid"
-    try {
-      localStorage.setItem("cairn-vault-view", mode)
-    } catch {
-      // Storage may be blocked; the view still changes for this page.
-    }
-    this.applyView(mode)
-  }
-
-  applyView(mode) {
-    this.element.dataset.vaultView = mode
-    this.viewOptionTargets.forEach((button) => {
-      const active = button.dataset.viewMode === mode
-      button.classList.toggle("segmented__option--active", active)
-      button.setAttribute("aria-pressed", active ? "true" : "false")
-    })
-  }
-
-  get savedView() {
-    try {
-      return localStorage.getItem("cairn-vault-view") === "list" ? "list" : "grid"
-    } catch {
-      return "grid"
-    }
   }
 
   moveWithKeys(event) {

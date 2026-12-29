@@ -139,19 +139,19 @@
 }
 
 .board-column--tone-done {
-  border-top: 3px solid var(--label-pine-dot, var(--color-done));
+  border-top: 3px solid var(--label-pine-dot);
 }
 
 .board-column--tone-doing {
-  border-top: 3px solid var(--label-amber-dot, var(--color-waiting));
+  border-top: 3px solid var(--label-amber-dot);
 }
 
 .board-column--tone-review {
-  border-top: 3px solid var(--label-plum-dot, #7e22ce);
+  border-top: 3px solid var(--label-plum-dot);
 }
 
 .board-column--tone-vote {
-  border-top: 3px solid var(--label-cobalt-dot, var(--color-agent));
+  border-top: 3px solid var(--label-cobalt-dot);
 }
 
 /* ── Terminal ("Done") Column Date-Group Divider Pills ────────── */
@@ -190,11 +190,4 @@
   text-transform: uppercase;
   color: var(--color-muted);
   white-space: nowrap;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .backlink-chip,
-  .gh-chip--link {
-    transition-duration: 0.01ms !important;
-  }
 }

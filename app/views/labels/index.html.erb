@@ -22,10 +22,7 @@
     <ul class="list" id="project-labels">
       <% @labels.each do |label| %>
         <li class="list__item" id="<%= dom_id(label) %>">
-          <span class="card-label card-label--<%= label.color %>">
-            <span class="card-label__dot" aria-hidden="true"></span>
-            <span><%= label.name %></span>
-          </span>
+          <%= render "labels/chip", label: label %>
           <% if access.change?(@project) %>
             <%= button_to "Delete", project_label_path(@project, label), method: :delete,
                   class: "button button--quiet button--small",

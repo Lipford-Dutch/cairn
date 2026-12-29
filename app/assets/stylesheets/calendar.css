@@ -530,12 +530,3 @@
   font-size: var(--text-body);
   cursor: pointer;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .calendar-cell,
-  .calendar-cell__add,
-  .calendar-entry,
-  .calendar-agenda__row {
-    transition-duration: 0.01ms !important;
-  }
-}

@@ -250,7 +250,7 @@ button.header-tools__toggle {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-menu, 0 8px 24px rgb(0 0 0 / 0.16));
+  box-shadow: var(--shadow-menu);
   overflow: hidden;
 }
 
@@ -685,7 +685,10 @@ body.page--docked .bulk-bar {
   box-shadow: 0 -4px 16px rgb(0 0 0 / 0.05);
 }
 
+/* The dock's menus open upward from the bar itself, clear of it: they hang
+   from this row, not from their small toggles. */
 .dock__inner {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
@@ -726,11 +729,7 @@ body.page--full-bleed .dock__inner {
     color var(--duration-fast) var(--ease-out);
 }
 
-.dock__place:hover {
-  color: var(--color-text);
-  background: var(--color-surface-2);
-}
-
+.dock__place:hover,
 .dock__place[aria-current] {
   color: var(--color-text);
   background: var(--color-surface-2);
@@ -751,12 +750,6 @@ body.page--full-bleed .dock__inner {
   display: flex;
   align-items: center;
   gap: 0.125rem;
-}
-
-/* The dock's menus open upward from the bar itself, clear of it: they hang
-   from the dock's row, not from their small toggles. */
-.dock__inner {
-  position: relative;
 }
 
 .dock .menu {

@@ -7,24 +7,18 @@ module ExcerptsHelper
   def self.plain_text(source)
     return "" if source.blank?
 
-    if source.respond_to?(:body)
-      html = source.body&.to_html.to_s
-      return "" if html.blank?
-
-      spaced = html.gsub(BLOCK_TAG_PATTERN) { |tag| " #{tag} " }
-      ActionText::Content.new(spaced).to_plain_text.squish
-    elsif source.is_a?(ActionText::Content)
-      spaced = source.to_html.gsub(BLOCK_TAG_PATTERN) { |tag| " #{tag} " }
-      ActionText::Content.new(spaced).to_plain_text.squish
+    if source.respond_to?(:body) || source.is_a?(ActionText::Content)
+      html = source.respond_to?(:body) ? source.body&.to_html : source.to_html
+      ActionText::Content.new(space_block_tags(html.to_s)).to_plain_text.squish
     else
       text = source.to_s
-      if text.include?("<")
-        spaced = text.gsub(BLOCK_TAG_PATTERN) { |tag| " #{tag} " }
-        Nokogiri::HTML5.fragment(spaced).text.squish
-      else
-        text.squish
-      end
+      text = Nokogiri::HTML5.fragment(space_block_tags(text)).text if text.include?("<")
+      text.squish
     end
+  end
+
+  def self.space_block_tags(html)
+    html.gsub(BLOCK_TAG_PATTERN) { |tag| " #{tag} " }
   end
 
   def plain_excerpt(rich_text, length: 140)

@@ -715,18 +715,3 @@
   height: 15px;
   flex-shrink: 0;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .vote-panel__bar-fill,
-  .vote-panel__note-input,
-  .vote-btn,
-  .reactions-bar__btn,
-  .reactions-picker__trigger,
-  .reactions-picker__option,
-  .label-picker__trigger,
-  .label-picker__option,
-  .category-filter__item,
-  .subscription-toggle__btn {
-    transition-duration: 0.01ms !important;
-  }
-}

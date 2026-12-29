@@ -54,20 +54,9 @@ module WorkRequestsHelper
     (ENV["CAIRN_URL"].presence || request.base_url).chomp("/")
   end
 
-  def mcp_setup_snippet(agent, token: nil)
-    url = "#{cairn_base_url}/mcp"
-    bearer_token = token.presence || "<YOUR_AGENT_TOKEN>"
-    JSON.pretty_generate(
-      mcpServers: {
-        "cairn-#{agent.name.parameterize.presence || "agent"}" => {
-          type: "http",
-          url: url,
-          headers: {
-            Authorization: "Bearer #{bearer_token}"
-          }
-        }
-      }
-    )
+  # What to paste to connect an agent, its token still to fill in.
+  def mcp_setup_snippet(agent)
+    mcp_json("cairn-#{agent.name.parameterize.presence || "agent"}", "<YOUR_AGENT_TOKEN>")
   end
 
   def curl_setup_snippet(token:)

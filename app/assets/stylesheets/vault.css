@@ -216,6 +216,7 @@
 /* A doc's card: its byline above its title, and its text below, scaled
    down and fading out into the card. */
 .vault-item--doc .vault-item__body {
+  order: 1;
   flex-direction: column-reverse;
   justify-content: flex-end;
 }
@@ -229,10 +230,6 @@
   border-top: 1px solid var(--color-border);
   border-bottom: 0;
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-}
-
-.vault-item--doc .vault-item__body {
-  order: 1;
 }
 
 .vault-item__preview {

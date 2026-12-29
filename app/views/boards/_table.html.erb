@@ -1,41 +1,8 @@
 <%# The board's Table view: every active card in a row, sortable by any
     column and filtered as you type. Moving a card's column is a select. %>
 <% cards = columns.flat_map { |column| column.active_cards.map { |card| [ card, column ] } } %>
-<% members = local_assigns[:members] || [] %>
-<% labels = local_assigns[:labels] || project.labels.by_name.to_a %>
-<% milestones = local_assigns[:milestones] || project.milestones.ordered.to_a %>
-<% indicators = local_assigns[:indicators] || @card_indicators %>
 <div class="board-table" data-controller="board-table">
-  <% filter = local_assigns[:filter] || {} %>
-  <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:milestone].present? || filter[:hold] || filter[:overdue] %>
-  <div class="board-filter" role="search" aria-label="Filter cards">
-    <div class="board-filter__search">
-      <%= icon "search" %>
-      <input type="search" class="input board-filter__input" placeholder="Filter cards..." aria-label="Filter cards" value="<%= filter[:q] %>"
-             data-board-table-target="query" data-action="input->board-table#filter">
-    </div>
-    <select class="input board-filter__select" aria-label="Filter by assignee"
-            data-board-table-target="assignee" data-action="change->board-table#filter">
-      <%= options_for_select([ [ "All assignees", "" ], [ "Unassigned", "unassigned" ] ] + members.map { |member| [ member_label(member), member.id.to_s ] }, filter[:assignee]) %>
-    </select>
-    <select class="input board-filter__select" aria-label="Filter by label"
-            data-board-table-target="label" data-action="change->board-table#filter">
-      <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
-    </select>
-    <% if milestones.any? || filter[:milestone].present? %>
-      <select class="input board-filter__select" aria-label="Filter by milestone"
-              data-board-table-target="milestone" data-action="change->board-table#filter">
-        <%= options_for_select([ [ "All milestones", "" ], [ "No milestone", "none" ] ] + milestones.map { |milestone| [ milestone.name, milestone.id.to_s ] }, filter[:milestone]) %>
-      </select>
-    <% end %>
-    <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:hold] %>"
-            aria-pressed="<%= filter[:hold] ? "true" : "false" %>" data-board-table-target="onHold" data-action="board-table#toggleOnHold">On hold</button>
-    <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:overdue] %>"
-            aria-pressed="<%= filter[:overdue] ? "true" : "false" %>" data-board-table-target="overdue" data-action="board-table#toggleOverdue">Overdue</button>
-    <button type="button" class="button button--quiet button--small" data-board-table-target="clear"
-            data-action="board-table#clear" <%= "hidden" unless filtering %>>Clear</button>
-    <span class="meta board-table__count tabular-nums" data-board-table-target="count" aria-live="polite"><%= pluralize(cards.size, "card") %></span>
-  </div>
+  <%= render "boards/filter", controller: "board-table", name: "Filter cards", filter: filter, members: members, labels: labels, milestones: milestones, count: cards.size %>
 
   <% if cards.empty? %>
     <p class="surface empty">No cards on this board yet.</p>
@@ -55,7 +22,7 @@
         <tbody data-board-table-target="body">
           <% cards.each do |card, column| %>
             <% done, total = card.progress %>
-            <% blocked = indicators ? indicators.blocked?(card) : card.blocked? %>
+            <% blocked = @card_indicators.blocked?(card) %>
             <tr id="<%= dom_id(card, :row) %>" data-board-table-target="row"
                 data-card-id="<%= card.id %>"
                 data-card-search="<%= [ card.title, column.name, card.assignees.map { |m| member_label(m) }.join(" "), card.labels.map(&:name).join(" "), card.milestone&.name, card.priority_label ].compact_blank.join(" ") %>"

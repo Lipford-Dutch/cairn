@@ -55,11 +55,7 @@
         <%= render "votes/summary", vote: card.vote %>
       <% end %>
       <% github_links.each do |gh_link| %>
-        <% tile_gh_classes = [ "gh-chip", "gh-chip--compact", "gh-chip--#{gh_link.state}", ("gh-chip--ci-#{gh_link.ci_status}" if gh_link.ci_status) ].compact %>
-        <span class="<%= tile_gh_classes.join(" ") %>" title="<%= [ gh_link.repo, gh_link.title.presence, gh_link.label ].compact.join(" · ") %>">
-          <%= icon "git-pull-request" %>
-          <span><%= gh_link.label %></span>
-        </span>
+        <%= github_status_chip(gh_link, compact: true) %>
       <% end %>
       <% if card.due_on %>
         <span class="card-tile__due"><%= due_chip(card.due_on) %></span>
