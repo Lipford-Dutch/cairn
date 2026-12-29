@@ -148,6 +148,64 @@ class RemoteCliTest < ActiveSupport::TestCase
     assert_match(/409 Refused: it was cancelled by Pat Person/, @err)
   end
 
+  test "what the server says cannot drive the terminal: control characters are dropped or escaped" do
+    nasty = "a\e]0;owned\a\u009b31mb\u007fc\r"
+    clean = "a]0;owned31mbc"
+    answer 200, "# #{nasty}\n\tindented\n"
+    assert_equal 0, run_cli("card", "show", "3", "--markdown", **as_token)
+    assert_equal "# #{clean}\n\tindented\n", @out
+
+    answer 200, nasty
+    run_cli("api", "get", "/x", **as_token)
+    assert_equal "#{clean}\n", @out
+
+    answer 404, { error: nasty }
+    run_cli("card", "show", "3", **as_token)
+    assert_equal "cairn: 404 #{clean}\n", @err
+
+    answer 200, { member: { name: nasty }, scopes: [ "read" ] }
+    run_cli("login", "--url", @url, "--token", "cairnp_x")
+    assert_match(/ as #{Regexp.escape(clean)} \(read\)/, @out)
+
+    # JSON keeps every character, escaped.
+    { [ "card", "show", "3" ] => { title: nasty }, [ "card", "list", "3", "--all" ] => { data: [ nasty ], next_cursor: nil },
+      [ "events", "--after", "1" ] => { data: [ nasty ] } }.each do |words, body|
+      answer 200, body
+      assert_equal 0, run_cli(*words, **as_token), @err
+      assert_no_match(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/, @out, words.inspect)
+      assert_equal JSON.parse(body.to_json), JSON.parse(@out)
+    end
+
+    Dir.chdir(@home) do
+      answer 200, "bytes"
+      answer 200, { filename: "plan\e[2J.txt" }
+      assert_equal 0, run_cli("file", "download", "9", **as_token)
+      assert_equal [ "plan[2J.txt\n", "bytes" ], [ @out, File.read("plan[2J.txt") ]
+    end
+  end
+
+  test "an answer that is not the JSON expected is a sentence, with nothing of it on the terminal" do
+    commands = [ %w[ events ], %w[ events --follow ], %w[ login --token cairnp_x ] + [ "--url", @url ], %w[ card list 3 --all ], %w[ file download 9 ] ]
+    [ "\e]0;owned\a\u009b31m", "{\"data\": \e[2J", "[]", "{}", "" ].each do |body|
+      commands.each do |words|
+        next if body == "{}" && (words.first == "file" || words == %w[ events ])
+
+        answer 200, "bytes" if words.first == "file"
+        answer 200, body
+        assert_equal 1, run_cli(*words, **as_token), "#{words} #{body.inspect}"
+        assert_match(/\Acairn: Cairn's answer was not (JSON|what this command expects); .*\n\z/, @err)
+        assert_no_match(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]|owned/, @out + @err)
+        @answers.clear
+      end
+    end
+    assert_not File.exist?("#{@home}/.config/cairn/profiles.json")
+
+    # Bytes that are no text at all.
+    answer 200, "\xFF\e[2J".b
+    assert_equal 0, run_cli("card", "show", "3", **as_token), @err
+    assert_no_match(/\e/, @out)
+  end
+
   test "it warns of a token sent in the open" do
     run_cli("projects", env: { "CAIRN_URL" => "http://cairn.invalid", "CAIRN_TOKEN" => "cairnp_x" })
     assert_match(/not https/, @err)

@@ -41,6 +41,40 @@ class DeliverWebhookJobTest < ActiveJob::TestCase
     end
   end
 
+  # What reaches a cloud's metadata or credentials, by any way of writing it.
+  METADATA = %w[
+    169.254.169.254 169.254.170.2 169.254.170.23 100.100.100.200 168.63.129.16 192.0.0.192 fd00:ec2::254 fd00:ec2::23 fd20:ce::254
+    ::ffff:169.254.169.254 ::169.254.169.254 64:ff9b::a9fe:a9fe 64:ff9b:1::a9fe:a9fe 2002:a9fe:a9fe::1 64:ff9b::6464:64c8
+    64:ff9b:1:a9fe:a9:fe00:: 64:ff9b:1:aaa9:fe:a9fe:: 64:ff9b:1:bb:a9:fea9:fe00:: 64:ff9b:1:cc::a9fe:a9fe
+  ].freeze
+
+  test "no switch or list lets a webhook or a connected app reach cloud metadata" do
+    [ { "CAIRN_ALLOW_LOCAL_WEBHOOKS" => "1", "CAIRN_WEBHOOK_ALLOW" => nil },
+      { "CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => "0.0.0.0/0,::/0,metadata.goog" } ].each do |env|
+      with_env(env) do
+        METADATA.each do |ip|
+          assert_match(/cloud metadata/, Webhook::Address.problem_with("http://#{ip.include?(":") ? "[#{ip}]" : ip}/").to_s, ip)
+          assert_raises(Webhook::Address::Refused, ip) { Webhook::Address.resolve!(ip) }
+          assert_raises(Link::Address::Refused, ip) { Link::Address.resolve!(ip, allow_private: true) }
+        end
+        %w[ metadata.goog metadata.google.internal METADATA.google.internal. ].each do |name|
+          assert_match(/cloud metadata/, Webhook::Address.problem_with("http://#{name}/").to_s, name)
+        end
+        assert_nil Webhook::Address.problem_with("http://10.0.0.5/hook")
+        assert_nil Webhook::Address.problem_with("http://[fd12::1]/hook")
+      end
+    end
+  end
+
+  test "the IPv4 address in a translated one is read from where each standard format puts it" do
+    # 192.0.2.33, as in the table of RFC 6052, 2.4, on NAT64's local range.
+    { "64:ff9b:1:c000:2:2100::" => 48, "64:ff9b:1:aac0:0:221::" => 56, "64:ff9b:1:bb:c0:2:2100:0" => 64, "64:ff9b:1:cc::192.0.2.33" => 96,
+      "64:ff9b::192.0.2.33" => 96, "2002:c000:221::1" => 16, "::192.0.2.33" => 96 }.each do |ip, prefix|
+      assert_includes Webhook::Address.carried_ipv4s(IPAddr.new(ip)).map(&:to_s), "192.0.2.33", "#{ip} (/#{prefix})"
+    end
+    assert_empty Webhook::Address.carried_ipv4s(IPAddr.new("2606:4700:4700::1111"))
+  end
+
   test "every way of writing an internal address in IPv6 is blocked, and a public one is not" do
     with_env("CAIRN_ALLOW_LOCAL_WEBHOOKS" => nil, "CAIRN_WEBHOOK_ALLOW" => nil) do
       %w[ :: ::1 ::127.0.0.1 ::ffff:10.0.0.5 fe80::1 fec0::1 fd12::1 64:ff9b::a00:5 64:ff9b:1::a00:5 2002:a00:5::1 ::ffff:0:10.0.0.5 2001::1 ].each do |ip|

@@ -63,6 +63,44 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "sign-in attempts at one account are limited however many addresses they come from" do
+    from = ->(n) { { "REMOTE_ADDR" => "203.0.113.#{n}" } }
+    30.times do |n|
+      typed = n.even? ? @member.email_address : " #{@member.email_address.upcase} "
+      post session_path, params: { email_address: typed, password: "wrong" }, env: from.(n)
+      assert_response :unprocessable_entity
+    end
+    post session_path, params: { email_address: @member.email_address, password: "password123" }, env: from.(100)
+    assert_redirected_to new_session_path
+    assert_nil cookies[:cairn_session_id]
+
+    post session_path, params: { email_address: members(:teammate).email_address, password: "password123" }, env: from.(101)
+    assert_redirected_to root_url, "another account is not held up"
+  end
+
+  test "an account held up from several addresses opens again after three minutes, and no other is held up meanwhile" do
+    freeze_time
+    3.times { |n| 10.times { post session_path, params: { email_address: @member.email_address, password: "wrong" }, env: { "REMOTE_ADDR" => "203.0.113.#{n}" } } }
+    sign_in = ->(member, n) { post session_path, params: { email_address: member.email_address, password: "password123" }, env: { "REMOTE_ADDR" => "198.51.100.#{n}" } }
+
+    travel 179.seconds
+    sign_in.(@member, 1)
+    assert_redirected_to new_session_path
+    sign_in.(members(:teammate), 2)
+    assert_redirected_to root_url
+    delete session_path
+
+    travel 2.seconds
+    sign_in.(@member, 3)
+    assert_redirected_to root_url
+  end
+
+  test "attempts that name no account are limited by address alone" do
+    30.times { |n| post session_path, params: { password: "x" }, env: { "REMOTE_ADDR" => "203.0.113.#{n}" } }
+    post session_path, params: { password: "x" }, env: { "REMOTE_ADDR" => "203.0.113.200" }
+    assert_response :unprocessable_entity
+  end
+
   test "sign out" do
     sign_in_as(@member)
 
