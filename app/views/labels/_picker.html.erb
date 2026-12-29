@@ -17,18 +17,12 @@
             <li class="label-picker__item">
               <% if attached %>
                 <%= button_to project_card_label_path(project, card, label), method: :delete, class: "label-picker__option" do %>
-                  <span class="card-label card-label--<%= label.color %>">
-                    <span class="card-label__dot" aria-hidden="true"></span>
-                    <span><%= label.name %></span>
-                  </span>
+                  <%= render "labels/chip", label: label %>
                   <span aria-hidden="true">✓</span>
                 <% end %>
               <% else %>
                 <%= button_to project_card_labels_path(project, card), method: :post, params: { label_id: label.id }, class: "label-picker__option" do %>
-                  <span class="card-label card-label--<%= label.color %>">
-                    <span class="card-label__dot" aria-hidden="true"></span>
-                    <span><%= label.name %></span>
-                  </span>
+                  <%= render "labels/chip", label: label %>
                 <% end %>
               <% end %>
             </li>

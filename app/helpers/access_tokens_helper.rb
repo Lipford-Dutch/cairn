@@ -28,8 +28,8 @@ module AccessTokensHelper
     ]
   end
 
-  private
-    def mcp_json(slug, token)
-      JSON.pretty_generate(mcpServers: { slug => { type: "http", url: "#{cairn_base_url}/mcp", headers: { Authorization: "Bearer #{token}" } } })
-    end
+  # The JSON an MCP client reads.
+  def mcp_json(slug, token)
+    JSON.pretty_generate(mcpServers: { slug => { type: "http", url: "#{cairn_base_url}/mcp", headers: { Authorization: "Bearer #{token}" } } })
+  end
 end

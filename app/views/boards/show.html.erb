@@ -41,35 +41,7 @@
   <% elsif @view == "calendar" %>
     <%= render "boards/calendar", project: @project, board: @board, grid: @grid %>
   <% else %>
-    <% filter = @filter %>
-    <% filtering = filter[:q].present? || filter[:assignee].present? || filter[:label].present? || filter[:milestone].present? || filter[:hold] || filter[:overdue] %>
-    <div class="board-filter" role="search" aria-label="Filter board">
-      <div class="board-filter__search">
-        <%= icon "search" %>
-        <input type="search" class="input board-filter__input" placeholder="Filter cards..." value="<%= filter[:q] %>"
-               aria-label="Filter cards" data-board-filter-target="query" data-action="input->board-filter#filter">
-      </div>
-      <select class="input board-filter__select" aria-label="Filter by assignee"
-              data-board-filter-target="assignee" data-action="change->board-filter#filter">
-        <%= options_for_select([ [ "All assignees", "" ], [ "Unassigned", "unassigned" ] ] + @members.map { |member| [ member_label(member), member.id.to_s ] }, filter[:assignee]) %>
-      </select>
-      <select class="input board-filter__select" aria-label="Filter by label"
-              data-board-filter-target="label" data-action="change->board-filter#filter">
-        <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
-      </select>
-      <% if @milestones.any? || filter[:milestone].present? %>
-        <select class="input board-filter__select" aria-label="Filter by milestone"
-                data-board-filter-target="milestone" data-action="change->board-filter#filter">
-          <%= options_for_select([ [ "All milestones", "" ], [ "No milestone", "none" ] ] + @milestones.map { |milestone| [ milestone.name, milestone.id.to_s ] }, filter[:milestone]) %>
-        </select>
-      <% end %>
-      <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:hold] %>"
-              aria-pressed="<%= filter[:hold] %>" data-board-filter-target="onHold" data-action="board-filter#toggleOnHold">On hold</button>
-      <button type="button" class="button button--secondary button--small board-filter__toggle<%= " is-active" if filter[:overdue] %>"
-              aria-pressed="<%= filter[:overdue] %>" data-board-filter-target="overdue" data-action="board-filter#toggleOverdue">Overdue</button>
-      <button type="button" class="button button--quiet button--small" data-board-filter-target="clear"
-              data-action="board-filter#clear" <%= "hidden" unless filtering %>>Clear</button>
-    </div>
+    <%= render "boards/filter", controller: "board-filter", name: "Filter board", filter: @filter, members: @members, labels: labels, milestones: @milestones %>
 
     <div class="board" id="<%= dom_id(@board) %>"
          <% if can_change %>data-controller="board" data-board-group-value="<%= dom_id(@board) %>"<% end %>>
