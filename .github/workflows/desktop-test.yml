@@ -11,9 +11,10 @@ on:
       - "desktop/**"
       - ".github/workflows/desktop-test.yml"
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: desktop-test-${{ github.event.pull_request.number || github.ref }}
+  group: desktop-test-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -48,5 +49,5 @@ jobs:
       - name: Check and test desktop Rust crate
         working-directory: desktop/src-tauri
         run: |
-          cargo check
-          cargo test
+          cargo check --locked
+          cargo test --locked

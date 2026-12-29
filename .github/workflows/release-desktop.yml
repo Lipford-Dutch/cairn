@@ -12,9 +12,10 @@ on:
         default: ""
 
 permissions:
-  contents: write
+  contents: read
 
 env:
+  TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
   # Homebrew/homebrew-portable-ruby was deprecated after 3.4.5 (3.4.6 pre-release)
   # and Homebrew's replacement portable-ruby formula moved to Ruby 4.0.
   # Windows already matches .ruby-version (3.4.13) via rubyinstaller2.
@@ -22,7 +23,28 @@ env:
   WINDOWS_RUBY_VERSION: "3.4.13-1"
 
 jobs:
+  accept:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate the release label
+        shell: bash
+        run: |
+          if [[ -n "$TAG" && ! "$TAG" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]]; then
+            echo "::error::Invalid release label"
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1
+        with:
+          bundler-cache: true
+      - run: bash scripts/accept.sh
+
+  desktop-tests:
+    uses: ./.github/workflows/desktop-test.yml
+
   build-macos:
+    needs: [accept, desktop-tests]
     runs-on: macos-latest
     steps:
       - name: Checkout repository
@@ -40,10 +62,10 @@ jobs:
             desktop/src-tauri/target
             !desktop/src-tauri/target/release/resources
             !desktop/src-tauri/target/release/bundle
-          key: cairn-tauri-macos-v2-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+          key: cairn-tauri-macos-v2-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Install tauri-cli (prebuilt)
-        run: npm install -g @tauri-apps/cli@2
+        run: npm install -g @tauri-apps/cli@2.13.1
 
       - name: Stage portable Ruby 3.4 & Cairn Rails app
         run: |
@@ -54,6 +76,7 @@ jobs:
 
           curl -fSL -o /tmp/portable-ruby/ruby.tar.gz \
             "https://github.com/Homebrew/homebrew-portable-ruby/releases/download/${PORTABLE_RUBY_VERSION}/portable-ruby-${PORTABLE_RUBY_VERSION}.arm64_big_sur.bottle.tar.gz"
+          echo "20fa657858e44a4b39171d6e4111f8a9716eb62a78ebbd1491d94f90bb7b830a  /tmp/portable-ruby/ruby.tar.gz" | shasum -a 256 -c -
           tar -xzf /tmp/portable-ruby/ruby.tar.gz -C /tmp/portable-ruby
           cp -R "/tmp/portable-ruby/portable-ruby/${PORTABLE_RUBY_VERSION}/." "$RES_DIR/ruby/"
 
@@ -106,9 +129,8 @@ jobs:
           rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles app
 
-      - name: Sign, Apple-notarize, staple DMG & upload
+      - name: Sign, notarize and staple the DMG
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
           APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -118,10 +140,6 @@ jobs:
         run: |
           set -euo pipefail
           APPLE_SIGN_IDENTITY="${APPLE_SIGN_IDENTITY:-Developer ID Application: Keith Bloemendaal (7J7BA9AK78)}"
-          TAG="${{ inputs.release_tag }}"
-          if [ -z "$TAG" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          fi
           LABEL="${TAG:-dryrun}"
 
           APP_PATH="desktop/src-tauri/target/release/bundle/macos/Cairn.app"
@@ -234,18 +252,13 @@ jobs:
 
             rm -f "$CERT_PATH"
             security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
+          elif [ -n "$TAG" ]; then
+            echo "::error::Refusing to publish an unsigned DMG"
+            exit 1
           else
             cp -R "$APP_PATH" "$RUNNER_TEMP/dmg_root/Cairn.app"
             ln -s /Applications "$RUNNER_TEMP/dmg_root/Applications"
             hdiutil create -volname "Cairn" -srcfolder "$RUNNER_TEMP/dmg_root" -ov -format UDZO "dist/Cairn-${LABEL}-macOS-arm64.dmg"
-          fi
-
-          if [ -n "$TAG" ]; then
-            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
-            else
-              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Cairn $TAG" --generate-notes
-            fi
           fi
 
       - name: Upload macOS artifact
@@ -253,8 +266,10 @@ jobs:
         with:
           name: cairn-macos
           path: dist/*
+          if-no-files-found: error
 
   build-windows:
+    needs: [accept, desktop-tests]
     runs-on: windows-latest
     env:
       AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
@@ -282,11 +297,11 @@ jobs:
             desktop/src-tauri/target
             !desktop/src-tauri/target/release/resources
             !desktop/src-tauri/target/release/bundle
-          key: cairn-tauri-windows-v2-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+          key: cairn-tauri-windows-v2-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Install tauri-cli (prebuilt)
         shell: pwsh
-        run: npm install -g @tauri-apps/cli@2
+        run: npm install -g @tauri-apps/cli@2.13.1
 
       - name: Stage portable Ruby 3.4 & Cairn Rails app
         shell: pwsh
@@ -302,7 +317,11 @@ jobs:
           $extract = Join-Path $env:RUNNER_TEMP "ruby-extract"
           $url = "https://github.com/oneclick/rubyinstaller2/releases/download/RubyInstaller-$env:WINDOWS_RUBY_VERSION/rubyinstaller-$env:WINDOWS_RUBY_VERSION-x64.7z"
           Invoke-WebRequest -Uri $url -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne "228d698c2311dee6207017634faac64a07b7208cdc7a6a50972c4b19d9153a42") {
+            throw "RubyInstaller checksum mismatch"
+          }
           & "C:\Program Files\7-Zip\7z.exe" x $archive "-o$extract" -y | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "RubyInstaller extraction failed" }
           $inner = Get-ChildItem -Directory $extract | Select-Object -First 1
           Copy-Item -Path (Join-Path $inner.FullName "*") -Destination $rubyDir -Recurse -Force
 
@@ -360,16 +379,17 @@ jobs:
         id: check-azure
         shell: pwsh
         run: |
-          $tag = "${{ inputs.release_tag }}"
-          if (-not $tag -and $env:GITHUB_REF -like "refs/tags/v*") { $tag = $env:GITHUB_REF_NAME }
-          $label = if ($tag) { $tag } else { "dryrun" }
+          $label = if ($env:TAG) { $env:TAG } else { "dryrun" }
           New-Item -ItemType Directory -Force -Path "dist" | Out-Null
           $installer = Get-ChildItem "desktop\src-tauri\target\release\bundle\nsis\*.exe" | Select-Object -First 1
           Copy-Item $installer.FullName "dist\Cairn-$label-Windows-x64-setup.exe" -Force
 
           if ($env:AZURE_CLIENT_ID -and $env:AZURE_CLIENT_SECRET -and $env:AZURE_TENANT_ID) {
             az login --service-principal -u $env:AZURE_CLIENT_ID -p $env:AZURE_CLIENT_SECRET --tenant $env:AZURE_TENANT_ID --allow-no-subscriptions | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Azure authentication failed" }
             "enabled=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } elseif ($env:TAG) {
+            throw "Refusing to publish an unsigned installer"
           } else {
             "enabled=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
             Write-Host "Skipping Windows signing (Azure secrets not set)."
@@ -388,26 +408,15 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Verify signature & upload to GitHub Release
+      - name: Verify Windows signature
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ("${{ steps.check-azure.outputs.enabled }}" -eq "true") {
+          if ($env:TAG -or "${{ steps.check-azure.outputs.enabled }}" -eq "true") {
             $exe = Get-ChildItem "dist\*.exe" | Select-Object -First 1
             $sig = Get-AuthenticodeSignature $exe.FullName
             Write-Host "Signature Status: $($sig.Status) — Signer: $($sig.SignerCertificate.Subject)"
             if ($sig.Status -ne "Valid") {
               throw "Authenticode signature verification failed: $($sig.Status)"
-            }
-          }
-          $tag = "${{ inputs.release_tag }}"
-          if (-not $tag -and $env:GITHUB_REF -like "refs/tags/v*") { $tag = $env:GITHUB_REF_NAME }
-          if ($tag) {
-            if (gh release view $tag -R $env:GITHUB_REPOSITORY 2>$null) {
-              gh release upload $tag dist\* -R $env:GITHUB_REPOSITORY --clobber
-            } else {
-              gh release create $tag dist\* -R $env:GITHUB_REPOSITORY --title "Cairn $tag" --generate-notes
             }
           }
 
@@ -416,8 +425,10 @@ jobs:
         with:
           name: cairn-windows
           path: dist/*
+          if-no-files-found: error
 
   build-linux:
+    needs: [accept, desktop-tests]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -440,10 +451,10 @@ jobs:
             desktop/src-tauri/target
             !desktop/src-tauri/target/release/resources
             !desktop/src-tauri/target/release/bundle
-          key: cairn-tauri-linux-v2-${{ hashFiles('desktop/src-tauri/Cargo.toml') }}
+          key: cairn-tauri-linux-v2-${{ hashFiles('desktop/src-tauri/Cargo.lock') }}
 
       - name: Install tauri-cli (prebuilt)
-        run: npm install -g @tauri-apps/cli@2
+        run: npm install -g @tauri-apps/cli@2.13.1
 
       - name: Stage portable Ruby 3.4 & Cairn Rails app
         run: |
@@ -454,6 +465,7 @@ jobs:
 
           curl -fSL -o /tmp/portable-ruby/ruby.tar.gz \
             "https://github.com/Homebrew/homebrew-portable-ruby/releases/download/${PORTABLE_RUBY_VERSION}/portable-ruby-${PORTABLE_RUBY_VERSION}.x86_64_linux.bottle.tar.gz"
+          echo "5ea0e3a30feef0743da5a2924c8a71baead1b9f1d571afbd675bc556e59705f5  /tmp/portable-ruby/ruby.tar.gz" | shasum -a 256 -c -
           tar -xzf /tmp/portable-ruby/ruby.tar.gz -C /tmp/portable-ruby
           cp -R "/tmp/portable-ruby/portable-ruby/${PORTABLE_RUBY_VERSION}/." "$RES_DIR/ruby/"
 
@@ -496,30 +508,51 @@ jobs:
           rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles deb,appimage
 
-      - name: Package & upload Linux builds
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package Linux builds
         run: |
           set -euo pipefail
-          TAG="${{ inputs.release_tag }}"
-          if [ -z "$TAG" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          fi
           LABEL="${TAG:-dryrun}"
           mkdir -p dist
           cp desktop/src-tauri/target/release/bundle/appimage/*.AppImage "dist/Cairn-${LABEL}-Linux-x86_64.AppImage"
           cp desktop/src-tauri/target/release/bundle/deb/*.deb "dist/Cairn-${LABEL}-Linux-amd64.deb"
-
-          if [ -n "$TAG" ]; then
-            if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber
-            else
-              gh release create "$TAG" dist/* -R "$GITHUB_REPOSITORY" --title "Cairn $TAG" --generate-notes
-            fi
-          fi
 
       - name: Upload Linux artifact
         uses: actions/upload-artifact@v4
         with:
           name: cairn-linux
           path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [build-macos, build-windows, build-linux]
+    if: github.event_name == 'push' || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: desktop-publish-${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: cairn-*
+          merge-multiple: true
+          path: dist
+      - name: Publish the four verified installers together
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          files=(
+            "dist/Cairn-$TAG-macOS-arm64-signed.dmg"
+            "dist/Cairn-$TAG-Windows-x64-setup.exe"
+            "dist/Cairn-$TAG-Linux-x86_64.AppImage"
+            "dist/Cairn-$TAG-Linux-amd64.deb"
+          )
+          for file in "${files[@]}"; do
+            test -s "$file" || { echo "::error::Missing $file"; exit 1; }
+          done
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" -R "$GITHUB_REPOSITORY" --verify-tag --title "Cairn $TAG" --generate-notes
+          fi
