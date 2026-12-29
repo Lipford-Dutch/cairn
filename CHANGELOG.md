@@ -4,11 +4,15 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
-## Unreleased
+## 0.6.2 (2026-12-29)
+
+Fixes to sign-in, the trash, restores, the card drawer and what clients see.
+There is no database change and no setting to change.
 
 - **Sign-in attempts are limited per account too.** Thirty tries in three
   minutes at one email address, from however many network addresses, then a
-  wait of a few minutes; before, only each network address was limited (to ten).
+  wait of a few minutes, even with the right password; before, only each
+  network address was limited (to ten). Nobody already signed in is signed out.
 - **Webhooks and connected apps are kept from more cloud metadata addresses**,
   whatever `CAIRN_ALLOW_LOCAL_WEBHOOKS`, `CAIRN_WEBHOOK_ALLOW` or a
   connection's private-address switch allow: all of `169.254.0.0/16`, the
@@ -29,6 +33,8 @@ change what an earlier one did.
   or to clients. A page opened before it was trashed cannot change it either,
   Activity shows its title but not its comments' words or its steps' names, and
   work an agent was given on it reads cancelled, without the description.
+  An old link to it, to its export or to one of its files answers "not found",
+  and a program using the API or MCP is refused the same way.
   Restoring it brings everything back.
 - **Fixed: a project's list of boards colors finished cards by the board's
   finishing column**, the one chosen or the one named Done, not by whichever
@@ -47,13 +53,16 @@ change what an earlier one did.
 - **A person who became a client can see and revoke the personal access tokens
   they made before**, on their profile (#163).
 - **Fixed: a card exported as Markdown lists what blocks it and what it
-  blocks**, as far as the reader may see those cards (#137).
+  blocks**, and which of those are finished, as far as the reader may see
+  those cards (#137).
 - **Fixed: clients keep the activity of someone since removed from the
   project**, shown as "Someone" (#175).
 - **Fixed: a save refused in the card drawer keeps the form and what was
   typed, and says why** (#172).
-- **Fixed: going Back while a card saves, or offline, no longer shows an old
-  board or loses a draft** (#179).
+- **Fixed: going Back while a card saves no longer shows an old board, and
+  going Back once the browser says it is offline no longer loses a draft.**
+  A connection that has died without the browser noticing can still lose one
+  (#179).
 - Gems with published security advisories are updated, and the acceptance now
   checks for new ones. Cairn no longer needs libvips.
 - **A restore pauses connected apps and webhooks first**, before the backup's
