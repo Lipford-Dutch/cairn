@@ -37,6 +37,25 @@ class OverviewPagesTest < ActionDispatch::IntegrationTest
     assert_no_match(/Beta plans|Secret talk|Beta Secret/, response.body)
   end
 
+  test "a cursor that is not a whole number starts the feeds and the inbox from the newest" do
+    todos(:nails).complete!(by: @pat)
+    perform_enqueued_jobs { cards(:frame_walls).comment(by: members(:teammate), body: "<p>#{mention(@pat)} look</p>") }
+    assert Notification.exists?(member: @pat)
+    shown = -> { css_select(".event, #inbox-list > li").map { |row| row.text.squish } }
+    [ activity_path, project_activity_path(projects(:alpha)), inbox_path ].each do |path|
+      get path
+      newest = shown.call
+      assert_not_empty newest, path
+      [ [ "1" ], { id: "1" }, "nonsense", "1oops", " 1", "1\n", "-1", "1.5", "9" * 40 ].each do |before|
+        get path, params: { before: before }
+        assert_response :success, "#{path} #{before}"
+        assert_equal newest, shown.call, "#{path} #{before}"
+      end
+      get path, params: { before: "1" }
+      assert_empty shown.call, "#{path}: a whole number still pages"
+    end
+  end
+
   test "a project's feed and the project home show its activity" do
     todos(:nails).complete!(by: @pat)
     get project_activity_path(projects(:alpha))

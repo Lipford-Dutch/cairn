@@ -45,6 +45,27 @@ class AccountsTest < ApplicationSystemTestCase
     assert_text "Second Person is removed"
   end
 
+  test "Copy says so only when it copied" do
+    invitation = Invitation.create!(created_by: members(:owner))
+    sign_in members(:owner)
+    visit members_path
+    assert_real_page
+    execute_script <<~JS
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+      document.execCommand = function () { return window.copies === true; };
+    JS
+    within("#invitation_#{invitation.id}") do
+      find("[data-controller='clipboard']").click
+      assert_button "Not copied"
+      assert_no_button "Copied", exact: true
+      assert_button "Copy link", wait: 10
+
+      execute_script "window.copies = true"
+      click_button "Copy link"
+      assert_button "Copied", exact: true
+    end
+  end
+
   test "profile: change name and password" do
     sign_in members(:person)
     open_menu "Account"

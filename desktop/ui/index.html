@@ -395,6 +395,7 @@
       <p class="subtitle">Use your offline-first Local Workspace or connect to a self-hosted remote Cairn server.</p>
 
       <div id="profile-list" class="profile-list"></div>
+      <div id="list-error" class="form-error hidden" role="alert"></div>
 
       <div id="add-trigger-row" class="actions left">
         <button id="btn-show-add-form" type="button">+ Add Remote Server</button>
@@ -494,6 +495,7 @@
       var inputName = document.getElementById("input-name");
       var inputUrl = document.getElementById("input-url");
       var formError = document.getElementById("form-error");
+      var listError = document.getElementById("list-error");
       var btnFormSubmit = document.getElementById("btn-form-submit");
       var btnFormSaveOnly = document.getElementById("btn-form-save-only");
 
@@ -553,6 +555,7 @@
 
       function renderProfiles() {
         profileListEl.innerHTML = "";
+        showError(listError, "");
         if (!state || !Array.isArray(state.profiles)) return;
 
         state.profiles.forEach(function (profile) {
@@ -633,14 +636,13 @@
         });
       }
 
+      function showError(box, msg) {
+        box.textContent = msg ? String(msg) : "";
+        box.classList.toggle("hidden", !msg);
+      }
+
       function showFormError(msg) {
-        if (!msg) {
-          formError.classList.add("hidden");
-          formError.textContent = "";
-        } else {
-          formError.textContent = String(msg);
-          formError.classList.remove("hidden");
-        }
+        showError(formError, msg);
       }
 
       function openFormForAdd() {
@@ -749,7 +751,8 @@
           renderProfiles();
           setView("switcher");
         } catch (err) {
-          showFormError(err);
+          // Not in the form, which is closed.
+          showError(listError, err);
         }
       }
 

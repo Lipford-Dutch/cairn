@@ -15,7 +15,8 @@ class Activity
 
   def events(before: nil, limit: PAGE)
     scope = Event.where(project_id: @project ? @project.id : @access.projects.select(:id)).for_people.newest_first
-    scope = scope.where(id: ...before.to_i) if before.present?
+    before = PageCursor.id(before)
+    scope = scope.where(id: ...before) if before
     page = scope.limit(limit).includes({ actor: :owned_by }, { assignee: :owned_by }, { token: :member }, :project, :eventable, :blocker).to_a
     @older = page.size == limit ? page.last.id : nil
     ItemProjects.preload(page.flat_map { |event| [ event.eventable, event.blocker ] })
