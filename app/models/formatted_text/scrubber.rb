@@ -15,8 +15,9 @@ class FormattedText::Scrubber < Rails::HTML::PermitScrubber
   # Every class formatted text is written with. Any other is dropped when the
   # text is drawn; its element and words stay, and so does what is stored.
   CLASSES = [
-    # The editor (Lexxy): tables, and images side by side.
-    *%w[ lexxy-content__table-wrapper lexxy-content__table-cell--header attachment-gallery ],
+    # The editor (Lexxy): a list item that holds only another list, tables, and
+    # images side by side.
+    *%w[ lexxy-nested-listitem lexxy-content__table-wrapper lexxy-content__table-cell--header attachment-gallery ],
     # Cairn's own views of a file and a mention, drawn before the text is scrubbed.
     *%w[ attachment attachment--preview attachment--file attachment__caption attachment__name attachment__size mention ],
     # Markdown from an agent (Kramdown): checklists and footnotes.

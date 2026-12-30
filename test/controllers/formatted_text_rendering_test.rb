@@ -89,6 +89,7 @@ class FormattedTextRenderingTest < ActionDispatch::IntegrationTest
   # What the editor, Cairn's own views and an agent's Markdown write.
   WRITTEN = <<~HTML.freeze
     <figure class="lexxy-content__table-wrapper"><table><tbody><tr><th class="lexxy-content__table-cell--header">Post</th></tr></tbody></table></figure>
+    <ul><li class="lexxy-nested-listitem"><ul><li>Inner</li></ul></li></ul>
     <div class="attachment-gallery attachment-gallery--2">Gallery</div>
     <figure class="attachment attachment--preview"><figcaption class="attachment__caption">Caption</figcaption></figure>
     <figure class="attachment attachment--file"><span class="attachment__name">Name</span> <span class="attachment__size">Size</span></figure>
