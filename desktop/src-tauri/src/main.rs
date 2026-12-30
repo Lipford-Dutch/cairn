@@ -33,6 +33,7 @@ const MENU_RELOAD_VIEW: &str = "reload_view";
 const MENU_RESET_OWNER_PASSWORD: &str = "reset_local_owner_password";
 const MAX_LOG_BYTES: u64 = 5 * 1024 * 1024;
 const LOCAL_PORT_FILE: &str = "local-port";
+const NO_TIME_ZONES: &str = "Cairn needs this computer's list of time zones, which is missing. Install the package tzdata, then press Retry.";
 const GRACEFUL_STOP_TIMEOUT: Duration = Duration::from_secs(10);
 const WATCHER_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
@@ -246,6 +247,17 @@ fn resolve_ruby_and_app(resource_dir: &Path) -> Result<(PathBuf, PathBuf), Strin
     Ok((ruby_bin, app_dir))
 }
 
+/// Whether one of these folders has the time zones, with the two lists that
+/// Ruby's tzinfo needs beside them.
+fn has_time_zones(folders: &[PathBuf]) -> bool {
+    folders.iter().any(|folder| {
+        folder.join("iso3166.tab").is_file()
+            && ["zone1970.tab", "zone.tab"]
+                .iter()
+                .any(|list| folder.join(list).is_file())
+    })
+}
+
 fn configure_rails_cmd(
     cmd: &mut Command,
     ruby_bin: &Path,
@@ -279,7 +291,11 @@ fn configure_rails_cmd(
         .env("SOLID_QUEUE_IN_PUMA", "1")
         .env("RAILS_SERVE_STATIC_FILES", "true")
         .env("RAILS_LOG_TO_STDOUT", "true")
-        .env("RAILS_LOG_LEVEL", "warn")
+        // scripts/desktop-start.sh asks for more, to see the window's requests.
+        .env(
+            "RAILS_LOG_LEVEL",
+            std::env::var("RAILS_LOG_LEVEL").unwrap_or_else(|_| "warn".into()),
+        )
         .env("PORT", port.to_string())
         .env("BUNDLE_GEMFILE", app_dir.join("Gemfile"))
         .env("BUNDLE_PATH", app_dir.join("vendor").join("bundle"))
@@ -900,6 +916,21 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                         return;
                     }
                 };
+
+                // Windows builds bring their own, and macOS always has them. An
+                // AppImage cannot ask for the package as the .deb does.
+                let zones = [
+                    "/usr/share/zoneinfo",
+                    "/usr/share/lib/zoneinfo",
+                    "/etc/zoneinfo",
+                ]
+                .map(PathBuf::from);
+                if cfg!(target_os = "linux") && !has_time_zones(&zones) {
+                    if state.is_current_generation(generation) {
+                        show_ui_error(&handle, &state, NO_TIME_ZONES);
+                    }
+                    return;
+                }
 
                 if !state.is_current_generation(generation) {
                     return;
@@ -1732,6 +1763,18 @@ mod tests {
         trim_log_file(&log, 50).unwrap();
         assert_eq!(fs::read(&log).unwrap(), vec![b'b'; 50]);
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn missing_time_zones_are_noticed() {
+        let dir = temp_test_dir("zones");
+        let folders = [dir.join("none"), dir.clone()];
+        assert!(!has_time_zones(&folders));
+        fs::write(dir.join("zone.tab"), "").unwrap();
+        assert!(!has_time_zones(&folders));
+        fs::write(dir.join("iso3166.tab"), "").unwrap();
+        assert!(has_time_zones(&folders));
         let _ = fs::remove_dir_all(&dir);
     }
 

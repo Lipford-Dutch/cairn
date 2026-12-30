@@ -12,6 +12,14 @@ change what an earlier one did.
   moved to.
 - Going back and forward right after opening a card keeps what you typed in it.
 - Moving to another card right after a change keeps the right card in the address.
+- **The Mac app now needs macOS 15 or newer.** A Mac on macOS 14 or older can no
+  longer open it. If the version you have opens there, keep it, or open a Cairn
+  server in the browser. Until now the app claimed to run on any macOS from 10.13, while parts of it were made for
+  macOS 26.
+- **The Linux app runs on Ubuntu 24.04 and newer, both packages.** The AppImage
+  needed Ubuntu 26.04 before. The `.deb` now installs `tzdata`, which a minimal
+  system may not have, and the app says so when the list of time zones is
+  missing.
 
 ## 0.7.1 (2026-12-30)
 

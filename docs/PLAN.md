@@ -600,6 +600,9 @@ apps can copy; `docs/DESKTOP.md` is how to use it.
 | `desktop/src-tauri/src/profiles.rs` | Pure-Rust `ProfileStore` (persisted as `server-profiles.json` with `0600` permissions on Unix), `validate_and_normalize_origin`, `evaluate_navigation`, and `plan_switch` state machine with unit tests. |
 | `desktop/src-tauri/src/main.rs` | Native menu (`Switch Server / Workspace…` on `CmdOrCtrl+Shift+S`, `Reload` on `CmdOrCtrl+R`), programmatic `WebviewWindowBuilder::from_config` with `.on_navigation(...)`, generation-guarded lifecycle transitions (stopping the bundled local server when remote), remote TCP/HTTP reachability probe, and Tauri IPC commands. |
 | `desktop/src-tauri/tauri.conf.json` | Enables `"withGlobalTauri": true` for the zero-bundler UI and sets `"create": false` on the `main` window so `setup()` attaches the navigation guard before first load. |
+| `scripts/desktop-floor.rb` | Reads every compiled file of the finished app and fails if one needs a newer system than the oldest that `docs/DESKTOP.md` names. |
+| `scripts/desktop-start.sh` | Opens the finished app, waits for its server and its window's first page, and quits it. The release workflow runs it on macOS 15, on Ubuntu 24.04 in a minimal container (`scripts/desktop-start-ubuntu.sh`) and on Windows Server 2022. |
+| `scripts/publish.py` | Attaches the four installers to the GitHub release once all have started: all or none. It never replaces a published file. |
 | `desktop/ui/index.html` | Zero-dependency launcher, offline/error recovery screen, and profile switcher UI (add, edit, remove, connect, and return to active workspace). |
 
 Keep `desktop/src-tauri/capabilities/default.json` scoped to local bundled

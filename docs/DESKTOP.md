@@ -5,16 +5,22 @@ built with Tauri v2) runs offline-first by default with a bundled local Rails +
 SQLite server, and also supports connecting to any self-hosted remote Cairn
 server (for example, `https://cairn.kodade.com`).
 
-> **Platform notes:** The macOS build is for **Apple silicon (arm64)** only;
-> there is no Intel macOS build. The desktop app does not have an auto-updater
-> yet.
->
-> **On Linux**, the two packages need different systems:
->
-> - The `.AppImage` needs glibc 2.43 or newer, such as Ubuntu 26.04. It does not
->   start on Ubuntu 24.04.
-> - The `.deb` needs glibc 2.39 or newer. It runs on Ubuntu 24.04 and 26.04. On
->   a minimal system, install `tzdata` as well.
+| Computer | Oldest system | File |
+| --- | --- | --- |
+| Mac with Apple silicon (M1 or later) | macOS 15 | `.dmg` |
+| Linux, 64-bit (x86_64) | Ubuntu 24.04, or another system with glibc 2.39 | `.deb` or `.AppImage` |
+| Windows, 64-bit (x64) | not named yet; each release is started on Windows Server 2022 | `.exe` |
+
+There is no app for Intel Macs, and none yet that updates itself. On an older
+system, open a Cairn server in the browser instead.
+
+If the Linux app says that the list of time zones is missing, install the package
+`tzdata` and press **Retry**.
+
+The `.deb` brings in every package it needs. The AppImage carries GTK and WebKit
+and takes the rest from the system, where a normal desktop has it. On a minimal
+Ubuntu, install `libgtk-3-0t64`, `libgl1`, `libegl1`, `libgles2` and `tzdata`
+first.
 
 Download the installer for your computer from the
 [latest release](https://github.com/Lipford-Dutch/cairn/releases/latest).
