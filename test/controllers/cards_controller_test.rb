@@ -87,6 +87,13 @@ class CardsControllerTest < ActionDispatch::IntegrationTest
     assert_not Step.exists?(step.id)
   end
 
+  test "a step draft for another card cannot be added here" do
+    assert_no_difference "Step.count" do
+      post project_card_steps_path(@project, @card), params: { step: { title: "Brace", card_id: cards(:hang_doors).id } }
+    end
+    assert_response :unprocessable_content
+  end
+
   # Records are found through the project in the URL, so an id from a project
   # you are not on is not found even under a project you are on.
   test "another project's records are not found through your project" do

@@ -578,6 +578,76 @@ class CardDependenciesTest < ApplicationSystemTestCase
     within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
   end
 
+  test "a step draft keeps its original card even if a morph changes the form action" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    find("#new_step_title").send_keys("Half a step")
+    # Bypass the drawer's own checks to exercise the last line of defence.
+    page.execute_script(<<~JS, project_card_path(@project, @walls))
+      const frame = document.getElementById("card_drawer")
+      fetch(arguments[0], { headers: { "Turbo-Frame": frame.id } })
+        .then(response => response.text())
+        .then(html => Turbo.morphTurboFrameElements(frame, new DOMParser().parseFromString(html, "text/html").getElementById(frame.id)))
+    JS
+    assert_selector "#card-drawer h1", text: "Frame the walls"
+    assert_field "new_step_title", with: "Half a step"
+    find("#new_step_title").send_keys(:enter)
+    assert_selector ".step-add [data-save-error]", text: "This step belongs to another card."
+    assert_not Step.exists?(title: "Half a step")
+  end
+
+  test "a lost keyboard switch while Back restores the board cannot move a draft to another card" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
+    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    hold_board_request
+    page.go_back
+    assert_selector "body[data-board-request=waiting]"
+    click_on "Hang the doors"
+    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    find("#new_step_title").send_keys("Half a step")
+    page.execute_script(<<~JS, project_card_path(@project, @walls))
+      const walls = arguments[0], send = window.fetch
+      const lost = new Promise((resolve, reject) => {
+        window.loseSwitch = () => {
+          window.fetch = send
+          reject(new DOMException("Lost", "AbortError"))
+        }
+      })
+      window.fetch = (input, options) => {
+        if (new URL(input.url || input, location.href).pathname !== walls) return send(input, options)
+        document.body.dataset.switch = "waiting"
+        return lost
+      }
+    JS
+    find("#card-drawer h1").click
+    page.send_keys("k")
+    assert_selector "body[data-switch=waiting] #card-drawer[aria-busy]"
+    page.execute_script("window.finishBack()")
+    assert_selector "body[data-back=done] #card-drawer h1", text: "Hang the doors"
+
+    assert_field "new_step_title", with: "Half a step"
+    @walls.update_columns(title: "Frame the north walls")
+    # Wait for the live refresh, including any request it makes for the open card.
+    page.execute_script(<<~JS)
+      window.loseSwitch()
+      const drawer = Stimulus.getControllerForElementAndIdentifier(document.querySelector(".board-page"), "card-drawer")
+      const refresh = drawer.refreshCard.bind(drawer)
+      drawer.refreshCard = async () => {
+        await refresh()
+        document.body.dataset.refreshed = "yes"
+      }
+      Turbo.session.refresh(document.baseURI)
+    JS
+    assert_selector "body[data-refreshed=yes] #card_#{@walls.id}", text: "Frame the north walls"
+    assert_field "new_step_title", with: "Half a step"
+    find("#new_step_title").send_keys(:enter)
+    assert_selector "#card-drawer .step__title", text: "Half a step"
+    assert_equal @doors.id, Step.find_by!(title: "Half a step").card_id
+  end
+
   test "a card opened while Back brings the board keeps what is typed in it" do
     sign_in @pat
     visit project_board_path(@project, @board)
@@ -779,6 +849,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
           window.fetch = send
           document.body.dataset.boardRequest = "waiting"
           return new Promise((resolve, reject) => {
+            window.finishBack = () => resolve(send(input, options))
             window.failBack = () => reject(new TypeError("Failed to fetch"))
           })
         }

@@ -57,6 +57,7 @@
 
     <% if can_change %>
       <%= form_with model: Step.new, url: project_card_steps_path(project, card), class: "step-add" do |form| %>
+        <%= form.hidden_field :card_id, value: card.id %>
         <div class="step-add__primary">
           <%= form.label :title, "New step", class: "visually-hidden", for: "new_step_title" %>
           <%= form.text_field :title, id: "new_step_title", required: true, maxlength: 200, placeholder: "+ Add a step", class: "input step-add__input" %>

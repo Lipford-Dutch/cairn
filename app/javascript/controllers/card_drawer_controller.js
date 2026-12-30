@@ -131,8 +131,7 @@ export default class extends Controller {
       if (this.element.isConnected && !this.failedRefresh && this.boardStale) this.refreshBoard()
     })
     this.onFrameLoad = (event) => {
-      if (!this.isOpen || event.target !== this.frameTarget) return
-      this.drawerTarget.removeAttribute("aria-busy")
+      if (!this.isOpen || event.target !== this.frameTarget || !this.showingRequestedCard) return
       if (this.frameTarget.contains(document.activeElement)) return
       const focusable = this.drawerTarget.querySelector("[data-action*='card-drawer#close'], a[href], button:not([disabled]), input:not([disabled])")
       ;(focusable || this.drawerTarget).focus()
@@ -224,7 +223,12 @@ export default class extends Controller {
   // The card is editable as soon as its markup lands. Back must keep
   // those edits even before Turbo fires frame-load on a later paint.
   barTargetConnected() {
-    this.drawerTarget.removeAttribute("aria-busy")
+    if (this.showingRequestedCard) this.drawerTarget.removeAttribute("aria-busy")
+  }
+
+  // Back can reconnect the old card while j or k is still loading the next one.
+  get showingRequestedCard() {
+    return this.hasBarTarget && this.barTarget.dataset.drawerCardId === this.frameTarget.openCard
   }
 
   // With the page, or a moment after it: Turbo takes the drawer, which is
@@ -492,7 +496,7 @@ export default class extends Controller {
     // While a save is on its way, its own answer brings the card.
     if (!this.isOpen || !this.hasFrameTarget || this.saving.size) return
     const url = this.frameTarget.src
-    if (!url || this.drawerTarget.hasAttribute("aria-busy")) return
+    if (!url || !this.showingRequestedCard || this.drawerTarget.hasAttribute("aria-busy")) return
 
     this.cardRequest?.abort()
     const request = this.cardRequest = new AbortController()
@@ -503,7 +507,11 @@ export default class extends Controller {
       if (response.status === 404) return this.sayGone()
 
       const card = response.ok && page.getElementById(this.frameTarget.id)
-      if (card) Turbo.morphTurboFrameElements(this.frameTarget, card)
+      // A morph preserves typed fields. Never carry them across cards.
+      const incoming = card && card.querySelector("[data-drawer-card-id]")
+      if (incoming && this.showingRequestedCard && incoming.dataset.drawerCardId === this.frameTarget.openCard) {
+        Turbo.morphTurboFrameElements(this.frameTarget, card)
+      }
     } catch {
       // Closed, saved or offline meanwhile: the next refresh tries again.
     }
