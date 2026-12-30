@@ -109,16 +109,19 @@ class NotificationsTest < ApplicationSystemTestCase
     turn_on_push
   end
 
-  test "Back after leaving a pending subscription offers an enabled button" do
+  def go_back_while_subscribing
     sign_in members(:person)
     visit notification_settings_path
     assert_text "Push is off for this device."
+    uncheck "preferences_mentioned_email"
+    uncheck "preferences_mentioned_push"
     page.execute_script(<<~JS)
       const subscribe = PushManager.prototype.subscribe
-      PushManager.prototype.subscribe = () => {
+      PushManager.prototype.subscribe = async function (options) {
         PushManager.prototype.subscribe = subscribe
         document.body.dataset.subscribing = "yes"
-        return new Promise(() => {})
+        await new Promise(resolve => window.finishSubscription = resolve)
+        return subscribe.call(this, options)
       }
     JS
     click_on "Turn on push for this device"
@@ -126,7 +129,26 @@ class NotificationsTest < ApplicationSystemTestCase
     click_on "Your profile"
     assert_selector "#name-form"
     page.go_back
+    assert_text "Push is off for this device."
+    assert_button "Turn on push for this device", disabled: false
+  end
+
+  test "Back after leaving a pending subscription offers an enabled button" do
+    go_back_while_subscribing
     turn_on_push
+  end
+
+  test "a subscription finishing after Back updates this device without a second click" do
+    go_back_while_subscribing
+    assert_text "No device gets push yet."
+    page.execute_script("window.finishSubscription()")
+
+    assert_text "Push is on for this device."
+    assert_selector "#devices .device", count: 1
+    assert_selector "#devices .device--this[data-endpoint='#{@browser.endpoint}']"
+    assert_equal @browser.endpoint, members(:person).push_subscriptions.sole.endpoint
+    assert_no_button "Turn on push for this device", disabled: :all
+    assert_unsaved_preferences
   end
 
   test "Back from Profile keeps unsaved preferences while refreshing devices" do
@@ -256,9 +278,11 @@ class NotificationsTest < ApplicationSystemTestCase
     sign_in members(:person)
     visit notification_settings_path
     assert_text "Push is off for this device."
-    assert page.evaluate_async_script(<<~JS)
+    assert page.evaluate_async_script(<<~JS), "Cairn's root worker is active before returning"
       const done = arguments[0]
-      navigator.serviceWorker.ready.then(registration => done(!!registration.active))
+      navigator.serviceWorker.getRegistration("/").then(r => {
+        done(r?.active?.scriptURL === location.origin + "/service-worker.js" && r.active.state === "activated")
+      })
     JS
 
     # Keep the real worker. Only a second registration would hang in Chrome.

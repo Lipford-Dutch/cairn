@@ -17,11 +17,14 @@ export default class extends Controller {
     if (event.persisted) this.refreshDevices()
   }
 
-  // Keep unsaved preferences outside the frame.
+  // Enable can finish after Back has replaced this controller. Refresh the
+  // current device list, leaving unsaved preferences outside the frame.
   refreshDevices() {
-    if (!this.element.isConnected) return
-    this.buttonTarget.hidden = true
-    this.element.closest("turbo-frame").src = window.location.href
+    const frame = document.getElementById("push_devices")
+    if (!frame) return
+    const button = frame.querySelector('[data-push-target="button"]')
+    if (button) button.hidden = true
+    frame.src = window.location.href
   }
 
   async connect() {
