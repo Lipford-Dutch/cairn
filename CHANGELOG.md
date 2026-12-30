@@ -73,6 +73,10 @@ change what an earlier one did.
 - **The desktop app accepts only its own launcher address for this system.**
   Any other address on the launcher's host name is not opened, in the window or
   in the browser.
+- **A damaged list of saved servers is always kept.** When the desktop app
+  cannot read the list, it keeps a copy as `server-profiles.json.bad`, beside
+  it, before it starts a new one. A list that was no longer text used to be
+  left out, and the next change wrote over it.
 
 ## 0.6.2 (2026-12-29)
 
