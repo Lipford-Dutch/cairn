@@ -188,6 +188,41 @@ class ConfirmDialogTest < ApplicationSystemTestCase
     assert_one_press_only { |x, y| 10.times { mouse_click(x, y); sleep 0.1 } }
   end
 
+  # The page hears a whole press or nothing of it: half of one would leave the
+  # drag going with no button held, and the next click would save it.
+  test "the second press of a double click on Cancel drags no dot on the hill chart" do
+    board = @card.board
+    HillChartPoint.place(trackable: board, by: @pat, position: 30)
+    visit project_hill_chart_path(@alpha)
+    dot = find("[data-hill-chart-key='board-#{board.id}'].hill-chart__point .hill-chart__dot")
+    assert_nothing_dragged(dot, ".hill-chart__point--dragging")
+    assert_equal 30, HillChartPoint.find_by!(trackable: board).position
+
+    # The same, away from any question, does drag it.
+    sent = record_sent { press_and_move(*middle_of(dot)); mouse("mouseReleased", *middle_of(dot)); assert_text "moved on the hill" }
+    assert_equal 1, sent.size
+  end
+
+  test "the second press of a double click on Cancel drags no card" do
+    visit project_board_path(@alpha, @card.board)
+    before = @card.attributes.slice("column_id", "position")
+    assert_nothing_dragged(find(".card-tile", text: @card.title), ".card-tile--chosen, .card-tile--ghost, .sortable-fallback")
+    assert_equal before, @card.reload.attributes.slice("column_id", "position")
+  end
+
+  test "a drag that began before an answer hears its end" do
+    HillChartPoint.place(trackable: @card.board, by: @pat, position: 30)
+    visit project_hill_chart_path(@alpha)
+    dot = find("[data-hill-chart-key='board-#{@card.board.id}'].hill-chart__point .hill-chart__dot")
+    x, y = middle_of(dot)
+    press_and_move(x, y)
+    ask_over(x, y)
+    page.execute_script("document.querySelector('#ask').remove()")
+    assert_no_selector "#confirm-dialog"
+    mouse("mouseReleased", x + 60, y)
+    assert_no_selector ".hill-chart__point--dragging"
+  end
+
   test "after an answer a field takes what is typed, but Enter does not send its form" do
     ask_to_trash
     page.execute_script(%(document.body.insertAdjacentHTML("beforeend", `<form id="behind" action="/my/notes" method="post"><input id="typed"></form>`)))
@@ -326,6 +361,47 @@ class ConfirmDialogTest < ApplicationSystemTestCase
 
     def send_enter = page.driver.browser.action.send_keys(:enter).perform
 
+    # Presses twice on a Cancel that lies over the element, moves with the
+    # second, and lets go within the moment and after it.
+    def assert_nothing_dragged(element, dragging)
+      x, y = middle_of(element)
+      [ 0, 0.8 ].each do |wait|
+        ask_over(x, y)
+        assert_selector "#confirm-dialog [data-confirm-yes]:enabled"
+        sent = record_sent do
+          mouse_click(x, y)
+          press_and_move(x, y, count: 2)
+          sleep wait
+          assert_no_selector dragging
+          mouse("mouseReleased", x + 60, y + 10, count: 2)
+          assert_no_selector "#confirm-dialog"
+          assert_question_over
+          # Nothing is still going that a move and a click would finish.
+          mouse("mouseMoved", x + 90, y)
+          assert_no_selector dragging
+          mouse_click(3, 3)
+          sleep 0.3
+        end
+        assert_empty sent
+      end
+    end
+
+    # A question whose Cancel lies over this place.
+    def ask_over(x, y)
+      page.execute_script(<<~JS, x, y)
+        document.querySelector("#ask")?.remove()
+        document.body.insertAdjacentHTML("beforeend", `<form id="ask" action="/my/notes" method="post" data-turbo-confirm="Sure?"></form>
+          <style>#confirm-dialog button:not([data-confirm-yes]) { position: fixed; left: ${arguments[0] - 30}px; top: ${arguments[1] - 15}px }</style>`)
+        document.querySelector("#ask").requestSubmit()
+      JS
+    end
+
+    def press_and_move(x, y, count: 1)
+      mouse("mouseMoved", x, y)
+      mouse("mousePressed", x, y, count:)
+      [ 5, 20, 60 ].each { |by| mouse("mouseMoved", x + by, y + by / 6, held: true) }
+    end
+
     # One press on Cancel, and what follows it at once, does one thing. The
     # same button then asks again.
     def assert_one_press_only
@@ -377,9 +453,13 @@ class ConfirmDialogTest < ApplicationSystemTestCase
 
     # As the system would report them, with its own count of the clicks.
     def mouse_click(x, y, count: 1)
-      %w[ mousePressed mouseReleased ].each do |type|
-        page.driver.browser.execute_cdp("Input.dispatchMouseEvent", type:, x:, y:, button: "left", clickCount: count)
-      end
+      mouse("mousePressed", x, y, count:)
+      mouse("mouseReleased", x, y, count:)
+    end
+
+    def mouse(type, x, y, count: 1, held: false)
+      options = type == "mouseMoved" ? { button: held ? "left" : "none", buttons: held ? 1 : 0 } : { button: "left", clickCount: count }
+      page.driver.browser.execute_cdp("Input.dispatchMouseEvent", type:, x:, y:, **options)
     end
 
     def tap_at(x, y)

@@ -123,13 +123,12 @@ function askFor(form, submitter, question) {
 // Turbo replaces the page.
 const shield = {
   until: -Infinity,
-  multiClick: false, // a click counted together with the one that answered may follow
-  press: false, // the pointer went down while the shield was up
+  swallowed: false, // the last press of a mouse or finger went down on the shield
+  pointers: new Set(), // the pointers that did, until they are let go
   down: new Set(), // Enter and Space, while they are down in a question
   held: new Set(), // the same, when they do nothing until they are let go
 
   up() {
-    this.multiClick = true
     this.held = new Set(this.down)
     this.extend()
   },
@@ -137,8 +136,13 @@ const shield = {
   extend() {
     this.until = performance.now() + SETTLE
     document.documentElement.toggleAttribute("data-confirm-settling", true)
+    // Only now: a page that always waits for this scrolls worse by touch.
+    window.addEventListener("touchstart", goesDown, { capture: true, passive: false })
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => document.documentElement.removeAttribute("data-confirm-settling"), SETTLE)
+    this.timer = setTimeout(() => {
+      window.removeEventListener("touchstart", goesDown, true)
+      document.documentElement.removeAttribute("data-confirm-settling")
+    }, SETTLE)
   },
 
   // By when it was pressed: a busy page can hear of it later.
@@ -150,15 +154,29 @@ const shield = {
     }
   },
 
-  pointer(event) {
+  // Decided once, as it goes down, for a whole press: the page hears all of it
+  // or nothing, wherever and whenever it is let go. Half a press would leave
+  // a drag going with nothing held down.
+  goesDown(event) {
     if (!event.isTrusted) return // the page's own code, not a press
-    const covered = this.covers(event)
-    if (event.type === "pointerdown") {
-      this.press = covered
-      if (covered) this.extend()
+    if (event.type === "pointerdown") this.swallowed = false
+    if (this.covers(event)) {
+      this.swallowed = true
+      this.extend()
     }
-    if (event.type === "mousedown" && event.detail < 2 && !covered) this.multiClick = false
-    if (covered || (event.detail > 0 && this.press) || (event.detail > 1 && this.multiClick)) stop(event)
+    if (event.type === "pointerdown") this.pointers[this.swallowed ? "add" : "delete"](event.pointerId)
+    if (this.swallowed) stop(event)
+  },
+
+  goesUp(event) {
+    if (!event.isTrusted) return
+    const swallowed = "pointerId" in event ? this.pointers.delete(event.pointerId) : this.swallowed
+    if (swallowed) stop(event)
+  },
+
+  // A click acts, so the end of a press from before the answer is no click.
+  click(event) {
+    if (event.isTrusted && (this.covers(event) || (event.detail > 0 && this.swallowed))) stop(event)
   },
 
   // Only the keys that press a button or send a form. In a field, Space types.
@@ -170,7 +188,10 @@ const shield = {
       if (this.held.delete(key)) stop(event)
       return
     }
-    if (key === " " && typesIn(target)) return
+    if (key === " " && typesIn(target)) {
+      this.held.delete(key)
+      return
+    }
     // macOS does not tell when a key pressed together with Command is let go.
     const tracked = !event.metaKey
     if (answerNow) {
@@ -190,19 +211,25 @@ const shield = {
   }
 }
 
+// Where Space is a letter. Anything else is taken for something it presses.
+const FIELDS = [ "textarea", "input:not([type])", ".lexxy-editor__content[contenteditable=true]",
+  ...[ "text", "search", "email", "url", "tel", "password" ].map((type) => `input[type=${type}]`) ].join()
+
 function typesIn(element) {
-  return element.isContentEditable || element.matches?.(
-    "textarea, input:not([type=button], [type=submit], [type=reset], [type=image], [type=checkbox], [type=radio], [type=file], [type=color])")
+  return Boolean(element.matches?.(FIELDS))
 }
 
 function stop(event) {
-  event.preventDefault()
+  if (event.cancelable) event.preventDefault()
   event.stopImmediatePropagation()
 }
 
-for (const type of [ "pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "auxclick" ]) {
-  window.addEventListener(type, (event) => shield.pointer(event), true)
+const goesDown = (event) => shield.goesDown(event)
+for (const type of [ "pointerdown", "mousedown" ]) window.addEventListener(type, goesDown, true)
+for (const type of [ "pointerup", "pointercancel", "mouseup", "touchend", "touchcancel", "dragstart" ]) {
+  window.addEventListener(type, (event) => shield.goesUp(event), true)
 }
+for (const type of [ "click", "auxclick", "dblclick" ]) window.addEventListener(type, (event) => shield.click(event), true)
 for (const type of [ "keydown", "keypress", "keyup" ]) window.addEventListener(type, (event) => shield.key(event), true)
 window.addEventListener("blur", () => shield.letGo())
 
