@@ -7,8 +7,14 @@ server (for example, `https://cairn.kodade.com`).
 
 > **Platform notes:** The macOS build is for **Apple silicon (arm64)** only;
 > there is no Intel macOS build. The desktop app does not have an auto-updater
-> yet. The Linux packages need glibc 2.39 or newer (Ubuntu 24.04, Debian 13,
-> Fedora 40 and later).
+> yet.
+>
+> **On Linux**, the two packages need different systems:
+>
+> - The `.AppImage` needs glibc 2.43 or newer, such as Ubuntu 26.04. It does not
+>   start on Ubuntu 24.04.
+> - The `.deb` needs glibc 2.39 or newer. It runs on Ubuntu 24.04 and 26.04. On
+>   a minimal system, install `tzdata` as well.
 
 Download the installer for your computer from the
 [latest release](https://github.com/Lipford-Dutch/cairn/releases/latest).
