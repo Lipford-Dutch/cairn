@@ -1015,6 +1015,10 @@ fieldset.field {
     opacity var(--duration-fast) var(--ease-out);
 }
 
+.notification-settings .button[hidden] {
+  display: none;
+}
+
 .button:hover {
   background: var(--color-accent-hover);
   border-color: var(--color-accent-hover);

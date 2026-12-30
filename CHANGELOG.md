@@ -8,6 +8,10 @@ change what an earlier one did.
 
 - Returning to Notifications in Chrome no longer leaves the page stuck
   checking whether the browser can get push notifications.
+- The Notifications page checks push again when you go Back and hides the
+  option to turn it on when it is already on or blocked. Turning it on uses
+  the same service worker that checks its status. Once registration finishes,
+  the page waits up to 15 seconds for the worker to activate.
 - Choosing a command while search results are arriving no longer leaves
   a cancelled search error in the browser console.
 - In the command palette, a match stays under the pointer while you click
