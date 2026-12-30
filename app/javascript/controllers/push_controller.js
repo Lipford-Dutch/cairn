@@ -13,8 +13,8 @@ export default class extends Controller {
       return
     }
     try {
-      this.registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
-      const subscription = await this.registration.pushManager.getSubscription()
+      const registration = await this.pushRegistration()
+      const subscription = await registration.pushManager.getSubscription()
       const row = subscription && document.querySelector(`[data-endpoint="${CSS.escape(subscription.endpoint)}"]`)
       if (row) {
         row.classList.add("device--this")
@@ -28,6 +28,14 @@ export default class extends Controller {
     } catch (error) {
       this.say(`This browser cannot get push: ${error.message}`)
     }
+  }
+
+  async pushRegistration() {
+    // Chrome can leave register() pending even when Cairn's worker is active.
+    const registration = await navigator.serviceWorker.getRegistration("/")
+    if (registration?.active?.scriptURL === `${location.origin}/service-worker.js`) return registration
+
+    return navigator.serviceWorker.register("/service-worker.js", { scope: "/" })
   }
 
   async enable() {

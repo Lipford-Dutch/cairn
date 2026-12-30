@@ -62,6 +62,22 @@ class NotificationsTest < ApplicationSystemTestCase
     assert_equal [], csp_refusals
   end
 
+  test "returning to Notifications checks push even if registering again would stall" do
+    sign_in members(:person)
+    visit notification_settings_path
+    assert_text "Push is off for this device."
+    assert page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      navigator.serviceWorker.ready.then(registration => done(!!registration.active))
+    JS
+
+    # Keep the real worker. Only a second registration would hang in Chrome.
+    visit profile_path
+    page.execute_script("navigator.serviceWorker.register = () => new Promise(() => {})")
+    click_on "Notifications"
+    assert_text "Push is off for this device."
+  end
+
   test "choose what you hear about" do
     sign_in members(:person)
     visit notification_settings_path

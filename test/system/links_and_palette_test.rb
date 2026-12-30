@@ -29,6 +29,24 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_selector ".comment__body a.backlink-chip[href='#{project_note_path(@project, target_doc)}']", text: "Timber truss spec"
   end
 
+  test "choosing an action while the filtered response arrives cancels the search cleanly" do
+    sign_in @pat
+    visit project_board_path(@project, boards(:alpha_board))
+    find("[data-command-palette-open]").click
+    assert_selector "#command_palette_results[complete] [role=option]", text: "New to-do"
+
+    # Advance after the headers arrive, while Turbo still has to read the body.
+    page.execute_script(<<~JS)
+      const frame = document.querySelector("#command_palette_results")
+      frame.addEventListener("turbo:before-fetch-response", () => {
+        frame.querySelector("[href*='create=todo']").click()
+      }, { once: true })
+    JS
+    fill_in "command-palette-q", with: "new to-do"
+    assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
+    assert_empty browser_console_log.select { |entry| entry.message.include?("Uncaught") }
+  end
+
   test "command palette quick-creates a card and a to-do and opens new doc and calendar" do
     other = Project.start(by: @pat, name: "Zeta Shed")
     other.pin!(by: @pat)
@@ -61,6 +79,12 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_selector "dialog.command-palette[open]"
     choose_action "New to-do"
     assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
+
+    # The board can refresh behind the palette while a project is being picked.
+    assert_selector "main turbo-cable-stream-source[connected]", visible: :all
+    cards(:hang_doors).revise(by: members(:owner), title: "Hang the porch door")
+    assert_selector ".card-tile", text: "Hang the porch door"
+    assert_selector "dialog.command-palette[open] .command-palette__step-title", text: "New to-do · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
     assert_selector ".command-palette__step-title", text: "New to-do · Alpha Build · Choose a to-do list"
     find("dialog.command-palette [role=option]", text: "Punch list").click

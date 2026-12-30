@@ -12,6 +12,8 @@ export default class extends Controller {
   static targets = [ "dialog", "input", "frame", "option", "key", "modKey" ]
   static values = { url: String }
 
+  superseded = new WeakSet()
+
   connect() {
     this.index = 0
     this.stepUrl = null
@@ -108,6 +110,24 @@ export default class extends Controller {
     event.preventDefault()
     this.failed = true
     if (this.enterOnLoad && this.dialogTarget.open) this.searchEverything()
+  }
+
+  // Turbo handles a cancelled fetch, but the response body can still be
+  // reading when the next query replaces it. Only that signal's own error
+  // belongs to this frame. Leave every other rejection visible.
+  trackSearch(event) {
+    const frame = event.target
+    if (frame !== this.frameTarget) return
+    const { fetchOptions: { signal }, url } = event.detail
+    signal.addEventListener("abort", () => {
+      if (signal.reason?.name === "AbortError" && frame.src && new URL(frame.src, document.baseURI).href !== url.href) {
+        this.superseded.add(signal.reason)
+      }
+    }, { once: true })
+  }
+
+  ignoreSupersededSearch(event) {
+    if (this.superseded.has(event.reason)) event.preventDefault()
   }
 
   loaded() {

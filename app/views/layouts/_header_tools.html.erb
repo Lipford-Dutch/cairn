@@ -3,7 +3,8 @@
     the bell. The command palette's <dialog> lives here too. Rendered from the
     layout for a signed-in member; the places live in the bottom dock. %>
 <% palette_url = command_palette_path(project_id: (@project.id if @project&.persisted?)) %>
-<div class="header-tools" data-controller="command-palette" data-command-palette-url-value="<%= palette_url %>">
+<div class="header-tools" data-controller="command-palette" data-command-palette-url-value="<%= palette_url %>"
+    data-action="turbo:before-fetch-request->command-palette#trackSearch unhandledrejection@window->command-palette#ignoreSupersededSearch">
   <%= turbo_stream_from(*Notification.stream(Current.member)) %>
 
   <div class="header-tools__center">

@@ -61,6 +61,27 @@ class CairnAgentApiShapesHtmlTest < ActiveSupport::TestCase
     assert_equal %(puts "<hello>"\n), code.text
   end
 
+  test "a code block's language comes back from the Markdown export as it was sent" do
+    %w[ c# c++ objective-c++ f# C# node.js diff-ruby ruby ].each do |label|
+      html = Cairn::AgentApi::Shapes.html("```#{label}\nx = 1\n```")
+      assert_equal label, Nokogiri::HTML5.fragment(html).at_css("pre")["data-language"]
+      assert_equal "```#{label}\nx = 1\n```", MarkdownExport.from_html(html)
+    end
+  end
+
+  test "a code block's label keeps the part before what no label holds" do
+    { "ruby:app/models/card.rb" => "ruby", "js{1,3}" => "js", "text/html" => "text" }.each do |sent, label|
+      html = Cairn::AgentApi::Shapes.html("```#{sent}\nx = 1\n```")
+      assert_equal label, Nokogiri::HTML5.fragment(html).at_css("pre")["data-language"], sent
+      assert_equal "```#{label}\nx = 1\n```", MarkdownExport.from_html(html), sent
+    end
+  end
+
+  test "a code block saved with part of its language is exported with all of it" do
+    assert_equal "```c#\nx = 1\n```", MarkdownExport.from_html(%(<pre data-language="c"><code class="language-c#">x = 1\n</code></pre>))
+    assert_equal "```ruby\nx = 1\n```", MarkdownExport.from_html(%(<pre data-language="ruby">x = 1</pre>)), "as the editor saves it"
+  end
+
   test "renders GFM tables and links" do
     md = <<~MD
       See [Cairn](https://example.com/cairn).
