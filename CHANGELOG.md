@@ -20,6 +20,11 @@ change what an earlier one did.
   "OK". Cancel, Escape and a click outside the box all mean no. If what it asks
   about changes or goes away while it is open, it closes and nothing is done.
 
+- **The Mac app no longer changes itself when it starts.** Its server wrote a
+  small file inside the app, and macOS then no longer found the app as it was
+  signed. It still opened.
+- **A file the app does not use is no longer shipped** in the desktop apps.
+
 ## 0.7.0 (2026-12-30)
 
 A safer restore, drafts that survive a lost connection, and stricter server

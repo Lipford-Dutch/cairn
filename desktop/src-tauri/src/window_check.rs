@@ -4,7 +4,7 @@
 //! all, and nothing in CI opened a window to notice.
 //!
 //! Only in a build with the `window-check` feature, which scripts/
-//! desktop-window-check.sh makes and runs. A shipped app has none of this: the
+//! desktop-window-check.sh runs. A shipped app has none of this: the
 //! release looks for MARKER in it. It uses the data folder of whoever runs it,
 //! so it stops if someone is already set up there.
 

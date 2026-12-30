@@ -102,7 +102,7 @@ jobs:
           "$RUBY_BIN/ruby" --version
           "$RUBY_BIN/ruby" scripts/desktop-gems.rb
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
-          rm -rf tmp/cache log/* storage/*.sqlite3*
+          rm -rf tmp/cache tmp/local_secret.txt log/* storage/*.sqlite3*
 
       # The staged app links nothing outside the bundle and the system, and its
       # server starts and runs jobs with Homebrew unreadable, as on a Mac that
@@ -129,8 +129,13 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 30
         run: |
-          (cd desktop && tauri build --no-bundle --features window-check -- --locked)
-          /bin/bash scripts/desktop-window-check.sh run desktop/src-tauri/target/release/cairn-desktop
+          (cd desktop && tauri build --bundles app --features window-check -- --locked)
+          app=desktop/src-tauri/target/release/bundle/macos/Cairn.app
+          # Signed for this machine only: what is checked is that the app is
+          # still as it was signed after it has been started, used and quit.
+          chmod -R u+w "$app"
+          codesign --force --sign - "$app"
+          /bin/bash scripts/desktop-window-check.sh run "$app/Contents/MacOS/cairn-desktop"
 
       - name: Build Cairn.app (Tauri v2)
         working-directory: desktop
@@ -139,8 +144,8 @@ jobs:
           rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles app -- --locked
 
-      - name: Refuse an app with the window check in it
-        run: /bin/bash scripts/desktop-window-check.sh absent desktop/src-tauri/target/release/bundle/macos/Cairn.app/Contents/MacOS/*
+      - name: Refuse an app with anything in it that is not to be shipped
+        run: /bin/bash scripts/desktop-window-check.sh shipped desktop/src-tauri/target/release/bundle/macos/Cairn.app
 
       - name: Sign, notarize and staple the DMG
         env:
@@ -356,7 +361,7 @@ jobs:
           $env:RAILS_ENV = "production"
           ruby bin\rails assets:precompile
           if ($LASTEXITCODE -ne 0) { throw "assets:precompile failed" }
-          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "log\*", "storage\*.sqlite3*"
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "tmp\cache", "tmp\local_secret.txt", "log\*", "storage\*.sqlite3*"
           Pop-Location
 
       - name: Start the bundled server and run its jobs
@@ -398,11 +403,11 @@ jobs:
           # npm's .ps1 shim, and Tauri then refuses --locked.
           tauri.cmd build --bundles nsis -- --locked
 
-      - name: Refuse an installer with the window check in it
+      - name: Refuse an installer with anything in it that is not to be shipped
         shell: bash
         run: |
           7z x -y -o"$RUNNER_TEMP/installed" desktop/src-tauri/target/release/bundle/nsis/*.exe > /dev/null
-          bash scripts/desktop-window-check.sh absent "$RUNNER_TEMP/installed/cairn-desktop.exe"
+          bash scripts/desktop-window-check.sh shipped "$RUNNER_TEMP/installed"
 
       - name: Check Azure Artifact Signing secrets & authenticate
         id: check-azure
@@ -520,7 +525,7 @@ jobs:
           "$RUBY_BIN/ruby" --version
           "$RUBY_BIN/ruby" scripts/desktop-gems.rb
           SECRET_KEY_BASE_DUMMY=1 RAILS_ENV=production "$RUBY_BIN/ruby" bin/rails assets:precompile
-          rm -rf tmp/cache log/* storage/*.sqlite3*
+          rm -rf tmp/cache tmp/local_secret.txt log/* storage/*.sqlite3*
 
       - name: Check the bundle's links, then start its server and run its jobs
         timeout-minutes: 10
@@ -544,7 +549,7 @@ jobs:
           rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles deb,appimage -- --locked
 
-      - name: Refuse packages with the window check in them
+      - name: Refuse packages with anything in them that is not to be shipped
         run: |
           set -euo pipefail
           bundle="$PWD/desktop/src-tauri/target/release/bundle"
@@ -552,7 +557,7 @@ jobs:
           cd "$RUNNER_TEMP"
           dpkg-deb -x "$bundle"/deb/*.deb from-deb
           "$bundle"/appimage/*.AppImage --appimage-extract > /dev/null
-          bash "$check" absent from-deb/usr/bin/cairn-desktop squashfs-root/usr/bin/cairn-desktop
+          bash "$check" shipped from-deb squashfs-root
 
       - name: Package Linux builds
         run: |

@@ -5,12 +5,15 @@
 # system before the installer is built.
 #
 #   bash scripts/desktop-window-check.sh run BINARY       # built with --features window-check
-#   bash scripts/desktop-window-check.sh absent BINARY... # a build to ship: fails if it is in there
+#   bash scripts/desktop-window-check.sh shipped DIR...   # what is to be shipped, unpacked: refused if
+#                                                         # that build, or a file left by it, is in there
 #
 # "run" needs a screen (Xvfb will do on Linux) and the staged resources beside
 # the binary, as `tauri build` leaves them. On Linux and macOS its data goes to a
 # scratch folder it removes. On Windows the app always uses the person's own
-# folder, so it refuses to start when there is one.
+# folder, so it refuses to start when there is one. On macOS, given the binary of
+# a signed Cairn.app, it also checks that the app does not change itself; that
+# app is spoiled at the end, to see that the check notices.
 set -euo pipefail
 MARKER="cairn-window-check"
 fail() { echo "window: $*" >&2; exit 1; }
@@ -47,16 +50,28 @@ finish() {
 trap finish EXIT
 trap 'exit 130' INT TERM
 
-absent() {
-  for binary in "$@"; do
-    if has_marker "$binary"; then fail "$binary has the window check in it; it must not be shipped"; fi
-    echo "window: PASS: no window check in $binary"
+# What an installer puts on a computer: one app, without the driver, and without
+# the file the asset build leaves behind, which the app does not use.
+shipped() {
+  for dir in "$@"; do
+    binary=$(find "$dir" -type f \( -name cairn-desktop -o -name cairn-desktop.exe \))
+    [ -n "$binary" ] && [ -f "$binary" ] || fail "not one app in $dir: ${binary:-none}"
+    [ -n "$(find "$dir" -path '*/resources/app/config/puma.rb')" ] || fail "no Cairn beside the app in $dir"
+    if has_marker "$binary"; then fail "$binary has the window check in it"; fi
+    unused=$(find "$dir" -name 'local_secret*')
+    [ -z "$unused" ] || fail "not to be shipped: $unused"
+    echo "window: PASS: $dir may be shipped"
   done
 }
 
+# macOS: the app is as it was when it was signed.
+sealed() { codesign --verify --deep --strict "$1" || fail "$1 is not as it was signed: $2"; }
+
+list() { (cd "$1" && find . -type f -exec shasum {} + | sort -k 2); }
+
 run() {
   BINARY=$1
-  # What "absent" looks for has to be in this one, or it would find nothing ever.
+  # What "shipped" looks for has to be in this one, or it would find nothing ever.
   has_marker "$BINARY" || fail "$BINARY was not built with --features window-check"
 
   BASE="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
@@ -81,6 +96,13 @@ run() {
       mkdir -p "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" ;;
   esac
 
+  bundle=
+  case "$BINARY" in *.app/Contents/MacOS/*) bundle="${BINARY%/Contents/MacOS/*}" ;; esac
+  if [ -n "$bundle" ]; then
+    sealed "$bundle" "before it was started"
+    list "$bundle" > "$SCRATCH/before"
+  fi
+
   echo "window: opening the app"
   "$BINARY" > "$OUT" 2>&1 &
   APP=$!
@@ -99,16 +121,26 @@ run() {
   [ "$code" -eq 0 ] || fail "the app ended with $code"
   # Ending well is not enough: an app that closed early did not check anything.
   [ "$(tr -d '\r' < "$OUT" | grep -c -x -e "$MARKER: PASS")" = 1 ] || fail "the app did not say it passed"
+  if [ -n "$bundle" ]; then
+    list "$bundle" > "$SCRATCH/after"
+    diff "$SCRATCH/before" "$SCRATCH/after" || fail "the run changed the files above in $bundle"
+    sealed "$bundle" "after it was used and quit"
+    # The same check has to notice a file like the one a start once left.
+    mkdir -p "$bundle/Contents/Resources/resources/app/tmp"
+    : > "$bundle/Contents/Resources/resources/app/tmp/restart.txt"
+    if codesign --verify --deep --strict "$bundle" 2>/dev/null; then fail "codesign did not notice a file added to $bundle"; fi
+    echo "window: the app is as it was signed after it was started, used and quit"
+  fi
   echo "window: PASS"
 }
 
 command=${1:-}
-[ "$#" -ge 2 ] || fail "usage: desktop-window-check.sh run BINARY | absent BINARY..."
+[ "$#" -ge 2 ] || fail "usage: desktop-window-check.sh run BINARY | shipped DIR..."
 shift
-for binary in "$@"; do [ -s "$binary" ] || fail "no binary at $binary"; done
+for path in "$@"; do [ -s "$path" ] || fail "nothing at $path"; done
 case "$command" in
   run) run "$1" ;;
-  absent) absent "$@" ;;
+  shipped) shipped "$@" ;;
   *) fail "unknown command $command" ;;
 esac
 finished=yes

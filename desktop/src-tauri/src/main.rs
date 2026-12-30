@@ -270,6 +270,8 @@ fn configure_rails_cmd(
 
     cmd.current_dir(app_dir)
         .env("RAILS_ENV", "production")
+        // Nothing may be written in the app's own folder (config/puma.rb).
+        .env("CAIRN_DESKTOP", "1")
         .env("CAIRN_DATA", data_dir)
         .env("SECRET_KEY_BASE", secret_key_base)
         .env("CAIRN_URL", cairn_url)
