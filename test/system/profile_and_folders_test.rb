@@ -103,9 +103,7 @@ class ProfileAndFoldersTest < ApplicationSystemTestCase
     sign_in @pat
     [ profile_path, projects_path, projects_path(folder: folder.id), edit_project_path(projects(:alpha)) ].each do |path|
       visit path
-      assert_selector "body"
-      widths = page.evaluate_script("[document.documentElement.scrollWidth, window.innerWidth]")
-      assert_operator widths[0], :<=, widths[1], "#{path} scrolls sideways on a phone"
+      assert_no_sideways_scroll path
     end
   end
 end

@@ -49,8 +49,7 @@ class HomeTest < ApplicationSystemTestCase
       project_board_path(projects(:alpha), boards(:alpha_board)), project_todo_lists_path(projects(:alpha)),
       archived_projects_path, new_session_path ].each do |path|
       visit path
-      overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
-      assert_operator overflow, :<=, 0, "#{path} scrolls sideways"
+      assert_no_sideways_scroll path
     end
   end
 end

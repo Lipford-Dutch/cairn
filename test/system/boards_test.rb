@@ -227,6 +227,7 @@ class BoardsTest < ApplicationSystemTestCase
     # Narrow viewport (390px): details grid above description, GitHub after comments, no overflow.
     page.driver.browser.manage.window.resize_to(390, 844)
     visit project_card_path(@project, card)
+    assert_no_sideways_scroll
     narrow = evaluate_script(<<~JS)
       (() => {
         const h1 = document.querySelector("h1").getBoundingClientRect()
@@ -238,8 +239,7 @@ class BoardsTest < ApplicationSystemTestCase
         return {
           h1Bottom: h1.bottom, primaryTop: primary.top, primaryBottom: primary.bottom,
           descTop: desc.top, descBottom: desc.bottom, mainBottom: main.bottom,
-          githubTop: github.top, cols,
-          overflow: document.documentElement.scrollWidth - window.innerWidth
+          githubTop: github.top, cols
         }
       })()
     JS
@@ -248,7 +248,6 @@ class BoardsTest < ApplicationSystemTestCase
     assert_operator narrow["descBottom"], :<=, narrow["githubTop"] + 1
     assert_operator narrow["mainBottom"], :<=, narrow["githubTop"] + 1
     assert_equal 2, narrow["cols"]
-    assert_operator narrow["overflow"], :<=, 1
   ensure
     page.driver.browser.manage.window.resize_to(1400, 1400)
   end
@@ -544,11 +543,10 @@ class BoardsTest < ApplicationSystemTestCase
     page.execute_script("window.scrollTo(0, document.documentElement.scrollHeight)")
     phone = page.evaluate_script(<<~JS)
       (() => ({ dock: document.querySelector(".dock").getBoundingClientRect().top,
-                board: document.querySelector(".board").getBoundingClientRect().bottom,
-                wide: document.documentElement.scrollWidth, width: window.innerWidth }))()
+                board: document.querySelector(".board").getBoundingClientRect().bottom }))()
     JS
     assert_operator phone["board"], :<=, phone["dock"], "the board ends under the dock at 390px: #{phone.inspect}"
-    assert_operator phone["wide"], :<=, phone["width"], "the page scrolls sideways at 390px: #{phone.inspect}"
+    assert_no_sideways_scroll
   end
 
   test "bulk clear due date asks first, and set due date needs a date" do

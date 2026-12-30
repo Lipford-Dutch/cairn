@@ -123,6 +123,53 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_no_selector "html[data-turbo-preview]", visible: :all
   end
 
+  # The page is as a person sees it: its styles and fonts are in, and each
+  # editor's toolbar is built and folded to the width it has. The toolbar is
+  # folded in the frame after it is built, before anything is drawn, so a
+  # script that measures between the two finds all its buttons in one long row.
+  def assert_settled
+    assert_real_page
+    assert_no_selector "lexxy-editor:not(:has(lexxy-toolbar[connected]))", visible: :all
+    page.evaluate_async_script(<<~JS)
+      const done = arguments[0]
+      const loaded = document.readyState === "complete" ? Promise.resolve() : new Promise((resolve) => addEventListener("load", resolve, { once: true }))
+      loaded.then(() => document.fonts.ready).then(() => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))
+    JS
+  end
+
+  # The page is no wider than the window. If it is, says what sticks out, in
+  # what state the page was, and keeps a picture of it: the one Rails takes at
+  # the end can be of a window resized since.
+  def assert_no_sideways_scroll(what = page.current_path)
+    assert_settled
+    found = page.evaluate_script(<<~JS)
+      (() => {
+        const page = document.documentElement
+        const right = page.clientWidth
+        // What scrolls or is cut off inside something else does not widen the page.
+        const contained = (element) => {
+          for (let e = element.parentElement; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).overflowX !== "visible") return true
+        }
+        const beyond = Array.from(document.querySelectorAll("body *"), (element) => [ element, element.getBoundingClientRect() ])
+          .filter(([ element, box ]) => box.width > 0 && box.right > right + 0.5 && !contained(element))
+          .sort(([ , a ], [ , b ]) => b.right - a.right).slice(0, 8)
+          .map(([ element, box ]) => `${element.tagName.toLowerCase()}.${element.getAttribute("class") || ""} from ${Math.round(box.left)}, ${Math.round(box.width)} wide`)
+        return { page: page.scrollWidth, room: right, window: window.innerWidth, beyond, state: document.readyState, fonts: document.fonts.status,
+                 stylesheets: Array.from(document.querySelectorAll("link[rel=stylesheet]"), (link) => `${link.href.split("/").pop()} ${link.sheet ? "loaded" : "missing"}`) }
+      })()
+    JS
+    return assert(true) if found["page"] <= found["room"]
+
+    picture = Rails.root.join("tmp/screenshots/too-wide-#{name.parameterize.first(80)}.png")
+    page.save_screenshot(picture)
+    flunk <<~TEXT
+      #{what} scrolls sideways: the page is #{found["page"]} wide in #{found["room"]} (window #{found["window"]}).
+      Past the right edge: #{found["beyond"].join("; ").presence || "no element, by its own box"}
+      Page #{found["state"]}, fonts #{found["fonts"]}, stylesheets: #{found["stylesheets"].join(", ")}
+      Picture: #{picture}
+    TEXT
+  end
+
   # Opens the project's Tools menu, on the real page.
   def open_tools_menu
     assert_real_page

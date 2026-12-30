@@ -230,6 +230,7 @@ class TodoListsTest < ApplicationSystemTestCase
     sign_in members(:person)
     page.driver.browser.manage.window.resize_to(390, 844)
     visit project_todo_lists_path(@alpha)
+    assert_no_sideways_scroll
 
     check = evaluate_script(<<~JS)
       (() => {
@@ -247,8 +248,7 @@ class TodoListsTest < ApplicationSystemTestCase
           listBg: listStyle.backgroundColor,
           listBorder: listStyle.borderTopWidth,
           handleRight: hRect.right,
-          checkLeft: cRect.left,
-          overflow: document.documentElement.scrollWidth - window.innerWidth
+          checkLeft: cRect.left
         }
       })()
     JS
@@ -258,7 +258,6 @@ class TodoListsTest < ApplicationSystemTestCase
     assert_equal "rgba(0, 0, 0, 0)", check["listBg"]
     assert_equal "0px", check["listBorder"]
     assert_operator check["handleRight"], :<=, check["checkLeft"] + 1
-    assert_operator check["overflow"], :<=, 1
   ensure
     page.driver.browser.manage.window.resize_to(1400, 1400)
   end
