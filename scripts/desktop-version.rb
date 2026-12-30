@@ -1,6 +1,7 @@
 # Fails unless the desktop app that was built is the version this commit says it
-# is, and the version of the tag, if there is one in TAG. A build cache can hold
-# an older app; under the new name nothing else would tell.
+# is, and the version of the tag, if there is one in TAG, and was built from the
+# commit in CAIRN_COMMIT. A build cache can hold an older app, even one of the same
+# version; under the new name nothing else would tell.
 #
 #   desktop-version.rb                    prints the version of this commit
 #   desktop-version.rb FILE-OR-FOLDER...  checks installers, and what they unpack to
@@ -18,55 +19,65 @@ end
 
 def source(path, pattern) = File.read(File.join(ROOT, path))[pattern, 1] || fail!("no version in #{path}")
 
-def said_by(file)
-  command = "(Get-Item -LiteralPath '#{file}').VersionInfo | ForEach-Object { $_.FileVersion; $_.ProductVersion }"
-  file_version, product_version = read("powershell", "-NoProfile", "-Command", command).split("\n").map(&:strip)
-  { "FileVersion of #{file}" => file_version, "ProductVersion of #{file}" => product_version }
+def expect(what, says, wanted)
+  fail! "#{what} is #{says.inspect}, not #{wanted}" unless says == wanted
+  @read += 1
 end
 
-# Everything in an unpacked installer that says a version. There is one app in it.
-def in_folder(folder)
-  files = Find.find(folder, ignore_error: false).select { |file| File.file?(file) && !File.symlink?(file) }
+def exe(file)
+  command = "(Get-Item -LiteralPath '#{file}').VersionInfo | ForEach-Object { $_.FileVersion; $_.ProductVersion }"
+  file_version, product_version = read("powershell", "-NoProfile", "-Command", command).split("\n").map(&:strip)
+  expect "FileVersion of #{file}", file_version, VERSION
+  expect "ProductVersion of #{file}", product_version, VERSION
+end
+
+# Everything in an unpacked installer that says what it is. There is one app in it.
+def folder(path)
+  fail! "CAIRN_COMMIT does not say what commit this was built from" unless COMMIT.match?(/\A\h{40}\z/)
+
+  files = Find.find(path, ignore_error: false).select { |file| File.file?(file) && !File.symlink?(file) }
   one = lambda do |what, pattern|
     found = files.grep(pattern)
-    fail! "not one #{what} in #{folder}: #{found.join(", ")}" unless found.one?
+    fail! "not one #{what} in #{path}: #{found.join(", ")}" unless found.one?
     found.first
   end
 
   version_rb = one["lib/cairn/version.rb", %r{/lib/cairn/version\.rb\z}]
-  program = one["cairn-desktop", %r{/cairn-desktop(\.exe)?\z}]
-  said = { version_rb => File.read(version_rb)[/VERSION = "(.+?)"/, 1] }
-  return said.merge(said_by(program)) if program.end_with?(".exe")
+  expect version_rb, File.read(version_rb)[/VERSION = "(.+?)"/, 1], VERSION
+  revision = File.expand_path("../../REVISION", File.dirname(version_rb))
+  expect revision, (File.read(revision).strip if File.exist?(revision)), COMMIT
 
-  if program.include?(".app/Contents/MacOS/")
-    plist = File.expand_path("../Info.plist", File.dirname(program))
-    %w[CFBundleShortVersionString CFBundleVersion].each do |key|
-      said["#{key} of #{plist}"] = read("plutil", "-extract", key, "raw", plist)
-    end
+  program = one["cairn-desktop", %r{/cairn-desktop(\.exe)?\z}]
+  exe(program) if program.end_with?(".exe")
+  expect "#{program} --version", read(program, "--version"), "#{VERSION} #{COMMIT}"
+  return unless program.include?(".app/Contents/MacOS/")
+
+  plist = File.expand_path("../Info.plist", File.dirname(program))
+  %w[CFBundleShortVersionString CFBundleVersion].each do |key|
+    expect "#{key} of #{plist}", read("plutil", "-extract", key, "raw", plist), VERSION
   end
-  said.merge("#{program} --version" => read(program, "--version"))
 end
 
-version = source("lib/cairn/version.rb", /VERSION = "(.+?)"/)
+VERSION = source("lib/cairn/version.rb", /VERSION = "(.+?)"/)
+COMMIT = ENV["CAIRN_COMMIT"].to_s
 {
   "desktop/src-tauri/tauri.conf.json" => /^  "version": "(.+?)"/,
   "desktop/src-tauri/Cargo.toml" => /^version = "(.+?)"/,
   "desktop/src-tauri/Cargo.lock" => /^name = "cairn-desktop"\nversion = "(.+?)"/
 }.each do |path, pattern|
   other = source(path, pattern)
-  fail! "#{path} says #{other}, lib/cairn/version.rb #{version}" unless other == version
+  fail! "#{path} says #{other}, lib/cairn/version.rb #{VERSION}" unless other == VERSION
 end
 tag = ENV["TAG"].to_s
-fail! "the tag is #{tag}, the version #{version}" unless tag.empty? || tag == "v#{version}"
+fail! "the tag is #{tag}, the version #{VERSION}" unless tag.empty? || tag == "v#{VERSION}"
 
-puts version if ARGV.empty?
+puts VERSION if ARGV.empty?
 ARGV.map { |path| path.tr("\\", "/") }.each do |path|
-  said =
-    if File.directory?(path) then in_folder(path)
-    elsif path.end_with?(".exe") then said_by(path)
-    elsif path.end_with?(".deb") then { "Version of #{path}" => read("dpkg-deb", "-f", path, "Version") }
-    else fail! "cannot tell the version of #{path}"
-    end
-  said.each { |what, says| fail! "#{what} is #{says.inspect}, not #{version}" unless says == version }
-  puts "version: PASS: #{path} is #{version} (#{said.size} read)"
+  @read = 0
+  if File.directory?(path) then folder(path)
+  elsif path.end_with?(".exe") then exe(path)
+  elsif path.end_with?(".deb") then expect("Version of #{path}", read("dpkg-deb", "-f", path, "Version"), VERSION)
+  else fail! "cannot tell the version of #{path}"
+  end
+  puts "version: PASS: #{path} is #{VERSION} (#{@read} read)"
 end

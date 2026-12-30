@@ -24,6 +24,9 @@ env:
   # The oldest macOS, for everything compiled here. The same version is in
   # desktop/src-tauri/tauri.conf.json, scripts/desktop-floor.rb and docs/DESKTOP.md.
   MACOSX_DEPLOYMENT_TARGET: "15.0"
+  # Built into the app and packed with its server, so that scripts/desktop-version.rb
+  # can tell this build from an earlier one of the same version.
+  CAIRN_COMMIT: ${{ github.sha }}
 
 jobs:
   accept:
@@ -107,6 +110,7 @@ jobs:
             --exclude='site' \
             ./ "$RES_DIR/app/"
           mkdir -p "$RES_DIR/app/tmp" "$RES_DIR/app/log" "$RES_DIR/app/storage"
+          echo "$CAIRN_COMMIT" > "$RES_DIR/app/REVISION"
 
           RUBY_BIN="$(pwd)/$RES_DIR/ruby/bin"
           export PATH="$RUBY_BIN:$PATH"
@@ -378,6 +382,8 @@ jobs:
           }
           New-Item -ItemType Directory -Force -Path (Join-Path $appDir "tmp"), (Join-Path $appDir "log"), (Join-Path $appDir "storage") | Out-Null
 
+          $env:CAIRN_COMMIT | Out-File -Encoding ascii (Join-Path $appDir "REVISION")
+
           # Use setup-ruby's Ruby 3.4.13 + MSYS2 DevKit to compile native gems into vendor/bundle
           # (identical 3.4.13 x64-mingw-ucrt ABI as the clean bundled rubyinstaller-3.4.13-1-x64.7z)
           Push-Location $appDir
@@ -556,6 +562,7 @@ jobs:
             --exclude='site' \
             ./ "$RES_DIR/app/"
           mkdir -p "$RES_DIR/app/tmp" "$RES_DIR/app/log" "$RES_DIR/app/storage"
+          echo "$CAIRN_COMMIT" > "$RES_DIR/app/REVISION"
 
           RUBY_BIN="$(pwd)/$RES_DIR/ruby/bin"
           export PATH="$RUBY_BIN:$PATH"

@@ -6,6 +6,8 @@ require "open3"
 class DesktopVersionTest < ActiveSupport::TestCase
   V = Cairn::VERSION
   OLD = "0.0.9"
+  COMMIT = "c0" * 20
+  EARLIER = "ea" * 20
 
   setup { @dir = File.realpath(Dir.mktmpdir) }
   teardown { FileUtils.remove_entry @dir }
@@ -17,9 +19,18 @@ class DesktopVersionTest < ActiveSupport::TestCase
   end
 
   test "an unpacked Linux package, all of whose parts are this version" do
-    assert_checked true, "is #{V} (2 read)", linux
-    assert_checked false, "cairn-desktop --version is \"#{OLD}\", not #{V}", linux(program: OLD)
+    assert_checked true, "is #{V} (3 read)", linux
+    assert_checked false, "cairn-desktop --version is \"#{OLD} #{COMMIT}\", not #{V} #{COMMIT}", linux(program: OLD)
     assert_checked false, "version.rb is \"#{OLD}\", not #{V}", linux(server: OLD)
+  end
+
+  test "an earlier build of the same version is refused" do
+    assert_checked false, "cairn-desktop --version is \"#{V} #{EARLIER}\", not #{V} #{COMMIT}", linux(built_from: EARLIER)
+    assert_checked false, "REVISION is \"#{EARLIER}\", not #{COMMIT}", linux(revision: EARLIER)
+    folder = linux
+    assert_checked false, "CAIRN_COMMIT does not say", folder, commit: ""
+    File.delete "#{folder}/usr/lib/Cairn/resources/app/REVISION"
+    assert_checked false, "REVISION is nil", folder
   end
 
   test "a second app beside the first is refused, whatever its version" do
@@ -38,10 +49,11 @@ class DesktopVersionTest < ActiveSupport::TestCase
 
   test "both versions of a Windows installer, and of the program in it" do
     put "windows/resources/app/lib/cairn/version.rb", %(VERSION = "#{V}")
-    put "windows/cairn-desktop.exe", ""
+    put "windows/resources/app/REVISION", "#{COMMIT}\r\n"
+    program "windows/cairn-desktop.exe", "#{V} #{COMMIT}\r"
     installer = put("Cairn-setup.exe", "")
     program "bin/powershell", "#{V}\r\n#{V}\r"
-    assert_checked true, "3 read", installer, "#{@dir}/windows"
+    assert_checked true, "5 read", installer, "#{@dir}/windows"
     program "bin/powershell", "#{V}\r\n#{OLD}\r"
     assert_checked false, "ProductVersion of", installer
     program "bin/powershell", "#{OLD}\r\n#{V}\r"
@@ -52,9 +64,10 @@ class DesktopVersionTest < ActiveSupport::TestCase
 
   test "both versions of the Mac app, and of the program in it" do
     put "mac/Cairn.app/Contents/Resources/app/lib/cairn/version.rb", %(VERSION = "#{V}")
-    program "mac/Cairn.app/Contents/MacOS/cairn-desktop", V
+    put "mac/Cairn.app/Contents/Resources/app/REVISION", COMMIT
+    program "mac/Cairn.app/Contents/MacOS/cairn-desktop", "#{V} #{COMMIT}"
     program "bin/plutil", V
-    assert_checked true, "4 read", "#{@dir}/mac"
+    assert_checked true, "5 read", "#{@dir}/mac"
     program "bin/plutil", OLD
     assert_checked false, "CFBundleShortVersionString of", "#{@dir}/mac"
   end
@@ -78,14 +91,15 @@ class DesktopVersionTest < ActiveSupport::TestCase
       File.chmod 0o755, put(name, "#!/bin/sh\ncat '#{@dir}/#{name}.txt'\nexit #{status}\n")
     end
 
-    def linux(program: V, server: V)
-      program("linux/usr/bin/cairn-desktop", program)
+    def linux(program: V, built_from: COMMIT, server: V, revision: COMMIT)
+      program("linux/usr/bin/cairn-desktop", "#{program} #{built_from}")
+      put "linux/usr/lib/Cairn/resources/app/REVISION", revision
       put "linux/usr/lib/Cairn/resources/app/lib/cairn/version.rb", %(VERSION = "#{server}")
       "#{@dir}/linux"
     end
 
-    def assert_checked(passes, says, *paths, tag: "")
-      env = { "PATH" => "#{@dir}/bin:#{ENV["PATH"]}", "TAG" => tag }
+    def assert_checked(passes, says, *paths, tag: "", commit: COMMIT)
+      env = { "PATH" => "#{@dir}/bin:#{ENV["PATH"]}", "TAG" => tag, "CAIRN_COMMIT" => commit }
       output, status = Open3.capture2e(env, RbConfig.ruby, "scripts/desktop-version.rb", *paths)
       assert_equal passes, status.success?, output
       assert_includes output, says

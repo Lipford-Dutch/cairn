@@ -1407,7 +1407,8 @@ fn quit_on_signals(handle: AppHandle) {
 fn main() {
     // scripts/desktop-version.rb asks the finished app.
     if std::env::args().nth(1).as_deref() == Some("--version") {
-        println!("{}", env!("CARGO_PKG_VERSION"));
+        let commit = option_env!("CAIRN_COMMIT").unwrap_or("unknown");
+        println!("{} {commit}", env!("CARGO_PKG_VERSION"));
         return;
     }
 
