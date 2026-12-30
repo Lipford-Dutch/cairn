@@ -82,6 +82,7 @@ export default class extends Controller {
     this.enterOnLoad = false
     this.releasePointer()
     this.chosen = null
+    this.clearHighlight()
     this.typed = this.inputTarget.value.trim() !== ""
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.load(), 120)
@@ -106,10 +107,12 @@ export default class extends Controller {
   }
 
   requestFailed(event) {
-    if (event.detail.fetchResponse?.succeeded) return
+    // Link prefetches also bubble through the frame.
+    if (event.target !== this.frameTarget || event.detail.fetchResponse?.succeeded) return
     event.preventDefault()
     this.failed = true
-    if (this.enterOnLoad && this.dialogTarget.open) this.searchEverything()
+    if (this.enterOnLoad && this.dialogTarget.open && !this.stepUrl) this.searchEverything()
+    this.enterOnLoad = false
   }
 
   // Turbo handles a cancelled fetch, but the response body can still be
@@ -136,10 +139,6 @@ export default class extends Controller {
       autofocus.focus()
       return
     }
-    const chosen = this.optionTargets.findIndex((option) => option.getAttribute("href") === this.chosen)
-    if (chosen < 0) this.chosen = null
-    this.index = Math.max(0, chosen)
-    this.highlight()
     if (this.enterOnLoad && this.dialogTarget.open) this.go()
   }
 
@@ -160,14 +159,22 @@ export default class extends Controller {
   // A filtered list can move a link onto another row or even shrink the
   // dialog out from under it. Finish the gesture before replacing that link.
   beforeRender(event) {
-    if (!this.pointed) return
-    event.preventDefault()
-    this.resume = event.detail.resume
+    if (this.pointed) {
+      event.preventDefault()
+      this.resume = event.detail.resume
+    }
     // Choosing a step can make the held results obsolete before they render.
     const src = this.frameTarget.src
     const render = event.detail.render
     event.detail.render = (frame, incoming) => {
-      if (frame.src === src) render(frame, incoming)
+      if (frame.src !== src) return
+      render(frame, incoming)
+      // Enter can arrive before turbo:frame-load. Restore the choice now.
+      if (this.timer && !this.chosen) return this.clearHighlight()
+      const chosen = this.optionTargets.findIndex((option) => option.getAttribute("href") === this.chosen)
+      if (chosen < 0) this.chosen = null
+      this.index = Math.max(0, chosen)
+      this.highlight()
     }
   }
 
@@ -214,6 +221,10 @@ export default class extends Controller {
   }
 
   navigate(event) {
+    if (event.key === "Enter" && event.repeat) {
+      event.preventDefault()
+      return
+    }
     this.enterOnLoad = false
     this.releasePointer()
     switch (event.key) {
@@ -261,24 +272,23 @@ export default class extends Controller {
     this.enterOnLoad = false
     if (!this.chosen && this.timer) this.load()
     const list = this.frameTarget.querySelector("[role=listbox]")
-    if (!this.chosen && (!list || location.origin + list.dataset.resultsFor !== this.frameTarget.src)) {
-      if (this.failed) return this.searchEverything()
+    const option = list?.querySelector('[aria-selected="true"]')
+    if (!option || (!this.chosen && location.origin + list.dataset.resultsFor !== this.frameTarget.src)) {
+      if (this.failed) {
+        if (!this.stepUrl) return this.searchEverything()
+        this.load()
+      }
       this.enterOnLoad = this.typed
       return
     }
 
-    const option = list?.querySelector('[aria-selected="true"]')
-    if (option && option.dataset.paletteStep === "true") {
+    if (option.dataset.paletteStep === "true") {
       this.enterStep(option.getAttribute("href"))
       return
     }
 
-    const query = this.inputTarget.value.trim()
-    const href = option ? option.getAttribute("href") : (query ? `/search?q=${encodeURIComponent(query)}` : null)
-    if (!href) return
-
     this.close()
-    Turbo.visit(href)
+    Turbo.visit(option.getAttribute("href"))
   }
 
   // ⌘Enter or Ctrl+Enter skips the matches and searches for what was typed.
@@ -297,6 +307,12 @@ export default class extends Controller {
     this.index = (this.index + step + count) % count
     this.chosen = this.optionTargets[this.index].getAttribute("href")
     this.highlight()
+  }
+
+  clearHighlight() {
+    this.index = 0
+    this.frameTarget.querySelector('[aria-selected="true"]')?.setAttribute("aria-selected", "false")
+    this.inputTarget.removeAttribute("aria-activedescendant")
   }
 
   highlight(scroll = true) {

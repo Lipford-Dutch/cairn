@@ -11,7 +11,8 @@ change what an earlier one did.
 - Choosing a command while search results are arriving no longer leaves
   a cancelled search error in the browser console.
 - In the command palette, a match stays under the pointer while you click
-  it, and Enter right after typing opens the match for the new search.
+  it. Enter follows your selection as results arrive. Typing clears the
+  selection, and holding Enter no longer picks a project for you.
 - The deployment guide drops the old pmb migration steps. Research notes
   remain in the repository and no longer appear on the docs site.
 - **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
