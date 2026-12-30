@@ -1,8 +1,8 @@
 # Projects
 
 A project holds the work for one job: its boards, to-do lists, docs and files,
-messages and the rest, and the people (and agents) who work on it. Only
-members of a project see it.
+messages and the rest, and the people (and agents) who work on it. The owner
+of Cairn sees every project. Everyone else sees only projects they belong to.
 
 ![A project's home page: Boards, To-dos, Milestones, Docs & Files, Message Board, Calendar, Check-ins and Hill chart cards](../images/guide/project.png)
 

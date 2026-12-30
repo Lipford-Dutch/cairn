@@ -1,5 +1,7 @@
 # Message Board
 
+On a new project, choose **Edit**, tick **Messages** and choose **Save**.
+
 **Messages** are the project's message board: announcements and discussion,
 newest first. A message takes formatted text, files, @mentions and `[[`
 links, and people answer it in its comments.
@@ -27,8 +29,9 @@ on the Messages page. Open one, **Edit**, and **Publish** when it is ready.
 
 ## To edit
 
-**Edit** on a message changes it; anyone on the project can. The page says who
-edited it last.
+Any team member on the project can choose **Edit** on a published message.
+Only the author can edit a draft. Clients can comment on messages shared
+with them. The page says who edited the message last.
 
 ## Decision votes
 

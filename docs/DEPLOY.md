@@ -540,20 +540,21 @@ Once the tunnel works, the owner (you) does this in the browser at
 `https://cairn.example.org`:
 
 1. **Sign in** with the email and password from step 5.
-2. **Invite the second person.** Open **Members** from the account menu (your
-   picture, bottom left) and choose **Make an invitation link**. Send them the link; it works once. They open
-   it, choose a password and **Join**. (Or make them from the terminal:
-   `docker compose exec cairn bin/cairn user add --name "Their Name" --email them@example.org`,
-   and tell them the password.)
-3. **Each person adds their agent.** Each person opens **Agents** (in the dock
-   at the bottom), names one under **Add an agent** and chooses **Add agent**,
-   then copies the token it shows once. [CONNECT-AN-AGENT.md](CONNECT-AN-AGENT.md)
-   connects Claude Code or Codex with it, using `https://cairn.example.org` as
-   the address.
-4. **Start the first real project.** **Projects**, **Start a project**, name
-   it, **Create project**. On the project's **People** page (from its Tools
-   menu), add the second person and both agents (**Add to project**). Then
-   **New board**, name it, **Create board**: it begins with three columns.
+2. **Start a project.** Open **Projects**, choose **Start a project**, name it
+   and choose **Create project**. Follow [Your first project](guide/getting-started.md#your-first-project)
+   to add a board and a card.
+3. **Invite the second person.** Open **Members** from the account menu
+   (your picture, bottom left). Under **Invitations**, pick the project,
+   choose **Team member** and **Make an invitation link**. Send them the
+   link. It works once. They open it, choose a password and **Join**.
+   If you create their account from the terminal instead, run
+   `docker compose exec cairn bin/cairn user add --name "Their Name" --email them@example.org`.
+   Give them their password and [add them to the project](guide/projects.md#to-add-people-and-agents).
+4. **Each person adds their agent.** Open **Agents** in the dock. Under
+   **Add an agent**, name the agent. Open **Choose projects**, tick the
+   project and choose **Add agent**.
+   Copy the token shown once. Follow [Connect an agent](CONNECT-AN-AGENT.md)
+   for Claude Code or Codex, using `https://cairn.example.org` as the address.
 5. **Point each person's connector at Cairn.** Each person, on the Agents page
    under **Your connectors**, makes a connector token named for their machine
    and adds Cairn to their connector's config with `https://cairn.example.org` and

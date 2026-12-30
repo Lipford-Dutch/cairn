@@ -10,6 +10,12 @@ server (for example, `https://cairn.kodade.com`).
 > yet. The Linux packages need glibc 2.39 or newer (Ubuntu 24.04, Debian 13,
 > Fedora 40 and later).
 
+Download the installer for your computer from the
+[latest release](https://github.com/Lipford-Dutch/cairn/releases/latest).
+Choose the `.dmg` for Mac, the `.exe` for Windows or the `.AppImage` or
+`.deb` for Linux. Open Cairn and [create the owner](guide/getting-started.md#to-set-up-a-new-cairn).
+Switching to a remote server leaves your local projects on this computer.
+
 ## Modes
 
 ### Local Workspace (default)
