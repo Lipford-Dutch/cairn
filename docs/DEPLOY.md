@@ -77,14 +77,14 @@ Paste it whole; change only the address and the time zone (and the port, if
 
 ```zsh
 cd ~/cairn
-umask 077
-cat > .env <<EOF
+(umask 077 && cat > .env <<EOF
 # Cairn's settings (docs/DEPLOY.md). Keep this file private: mode 600.
 SECRET_KEY_BASE=$(openssl rand -hex 64)
 CAIRN_URL=https://cairn.example.org
 CAIRN_PORT=3000
 CAIRN_TIME_ZONE=America/New_York
 EOF
+)
 chmod 600 .env
 ls -l .env
 ```
@@ -170,14 +170,16 @@ docker compose exec cairn bin/cairn user list
 
 Without a terminal (`ssh host 'command'`, or a script) there is no prompt:
 the password is read as one line from standard input instead, which needs
-`exec -T`. Put it in a file only you can read, never on the command line
-(where it would land in the shell history and the process list), pipe the
-file in, and remove it:
+`exec -T`. The commands below save the password in a file only you can read.
+They pass the file to Cairn and remove it afterwards. Keep the password
+off the command line so it stays out of the shell history and process list.
 
 ```zsh
 cd ~/cairn
-umask 077
-read -rs 'pw?Owner password: '; echo; print -r -- "$pw" > ~/.cairn-owner-password; unset pw
+(
+  umask 077 && read -rs 'pw?Owner password: ' && print -r -- "$pw" > ~/.cairn-owner-password
+)
+echo
 docker compose exec -T cairn bin/cairn user add --name "Your Name" --email you@example.org < ~/.cairn-owner-password
 rm ~/.cairn-owner-password
 ```
