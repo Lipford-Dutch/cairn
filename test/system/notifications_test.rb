@@ -41,6 +41,15 @@ class NotificationsTest < ApplicationSystemTestCase
     browser_console_log.map(&:message).grep(/Content Security Policy|Refused to/i)
   end
 
+  def turn_on_push
+    assert_text "Push is off for this device."
+    assert_button "Turn on push for this device", disabled: false
+    click_on "Turn on push for this device"
+    assert_text "Push is on for this device."
+    assert_selector "#devices .device", count: 1
+    assert_equal 1, PushSubscription.where(endpoint: @browser.endpoint).count
+  end
+
   test "turn push on for this device, send a test, and remove the device" do
     browser_console_log # start from an empty log
     # The device is named for the machine the browser runs on.
@@ -49,10 +58,7 @@ class NotificationsTest < ApplicationSystemTestCase
     open_menu "Account"
     click_on "Profile"
     click_on "Notifications"
-    assert_text "Push is off for this device."
-    click_on "Turn on push for this device"
-
-    assert_text "Push is on for this device."
+    turn_on_push
     assert_no_button "Turn on push for this device", disabled: :all
     assert_selector ".device.device--this .device__name", text: device
     assert page.evaluate_async_script(<<~JS), "Cairn's service worker is registered at the root"
@@ -69,6 +75,79 @@ class NotificationsTest < ApplicationSystemTestCase
     assert_text "That device no longer gets push."
     assert_text "No device gets push yet."
     assert_equal [], csp_refusals
+  end
+
+  test "Back after another tab removes the device lets this tab turn push on again" do
+    sign_in members(:person)
+    visit notification_settings_path
+    turn_on_push
+    click_on "Your profile"
+    assert_selector "#name-form"
+
+    within_window open_new_window do
+      visit notification_settings_path
+      find("#devices button").click
+      assert_text "That device no longer gets push."
+    end
+    page.go_back
+    assert_text "No device gets push yet."
+    turn_on_push
+  end
+
+  test "a browser restoring the page after permission changes checks again" do
+    sign_in members(:person)
+    visit profile_path
+    page.execute_script('Object.defineProperty(Notification, "permission", { value: "denied", configurable: true })')
+    click_on "Notifications"
+    assert_text "Notifications are blocked for Cairn in this browser's settings."
+
+    # A browser restoring a frozen document fires pageshow without reconnecting Stimulus.
+    page.execute_script(<<~JS)
+      Object.defineProperty(Notification, "permission", { value: "granted" })
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    JS
+    turn_on_push
+  end
+
+  test "Back after leaving a pending subscription offers an enabled button" do
+    sign_in members(:person)
+    visit notification_settings_path
+    assert_text "Push is off for this device."
+    page.execute_script(<<~JS)
+      const subscribe = PushManager.prototype.subscribe
+      PushManager.prototype.subscribe = () => {
+        PushManager.prototype.subscribe = subscribe
+        document.body.dataset.subscribing = "yes"
+        return new Promise(() => {})
+      }
+    JS
+    click_on "Turn on push for this device"
+    assert_selector "body[data-subscribing=yes]"
+    click_on "Your profile"
+    assert_selector "#name-form"
+    page.go_back
+    turn_on_push
+  end
+
+  test "a worker stuck waiting to activate reports failure and allows a fresh check" do
+    sign_in members(:person)
+    visit profile_path
+    page.execute_script(<<~JS)
+      const waiting = Object.assign(new EventTarget(), {
+        state: "installed", scriptURL: location.origin + "/service-worker.js"
+      })
+      const previous = { scriptURL: location.origin + "/old-worker.js" }
+      navigator.serviceWorker.getRegistration = async () => ({ active: previous })
+      navigator.serviceWorker.register = async () => ({ active: previous, waiting })
+      // Advance only the activation deadline.
+      const schedule = window.setTimeout
+      window.setTimeout = (fn, ms, ...args) => schedule(fn, ms === 15000 ? 0 : ms, ...args)
+    JS
+    click_on "Notifications"
+    assert_text "This browser cannot get push: Cairn's service worker did not start."
+    assert_no_button "Turn on push for this device", disabled: :all
+    page.refresh
+    turn_on_push
   end
 
   test "a browser blocking notifications does not offer to turn on push" do

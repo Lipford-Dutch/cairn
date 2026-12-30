@@ -7,6 +7,12 @@ export default class extends Controller {
   static targets = [ "status", "button" ]
   static values = { key: String, url: String }
 
+  // A frozen page resumes without reconnecting. Both permission and the
+  // device list may have changed while the browser was away.
+  restore(event) {
+    if (event.persisted) window.location.reload()
+  }
+
   async connect() {
     this.buttonTarget.hidden = true
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
@@ -42,11 +48,26 @@ export default class extends Controller {
     // serviceWorker.ready can resolve to a different worker scoped to /settings/.
     const worker = [registration.active, registration.waiting, registration.installing]
       .find(candidate => candidate?.scriptURL === scriptURL)
-    while (worker && worker.state !== "activated" && worker.state !== "redundant") {
-      await new Promise(resolve => worker.addEventListener("statechange", resolve, { once: true }))
-    }
+    if (worker && worker.state !== "activated") await this.waitForActivation(worker)
     if (worker?.state !== "activated") throw new Error("Cairn's service worker did not start.")
     return registration
+  }
+
+  // A replacement can stay installed indefinitely while an older worker runs.
+  waitForActivation(worker) {
+    return new Promise(resolve => {
+      const finish = () => {
+        clearTimeout(timer)
+        worker.removeEventListener("statechange", check)
+        resolve()
+      }
+      const check = () => {
+        if (worker.state === "activated" || worker.state === "redundant") finish()
+      }
+      const timer = setTimeout(finish, 15000)
+      worker.addEventListener("statechange", check)
+      check()
+    })
   }
 
   async enable() {

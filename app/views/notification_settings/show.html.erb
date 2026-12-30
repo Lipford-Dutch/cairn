@@ -1,4 +1,5 @@
 <% content_for :title, "Notifications" %>
+<% turbo_exempts_page_from_cache %>
 
 <div class="page page--narrow notification-settings">
   <%= page_header "Notifications", crumbs: [ [ "Your profile", profile_path ] ] %>
@@ -6,7 +7,8 @@
 
   <h2 class="page-section">Push on this device</h2>
   <% if @push_key %>
-    <div data-controller="push" data-push-key-value="<%= @push_key %>" data-push-url-value="<%= notification_devices_path %>">
+    <div data-controller="push" data-action="pageshow@window->push#restore"
+         data-push-key-value="<%= @push_key %>" data-push-url-value="<%= notification_devices_path %>">
       <p data-push-target="status" class="hint" role="status">Checking whether this browser can get push…</p>
       <button type="button" class="button button--secondary" data-push-target="button" data-action="push#enable" hidden>Turn on push for this device</button>
     </div>
