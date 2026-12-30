@@ -62,7 +62,7 @@ On the server, `bin/cairn user owner --email EMAIL` does the same.
 ## To reset a forgotten password
 
 In Local Workspace, choose [**Workspace → Reset local owner password…**](../DESKTOP.md#resetting-the-local-owner-password)
-from the desktop app’s menu bar.
+from the desktop app's menu bar.
 
 On a server with email set up, choose **Forgot password?** on the sign-in
 page. Enter your email address and choose **Send reset link**. The email's link opens **Choose a new password**; enter it

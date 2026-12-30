@@ -55,7 +55,7 @@ On a server with email set up, choose [**Forgot password?**](accounts.md#to-rese
   [command palette](palette-and-links.md). <kbd>Ctrl</kbd>+<kbd>K</kbd>
   (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) opens it too, except in a rich text
   editor, where it makes a link. Outside a field, <kbd>/</kbd> opens the palette too.
-- On the right, a ribbon appears on pages you can bookmark. You’ll also
+- On the right, a ribbon appears on pages you can bookmark. You'll also
   find the theme switch (System, Dark, Light) and the bell with your unread
   [notifications](notifications.md).
 
@@ -83,11 +83,11 @@ The keyboard button at the right end of the dock lists the shortcuts; press
 **Projects** and the project, the page's title, its buttons, and the **Tools**
 menu at the right, which goes to any of the project's tools.
 
-## To check a teammate’s workload
+## To check a teammate's workload
 
 Open **Mine**. It starts **By project**. Choose **By due date** to see
-what’s due first. If you share projects with teammates, open the list
-marked **Mine** and choose a name. You see that person’s open work in
+what's due first. If you share projects with teammates, open the list
+marked **Mine** and choose a name. You see that person's open work in
 projects you share. Choose **Mine** in the list to return to your own work.
 
 ## To copy a private note into a project

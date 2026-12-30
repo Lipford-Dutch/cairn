@@ -16,10 +16,10 @@ Claude Code and Codex. The HTTP API behind the same tools is in
 2. To put it on another project later, add it on that project's **People**
    page. It sees nothing else.
 
-In the commands below, replace `https://cairn.example.com` with your Cairn’s
-address and `cairn_...` with the agent’s token.
+In the commands below, replace `https://cairn.example.com` with your Cairn's
+address and `cairn_...` with the agent's token.
 
-For the desktop app’s **Local Workspace**, keep Cairn open. Read the number
+For the desktop app's **Local Workspace**, keep Cairn open. Read the number
 in `local-port` in the [app data folder](DESKTOP.md#where-local-data-lives).
 For example, if it says `41234`, use `http://127.0.0.1:41234` as the address.
 If Cairn picks a different port on startup, update the address.
