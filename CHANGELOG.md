@@ -23,11 +23,11 @@ setting to change.
 - **`bin/cairn restore` is refused while Cairn is running** on the same data
   folder, or another restore is. Stop it first, as the guide always said. A
   Cairn started during a restore waits for it.
-- **Going back to 0.6.2** works on the same data; the steps are in "Go back to
-  an older Cairn" in `docs/DEPLOY.md`. Check first that no restore is
-  unfinished, as 0.6.2 does not look for one. Sign-ins this update ended stay
-  ended. 0.6.2 refuses to restore a backup made after this update, so keep one
-  from before it.
+- **Going back to 0.6.2** needs no restore: it works on the same data, and
+  sign-ins made on 0.6.0 or later keep working. The steps are in "Go back to an
+  older Cairn" in `docs/DEPLOY.md`. Check first that no restore is unfinished,
+  as 0.6.2 does not look for one. Older sign-ins stay ended. 0.6.2 refuses a
+  backup made by 0.7.0, so keep one from before the update.
 - If Back cannot reach the board, the card drawer keeps what you typed
   even when the browser still reports a connection. Back after Escape
   keeps the board on screen too. The board retries through server errors
