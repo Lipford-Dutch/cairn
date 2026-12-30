@@ -47,7 +47,9 @@ change what an earlier one did.
   even when the browser still reports a connection. Back after Escape
   keeps the board on screen too. The board retries through server errors
   and catches up automatically. Forward reopens a draft kept while you
-  started another card. A saved step clears from the field.
+  started another card. It also keeps edits made as the drawer opens if
+  you go Back and then Forward before the board loads. A saved step
+  clears from the field.
 - **The desktop app takes a server address only written out in full**, such as
   `https://cairn.example.org` or `https://cairn.example.org:8443`. A saved
   server whose address it no longer accepts stays in the list, marked to edit

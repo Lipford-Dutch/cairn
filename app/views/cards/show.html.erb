@@ -7,7 +7,7 @@
 
 <% card_body = capture do %>
   <% if in_drawer %>
-    <div class="card-drawer__bar">
+    <div class="card-drawer__bar" data-card-drawer-target="bar">
       <div class="card-drawer__bar-lead">
         <%= link_to project_card_path(@project, @card), class: "button button--quiet button--small", data: { turbo_frame: "_top" } do %>
           <%= icon "external-link" %>Open full page

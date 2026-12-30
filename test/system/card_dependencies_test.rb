@@ -254,25 +254,70 @@ class CardDependenciesTest < ApplicationSystemTestCase
     browser_console_log
   end
 
+  test "the drawer finishing loading leaves the cursor in a field already in use" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    page.execute_script(<<~JS)
+      const frame = document.getElementById("card_drawer")
+      frame.addEventListener("turbo:frame-render", () => frame.querySelector("#new_step_title").focus(), { once: true })
+    JS
+    click_on "Hang the doors"
+    assert_selector "#card_drawer[complete] #new_step_title:focus"
+  end
+
   test "Forward during a pending Back keeps the draft when the restore fails" do
-    open_drawer_with_slow_saves
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Hang the doors"
     find("#new_step_title").send_keys("Half a step")
     hold_board_request
     page.go_back
+    assert_selector "body[data-board-request=waiting]"
     assert_no_selector "#card-drawer"
-    page.execute_script(<<~JS)
-      const send = window.fetch
-      window.fetch = (input, options) => {
-        if (new URL(input.url || input, location.href).pathname !== location.pathname) return send(input, options)
-        window.fetch = send
-        return Promise.reject(new TypeError("Failed to fetch"))
-      }
-    JS
-    page.go_forward
-    assert_selector "body[data-back=done] #card-drawer"
-    assert_field "new_step_title", with: "Half a step"
+    assert_field "new_step_title", with: "Half a step", visible: :all
+    @walls.update_columns(title: "Frame the north walls")
+
+    # Fail the real Forward request. The next board retry should succeed.
+    browser = page.driver.browser
+    browser.execute_cdp("Network.enable")
+    begin
+      browser.execute_cdp("Network.setBlockedURLs", urls: [ "*#{project_board_path(@project, @board, card: @doors.id)}" ])
+      page.go_forward
+      assert_field "new_step_title", with: "Half a step"
+      assert_selector "#card_#{@walls.id}", text: "Frame the walls"
+    ensure
+      browser.execute_cdp("Network.setBlockedURLs", urls: [])
+      browser.execute_cdp("Network.disable")
+    end
     assert_current_path project_board_path(@project, @board, card: @doors.id)
-    browser_console_log
+    assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
+    assert_field "new_step_title", with: "Half a step"
+  end
+
+  test "Forward during a pending Back keeps a draft typed before the drawer finishes loading" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    hold_board_request
+    # The form is usable before Turbo fires frame-load. Type and go Back
+    # as soon as it appears, while the board restore will still be pending.
+    page.execute_script(<<~JS)
+      const frame = document.getElementById("card_drawer")
+      new MutationObserver((changes, observer) => {
+        const input = frame.querySelector("#new_step_title")
+        if (!input) return
+        observer.disconnect()
+        input.focus()
+        input.value = "Half a step"
+        history.back()
+      }).observe(frame, { childList: true })
+    JS
+    click_on "Hang the doors"
+    assert_selector "body[data-board-request=waiting]"
+    assert_no_selector "#card-drawer"
+    assert_field "new_step_title", with: "Half a step", visible: :all
+    page.go_forward
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+    assert_field "new_step_title", with: "Half a step"
   end
 
   test "failed Back keeps the filter in the board address after closing a card" do
