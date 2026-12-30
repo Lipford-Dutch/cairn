@@ -9,14 +9,20 @@ Claude Code and Codex. The HTTP API behind the same tools is in
 1. In Cairn, open **Agents** (in the dock at the bottom) and under **Add an
    agent** name one, for example "Claude on my laptop". Tick **Read-only** for
    an agent that should only read, and choose its projects: **All my
-   projects**, or the ones you tick. **Add agent**, then copy the token it
+   projects**, or open **Choose projects** and tick the ones you want.
+   Choose **Add agent**, then copy the token it
    shows: it is shown once.
    On a server without a browser: `bin/cairn agent add --owner you@example.com --name "Claude on my laptop"`.
 2. To put it on another project later, add it on that project's **People**
    page. It sees nothing else.
 
-Below, `https://cairn.example.com` is your Cairn's address (`http://localhost:3000`
-for one on your own machine) and `cairn_...` is the token.
+In the commands below, replace `https://cairn.example.com` with your Cairn’s
+address and `cairn_...` with the agent’s token.
+
+For the desktop app’s **Local Workspace**, keep Cairn open. Read the number
+in `local-port` in the [app data folder](DESKTOP.md#where-local-data-lives).
+For example, if it says `41234`, use `http://127.0.0.1:41234` as the address.
+If Cairn picks a different port on startup, update the address.
 
 ## 2. Claude Code
 

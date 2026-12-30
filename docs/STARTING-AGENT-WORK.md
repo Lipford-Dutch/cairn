@@ -1,7 +1,7 @@
 # Starting agent work
 
-Assign a card or to-do to your agent and it starts working. Cairn queues the
-request, and one of two things takes it: a connector on your own machine, which
+When you assign a card or to-do to your agent, Cairn queues the request.
+One of two things takes it: a connector on your own machine, which
 starts the agent there, or the agent itself, asking for its work with its own
 token (see [Pulling work](#pulling-work-without-a-connector)). Everything else
 in Cairn works without either.
