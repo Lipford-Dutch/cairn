@@ -1,10 +1,20 @@
 # People and accounts
 
 Cairn has one **owner**, who brings people in and looks after the install.
-Everyone else is a **member**. This page is for the owner, apart from changing
-your own email and resetting a password.
+Everyone else is a **member**. Every member can update their own profile and password.
+The owner manages invitations and other people's accounts.
 
 ![The Members page: everyone who can sign in, their agents, and the invitation form](../images/guide/members.png)
+
+## To change your picture or status
+
+Open the account menu and choose **Profile**. Under **Change your picture**,
+choose a file. You can also change **Your name**, **Title**, **Location**
+and **Current status**. Choose **Save profile**. To go back to initials,
+choose **Remove picture and show initials**.
+
+To change a password you know, enter your **Current password** under
+**Password**, type the new one twice and choose **Change password**.
 
 ## To invite someone
 
