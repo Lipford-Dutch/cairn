@@ -57,7 +57,15 @@ class BoardsTest < ApplicationSystemTestCase
       assert_selector "[role=alert]", text: /connection/
       assert_field "GitHub pull request or issue", with: "https://example.com/bad"
     end
-    browser_console_log
+    # Turbo throws the failure again once the form has said so. The browser logs
+    # that a moment later: wait for the line, or the check after each test finds it.
+    logged = []
+    page.document.synchronize do
+      logged.concat(browser_console_log.map(&:message).grep(/Uncaught/))
+      raise Capybara::ExpectationNotMet, "the failed request was not logged" if logged.empty?
+    end
+    assert_equal 1, logged.size, logged.inspect
+    assert_match "(in promise) TypeError: Failed to fetch", logged.first
   end
 
   test "start a board, add a card, edit it, add and tick steps" do
