@@ -4,6 +4,27 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- **On a Mac, the desktop app's buttons that ask first work again.** Delete,
+  move to trash, archive, revoke, remove and every other button that asks "are
+  you sure" did nothing when pressed: no question came up and nothing changed.
+  This was so in 0.7.0 and 0.6.2, and probably since the first desktop app,
+  0.5.0. Browsers were not affected.
+- **Rotating a token now asks first.** "Rotate token", for an agent and for a
+  personal access token, replaced the token at once, without the question it
+  was meant to ask, in every browser and in the desktop app.
+- **The question looks different, everywhere.** It is now Cairn's own box in the
+  page instead of the browser's. The words are the same. The button that says
+  yes carries the name of what it does, such as "Move to trash", instead of
+  "OK". Cancel, Escape and a click outside the box all mean no. If what it asks
+  about changes or goes away while it is open, it closes and nothing is done.
+
+- **The Mac app no longer changes itself when it starts.** Its server wrote a
+  small file inside the app, and macOS then no longer found the app as it was
+  signed. It still opened.
+- **A file the app does not use is no longer shipped** in the desktop apps.
+
 ## 0.7.0 (2026-12-30)
 
 A safer restore, drafts that survive a lost connection, and stricter server

@@ -123,7 +123,7 @@ class VaultTest < ApplicationSystemTestCase
     click_on "Version from"
     assert_selector ".note-diff__line--removed", text: "Four inch slab."
     assert_selector ".note-diff__line--added", text: "Six inch slab."
-    accept_confirm { click_on "Restore this version" }
+    accept_question("Restore this version? The current version is kept in the history.") { click_on "Restore this version" }
     assert_text "Restored the version"
     assert_selector ".writing__body", text: "Four inch slab."
     assert_selector "a.writing__history-link", text: "History (2)"
@@ -154,7 +154,7 @@ class VaultTest < ApplicationSystemTestCase
         assert_no_selector ".menu__item", text: /Delete/
       end
     end
-    accept_confirm { within("details[open]") { click_on "Move to trash" } }
+    accept_question("Move Supplier specs to trash? It can be restored for 30 days.") { within("details[open]") { click_on "Move to trash" } }
     assert_text "Moved to trash"
     assert link.reload.trashed?
   end

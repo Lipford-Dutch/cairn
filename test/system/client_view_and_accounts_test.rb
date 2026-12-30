@@ -47,7 +47,7 @@ class ClientViewAndAccountsBrowserTest < ApplicationSystemTestCase
     within("##{dom_id(beta_link, :public)}") do
       assert_text "Beta Secret"
       assert_text "shared by Quinn Other"
-      accept_confirm { click_on "Revoke" }
+      accept_question("Revoke this link? Anyone holding it loses the page.") { click_on "Revoke" }
     end
     assert_text "Share link revoked."
     assert_no_selector "##{dom_id(beta_link, :public)}"
@@ -55,7 +55,7 @@ class ClientViewAndAccountsBrowserTest < ApplicationSystemTestCase
     assert_selector "##{dom_id(alpha_link, :public)}"
 
     visit project_people_path(@alpha)
-    within("##{dom_id(alpha_link, :public)}") { accept_confirm { click_on "Revoke" } }
+    within("##{dom_id(alpha_link, :public)}") { accept_question("Revoke this link? Anyone holding it loses the page.") { click_on "Revoke" } }
     assert_text "Nothing in this project has a public link."
     assert alpha_link.reload.revoked?
   end
@@ -78,12 +78,12 @@ class ClientViewAndAccountsBrowserTest < ApplicationSystemTestCase
       click_on "Change email or make owner"
     end
     fill_in "Your current password", with: "wrong-password"
-    accept_confirm { click_on "Make Pat Person the owner" }
+    accept_question("Make Pat Person the owner of Cairn? You become a member.") { click_on "Make Pat Person the owner" }
     assert_text "That is not your current password."
     assert_not pat.reload.owner?
 
     fill_in "Your current password", with: "password123"
-    accept_confirm { click_on "Make Pat Person the owner" }
+    accept_question("Make Pat Person the owner of Cairn? You become a member.") { click_on "Make Pat Person the owner" }
     assert_text "Pat Person is now the owner of Cairn. You are a member."
     assert pat.reload.owner?
     assert_not members(:owner).reload.owner?

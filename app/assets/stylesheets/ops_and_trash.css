@@ -241,6 +241,48 @@
   border-radius: var(--radius-sm);
 }
 
+/* --- The question before a delete, an archive and the like (confirm.js) --- */
+.confirm-dialog {
+  width: min(26rem, calc(100vw - 2rem));
+  padding: var(--space-4);
+  color: var(--color-text);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+  overscroll-behavior: contain;
+}
+
+.confirm-dialog::backdrop {
+  background-color: rgb(11 14 19 / 0.45);
+}
+
+.confirm-dialog__question {
+  margin: 0 0 var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.confirm-dialog__actions .button {
+  height: auto;
+  min-height: 2.25rem;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* It takes no press for its first half second. That is not worth a flicker. */
+.confirm-dialog__actions .button[disabled] {
+  opacity: 1;
+  cursor: default;
+}
+
 @media (max-width: 48rem) {
   .ops-grid,
   .shortcuts-dialog__body {

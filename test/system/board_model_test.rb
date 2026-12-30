@@ -18,7 +18,7 @@ class BoardModelTest < ApplicationSystemTestCase
     assert_equal shipped, @board.reload.finishing_column
 
     visit edit_project_board_path(@alpha, @board)
-    accept_confirm { click_on "Archive board" }
+    accept_question("Archive \"Build Board\"? It becomes read-only until restored.") { click_on "Archive board" }
     assert_text "Build Board archived."
     assert_selector "#archived-boards", text: "Build Board"
 

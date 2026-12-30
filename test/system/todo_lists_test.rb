@@ -160,7 +160,7 @@ class TodoListsTest < ApplicationSystemTestCase
 
     click_on "Punch list"
     open_menu
-    accept_confirm { click_on "Archive list" }
+    accept_question("Archive Punch list? It becomes read-only and leaves the project's lists.") { click_on "Archive list" }
     assert_text "Punch list archived."
     assert_no_selector "#todo-lists h3", text: "Punch list"
     click_on "Archived lists"
@@ -272,10 +272,10 @@ class TodoListsTest < ApplicationSystemTestCase
     click_on "Select"
     within("##{ActionView::RecordIdentifier.dom_id(todo)}") { find("input.bulk-select__box").check }
 
-    dismiss_confirm { click_on "Clear due date" }
+    dismiss_question("Clear the due date on the selected to-dos?") { click_on "Clear due date" }
     assert_equal Date.new(2026, 12, 24), todo.reload.due_on
 
-    accept_confirm { click_on "Clear due date" }
+    accept_question("Clear the due date on the selected to-dos?") { click_on "Clear due date" }
     assert_text "1 to-do updated."
     assert_nil todo.reload.due_on
   end

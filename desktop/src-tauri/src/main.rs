@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod profiles;
+#[cfg(feature = "window-check")]
+mod window_check;
 
 use profiles::{
     evaluate_navigation, may_open_in_browser, plan_switch, NavigationDecision, ProfileStore,
@@ -268,6 +270,8 @@ fn configure_rails_cmd(
 
     cmd.current_dir(app_dir)
         .env("RAILS_ENV", "production")
+        // Nothing may be written in the app's own folder (config/puma.rb).
+        .env("CAIRN_DESKTOP", "1")
         .env("CAIRN_DATA", data_dir)
         .env("SECRET_KEY_BASE", secret_key_base)
         .env("CAIRN_URL", cairn_url)
@@ -1512,6 +1516,9 @@ fn main() {
 
             #[cfg(unix)]
             quit_on_signals(handle.clone());
+
+            #[cfg(feature = "window-check")]
+            window_check::start(handle.clone());
 
             // With the server in use refused, the person chooses what to open.
             if let Some(profile) = startup_profile {

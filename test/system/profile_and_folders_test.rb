@@ -86,7 +86,7 @@ class ProfileAndFoldersTest < ApplicationSystemTestCase
     assert_selector "h1", text: "Clients"
 
     open_menu "Folder actions for Clients"
-    accept_confirm { click_on "Delete folder" }
+    accept_question("Delete the folder Clients? Its projects stay, out of any folder.") { click_on "Delete folder" }
     assert_text "Its projects are still here."
     assert_no_selector ".folder-card"
     assert_selector "#projects", text: "Alpha Build"

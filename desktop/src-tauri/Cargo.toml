@@ -6,6 +6,11 @@ authors = ["Lipford-Dutch"]
 license = "MIT"
 edition = "2021"
 
+[features]
+# Drives the window by itself (src/window_check.rs). Never in a shipped build:
+# scripts/desktop-window-check.sh says how it is used and refused.
+window-check = []
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

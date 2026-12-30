@@ -118,7 +118,7 @@ PORT=$(free_port)
 SECRET=$(ruby_within 60 -rsecurerandom -e 'puts SecureRandom.hex(64)' | tr -d '\r')
 
 # configure_rails_cmd's environment, one for one (PATH as above).
-export RAILS_ENV=production RAILS_LOG_LEVEL=warn CAIRN_HOSTS=127.0.0.1,localhost
+export RAILS_ENV=production CAIRN_DESKTOP=1 RAILS_LOG_LEVEL=warn CAIRN_HOSTS=127.0.0.1,localhost
 export CAIRN_DATA CAIRN_URL="http://127.0.0.1:$PORT"
 CAIRN_DATA=$(native "$DATA")
 export SECRET_KEY_BASE="$SECRET"
@@ -262,6 +262,12 @@ if [ -z "$WINDOWS" ] && kill -0 -- "-$SERVER" 2>/dev/null; then
 fi
 SERVER=
 step "the server stopped"
+
+# In the installed app these folders are inside it, and on macOS its signature
+# covers them. The smoke has only used the server as the app does until here.
+made=$(cd "$APP_DIR" && { find tmp log storage -mindepth 1 2>/dev/null || true; } | sort | comm -13 "$BEFORE" -)
+[ -z "$made" ] || { echo "smoke: the server wrote in the app's own folder: $made" >&2; exit 1; }
+step "nothing written in the app's own folder"
 
 # A supervisor that stopped with it removes its processes' registrations. On
 # Windows the process was ended, not asked, so they stay until they expire.

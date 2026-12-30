@@ -40,7 +40,7 @@ class ProjectsTest < ApplicationSystemTestCase
     click_on "Kitchen and Bath"
     assert_selector "h1", text: "Kitchen and Bath"
     open_menu
-    accept_confirm { click_on "Archive" }
+    accept_question("Archive Kitchen and Bath? It becomes read-only and leaves the main list.") { click_on "Archive" }
     assert_selector "#archived-notice"
     assert_no_link "Edit"
     within("nav.dock__nav") { click_on "Projects" }

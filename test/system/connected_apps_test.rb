@@ -45,7 +45,7 @@ class ConnectedAppsTest < ApplicationSystemTestCase
     end
     assert_text "Paused Rapport."
     within("##{dom_id(connection)}") do
-      accept_confirm { click_on "Forget locally" }
+      accept_question("Forget Rapport here without telling it? Use this on a restored copy.") { click_on "Forget locally" }
     end
     assert_text "Forgot Rapport here"
     assert connection.reload.revoked?
@@ -82,7 +82,7 @@ class ConnectedAppsTest < ApplicationSystemTestCase
     within "#restore-pauses" do
       assert_text "Paused by a restore"
       assert_link project.name
-      accept_confirm { click_on "Resume all" }
+      accept_question("Resume everything the restore paused? Only do this on the live install.") { click_on "Resume all" }
     end
     assert_text "Resumed everything the restore paused."
     assert_no_selector "#restore-pauses"

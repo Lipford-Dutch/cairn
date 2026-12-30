@@ -36,7 +36,7 @@ export default class extends Controller {
   }
 
   shortcut(event) {
-    if (this.dialogTarget.open || event.defaultPrevented) return
+    if (this.dialogTarget.open || event.defaultPrevented || document.querySelector(".confirm-dialog[open]")) return
 
     const combo = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k" &&
       !event.target.closest?.("lexxy-editor")

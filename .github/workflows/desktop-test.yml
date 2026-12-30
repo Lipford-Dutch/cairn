@@ -50,6 +50,7 @@ jobs:
         working-directory: desktop/src-tauri
         run: |
           cargo check --locked
+          cargo check --locked --features window-check
           # One at a time: a program one test starts can hold, for a moment, a
           # socket or a file another test has just closed.
           cargo test --locked -- --test-threads=1

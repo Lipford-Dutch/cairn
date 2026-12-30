@@ -23,7 +23,7 @@ class WorkflowToolsTest < ApplicationSystemTestCase
     end
 
     open_menu "Group options for Kitchen"
-    accept_confirm { click_on "Delete group" }
+    accept_question("Delete the group Kitchen? Its to-dos stay on the list, ungrouped.") { click_on "Delete group" }
     assert_no_selector "h3", text: "Kitchen"
     within "##{dom_id(@punch, :todos)}" do
       assert_selector ".todo__title", text: "Hang cabinets"
