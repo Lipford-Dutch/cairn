@@ -56,9 +56,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     visit project_path(@project)
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "new card"
-    assert_selector "dialog.command-palette [role=option]", text: "New card"
-    find("dialog.command-palette [role=option]", text: "New card").click
+    choose_action "New card"
 
     assert_selector ".command-palette__step-title", text: "New card · Choose a project"
     options = all("dialog.command-palette [role=option]")
@@ -79,9 +77,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     # New to-do creates a to-do in the chosen project and list.
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "new to-do"
-    assert_selector "dialog.command-palette [role=option]", text: "New to-do"
-    find("dialog.command-palette [role=option]", text: "New to-do").click
+    choose_action "New to-do"
     assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
 
     # The board can refresh behind the palette while a project is being picked.
@@ -102,9 +98,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     # New doc opens the new-doc form in the project's Docs & Files.
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "new doc"
-    assert_selector "dialog.command-palette [role=option]", text: "New doc"
-    find("dialog.command-palette [role=option]", text: "New doc").click
+    choose_action "New doc"
     assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
     assert_current_path new_project_note_path(@project)
@@ -113,9 +107,267 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     # Calendar is offered as a place in the palette.
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
-    fill_in "command-palette-q", with: "calendar"
-    assert_selector "dialog.command-palette [role=option]", text: "Calendar"
-    find("dialog.command-palette [role=option]", text: "Calendar").click
+    choose_action "Calendar"
     assert_current_path calendar_path
   end
+
+  %i[hover press].each do |gesture|
+    test "Calendar stays under the pointer when matches arrive during a #{gesture}" do
+      sign_in @pat
+      visit new_project_note_path(@project)
+      find("[data-command-palette-open]").click
+      option = find("dialog.command-palette [href='#{calendar_path}']")
+      # Hold the filtered request until the pointer reaches the original link.
+      pause_palette_request
+      fill_in "command-palette-q", with: "calendar"
+      # Hovering can start a separate Turbo prefetch for Calendar.
+      assert_selector "body[data-matches=waiting]"
+      action = page.driver.browser.action.move_to(option.native, duration: 0)
+      action.pointer_down(:left) if gesture == :press
+      action.perform
+      resume_palette_request
+      if gesture == :press
+        page.driver.browser.action.release.perform
+      else
+        page.driver.browser.action.click.perform
+      end
+      assert_current_path calendar_path
+    end
+  end
+
+  test "Enter opens the match for the query just typed" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    assert_selector "dialog.command-palette [role=option]", text: "New card"
+    find("#command-palette-q").send_keys("calendar", :enter)
+    assert_current_path calendar_path
+  end
+
+  test "Enter follows the arrow selection even if the pending query drops it" do
+    start_slow_search "calendar"
+    field = find("#command-palette-q")
+    field.send_keys(:arrow_down, :arrow_down)
+    assert_selector "dialog [aria-selected=true]", text: "New doc"
+    field.send_keys(:enter)
+    page.execute_script("window.sendQuery()")
+    assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
+  end
+
+  test "Enter follows the hovered option even if the pending query drops it" do
+    start_slow_search "calendar"
+    find("dialog [role=option]", text: "My notes").hover
+    assert_selector "dialog [aria-selected=true]", text: "My notes"
+    find("#command-palette-q").send_keys(:enter)
+    assert_current_path personal_notes_path
+  end
+
+  test "Enter follows the hovered action instead of the first new match" do
+    start_slow_search "new"
+    find("dialog [role=option]", text: "New message").hover
+    assert_selector "dialog [aria-selected=true]", text: "New message"
+    find("#command-palette-q").send_keys(:enter)
+    page.execute_script("window.sendQuery()")
+    assert_selector ".command-palette__step-title", text: "New message · Choose a project"
+  end
+
+  test "a second Enter while choosing New doc does not choose a project" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [role=option]", text: "New doc"
+    pause_palette_request
+    find("#command-palette-q").send_keys(:arrow_down, :arrow_down, :enter, :enter)
+    resume_palette_request
+    assert_selector "dialog[open] .command-palette__step-title", text: "New doc · Choose a project"
+  end
+
+  test "Enter before the initial suggestions arrive does not start New card" do
+    sign_in @pat
+    pause_palette_request
+    find("body").send_keys([ :control, "k" ])
+    find("#command-palette-q").send_keys(:enter)
+    resume_palette_request
+    assert_selector "dialog [role=option][aria-selected=true]", text: "New card"
+    assert_no_selector "dialog .command-palette__step-title"
+  end
+
+  test "reopening the palette includes a bookmark added since the last visit" do
+    sign_in @pat
+    visit project_card_path(@project, cards(:frame_walls))
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [role=option]", text: "New card"
+    find("#command-palette-q").send_keys(:escape)
+    click_on "Bookmark this card"
+    assert_button "Remove bookmark"
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [aria-label=Bookmarks] [role=option]", text: "Frame the walls"
+  end
+
+  test "a click still follows a hovered link when the incoming list omits it" do
+    start_slow_search "calendar"
+    find("dialog [role=option]", text: "My notes").hover
+    resume_palette_request
+    page.driver.browser.action.click.perform
+    assert_current_path personal_notes_path
+  end
+
+  test "Enter falls back to full search when the typed query fails" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [role=option]", text: "New card"
+    fail_next_query
+    find("#command-palette-q").send_keys("calendar", :enter)
+    assert_current_path search_path(q: "calendar")
+  end
+
+  test "a failed link prefetch leaves Enter waiting for the palette query" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    notes = find("dialog [role=option]", text: "My notes")
+    page.execute_script(<<~JS, notes)
+      const link = arguments[0]
+      link.addEventListener("turbo:before-fetch-request", event => {
+        event.detail.fetchRequest = { response: new Promise(resolve => {
+          window.failPrefetch = () => resolve(new Response("", { status: 500 }))
+        }) }
+        document.body.dataset.prefetch = "waiting"
+      }, { once: true })
+      link.addEventListener("turbo:before-fetch-response", () => document.body.dataset.prefetch = "failed", { once: true })
+    JS
+    notes.hover
+    assert_selector "body[data-prefetch=waiting]"
+    pause_palette_request
+    find("#command-palette-q").send_keys("calendar", :enter)
+    assert_selector "body[data-matches=waiting]"
+    page.execute_script("window.failPrefetch()")
+    assert_selector "body[data-prefetch=failed]"
+    page.execute_script("window.sendQuery()")
+    assert_current_path calendar_path
+  end
+
+  test "Enter during frame replacement follows the chosen action" do
+    start_slow_search "new"
+    find("#command-palette-q").send_keys(:arrow_down)
+    assert_selector "dialog [aria-selected=true]", text: "New to-do"
+    # Press Enter after the new HTML lands but before turbo:frame-load.
+    page.execute_script(<<~JS)
+      const frame = document.querySelector("#command_palette_results")
+      new MutationObserver((changes, observer) => {
+        if (!frame.querySelector("[role=listbox]")) return
+        observer.disconnect()
+        document.querySelector("#command-palette-q").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))
+      }).observe(frame, { childList: true })
+      window.sendQuery()
+    JS
+    assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
+  end
+
+  test "a failed project filter stays in quick create and Enter retries" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    find("dialog [role=option]", text: "New card").click
+    assert_selector ".command-palette__step-title", text: "New card · Choose a project"
+    pause_palette_request
+    fail_next_query
+    field = find("#command-palette-q")
+    field.send_keys("alpha", :enter)
+    assert_selector "body[data-matches=waiting]"
+    page.execute_script("window.sendQuery()")
+    assert_selector "body[data-query=failed] dialog[open] .command-palette__step-title", text: "Choose a project"
+    assert_field "command-palette-q", with: "alpha"
+    field.send_keys(:enter)
+    assert_selector ".command-palette__step-title", text: "New card · Alpha Build · Choose a board"
+  end
+
+  test "typing after an arrow clears the old highlight and Enter follows the new query" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [role=option]", text: "New card"
+    field = find("#command-palette-q")
+    field.send_keys(:arrow_down)
+    assert_selector "dialog [aria-selected=true]", text: "New to-do"
+    pause_palette_request
+    field.send_keys("calendar")
+    assert_selector "body[data-matches=waiting]"
+    assert_no_selector "dialog [aria-selected=true]", wait: 0
+    assert_nil field["aria-activedescendant"]
+    field.send_keys(:enter)
+    page.execute_script("window.sendQuery()")
+    assert_current_path calendar_path
+  end
+
+  test "Enter after undoing an edit waits for the same query to refresh" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    field = find("#command-palette-q")
+    field.send_keys("calendar")
+    assert_selector "dialog [aria-selected=true]", text: "Calendar"
+    pause_palette_request
+    field.send_keys("s", :backspace, :enter)
+    assert_selector "body[data-matches=waiting]"
+    page.execute_script("window.sendQuery()")
+    assert_current_path calendar_path
+  end
+
+  test "holding Enter on New doc does not choose the first project" do
+    sign_in @pat
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [role=option]", text: "New doc"
+    field = find("#command-palette-q")
+    field.send_keys(:arrow_down, :arrow_down, :enter)
+    assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
+    page.execute_script(<<~JS, field)
+      arguments[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true }))
+    JS
+    assert_selector "dialog[open] .command-palette__step-title", text: "New doc · Choose a project"
+  end
+
+  private
+    def fail_next_query
+      page.execute_script(<<~JS)
+        const frame = document.querySelector("#command_palette_results")
+        frame.addEventListener("turbo:before-fetch-request", event => {
+          event.detail.fetchRequest = { response: Promise.resolve(new Response("", { status: 503 })) }
+        }, { once: true })
+        frame.addEventListener("turbo:before-fetch-response", () => document.body.dataset.query = "failed", { once: true })
+      JS
+    end
+
+    def start_slow_search(query)
+      sign_in @pat
+      find("[data-command-palette-open]").click
+      assert_selector "dialog [role=option]", text: "New card"
+      pause_palette_request
+      fill_in "command-palette-q", with: query
+      assert_selector "body[data-matches=waiting]"
+    end
+
+    def pause_palette_request
+      page.execute_script(<<~JS)
+        const frame = document.querySelector("#command_palette_results")
+        const ready = () => document.body.dataset.matches = "ready"
+        frame.addEventListener("turbo:before-frame-render", event => {
+          if (event.defaultPrevented) ready()
+          else frame.addEventListener("turbo:frame-load", ready, { once: true })
+        }, { once: true })
+        frame.addEventListener("turbo:before-fetch-request", event => {
+          event.preventDefault()
+          window.sendQuery = event.detail.resume
+          document.body.dataset.matches = "waiting"
+        }, { once: true })
+      JS
+    end
+
+    def resume_palette_request
+      assert_selector "body[data-matches=waiting]"
+      page.execute_script("window.sendQuery()")
+      assert_selector "body[data-matches=ready]"
+    end
+
+    def choose_action(title)
+      query = title.downcase
+      fill_in "command-palette-q", with: query
+      # All four actions are also in the unfiltered suggestions.
+      assert_selector "dialog.command-palette [role=option]", text: "Search everything for “#{query}”"
+      find("dialog.command-palette [role=option]", text: title).click
+    end
 end
