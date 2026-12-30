@@ -53,14 +53,6 @@
   flex-basis: 100%;
 }
 
-.agent-work__request {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .agent-work__request-body {
   display: grid;
   gap: var(--space-1);
