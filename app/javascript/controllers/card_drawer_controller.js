@@ -20,7 +20,7 @@ const cutOff = new Map()
 const staleBoards = new Set()
 
 export default class extends Controller {
-  static targets = [ "drawer", "backdrop", "frame" ]
+  static targets = [ "drawer", "backdrop", "frame", "bar" ]
 
   // Before connect: Stimulus tells of the targets first.
   initialize() {
@@ -131,8 +131,8 @@ export default class extends Controller {
       if (this.element.isConnected && !this.failedRefresh && this.boardStale) this.refreshBoard()
     })
     this.onFrameLoad = (event) => {
-      if (!this.isOpen || event.target !== this.frameTarget) return
-      this.drawerTarget.removeAttribute("aria-busy")
+      if (!this.isOpen || event.target !== this.frameTarget || !this.showingRequestedCard) return
+      if (this.frameTarget.contains(document.activeElement)) return
       const focusable = this.drawerTarget.querySelector("[data-action*='card-drawer#close'], a[href], button:not([disabled]), input:not([disabled])")
       ;(focusable || this.drawerTarget).focus()
     }
@@ -140,6 +140,11 @@ export default class extends Controller {
       // Turbo starts its restore before our popstate listener. Pause the
       // request until we can keep the existing page instead.
       if (this.offlineDrawerBack) event.preventDefault()
+    }
+    // Turbo rethrows the same fetch error even when we handle the visit.
+    const handledFailures = new WeakSet()
+    this.onBoardRejection = (event) => {
+      if (handledFailures.delete(event.reason)) event.preventDefault()
     }
     // A lost connection can make Turbo reload the whole page. During a
     // restart a proxy's error page would replace it on the next retry.
@@ -159,6 +164,7 @@ export default class extends Controller {
       if (restore && card && (!this.hasFrameTarget || this.frameTarget.openCard !== card)) return
 
       event.preventDefault()
+      if (event.detail.error instanceof TypeError) handledFailures.add(event.detail.error)
       // complete() fires turbo:load. Retry later, outside that load event.
       this.failedRefresh = true
       this.scheduleRetry()
@@ -180,7 +186,12 @@ export default class extends Controller {
       }
       const cardId = new URLSearchParams(window.location.search).get("card")
       if (cardId) {
-        if (!event.state?.turbo) this.openCardById(cardId, { pushUrl: false })
+        if (!event.state?.turbo) {
+          this.openCardById(cardId, { pushUrl: false })
+        } else if (!this.isOpen && this.hasFrameTarget && this.frameTarget.openCard === cardId) {
+          // Forward can cancel Back before a failed restore marks the draft as kept.
+          this.frameTarget.keptCardId = cardId
+        }
       } else if (this.isOpen) {
         this.close({ back: true })
       }
@@ -198,6 +209,7 @@ export default class extends Controller {
     document.addEventListener("turbo:fetch-request-error", this.onBoardError)
     document.addEventListener("turbo:before-cache", this.onBeforeCache)
     window.addEventListener("popstate", this.onPopstate)
+    window.addEventListener("unhandledrejection", this.onBoardRejection)
     window.addEventListener("online", this.onOnline)
     document.addEventListener("visibilitychange", this.onVisible)
     document.addEventListener("cairn:drawer-saved", this.onSaved)
@@ -206,6 +218,17 @@ export default class extends Controller {
       this.saves += 1
       this.onLoad()
     }
+  }
+
+  // The card is editable as soon as its markup lands. Back must keep
+  // those edits even before Turbo fires frame-load on a later paint.
+  barTargetConnected() {
+    if (this.showingRequestedCard) this.drawerTarget.removeAttribute("aria-busy")
+  }
+
+  // Back can reconnect the old card while j or k is still loading the next one.
+  get showingRequestedCard() {
+    return this.hasBarTarget && this.barTarget.dataset.drawerCardId === this.frameTarget.openCard
   }
 
   // With the page, or a moment after it: Turbo takes the drawer, which is
@@ -243,6 +266,7 @@ export default class extends Controller {
     document.removeEventListener("turbo:fetch-request-error", this.onBoardError)
     document.removeEventListener("turbo:before-cache", this.onBeforeCache)
     window.removeEventListener("popstate", this.onPopstate)
+    window.removeEventListener("unhandledrejection", this.onBoardRejection)
     window.removeEventListener("online", this.onOnline)
     document.removeEventListener("visibilitychange", this.onVisible)
     if (this.boardStale) staleBoards.add(this.boardPath)
@@ -472,7 +496,7 @@ export default class extends Controller {
     // While a save is on its way, its own answer brings the card.
     if (!this.isOpen || !this.hasFrameTarget || this.saving.size) return
     const url = this.frameTarget.src
-    if (!url || this.drawerTarget.hasAttribute("aria-busy")) return
+    if (!url || !this.showingRequestedCard || this.drawerTarget.hasAttribute("aria-busy")) return
 
     this.cardRequest?.abort()
     const request = this.cardRequest = new AbortController()
@@ -483,7 +507,11 @@ export default class extends Controller {
       if (response.status === 404) return this.sayGone()
 
       const card = response.ok && page.getElementById(this.frameTarget.id)
-      if (card) Turbo.morphTurboFrameElements(this.frameTarget, card)
+      // A morph preserves typed fields. Never carry them across cards.
+      const incoming = card && card.querySelector("[data-drawer-card-id]")
+      if (incoming && this.showingRequestedCard && incoming.dataset.drawerCardId === this.frameTarget.openCard) {
+        Turbo.morphTurboFrameElements(this.frameTarget, card)
+      }
     } catch {
       // Closed, saved or offline meanwhile: the next refresh tries again.
     }

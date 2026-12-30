@@ -71,7 +71,9 @@ export default class extends Controller {
     const tag = element.tagName
     if (tag === "SELECT") return this.hasUnsavedChoice(element)
     if (tag !== "INPUT" && tag !== "TEXTAREA") return false
-    if (tag === "INPUT" && [ "hidden", "submit", "button", "reset", "checkbox", "radio" ].includes(element.type)) {
+    // Keep the draft's original card even if the form action changes.
+    if (element.type === "hidden") return element.name === "step[card_id]"
+    if (tag === "INPUT" && [ "submit", "button", "reset", "checkbox", "radio" ].includes(element.type)) {
       return false
     }
     if (element.form && this.submittingForms.has(element.form)) return false
