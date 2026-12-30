@@ -17,6 +17,38 @@ A new project starts with **Boards**, **To-dos** and **Docs & Files**. To use
 more tools (**Messages**, **Calendar**, **Check-ins**), choose **Edit** on the
 project and tick them. Turning a tool off hides it; nothing in it is deleted.
 
+## To put projects in folders
+
+1. On **Projects**, choose **New folder**, enter a **Folder name** and
+   choose **Add folder**. The new folder opens.
+2. Go back to **Projects**. Choose the folder icon on a project you can
+   change. Under **Move to folder**, pick the folder and choose **Move**.
+   To take a project out, pick **No folder** and choose **Move**.
+3. Open the folder to see its projects. Type part of a name in **Filter
+   projects** to narrow the list. **Grid** and **List** change the layout.
+
+The person who made the folder and the owner can open its **•••** menu to
+rename it or choose **Delete folder**. Deleting a folder keeps its projects.
+Moving a project leaves its membership alone.
+
+## To start from a template
+
+Open the project you want to reuse. Choose **•••** and **Save as template**.
+On **Projects**, choose **Start a project**. Under **Start from template**,
+pick the project, give the new one a name and choose **Create project**.
+The list shows active templates where you are on the team.
+
+- Boards come with their columns, ready for new cards.
+- Active to-do lists keep their groups and open to-dos. Assign people and
+  set fresh due dates in the new project.
+- The new project keeps the labels and tools. It copies published
+  docs and messages under your name. Drafts, attachments and comments stay
+  in the original project.
+
+You are the first member. Review the copied writing before you
+[add anyone else](#to-add-people-and-agents). To take the original off the
+list, open its **•••** menu and choose **Stop using as template**.
+
 ## The project home
 
 The home page has one card for each tool that has something in it: its boards
@@ -55,6 +87,14 @@ those agents had there. See [Agents](agents.md), and
 
 **Pin** (or **Unpin**) beside **Edit** puts the project at the top of
 **Projects** and **Next**, for you only.
+
+## To download one item as Markdown
+
+Open a card, to-do, doc or message. Choose **•••** and **Export .md**.
+The download includes the title, details and text. A card also includes
+its steps as a checklist. Comments stay in Cairn.
+
+For a copy of the whole install, see [Backups](admin.md#backups).
 
 ## The trash
 
