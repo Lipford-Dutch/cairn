@@ -46,8 +46,16 @@ Everything, files included, lives in one data folder.
 
 You need Ruby (the version in `.ruby-version`) and SQLite.
 
+The first command asks GitHub which release is the latest. Git fetches
+that release. Its "detached HEAD" message is expected. On Windows, use
+Git Bash. Without Git, download **Source code (zip)** from the
+[latest release](https://github.com/Lipford-Dutch/cairn/releases/latest)
+and unpack it. Name the folder `cairn` and skip the first two commands if
+you used the zip.
+
 ```bash
-git clone https://github.com/Lipford-Dutch/cairn.git
+release=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/cairn/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p') && printf '%s\n' "$release"
+git clone --branch "${release:?No release found}" https://github.com/Lipford-Dutch/cairn.git
 cd cairn
 bin/setup
 ```
@@ -58,10 +66,14 @@ start it with `bin/dev`.
 
 ## Run it in Docker
 
-With Docker and the compose plugin:
+With Docker and the Compose plugin, use the same release lookup as above.
+For a fresh copy from the zip, start with `cd cairn`. For an existing
+install, follow [the update steps](docs/DEPLOY.md#update-to-a-newer-cairn)
+so you keep your settings.
 
 ```bash
-git clone https://github.com/Lipford-Dutch/cairn.git
+release=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/cairn/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p') && printf '%s\n' "$release"
+git clone --branch "${release:?No release found}" https://github.com/Lipford-Dutch/cairn.git
 cd cairn
 printf 'SECRET_KEY_BASE=%s\nCAIRN_URL=http://localhost:3000\n' "$(openssl rand -hex 64)" > .env
 docker compose up -d --build --wait cairn

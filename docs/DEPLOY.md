@@ -55,16 +55,19 @@ If 3000 is taken, choose another free one and use it below as `CAIRN_PORT`.
 
 ## 2. Get the code
 
+Open a terminal in your home folder. The first command asks GitHub which release is the latest. Git fetches
+that release. Its "detached HEAD" message is expected. On Windows, use
+Git Bash. Without Git, download **Source code (zip)** from the
+[latest release](https://github.com/Lipford-Dutch/cairn/releases/latest)
+and unpack it. If you used the zip, put the folder at `~/cairn` and go
+to step 3.
+
 ```zsh
-cd ~
-git clone https://github.com/Lipford-Dutch/cairn.git cairn
+release=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/cairn/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p') && printf '%s\n' "$release"
+git clone --branch "${release:?No release found}" https://github.com/Lipford-Dutch/cairn.git
 cd ~/cairn
 git log -1 --format='%h %s'
 ```
-
-While the repository is private, the clone needs a GitHub login on this
-machine: `gh auth login` first if `gh` is installed, or clone over ssh with
-`git clone git@github.com:Lipford-Dutch/cairn.git cairn` using a key GitHub knows.
 
 ## 3. Write the settings
 
@@ -306,11 +309,37 @@ containers with the new settings (`restart` alone would keep the old ones).
 
 ### Update to a newer Cairn
 
-Take a backup first (next section), then:
+[Take a backup](#8-backups) first. In a terminal, run `cd ~/cairn`.
+These steps are for a Git checkout. If you used a zip, unpack the latest
+release separately. Keep your settings and make sure the new copy uses
+the same data volume before starting it.
+
+If you used to update with `git pull`, your copy may be newer than the latest
+release. Check before switching so you never start an older version on
+updated data.
+
+```sh
+git fetch --tags
+release=$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/Lipford-Dutch/cairn/releases/latest | sed -n 's|^.*/releases/tag/\(v[0-9][0-9.]*\)$|\1|p') && printf '%s\n' "$release"
+git rev-list --count "refs/tags/$release..HEAD"
+```
+
+The second line prints the release name. If it prints nothing, check your
+connection and try again. Stop if any command reports an error.
+
+- **0**: go ahead with the update.
+- **Any higher number**: your copy has changes the release does not include,
+  so wait for the next release.
+
+Continue in the same terminal so Git uses the release you just checked.
+
+```sh
+git checkout "$release"
+```
+
+Once Git has switched to the release, rebuild and restart Cairn.
 
 ```zsh
-cd ~/cairn
-git pull --ff-only
 docker compose build cairn
 docker compose up -d --wait
 docker compose up -d --force-recreate cloudflared
@@ -351,7 +380,7 @@ docker compose up -d --wait
 docker compose up -d --force-recreate cloudflared
 ```
 
-To update again later, run `git checkout main` first.
+To update again later, follow [Update to a newer Cairn](#update-to-a-newer-cairn).
 
 If it prints a folder, stay on this version for now: start it with
 `docker compose up -d --wait`, which finishes the restore, then run the commands
