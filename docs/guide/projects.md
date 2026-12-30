@@ -81,7 +81,7 @@ those agents had there. See [Agents](agents.md), and
 - **Milestones** opens the project's [milestones](milestones.md).
 - **View as client**, on a project with a client on it, shows the project as
   that client sees it ([Clients](clients.md#to-see-what-a-client-sees)).
-- **Labels** for cards, **Integrations** (webhooks that tell another app what happens) and **Trash**.
+- **Labels** for cards, [Integrations](integrations.md) for GitHub and webhooks, and **Trash**.
 - **Archive** makes the project read-only and moves it to **Archived** on the
   projects list. **Restore** brings it back.
 

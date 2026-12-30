@@ -61,7 +61,7 @@ quick peek) change as you pick:
   finished, and **On hold**, with an optional reason.
 - **Labels**, from the project's list (**Manage labels** edits it).
 - **Blocked by**: see below.
-- **GitHub**, to link a pull request or issue, and **Sharing**, to show the
+- [GitHub](integrations.md#to-follow-a-pull-request-or-issue), to link a pull request or issue, and **Sharing**, to show the
   card to clients or make a [public link](clients.md#public-links).
 
 **Edit** at the top changes the title and description; **Save**.

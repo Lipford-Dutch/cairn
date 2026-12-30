@@ -85,6 +85,7 @@ nav:
       - Clients and public links: guide/clients.md
       - People and accounts: guide/accounts.md
       - Agents: guide/agents.md
+      - GitHub and webhooks: guide/integrations.md
       - Admin: guide/admin.md
       - Connecting an agent: CONNECT-AN-AGENT.md
       - Starting agent work: STARTING-AGENT-WORK.md
