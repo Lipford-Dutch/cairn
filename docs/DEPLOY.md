@@ -336,13 +336,16 @@ that is half restored:
 ```zsh
 cd ~/cairn
 docker compose stop cloudflared cairn
-docker compose run --rm -T cairn ls /data/.cairn-restore
+docker compose run --rm -T cairn find /data -maxdepth 2 -path '/data/.cairn-restore/pending-*'
 ```
 
-If that lists no folder whose name begins with `pending-`, go ahead. If it
-does, stay on this version for now: start it with `docker compose up -d --wait`,
-which finishes the restore, then stop it and look again. If it cannot finish,
-restore a backup in its place, as in "Restore" below, and look again after that.
+The last command only looks. If it prints nothing, no restore is unfinished: go
+ahead. If it prints an error, put that right and look again.
+
+If it prints a folder, stay on this version for now: start it with
+`docker compose up -d --wait`, which finishes the restore, then run the commands
+above again. If it cannot finish, restore a backup in its place, as in "Restore"
+below, and look again after that.
 
 An older version may also refuse a backup made by a newer one, so keep one from
 before the update.
