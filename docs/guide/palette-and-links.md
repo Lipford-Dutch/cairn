@@ -10,8 +10,9 @@ items in the same project.
 
 Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac), press
 <kbd>/</kbd> when you are not typing in a field, or click **Go, jump, or
-search…** in the top bar. Inside a text box, <kbd>Ctrl</kbd>+<kbd>K</kbd>
-makes a link instead.
+search…** in the top bar. <kbd>Ctrl</kbd>+<kbd>K</kbd> also opens the palette while
+you type in a plain text field. In a rich text editor, <kbd>Ctrl</kbd>+<kbd>K</kbd>
+(<kbd>⌘</kbd>+<kbd>K</kbd> on a Mac) makes a link instead.
 
 - **Jump to a place or item.** Type part of a project, board, to-do list, card,
   to-do, doc or message name. Use the arrow keys and <kbd>Enter</kbd> to open

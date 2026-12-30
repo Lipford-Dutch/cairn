@@ -48,7 +48,7 @@ sign-in page sends a reset link ([People and accounts](accounts.md#to-reset-a-fo
 |---|---|
 | **Projects** | Every project you are on, pinned ones first |
 | **Next** | What is next across your projects: each board's columns with their counts, the cards in progress with their next step, overdue and waiting work |
-| **Mine** | Cards, steps and to-dos assigned to you, in every project, grouped by when they are due |
+| **Mine** | Cards, steps and to-dos assigned to you, grouped by project unless you choose **By due date** |
 | **Calendar** | Events, milestones and everything with a due date, across your projects |
 | **Agents** | Your agents, what each is doing, and your tokens; see [Agents](agents.md) |
 | **Activity** | What changed across your projects, newest first |
@@ -65,5 +65,24 @@ The keyboard button at the right end of the dock lists the shortcuts; press
 **Inside a project** every page starts the same way: a small trail back to
 **Projects** and the project, the page's title, its buttons, and the **Tools**
 menu at the right, which goes to any of the project's tools.
+
+## To check a teammate’s workload
+
+Open **Mine**. It starts **By project**. Choose **By due date** to see
+what’s due first. If you share projects with teammates, open the list
+marked **Mine** and choose a name. You see that person’s open work in
+projects you share. Choose **Mine** in the list to return to your own work.
+
+## To copy a private note into a project
+
+In the account menu, open **My notes**. Open a note, or choose **New note**,
+give it a title and choose **Create note**. Under **Copy into a project**,
+choose a project and **Copy as a doc**, or choose a board and **Copy as a
+card**. The card goes in the first column. The original note stays private.
+
+## To remove a bookmark
+
+Open **Bookmarks** in the account menu. Choose **×** (**Remove bookmark**)
+beside the item.
 
 Next: [start a project](projects.md).
