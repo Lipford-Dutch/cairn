@@ -29,12 +29,17 @@ export CAIRN_PORT="$(ruby -rsocket -e 'puts TCPServer.new("127.0.0.1", 0).addr[1
 base="http://localhost:$CAIRN_PORT"
 compose() { docker compose -p "$project" "$@"; }
 
+# The bash of macOS ends with 0 when a variable is not set and there is a trap,
+# so only a script that got to its last line has passed.
+finished=""
 cleanup() {
-  status=$?
+  local status=$?
+  [ -n "$finished" ] || [ "$status" -ne 0 ] || status=1
   [ "$status" = "0" ] || compose logs --no-color --tail 60 cairn >&2 2>/dev/null || true
   compose down -v --remove-orphans >/dev/null 2>&1 || true
   docker image rm -f "$CAIRN_IMAGE" >/dev/null 2>&1 || true
   rm -r "$scratch"
+  exit "$status"
 }
 trap cleanup EXIT
 
@@ -161,3 +166,4 @@ curl -s -b "$jar" "$file_url" | cmp -s - "$file" || fail "the file is not back"
 
 docker stats --no-stream --format 'memory in use: {{.MemUsage}}' "$(compose ps -q cairn)"
 echo "docker-check: ok"
+finished=yes
