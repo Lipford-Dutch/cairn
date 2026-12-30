@@ -486,7 +486,7 @@ module Cairn
         end
         fragment = Loofah.html5_fragment(rendered)
         fragment.css("pre > code").each do |code|
-          if (lang = code["class"].to_s[/\blanguage-([A-Za-z0-9_+-]+)\b/, 1])
+          if (lang = FormattedText::Scrubber.code_language(code["class"]))
             code.parent["data-language"] = lang
           end
         end

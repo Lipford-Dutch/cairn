@@ -25,6 +25,20 @@ class FormattedTextTest < ApplicationSystemTestCase
     assert_empty browser_console_log.map(&:message).grep(/Content Security Policy|Refused to/i)
   end
 
+  test "a code block an agent labels c++ or c# is coloured, and keeps its label when edited" do
+    markdown = %w[ c++ c# ].map { |label| "```#{label}\nreturn 0; // done\n```" }.join("\n\n")
+    comment = messages(:kickoff).comment(by: members(:person), body: Cairn::AgentApi::Shapes.html(markdown))
+    sign_in members(:person)
+    visit project_message_path(projects(:alpha), messages(:kickoff))
+    %w[ c++ c# ].each { |label| assert_selector ".comment__body pre[data-language='#{label}'] .token.comment", text: "// done" }
+
+    visit edit_project_comment_path(projects(:alpha), comment)
+    type_in find("lexxy-editor"), " "
+    click_on "Save"
+    %w[ c++ c# ].each { |label| assert_selector ".comment__body pre[data-language='#{label}'] .token.comment", text: "// done" }
+    assert_equal %w[ c++ c# ], MarkdownExport.from_html(comment.reload.body.body.to_html).scan(/```(\S+)/).flatten
+  end
+
   test "Markdown shortcuts format as you type" do
     sign_in members(:person)
     visit project_card_path(projects(:alpha), cards(:frame_walls))

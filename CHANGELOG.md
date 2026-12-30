@@ -49,6 +49,10 @@ change what an earlier one did.
   shown; its words stay, and nothing stored is changed. A text pasted or
   imported from another program may look plainer than before. The same holds for
   the description of a file or a link, which keeps its simple markup.
+- **Fixed: a code block's language keeps its symbols.** A block an agent sends as
+  `c#`, `c++` or `objective-c++` is labelled and exported as that, not as `c` or
+  `objective-c` (#240). Blocks sent before keep their short label on the page,
+  and export with the whole one unless they were edited since.
 
 ## 0.6.2 (2026-12-29)
 

@@ -25,7 +25,14 @@ class FormattedText::Scrubber < Rails::HTML::PermitScrubber
   ].freeze
   # The same for the names that vary: how many images are side by side, and a
   # code block's language.
-  CLASS_PATTERN = /\A(?:attachment-gallery--\d+|language-[\w+#.-]+)\z/
+  CODE_LANGUAGE = /[\w+#.-]+/
+  CLASS_PATTERN = /\A(?:attachment-gallery--\d+|language-#{CODE_LANGUAGE})\z/
+
+  # The language in the class of a code block made from Markdown, as it was sent
+  # ("c#"), or as much of it as a label can hold ("ruby" of "ruby:app/a.rb").
+  def self.code_language(names)
+    names.to_s[/(?:\A|\s)language-(#{CODE_LANGUAGE})/, 1]
+  end
 
   # The only inline style kept: the editor's text and background highlight
   # colours, which name one of its own colour variables.

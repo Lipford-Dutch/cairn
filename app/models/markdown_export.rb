@@ -114,7 +114,9 @@ class MarkdownExport
 
       def code_block(node)
         code = node.at_css("code") || node
-        language = node["data-language"].presence || code["data-language"].presence || code["class"].to_s[/language-(\S+)/, 1]
+        # The class first: it has what was sent, also in text saved when
+        # data-language held only part of it. The editor saves no class.
+        language = FormattedText::Scrubber.code_language(code["class"]) || node["data-language"].presence || code["data-language"].presence
         "```#{language unless language == 'plain'}\n#{code.text.chomp}\n```\n\n"
       end
 
