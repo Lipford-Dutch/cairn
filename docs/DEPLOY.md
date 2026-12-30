@@ -327,6 +327,29 @@ running under a live server, so a newer `bin/cairn restore` will not notice one
 that is still up. The commands above replace it; a second container, or a
 server started by hand, has to be stopped by you.
 
+### Go back to an older Cairn
+
+Before you put an older version back, stop Cairn and make sure no restore is
+unfinished. Cairn 0.6.2 and older do not look for one, and would start on data
+that is half restored:
+
+```zsh
+cd ~/cairn
+docker compose stop cloudflared cairn
+docker compose run --rm -T cairn find /data -maxdepth 2 -path '/data/.cairn-restore/pending-*'
+```
+
+The last command only looks. If it prints nothing, no restore is unfinished: go
+ahead. If it prints an error, put that right and look again.
+
+If it prints a folder, stay on this version for now: start it with
+`docker compose up -d --wait`, which finishes the restore, then run the commands
+above again. If it cannot finish, restore a backup in its place, as in "Restore"
+below, and look again after that.
+
+An older version may also refuse a backup made by a newer one, so keep one from
+before the update.
+
 ## 8. Backups
 
 Cairn writes a nightly backup automatically into `backups/` inside its data
@@ -410,8 +433,9 @@ the only sign of it, and part of the data. Do not rename or add anything in it
 either: a restore's folder there is named for the environment (`RAILS_ENV`)
 whose data it is, and Cairn does not start when it finds one under another
 name; the message says what to do, with the right name when the folder tells
-it. And let it finish before going
-back to an older version of Cairn: those before this one do not look for it.
+it. And let it finish before you
+[go back to an older version](#go-back-to-an-older-cairn), which may not look
+for it.
 
 **A start that finishes a restore can be slow.** It reads the whole restored
 database and every file first, to be sure of them: about 1 second for every
