@@ -339,8 +339,19 @@ docker compose stop cloudflared cairn
 docker compose run --rm -T cairn find /data -maxdepth 2 -path '/data/.cairn-restore/pending-*'
 ```
 
-The last command only looks. If it prints nothing, no restore is unfinished: go
-ahead. If it prints an error, put that right and look again.
+The last command only looks. If it prints an error, put that right and look
+again. If it prints nothing, no restore is unfinished: put the older version
+back, with its tag in place of `v0.6.2`:
+
+```zsh
+git fetch --tags
+git checkout v0.6.2
+docker compose build cairn
+docker compose up -d --wait
+docker compose up -d --force-recreate cloudflared
+```
+
+To update again later, run `git checkout main` first.
 
 If it prints a folder, stay on this version for now: start it with
 `docker compose up -d --wait`, which finishes the restore, then run the commands
