@@ -26,8 +26,15 @@ is where its events are made. Turn the tool on for a project under **Edit**.
 4. Add a **Location**, a **Link**, **Attendees** and a **Description** if you
    like, then **Create event**.
 
-Attendees are told when they are added to an event. An event can be edited,
-commented on and moved to the trash like anything else.
+Attendees are told when they are added to an event. Open the event
+to leave a comment or choose **Edit** to change it.
+
+## To delete an event
+
+Open the event, choose **•••** beside **Edit**, then **Delete event**.
+Cairn asks you to confirm. Deleting a repeating event deletes **the entire
+series**. In either case, the event and its comments are gone for good.
+They never go to the trash.
 
 ## To subscribe from another calendar app
 

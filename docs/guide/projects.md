@@ -58,6 +58,8 @@ those agents had there. See [Agents](agents.md), and
 
 ## The trash
 
-Cards, to-dos, docs, messages and the rest go to the project's **Trash**
-(**Move to trash** on each). They stay there for 30 days and can be restored
-until then.
+The project's **Trash** holds cards, to-dos, docs, messages, files and
+links for 30 days. Open **Trash** and choose **Restore** beside an item to
+bring it back. **Delete permanently** removes it for good.
+
+[Deleting a calendar event](calendar.md#to-delete-an-event) skips the trash.
