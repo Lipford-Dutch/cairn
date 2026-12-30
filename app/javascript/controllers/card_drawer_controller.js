@@ -30,9 +30,15 @@ export default class extends Controller {
     // How many saves there were, how many the last refresh asked for has in
     // it, and how many the board shows.
     this.saves = this.asked = this.shown = 0
+    this.onFocusIn = (event) => {
+      if (!this.isOpen || this.drawerTarget.contains(event.target) || event.target.closest("dialog[open]")) return
+      this.drawerTarget.focus()
+    }
     this.onKeydown = (event) => {
-      if (!this.isOpen) return
-      if (event.key === "Escape") {
+      if (!this.isOpen || event.defaultPrevented || event.target.closest?.("dialog")) return
+      if (event.key === "Tab") {
+        this.keepTabInside(event)
+      } else if (event.key === "Escape") {
         event.preventDefault()
         this.close()
       } else if (this.isStepKey(event)) {
@@ -139,6 +145,7 @@ export default class extends Controller {
   }
 
   connect() {
+    document.addEventListener("focusin", this.onFocusIn)
     document.addEventListener("keydown", this.onKeydown)
     document.addEventListener("turbo:morph", this.onMorph)
     document.addEventListener("turbo:load", this.onLoad)
@@ -176,6 +183,7 @@ export default class extends Controller {
 
   disconnect() {
     this.cardRequest?.abort()
+    document.removeEventListener("focusin", this.onFocusIn)
     document.removeEventListener("keydown", this.onKeydown)
     document.removeEventListener("turbo:morph", this.onMorph)
     document.removeEventListener("turbo:load", this.onLoad)
@@ -191,7 +199,7 @@ export default class extends Controller {
     // Allow cmd/ctrl/shift/middle-click to open the full card page in a new tab.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
 
-    this.previousFocus = document.activeElement
+    this.previousFocus = event.currentTarget
     const cardId = event.currentTarget.closest("[data-card-id]")?.dataset.cardId
     this.showDrawer({ cardId, pushUrl: true })
   }
@@ -200,7 +208,7 @@ export default class extends Controller {
     const link = this.linkFor(cardId)
     if (!link) return
 
-    this.previousFocus = document.activeElement
+    this.previousFocus = link
     this.showDrawer({ cardId, pushUrl })
     if (this.hasFrameTarget) {
       this.frameTarget.src = link.href
@@ -250,6 +258,7 @@ export default class extends Controller {
   close({ syncUrl = true } = {}) {
     if (!this.isOpen) return
     this.cardRequest?.abort()
+    const returnTo = this.linkFor(this.cardId) || this.previousFocus
     this.cardId = null
     this.drawerTarget.classList.remove("card-drawer--open")
     this.backdropTarget.classList.remove("card-drawer-backdrop--open")
@@ -265,9 +274,7 @@ export default class extends Controller {
       this.setCardQueryParam(null, false)
     }
     if (this.boardStale) this.refreshBoard()
-    if (this.previousFocus && this.previousFocus.isConnected && typeof this.previousFocus.focus === "function") {
-      this.previousFocus.focus()
-    }
+    returnTo?.focus()
     this.previousFocus = null
   }
 
@@ -386,6 +393,22 @@ export default class extends Controller {
   leavesPage(form) {
     const frame = form?.closest?.("form")?.getAttribute("data-turbo-frame")
     return frame === "_top"
+  }
+
+  // The frame, its menus and its forms can change while the drawer is open.
+  // Let the browser handle Tab between controls and wrap only at the ends.
+  keepTabInside(event) {
+    const drawer = this.drawerTarget
+    const candidates = drawer.querySelectorAll("a[href], button, input, select, textarea, summary, [tabindex], [contenteditable=true]")
+    const controls = Array.from(candidates).filter((el) =>
+      (el.tabIndex >= 0 || el.isContentEditable) && !el.matches(":disabled") && !el.closest("[inert]") && el.checkVisibility({ visibilityProperty: true })
+    )
+    const edge = event.shiftKey ? controls[0] : controls.at(-1)
+    if (event.target !== edge && event.target !== drawer && drawer.contains(event.target)) return
+
+    event.preventDefault()
+    const next = event.shiftKey ? controls.at(-1) : controls[0]
+    ;(next || drawer).focus()
   }
 
   isStepKey(event) {

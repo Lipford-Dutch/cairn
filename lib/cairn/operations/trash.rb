@@ -8,7 +8,7 @@ module Cairn
       ITEM = { type: choice(AgentApi::Trash::KINDS, "What kind of item it is", required: true), id: id!("The item's id") }.freeze
 
       # A file or link deleted on the web is gone at once; here it goes to the trash first.
-      operation "trash_item", "Moves a card, to-do, message, note, file or link to the project's trash, where it can be restored for 30 days.",
+      operation "trash_item", "Moves a card, to-do, message, doc, file or link to the project's trash, where it can be restored for 30 days.",
         tool: TOOL, covers: %w[ trash#create project_files#destroy project_links#destroy ], destructive: true, idempotent: true,
         params: ITEM, routes: [ [ "POST", "trash" ] ]
 

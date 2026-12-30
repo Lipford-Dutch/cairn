@@ -6,7 +6,7 @@ module Cairn
 
       TOOL = "manage_comments".freeze
 
-      operation "add_comment", "Comments on a card, to-do, message, note, file, link, calendar event or check-in answer, as you. Use it to report " \
+      operation "add_comment", "Comments on a card, to-do, message, doc, file, link, calendar event or check-in answer, as you. Use it to report " \
           "progress while you work and to say what you did when you finish: what changed, where, and anything left open. Markdown or plain text.",
         covers: %w[ comments#create ],
         params: {

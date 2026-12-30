@@ -1,4 +1,8 @@
 en:
+  activerecord:
+    models:
+      note: Doc
+
   # Cairn shows absolute dates (docs/DESIGN.md section 3): 2026-11-29 17:31
   # for a time, 2026-12-04 for a day.
   time:

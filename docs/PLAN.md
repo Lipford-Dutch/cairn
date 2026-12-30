@@ -10,7 +10,7 @@ which says what was checked and what was not.
 
 A self-hosted project manager for a few people who run many projects, some of them
 for clients, and work with coding agents. A project holds **boards** of cards,
-**to-do lists**, and **messages and notes**, with comments and attachments on all of
+**to-do lists**, and **messages and docs**, with comments and attachments on all of
 them. A cross-project view shows what is assigned to you and what is next.
 
 Agents are members. An agent reads a project, comments, moves cards and ticks
@@ -52,9 +52,9 @@ a person.
 | 3 | Boards: columns and cards; drag a card between columns and reorder it; changes appear live for others | v1 | M3 | Later: Board, Table and Calendar views, a filter kept in the address, select mode, a finishing column per board, and archiving a board |
 | 4 | Cards: title, formatted description, assignees, due date, and steps (a checklist inside the card) | v1 | M3 | Steps are how a milestone list fits on one card. Since v0.5 an optional priority (`urgent`, `high`, `normal`, `low`; unset shows nothing) on Board, Table, My assignments, the API and MCP (#66) |
 | 5 | To-do lists: lists of to-dos with assignees, due dates, notes and completion | v1 | M4 | |
-| 6 | Messages and notes: a message board for announcements and discussion, and notes for longer documents, both with formatted text | v1 | M5 | Notes became docs in Docs & Files (row 18): one word, "doc", and no separate Notes tool; the model is still `Note` |
-| 7 | Comments on cards, to-dos, messages and notes; @mentions | v1 | M6 | |
-| 8 | Attachments: files and images on cards, to-dos, messages, notes and comments, stored on local disk | v1 | M6 | |
+| 6 | Messages and docs: a message board for announcements and discussion, and docs for longer pieces, both with formatted text | v1 | M5 | Notes became docs in Docs & Files (row 18): one word, "doc", and no separate Notes tool; the model is still `Note` |
+| 7 | Comments on cards, to-dos, messages and docs; @mentions | v1 | M6 | |
+| 8 | Attachments: files and images on cards, to-dos, messages, docs and comments, stored on local disk | v1 | M6 | |
 | 9 | My assignments across every project; a per-project activity feed; a "what is next" view across projects | v1 | M7 | The cross-project view is the reason to leave a capped plan. The dock holds Projects, Next, Mine, Calendar, Agents and Activity |
 | 10 | Agents as members: each person adds and revokes their own; an agent shows whose it is and is added to projects by its owner | v1 | M8 | Since the 2026-12-21 review all of it is on the Agents page (in the dock): presence, what each agent works on and has queued, settings, connectors and tokens |
 | 11 | HTTP API and MCP endpoint served by the app: read a project, comment, create and move cards, tick to-dos and steps | v1 | M8 | Streamable HTTP with the agent's token |
@@ -63,7 +63,7 @@ a person.
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
 | 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.kodade.com` |
 | 16 | Import from Basecamp through its JSON export | v0.4 | | `bin/cairn import basecamp` and `/admin/import` |
-| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, notes, files and links; client-only accounts cannot create projects or folders; enforced in `Access`. Since v0.6: View as client (read-only, `Access#client_view?`) and client invitations that must name a project |
+| 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, docs, files and links; client-only accounts cannot create projects or folders; enforced in `Access`. Since v0.6: View as client (read-only, `Access#client_view?`) and client invitations that must name a project |
 | 18 | Project templates; a schedule; recurring check-ins; Docs & Files Vault | v0.3–v0.4 | | Vault (`v0.3`), Schedule/Calendar + `.ics` (`v0.3`), Automatic Check-ins (`v0.3`), Project Templates & Hill Charts (`v0.4`) |
 | 19 | Posting Cairn events into techat rooms | Later | | |
 | 20 | A hosted or managed service | Later | | Not ruled out. The licence lets anyone offer one |
@@ -117,7 +117,7 @@ Rules:
 ### Stored files (decided in M6)
 
 Files live in an item's formatted text: the editor's (Lexxy's) upload button,
-drag and drop and paste all upload through Action Text, so cards, to-dos, messages, notes and
+drag and drop and paste all upload through Action Text, so cards, to-dos, messages, docs and
 comments attach files one way. Cairn serves them itself; nothing new is added.
 - Active Storage's own routes are not drawn (`config.active_storage.draw_routes
   = false`): its blob, representation and redirect routes serve any signed id to
@@ -182,7 +182,7 @@ comments attach files one way. Cairn serves them itself; nothing new is added.
 - One SQLite FTS5 table, `search_entries`, made by a migration with Rails'
   `create_virtual_table`, which `db/schema.rb` dumps and loads (FTS5's own
   shadow tables are left out of the dump), so there is no `structure.sql`.
-  It holds one row per card, step, to-do, message, note and comment: the
+  It holds one row per card, step, to-do, message, doc and comment: the
   title and the plain text of its formatted text (Action Text's
   `to_plain_text`, never the HTML), with the item's type, id, project and,
   for a draft or a comment on one, the draft's author as unsearched columns.
@@ -220,7 +220,7 @@ access.see?(record)           # may they read it?
 access.change?(record)        # may they edit it? false in an archived project
 access.see!(record)           # the same two, raising NotAllowed
 access.change!(record)
-access.readable(scope)        # messages or notes they can see: published, and their own drafts
+access.readable(scope)        # messages or docs they can see: published, and their own drafts
 access.restore?(project)      # the one change allowed on an archived project
 access.create_project?
 access.see_file?(blob)        # a stored file: seen through the items it is on (M6)
@@ -236,7 +236,7 @@ through a read-only token (`Member#read_only?`, set for the request by
 
 A record is a `Project` or anything that answers `#project`, so a board, card or
 to-do needs no rules of its own: give it a `project` and ask `Access`. A record
-that answers `#draft?` (a message or note, M5) is seen and changed by its author
+that answers `#draft?` (a message or doc, M5) is seen and changed by its author
 alone while it is a draft; list such records through `access.readable(scope)` so
 someone else's draft is not found. The rules: a
 removed member has no access; the install's owner sees and changes everything;
@@ -307,7 +307,7 @@ Cairn's side of the bargain:
   The models the web shares are safe on their own too: an unreadable due date
   is an error that keeps the saved one (`DueDate`, on cards, steps and to-dos),
   assignees must be ids, `Search` ignores malformed filters, and comments
-  (10,000 characters), message and note bodies (50,000) and search queries
+  (10,000 characters), message and doc bodies (50,000) and search queries
   (200) are capped. The API accepts only the `Bearer` scheme, in any case, and
   a 429 carries `Retry-After`. A failing MCP tool is logged by name and error
   class only.
@@ -653,7 +653,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   enum (the column is a string); in `Access`, `writer?` admits only `member`, so
   a client changes nothing but their own comments (`Access#comment_on?` lets
   them comment on what they see); `Access#see?` requires `visible_to_clients`
-  on the card, to-do list, message or note (or the card or list a step or to-do
+  on the card, to-do list, message or doc (or the card or list a step or to-do
   is on) when the role is `client`, and sees nothing else in the project.
   Project-scoped controllers are closed to clients except actions opened with
   `open_to_clients`; cross-project pages that gather by project start from
@@ -691,20 +691,19 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   fetches itself again and morphs in place. The broadcast carries no content,
   so what each viewer sees is decided by `Access` on their own request, never
   by what was rendered for someone else.
-- **Message** and **Note**: formatted text; a message invites discussion, a note is
-  a document.
+- **Message** and **Doc** (`Note`): both use formatted text. A message invites discussion.
   Decided in M5: both have a title, an Action Text body, an author, `published_at`
   (empty for a draft) and who last edited them and when (`last_edited_by`,
   `edited_at`); there is no edit history. Their shared rules live in the
   `Writing` concern. A draft is seen and changed only by its author, the
   install's owner included, and publishing cannot be undone. A message lists
   newest first by `published_at`; `pinned_at` puts it above the rest, and any
-  member who may change the project pins or unpins a published message. A note
-  has a whole-number `position` among the project's published notes, joins the
+  member who may change the project pins or unpins a published message. A doc
+  has a whole-number `position` among the project's published docs, joins the
   end when published, and moves one place up or down at a time (the list is
   renumbered from 0 on each move). Bodies go through Action Text's sanitiser
   when rendered, so script, event handlers and `javascript:` links are dropped.
-  Decided in v0.3: a published note keeps its earlier versions
+  Decided in v0.3: a published doc keeps its earlier versions
   (`note_revisions`: title, `body_html`, `body_plain`, who wrote that version
   and when). `Note::History` wraps `#revise`, so an edit from the web, the API
   or MCP that changes the title or body saves the version it replaces in the
@@ -712,7 +711,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   any other, so it keeps the version it replaces too. The history page compares
   versions line by line (`NoteRevision::Diff`, a longest common subsequence).
 - **Folder**, **Project file** and **Project link** (Docs & Files, v0.3): a
-  project's notes are its docs; `folders` (self-nesting through `parent_id`,
+  project stores docs as `Note` records. Its `folders` (self-nesting through `parent_id`,
   at most `Folder::MAX_DEPTH` deep, never inside itself or a folder inside it,
   always in the same project) hold docs (`notes.folder_id`), files and links.
   A folder is deleted only when empty. `project_files` are files uploaded
@@ -724,10 +723,10 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   (`Vault`) lists folders first, then docs, files and links mixed, by a manual
   order (`position` in each table, written whole for one folder by
   `Vault.reorder!`), newest or title. `update_note` with a `position` moves a
-  published note within its folder, in that same order, which `read_project`
+  published doc within its folder, in that same order, which `read_project`
   follows too; `list_items` with `notes` is always newest first, by id. The old
   Notes page sends you to Docs & Files.
-- **Comment**: on a card, to-do, message or note.
+- **Comment**: on a card, to-do, message or doc.
   Decided in M6: one `comments` table with a polymorphic `commentable`, an
   author, an Action Text body and `edited_at`. The `Commentable` concern gives the
   four items `#comment(by:, body:)`; comments list oldest first (newest last). A
@@ -740,7 +739,7 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
   any number of comments, with their files and mentions, in a fixed number of
   queries.
 - **Mention**: a member @mentioned in formatted text (`mentions`: polymorphic
-  `source` — a comment, card, to-do, message or note — the `project`, the
+  `source` — a comment, card, to-do, message or doc — the `project`, the
   `member` mentioned and `mentioned_by`). The `FormattedText` concern keeps the
   rows in line with the text on every save, for members who can see the source
   at that moment; so nothing is recorded for a draft, or a comment on one, until
@@ -770,10 +769,10 @@ Pinned in M0: Rails 8.1.4.1 (current on 2026-11-28) on Ruby 3.4.13 (`.ruby-versi
 - **Event**: one line of the activity feed, written whenever something changes.
   Decided in M7: `events` has the project, the `actor` (the member acting;
   null only if a change is made with no member), the item (`eventable`: a
-  card, to-do, message or note), an `action` and a short `detail`. The actions:
+  card, to-do, message or doc), an `action` and a short `detail`. The actions:
   `created` (card, to-do), `moved` (a card to another column; detail is the
   column), `archived` (card), `completed` (to-do), `completed_step` (on the
-  card; detail is the step), `published` (message or note, never a draft) and
+  card; detail is the step), `published` (message or doc, never a draft) and
   `commented` (on the item; detail is the start of the text; not on a draft).
   M9 adds `work_requested`, `work_started`, `work_finished`, `work_failed`
   and `work_cancelled`, each with `work_request_id` and the reason as detail;
@@ -903,7 +902,7 @@ worktree. `Depends on` shows which milestones can run in parallel.
 | M2 | Projects and project membership | M1 | section 3 row 2 |
 | M3 | Boards, cards and steps | M2 | section 3 rows 3–4 |
 | M4 | To-do lists | M2 | section 3 row 5 |
-| M5 | Messages and notes | M2 | section 3 row 6 |
+| M5 | Messages and docs | M2 | section 3 row 6 |
 | M6 | Comments, mentions and attachments | M3, M4, M5 | section 3 rows 7–8 |
 | M7 | Assignments, activity and the cross-project view | M6 | section 3 row 9 |
 | M8 | Agents as members, HTTP API and MCP endpoint | M6 | section 3 rows 10–11 |
@@ -938,7 +937,7 @@ Decided on 2026-11-28:
 
 1. **What it is:** a Basecamp replacement for a few people, so they can run as
    many projects as they want. It does not have to match Basecamp. v1 starts with
-   projects holding boards, to-dos and messages and notes.
+   projects holding boards, to-dos and messages and docs.
 2. **Agent use is a must.**
 3. **Stack: Rails 8.**
 4. **Assigning a card to an agent starts work** in v1.

@@ -66,6 +66,7 @@ class ShareLinksTest < ActionDispatch::IntegrationTest
     _link, token = make_link(notes(:spec))
     get share_path(token: token)
     assert_response :success
+    assert_select ".share-item__meta", text: /Doc · Alpha Build/
     assert_match "Spec", response.body
   end
 

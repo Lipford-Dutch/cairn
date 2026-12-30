@@ -385,6 +385,49 @@ class BoardsTest < ApplicationSystemTestCase
     assert_selector ".board-column", text: /Done.*Frame the walls/m, wait: 15
   end
 
+  test "Tab wraps in both directions past the closed menus of a read-only drawer" do
+    @project.archive!(by: members(:person))
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    find_link("Frame the walls").send_keys(:enter)
+    assert_selector "#card-drawer a:focus", text: "Open full page"
+    page.send_keys([ :shift, :tab ])
+    assert_selector "#card-drawer :focus"
+    assert_no_selector "#card-drawer a:focus", text: "Open full page"
+    page.send_keys(:tab)
+    assert_selector "#card-drawer a:focus", text: "Open full page"
+  end
+
+  test "Escape dismisses the palette over quick peek without discarding a step" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    assert_selector "#card-drawer a:focus", text: "Open full page"
+    find("#new_step_title").send_keys("Half a step", [ :control, "k" ])
+    assert_selector "dialog.command-palette[open]"
+    find("#command-palette-q").send_keys(:escape)
+    assert_no_selector "dialog.command-palette[open]"
+    assert_field "new_step_title", with: "Half a step"
+  end
+
+  test "Tab stays in quick peek and Escape returns focus to the card" do
+    sign_in members(:person)
+    visit project_board_path(@project, @board)
+    find_link("Frame the walls").send_keys(:enter)
+    assert_selector "#card-drawer a:focus", text: "Open full page"
+
+    page.send_keys([ :shift, :tab ])
+    assert_selector "#card-drawer :focus"
+    assert_no_selector "#card-drawer a:focus", text: "Open full page"
+    page.send_keys(:tab)
+    assert_selector "#card-drawer a:focus", text: "Open full page"
+
+    find_link("Hang the doors").execute_script("this.focus()")
+    assert_selector "#card-drawer:focus-within"
+    page.send_keys(:escape)
+    assert_selector ".card-tile__title:focus", text: "Frame the walls"
+  end
+
   test "an edit in the quick-peek drawer shows on the board behind it" do
     sign_in members(:person)
     visit project_board_path(@project, @board)
@@ -405,6 +448,7 @@ class BoardsTest < ApplicationSystemTestCase
 
     find("#card-drawer").send_keys(:escape)
     assert_no_selector "#card-drawer"
+    assert_selector ".card-tile__title:focus", text: "Frame the walls"
     assert_equal [ "Hang the doors" ], titles_in("To do")
     tile = find(".card-tile", text: "Frame the walls")
     assert_equal "high", tile["data-card-priority"]

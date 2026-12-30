@@ -11,10 +11,11 @@
           <%= icon "ellipsis" %>
         </summary>
         <div class="menu__items">
+          <% target = @calendar_event.recurring? ? "the entire series" : "this event" %>
           <%= button_to "Delete event", project_calendar_event_path(@project, @calendar_event),
                 method: :delete,
                 class: "menu__item menu__item--danger",
-                data: { turbo_confirm: "Delete this event?" } %>
+                data: { turbo_confirm: "Delete #{target} and its comments? This cannot be undone." } %>
         </div>
       </details>
     <% end %>

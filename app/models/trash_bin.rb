@@ -14,7 +14,7 @@ class TrashBin
     "card" => "Card",
     "todo" => "To-do",
     "message" => "Message",
-    "note" => "Note",
+    "note" => "Doc",
     "project_file" => "File",
     "project_link" => "Link"
   }.freeze

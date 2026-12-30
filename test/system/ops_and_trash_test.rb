@@ -53,7 +53,8 @@ class OpsAndTrashTest < ApplicationSystemTestCase
         assert_text "Search index (FTS5)"
         assert_text "Last nightly backup"
         assert_text "Not run yet"
-        assert_text "Download backup"
+        assert_button "Download backup", count: 1
+        within("section[aria-labelledby='ops-backups-heading']") { assert_button "Download backup" }
 
         NightlyBackupJob.perform_now
         visit admin_path

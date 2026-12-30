@@ -63,13 +63,13 @@ class Bookmark < ApplicationRecord
     bookmarkable.is_a?(Project) ? bookmarkable : bookmarkable.project
   end
 
-  # "Project", "Board", "Card", "To-do list", "To-do", "Message" or "Note".
+  # The name shown in Bookmarks and the command palette.
   def kind_name
     Bookmark.kind_name(bookmarkable)
   end
 
   def self.kind_name(record)
-    { "TodoList" => "To-do list", "Todo" => "To-do", "ProjectFile" => "File", "ProjectLink" => "Link" }.fetch(record.class.name, record.class.name)
+    { "TodoList" => "To-do list", "Todo" => "To-do", "ProjectFile" => "File", "ProjectLink" => "Link" }.fetch(record.class.name) { record.model_name.human }
   end
 
   # Where it opens.

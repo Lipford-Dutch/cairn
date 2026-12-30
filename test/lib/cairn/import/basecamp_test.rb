@@ -84,7 +84,8 @@ class Cairn::Import::BasecampTest < ActiveSupport::TestCase
     assert_equal 1, result.notes
     assert_equal 2, result.events
     assert_equal 2, result.comments
-    assert_equal "Created project \"Basecamp Launch\": 1 boards, 1 cards, 1 to-do lists, 1 messages, 1 notes, 2 events", result.summary
+    assert_equal "Created project \"Basecamp Launch\": 1 boards, 1 cards, 1 to-do lists, 1 messages, 1 doc, 2 events", result.summary
+    assert_includes result.with(notes: 2).summary, "2 docs"
 
     card = Board.where(project: result.project).first.cards.first
     assert_equal "Write landing copy", card.title
@@ -123,7 +124,7 @@ class Cairn::Import::BasecampTest < ActiveSupport::TestCase
       status = Cairn::ImportCommand.new([ "basecamp", path, "--owner", members(:owner).email_address ], stdout: stdout, stderr: stderr).run
 
       assert_equal 0, status, stderr.string
-      assert_match(/Created project "Basecamp Launch": 1 boards, 1 cards, 1 to-do lists, 1 messages, 1 notes, 2 events/, stdout.string)
+      assert_match(/Created project "Basecamp Launch": 1 boards, 1 cards, 1 to-do lists, 1 messages, 1 doc, 2 events/, stdout.string)
     end
   end
 

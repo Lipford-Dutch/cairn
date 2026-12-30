@@ -8,7 +8,7 @@
   <% shown_messages = readable_messages.published.pinned.newest_first.to_a + readable_messages.published.unpinned.newest_first.limit(3).to_a %>
   <% shown_notes = readable_notes.published.ordered.limit(5).to_a %>
   <section class="section" id="project-messages" aria-labelledby="project-messages-heading">
-    <%= section_header "Messages and notes", id: "project-messages-heading" %>
+    <%= section_header "Messages and docs", id: "project-messages-heading" %>
     <% if shown_messages.any? || shown_notes.any? %>
       <ul class="list">
         <%= render partial: "messages/message", collection: shown_messages, locals: { kind: true } %>

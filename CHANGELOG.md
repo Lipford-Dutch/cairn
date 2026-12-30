@@ -18,6 +18,11 @@ change what an earlier one did.
   this may be nearly everyone. The old `session_id` cookie is no longer read, and
   sessions without a token are removed. Sign-ins made on 0.6.0 or later carry on,
   and agent, API and MCP tokens keep working.
+- Calendar deletion warns when it removes a whole series and its comments.
+  Project docs are called docs throughout, and Admin has one Download backup
+  button under Backups.
+- Tab stays in the open card drawer. Escape and the close button
+  return focus to the card.
 - **Fixed: an interrupted restore no longer leaves records, attachments and
   push keys from different states.** Cairn finishes it the next time it
   starts, or does not start and says why. Let it finish before going back to
