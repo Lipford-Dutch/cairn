@@ -1405,6 +1405,12 @@ fn quit_on_signals(handle: AppHandle) {
 }
 
 fn main() {
+    // scripts/desktop-version.rb asks the finished app.
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("{}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+
     let child_slot: Arc<Mutex<Option<Child>>> = Arc::new(Mutex::new(None));
     let child_for_setup = Arc::clone(&child_slot);
     let child_for_exit = Arc::clone(&child_slot);

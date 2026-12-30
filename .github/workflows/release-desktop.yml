@@ -48,6 +48,8 @@ jobs:
       - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           bundler-cache: true
+      - name: Check that the tag and the version in the code are the same
+        run: ruby scripts/desktop-version.rb
       - run: bash scripts/accept.sh
 
   desktop-tests:
@@ -294,6 +296,15 @@ jobs:
       - name: Check that no finished file needs a newer macOS
         run: ruby scripts/desktop-floor.rb desktop/src-tauri/target/release/bundle/macos/Cairn.app
 
+      - name: Check that the disk image holds this version
+        run: |
+          set -euo pipefail
+          image="dist/Cairn-${TAG:-dryrun}-macOS-arm64-signed.dmg"
+          [ -f "$image" ] || image="dist/Cairn-${TAG:-dryrun}-macOS-arm64.dmg" # a dry run without the certificate
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" "$image"
+          ruby scripts/desktop-version.rb "$RUNNER_TEMP/image/Cairn.app"
+          hdiutil detach "$RUNNER_TEMP/image"
+
       - name: Upload macOS artifact
         id: upload
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -424,8 +435,12 @@ jobs:
       - name: Refuse an installer with anything in it that is not to be shipped
         shell: bash
         run: |
-          7z x -y -o"$RUNNER_TEMP/installed" desktop/src-tauri/target/release/bundle/nsis/*.exe > /dev/null
+          set -euo pipefail
+          version="$(ruby scripts/desktop-version.rb | tr -d '\r')"
+          installer="desktop/src-tauri/target/release/bundle/nsis/Cairn_${version}_x64-setup.exe"
+          7z x -y -o"$RUNNER_TEMP/installed" "$installer" > /dev/null
           bash scripts/desktop-window-check.sh shipped "$RUNNER_TEMP/installed"
+          ruby scripts/desktop-version.rb "$installer" "$RUNNER_TEMP/installed"
 
       - name: Check Azure Artifact Signing secrets & authenticate
         id: check-azure
@@ -433,8 +448,9 @@ jobs:
         run: |
           $label = if ($env:TAG) { $env:TAG } else { "dryrun" }
           New-Item -ItemType Directory -Force -Path "dist" | Out-Null
-          $installer = Get-ChildItem "desktop\src-tauri\target\release\bundle\nsis\*.exe" | Select-Object -First 1
-          Copy-Item $installer.FullName "dist\Cairn-$label-Windows-x64-setup.exe" -Force
+          $version = ruby scripts\desktop-version.rb
+          if ($LASTEXITCODE -ne 0) { throw "No version" }
+          Copy-Item "desktop\src-tauri\target\release\bundle\nsis\Cairn_${version}_x64-setup.exe" "dist\Cairn-$label-Windows-x64-setup.exe"
 
           if ($env:AZURE_CLIENT_ID -and $env:AZURE_CLIENT_SECRET -and $env:AZURE_TENANT_ID) {
             az login --service-principal -u $env:AZURE_CLIENT_ID -p $env:AZURE_CLIENT_SECRET --tenant $env:AZURE_TENANT_ID --allow-no-subscriptions | Out-Null
@@ -455,16 +471,19 @@ jobs:
           trusted-signing-account-name: "${{ secrets.AZURE_SIGNING_ACCOUNT || 'kodade-signing' }}"
           certificate-profile-name: "${{ secrets.AZURE_SIGNING_PROFILE || 'kodade-public-trust' }}"
           files-folder: "${{ github.workspace }}\\dist"
-          files-folder-filter: "*.exe"
+          files-folder-filter: "Cairn-${{ env.TAG || 'dryrun' }}-Windows-x64-setup.exe"
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Verify Windows signature
+      - name: Verify Windows signature and version
         shell: pwsh
         run: |
+          $label = if ($env:TAG) { $env:TAG } else { "dryrun" }
+          $exe = Get-Item "dist\Cairn-$label-Windows-x64-setup.exe"
+          ruby scripts\desktop-version.rb $exe.FullName
+          if ($LASTEXITCODE -ne 0) { throw "The installer is not this version" }
           if ($env:TAG -or "${{ steps.check-azure.outputs.enabled }}" -eq "true") {
-            $exe = Get-ChildItem "dist\*.exe" | Select-Object -First 1
             $sig = Get-AuthenticodeSignature $exe.FullName
             Write-Host "Signature Status: $($sig.Status) — Signer: $($sig.SignerCertificate.Subject)"
             if ($sig.Status -ne "Valid") {
@@ -575,26 +594,33 @@ jobs:
           set -euo pipefail
           bundle="$PWD/desktop/src-tauri/target/release/bundle"
           check="$PWD/scripts/desktop-window-check.sh"
+          version="$(ruby scripts/desktop-version.rb)"
+          {
+            echo "DEB=$bundle/deb/Cairn_${version}_amd64.deb"
+            echo "APPIMAGE=$bundle/appimage/Cairn_${version}_amd64.AppImage"
+          } | tee "$RUNNER_TEMP/packages" >> "$GITHUB_ENV"
+          . "$RUNNER_TEMP/packages"
           cd "$RUNNER_TEMP"
-          dpkg-deb -x "$bundle"/deb/*.deb from-deb
-          image=("$bundle"/appimage/*.AppImage)
-          "${image[0]}" --appimage-extract > /dev/null
+          dpkg-deb -x "$DEB" from-deb
+          "$APPIMAGE" --appimage-extract > /dev/null
           bash "$check" shipped from-deb squashfs-root
+
+      - name: Check that both packages hold this version
+        run: ruby scripts/desktop-version.rb "$DEB" "$RUNNER_TEMP/from-deb" "$RUNNER_TEMP/squashfs-root"
 
       - name: Check that no finished file needs a newer Linux
         run: |
           set -euo pipefail
-          bundle=desktop/src-tauri/target/release/bundle
-          dpkg-deb -f "$bundle"/deb/*.deb Depends Recommends
-          ruby scripts/desktop-floor.rb "$RUNNER_TEMP/from-deb" "$RUNNER_TEMP/squashfs-root" "$bundle"/appimage/*.AppImage
+          dpkg-deb -f "$DEB" Depends Recommends
+          ruby scripts/desktop-floor.rb "$RUNNER_TEMP/from-deb" "$RUNNER_TEMP/squashfs-root" "$APPIMAGE"
 
       - name: Package Linux builds
         run: |
           set -euo pipefail
           LABEL="${TAG:-dryrun}"
           mkdir -p dist
-          cp desktop/src-tauri/target/release/bundle/appimage/*.AppImage "dist/Cairn-${LABEL}-Linux-x86_64.AppImage"
-          cp desktop/src-tauri/target/release/bundle/deb/*.deb "dist/Cairn-${LABEL}-Linux-amd64.deb"
+          cp "$APPIMAGE" "dist/Cairn-${LABEL}-Linux-x86_64.AppImage"
+          cp "$DEB" "dist/Cairn-${LABEL}-Linux-amd64.deb"
 
       - name: Upload Linux artifact
         id: upload
@@ -622,7 +648,7 @@ jobs:
         run: |
           set -euo pipefail
           sw_vers
-          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" dist/*.dmg
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" "dist/Cairn-${TAG:-dryrun}-macOS-arm64-signed.dmg"
           ditto "$RUNNER_TEMP/image/Cairn.app" /Applications/Cairn.app
           hdiutil detach "$RUNNER_TEMP/image"
           bash scripts/desktop-start.sh "$HOME/Library/Application Support/com.lipforddutch.cairn" \
@@ -644,7 +670,8 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           [System.Environment]::OSVersion.VersionString
-          Start-Process -Wait (Get-Item dist\*.exe).FullName /S
+          $label = if ($env:TAG) { $env:TAG } else { "dryrun" }
+          Start-Process -Wait (Get-Item "dist\Cairn-$label-Windows-x64-setup.exe").FullName /S
           & "C:\Program Files\Git\bin\bash.exe" scripts/desktop-start.sh "$env:APPDATA\com.lipforddutch.cairn" "$env:LOCALAPPDATA\Cairn\cairn-desktop.exe"
           if ($LASTEXITCODE -ne 0) { throw "Cairn did not start" }
 
@@ -656,7 +683,7 @@ jobs:
       fail-fast: false
       matrix:
         recommended: ["true", "false"]
-        package: [deb, AppImage]
+        package: [Linux-amd64.deb, Linux-x86_64.AppImage]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -667,16 +694,17 @@ jobs:
       - name: Install Cairn on a minimal Ubuntu 24.04 and open it
         run: |
           docker run --rm -v "$PWD:/cairn:ro" -e RECOMMENDED=${{ matrix.recommended }} ubuntu:24.04 \
-            bash /cairn/scripts/desktop-start-ubuntu.sh ${{ matrix.package }}
+            bash /cairn/scripts/desktop-start-ubuntu.sh "dist/Cairn-${TAG:-dryrun}-${{ matrix.package }}"
       # A container cannot mount the AppImage as a desktop does.
       - name: Open the AppImage the usual way
-        if: matrix.package == 'AppImage' && matrix.recommended == 'true'
+        if: endsWith(matrix.package, 'AppImage') && matrix.recommended == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb dbus libgtk-3-0t64 libgl1 libegl1 libgles2 tzdata
-          chmod +x dist/*.AppImage
+          image="dist/Cairn-${TAG:-dryrun}-Linux-x86_64.AppImage"
+          chmod +x "$image"
           xvfb-run -a dbus-run-session -- bash scripts/desktop-start.sh \
-            "$HOME/.local/share/com.lipforddutch.cairn" dist/*.AppImage
+            "$HOME/.local/share/com.lipforddutch.cairn" "$image"
 
   publish:
     needs: [build-macos, build-windows, build-linux, start-macos, start-windows, start-linux]
