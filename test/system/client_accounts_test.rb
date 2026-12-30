@@ -50,12 +50,12 @@ class ClientAccountsBrowserTest < ApplicationSystemTestCase
     visit project_people_path(@alpha)
     within("##{ActionView::RecordIdentifier.dom_id(memberships(:sam_on_alpha))}") do
       open_menu "More actions for Sam Teammate"
-      dismiss_confirm(/Remove Sam Teammate from Alpha Build\?/) { click_on "Remove from project" }
+      dismiss_question("Remove Sam Teammate from Alpha Build? Their agents leave with them.") { click_on "Remove from project" }
     end
     assert @alpha.memberships.exists?(member: members(:teammate))
     within("##{ActionView::RecordIdentifier.dom_id(memberships(:sam_on_alpha))}") do
       open_menu "More actions for Sam Teammate"
-      accept_confirm { click_on "Remove from project" }
+      accept_question("Remove Sam Teammate from Alpha Build? Their agents leave with them.") { click_on "Remove from project" }
     end
     assert_text "Sam Teammate is off the project."
   end
@@ -65,7 +65,7 @@ class ClientAccountsBrowserTest < ApplicationSystemTestCase
     visit members_path
     assert_no_button "Restore Rory Removed"
     find("summary", text: "Removed (1)").click
-    accept_confirm { click_on "Restore" }
+    accept_question("Restore Rory Removed? They can sign in again.") { click_on "Restore" }
     assert_text "Rory Removed is restored and can sign in again."
     assert members(:removed).reload.active?
     assert_no_selector "summary", text: /Removed \(/

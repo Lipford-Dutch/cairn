@@ -567,10 +567,10 @@ class BoardsTest < ApplicationSystemTestCase
     check "Select Frame the walls"
     check "Select Hang the doors"
     find("#bulk-bar-more > summary").click
-    dismiss_confirm("Clear the due date on the selected cards?") { click_on "Clear due date" }
+    dismiss_question("Clear the due date on the selected cards?") { click_on "Clear due date" }
     assert_equal Date.new(2027, 1, 5), cards(:frame_walls).reload.due_on
     find("#bulk-bar-more > summary").click unless has_selector?("#bulk-bar-more[open]", wait: 0)
-    accept_confirm("Clear the due date on the selected cards?") { click_on "Clear due date" }
+    accept_question("Clear the due date on the selected cards?") { click_on "Clear due date" }
     assert_text "2 cards updated."
     assert_nil cards(:frame_walls).reload.due_on
     assert_nil cards(:hang_doors).reload.due_on

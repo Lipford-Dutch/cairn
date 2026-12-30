@@ -44,7 +44,7 @@ Scratch data: `CAIRN_DATA` moves the databases, stored files and push keys.
 |---|---|---|---|
 | Linux | Docker image, from source, desktop app (`.deb`, `.AppImage`) | a Linux machine | Docker needed for `docker-check.sh` |
 | macOS | desktop app (Apple silicon), Docker, from source | a Mac | CI there runs only by hand |
-| Windows | desktop app | read for it | the release job starts the bundled server there (`scripts/desktop-smoke.sh`); nothing opens the installed app |
+| Windows | desktop app | read for it | the release job starts the bundled server there (`scripts/desktop-smoke.sh`) and presses buttons that ask in the app's window (`scripts/desktop-window-check.sh`, a build of its own); nothing opens the installed app |
 
 The desktop app (`docs/DESKTOP.md`): build it as the jobs in
 `.github/workflows/release-desktop.yml` do and run the built app with `HOME`

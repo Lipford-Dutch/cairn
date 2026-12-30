@@ -196,6 +196,25 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     attach_file(file_fixture(name).to_s) { find("lexxy-toolbar button[name='file']").click }
   end
 
+  # Presses what asks first, checks the whole question, and says yes.
+  def accept_question(question, &press)
+    answer_question(question, "button[data-confirm-yes]:enabled", &press)
+  end
+
+  # The same, but says no.
+  def dismiss_question(question, &press)
+    answer_question(question, "button:not([data-confirm-yes])", &press)
+  end
+
+  def answer_question(question, button)
+    yield
+    # The yes button takes no press for a moment, and Cancel no click.
+    page.document.assert_selector "dialog.confirm-dialog button[data-confirm-yes]:enabled"
+    page.document.assert_selector ".confirm-dialog__question", exact_text: question, count: 1
+    page.document.find(".confirm-dialog #{button}").click
+    page.document.assert_no_selector "dialog.confirm-dialog"
+  end
+
   # Sign out from the account menu in the header.
   def sign_out
     open_menu "Account"

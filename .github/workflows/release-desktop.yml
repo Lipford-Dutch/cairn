@@ -122,12 +122,25 @@ jobs:
           sandbox-exec -p '(version 1)(allow default)(deny file-read* (subpath "/opt/homebrew") (subpath "/usr/local/opt") (subpath "/usr/local/Cellar"))' \
             /bin/bash scripts/desktop-smoke.sh desktop/src-tauri/resources
 
+      # The app's own window, in a build with a driver that no shipped build has:
+      # a button that asks shows its question, does nothing on "no" and acts on
+      # "yes".
+      - name: Press buttons that ask, in the app's window
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: |
+          (cd desktop && tauri build --no-bundle --features window-check -- --locked)
+          /bin/bash scripts/desktop-window-check.sh run desktop/src-tauri/target/release/cairn-desktop
+
       - name: Build Cairn.app (Tauri v2)
         working-directory: desktop
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
           rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles app -- --locked
+
+      - name: Refuse an app with the window check in it
+        run: /bin/bash scripts/desktop-window-check.sh absent desktop/src-tauri/target/release/bundle/macos/Cairn.app/Contents/MacOS/*
 
       - name: Sign, notarize and staple the DMG
         env:
@@ -351,6 +364,14 @@ jobs:
         shell: bash
         run: bash scripts/desktop-smoke.sh desktop/src-tauri/resources
 
+      - name: Press buttons that ask, in the app's window
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        shell: bash
+        run: |
+          (cd desktop && tauri build --no-bundle --features window-check -- --locked)
+          bash scripts/desktop-window-check.sh run desktop/src-tauri/target/release/cairn-desktop.exe
+
       - name: Build Cairn Windows NSIS installer (Tauri v2)
         working-directory: desktop
         shell: pwsh
@@ -376,6 +397,12 @@ jobs:
           # tauri.cmd, not tauri: PowerShell drops the first `--` on its way to
           # npm's .ps1 shim, and Tauri then refuses --locked.
           tauri.cmd build --bundles nsis -- --locked
+
+      - name: Refuse an installer with the window check in it
+        shell: bash
+        run: |
+          7z x -y -o"$RUNNER_TEMP/installed" desktop/src-tauri/target/release/bundle/nsis/*.exe > /dev/null
+          bash scripts/desktop-window-check.sh absent "$RUNNER_TEMP/installed/cairn-desktop.exe"
 
       - name: Check Azure Artifact Signing secrets & authenticate
         id: check-azure
@@ -439,7 +466,7 @@ jobs:
       - name: Install Linux Tauri dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf xvfb
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable, 2026-12-10
@@ -503,12 +530,29 @@ jobs:
           bash scripts/desktop-smoke.sh desktop/src-tauri/resources || status=1
           exit "$status"
 
+      - name: Press buttons that ask, in the app's window
+        if: ${{ !cancelled() }}
+        timeout-minutes: 30
+        run: |
+          (cd desktop && tauri build --no-bundle --features window-check -- --locked)
+          xvfb-run -a dbus-run-session -- bash scripts/desktop-window-check.sh run desktop/src-tauri/target/release/cairn-desktop
+
       - name: Build Cairn Linux AppImage & deb (Tauri v2)
         working-directory: desktop
         run: |
           chmod -R u+w src-tauri/resources src-tauri/target 2>/dev/null || true
           rm -rf src-tauri/target/release/resources src-tauri/target/release/bundle
           tauri build --bundles deb,appimage -- --locked
+
+      - name: Refuse packages with the window check in them
+        run: |
+          set -euo pipefail
+          bundle="$PWD/desktop/src-tauri/target/release/bundle"
+          check="$PWD/scripts/desktop-window-check.sh"
+          cd "$RUNNER_TEMP"
+          dpkg-deb -x "$bundle"/deb/*.deb from-deb
+          "$bundle"/appimage/*.AppImage --appimage-extract > /dev/null
+          bash "$check" absent from-deb/usr/bin/cairn-desktop squashfs-root/usr/bin/cairn-desktop
 
       - name: Package Linux builds
         run: |

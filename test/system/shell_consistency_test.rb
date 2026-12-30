@@ -138,7 +138,7 @@ class ShellConsistencyTest < ApplicationSystemTestCase
     items = find("#bulk-bar-more .bulk-bar__more-items").rect
     assert_operator items.x, :>=, 0
     assert_operator items.x + items.width, :<=, 390, "the More menu stays on screen on a phone"
-    accept_confirm { within("#bulk-bar-more") { click_on "Move to trash" } }
+    accept_question("Move the selected cards to trash? They can be restored for 30 days.") { within("#bulk-bar-more") { click_on "Move to trash" } }
     assert_text "2 cards updated."
     assert_no_selector ".card-tile", text: "Frame the walls"
   end

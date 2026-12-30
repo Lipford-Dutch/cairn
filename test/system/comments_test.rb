@@ -138,7 +138,7 @@ class CommentsTest < ApplicationSystemTestCase
     using_session(:pat) do
       within(".comment") do
         open_menu "More actions for this comment"
-        accept_confirm { click_on "Delete" }
+        accept_question("Delete this comment and its files?") { click_on "Delete" }
       end
       assert_text "Comment deleted."
     end

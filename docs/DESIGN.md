@@ -375,6 +375,11 @@ in an outer `.panel` box.
   JavaScript required). Floating menu surface uses `--color-surface`,
   `--color-border`, `--radius`, and the floating shadow. Destructive items
   (`Delete`, `Remove`) render in `--color-danger`.
+- **Asking first:** Put the question in `data-turbo-confirm` on the form or its
+  button, never in `confirm()`, which shows nothing in the desktop app on
+  macOS. `confirm.js` asks it in a small `<dialog>` on `--color-surface`: the
+  question, `Cancel` (which has the focus), and a button with the asking
+  button's own words, in `--color-danger` if that button is.
 
 ### Metadata & Zero Pill Soup
 

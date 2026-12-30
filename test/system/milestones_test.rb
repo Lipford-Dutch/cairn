@@ -106,7 +106,7 @@ class MilestonesTest < ApplicationSystemTestCase
     assert_selector "h1", text: "v0.5 Shipped"
 
     find(".page .menu__toggle").click
-    accept_confirm { click_on "Delete milestone" }
+    accept_question("Delete v0.5 Shipped? Its cards and to-do lists stay in the project.") { click_on "Delete milestone" }
     assert_text "Milestone deleted."
     assert_text "No milestones yet."
     assert_nil cards(:hang_doors).reload.milestone_id

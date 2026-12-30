@@ -124,7 +124,7 @@ class OpsAndTrashTest < ApplicationSystemTestCase
 
     visit project_card_path(alpha, card)
     open_menu
-    accept_confirm do
+    accept_question("Move this card to trash? It can be restored for 30 days.") do
       click_on "Move to trash"
     end
     assert_current_path project_board_path(alpha, card.board)

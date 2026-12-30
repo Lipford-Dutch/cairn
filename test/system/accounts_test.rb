@@ -40,7 +40,7 @@ class AccountsTest < ApplicationSystemTestCase
     click_on "Members"
     within("li[id^='member_']", text: "Second Person") do
       open_menu "More actions for Second Person"
-      accept_confirm { click_on "Remove" }
+      accept_question("Remove Second Person? They will be signed out and cannot sign in again.") { click_on "Remove" }
     end
     assert_text "Second Person is removed"
   end
