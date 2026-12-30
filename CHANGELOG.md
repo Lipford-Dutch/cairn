@@ -43,6 +43,11 @@ change what an earlier one did.
   before the update if you may need to restore one on 0.6.2.
 - Live updates keep the command palette on the current step and leave the
   keyboard shortcuts dialog open.
+- If Back cannot reach the board, the card drawer keeps what you typed
+  even when the browser still reports a connection. Back after Escape
+  keeps the board on screen too. The board retries through server errors
+  and catches up automatically. Forward reopens a draft kept while you
+  started another card. A saved step clears from the field.
 - **The desktop app takes a server address only written out in full**, such as
   `https://cairn.example.org` or `https://cairn.example.org:8443`. A saved
   server whose address it no longer accepts stays in the list, marked to edit

@@ -86,7 +86,10 @@ export default class CardFilterController extends Controller {
     set("milestone", milestone)
     set("hold", hold ? "1" : "")
     set("overdue", overdue ? "1" : "")
-    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url)
+    if (url.href !== window.location.href) {
+      window.history.replaceState(window.history.state, "", url)
+      this.dispatch("change", { prefix: "card-filter" })
+    }
   }
 
   toggleButton(button) {
