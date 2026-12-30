@@ -7,13 +7,25 @@ export default class extends Controller {
   static targets = [ "status", "button" ]
   static values = { key: String, url: String }
 
-  // A frozen page resumes without reconnecting. Both permission and the
-  // device list may have changed while the browser was away.
+  // Turbo reconnects a copy of the page. The browser's back/forward cache
+  // instead resumes the original document and fires pageshow.
+  beforeCache() {
+    this.element.dataset.pushStale = "true"
+  }
+
   restore(event) {
-    if (event.persisted) window.location.reload()
+    if (event.persisted) this.refreshDevices()
+  }
+
+  // Keep unsaved preferences outside the frame.
+  refreshDevices() {
+    if (!this.element.isConnected) return
+    this.buttonTarget.hidden = true
+    this.element.closest("turbo-frame").src = window.location.href
   }
 
   async connect() {
+    if (this.element.dataset.pushStale) return this.refreshDevices()
     this.buttonTarget.hidden = true
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
       this.say("This browser cannot get push here. On an iPhone or iPad, open Cairn from the Home Screen.")
@@ -88,7 +100,7 @@ export default class extends Controller {
         body: JSON.stringify(subscription.toJSON())
       })
       if (!response.ok) throw new Error(`Cairn answered ${response.status}`)
-      window.Turbo.visit(window.location.href, { action: "replace" })
+      this.refreshDevices()
     } catch (error) {
       this.say(`Push could not be turned on: ${error.message}`)
     } finally {

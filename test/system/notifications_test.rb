@@ -129,6 +129,50 @@ class NotificationsTest < ApplicationSystemTestCase
     turn_on_push
   end
 
+  test "Back from Profile keeps unsaved preferences while refreshing devices" do
+    sign_in members(:person)
+    visit notification_settings_path
+    turn_on_push
+    uncheck "preferences_mentioned_email"
+    uncheck "preferences_mentioned_push"
+    click_on "Your profile"
+    assert_selector "#name-form"
+    members(:person).push_subscriptions.sole.destroy!
+
+    page.go_back
+    assert_text "No device gets push yet."
+    assert_text "Push is off for this device."
+    assert_unsaved_preferences
+    turn_on_push
+    assert_unsaved_preferences
+  end
+
+  test "Back to a frozen page keeps unsaved preferences while refreshing permission" do
+    sign_in members(:person)
+    visit profile_path
+    page.execute_script('Object.defineProperty(Notification, "permission", { value: "denied", configurable: true })')
+    click_on "Notifications"
+    assert_text "Notifications are blocked for Cairn in this browser's settings."
+    uncheck "preferences_mentioned_email"
+    uncheck "preferences_mentioned_push"
+
+    # ChromeDriver normally disables the back/forward cache. Resume the document as Chrome would.
+    page.execute_script(<<~JS)
+      Object.defineProperty(Notification, "permission", { value: "granted" })
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    JS
+    assert_text "Push is off for this device."
+    assert_unsaved_preferences
+  end
+
+  def assert_unsaved_preferences
+    assert_unchecked_field "preferences_mentioned_email"
+    assert_unchecked_field "preferences_mentioned_push"
+    saved = members(:person).reload.notification_preference("mentioned")
+    assert saved.email
+    assert saved.push
+  end
+
   test "a worker stuck waiting to activate reports failure and allows a fresh check" do
     sign_in members(:person)
     visit profile_path
