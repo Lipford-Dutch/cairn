@@ -53,6 +53,9 @@ change what an earlier one did.
   `c#`, `c++` or `objective-c++` is labelled and exported as that, not as `c` or
   `objective-c` (#240). Blocks sent before keep their short label on the page,
   and export with the whole one unless they were edited since.
+- **The desktop app accepts only its own launcher address for this system.**
+  Any other address on the launcher's host name is not opened, in the window or
+  in the browser.
 
 ## 0.6.2 (2026-12-29)
 
