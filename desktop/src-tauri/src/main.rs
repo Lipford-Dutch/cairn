@@ -3,8 +3,8 @@
 mod profiles;
 
 use profiles::{
-    evaluate_navigation, plan_switch, NavigationDecision, ProfileStore, RemoteProfileRecord,
-    RuntimeSnapshot, ServerMode, ServerProfile, SwitchPlan,
+    evaluate_navigation, may_open_in_browser, plan_switch, NavigationDecision, ProfileStore,
+    RemoteProfileRecord, RuntimeSnapshot, ServerMode, ServerProfile, SwitchPlan,
 };
 use rand::RngCore;
 use serde::Serialize;
@@ -396,11 +396,7 @@ fn probe_remote_origin(origin: &str) -> Result<(), String> {
 }
 
 fn open_external_url(url: &Url) {
-    let scheme = url.scheme();
-    if (scheme != "http" && scheme != "https")
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
+    if !may_open_in_browser(url) {
         return;
     }
 
