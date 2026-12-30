@@ -36,6 +36,21 @@ class NarrowScreensTest < ApplicationSystemTestCase
       search_path(q: "Supercalifragilisticexpialidocious"), profile_path, agents_path ].each { |path| assert_fits path }
   end
 
+  test "a page that is too wide fails, and says what sticks out" do
+    page.current_window.resize_to(360, 740)
+    sign_in @pat
+    visit project_card_path(@project, @card)
+    page.execute_script(%(document.querySelector("main").insertAdjacentHTML("beforeend", "<div class='sticks-out' style='width: 900px'>Wide</div>")))
+    error = assert_raises(Minitest::Assertion) { assert_no_sideways_scroll "the card" }
+    assert_match "the card scrolls sideways", error.message
+    assert_match(/div\.sticks-out from \d+, 900 wide/, error.message)
+    assert_match(/Page complete, fonts loaded, stylesheets: lexxy.* loaded/, error.message)
+    picture = error.message[/Picture: (.+)/, 1]
+    assert_path_exists picture
+  ensure
+    File.delete(picture) if picture && File.exist?(picture)
+  end
+
   test "the members page fits a phone with a long name and address" do
     long_words_everywhere
     page.current_window.resize_to(360, 740)
@@ -65,26 +80,8 @@ class NarrowScreensTest < ApplicationSystemTestCase
       @message.comment(by: @pat, body: "<p>#{WORD}</p>")
     end
 
-    # The page scrolls no wider than the window; on failure, names the elements
-    # that stick out past its right edge. The composer folds its toolbar a frame
-    # after it is drawn, which a busy machine can take its time over.
     def assert_fits(path)
       visit path
-      assert_selector "body"
-      widths = nil
-      give_up = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
-      loop do
-        widths = page.evaluate_script("[document.documentElement.scrollWidth, window.innerWidth]")
-        return assert_operator(widths[0], :<=, widths[1]) if widths[0] <= widths[1]
-        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) > give_up
-        sleep 0.05
-      end
-
-      culprits = page.evaluate_script(<<~JS)
-        Array.from(document.querySelectorAll("body *"))
-          .filter(e => e.getBoundingClientRect().right > window.innerWidth + 1 && !e.closest(".board__columns"))
-          .slice(-6).map(e => e.tagName + "." + e.className + " → " + Math.round(e.getBoundingClientRect().right))
-      JS
-      flunk "#{path} is #{widths[0]} wide in a #{widths[1]} window: #{culprits.join(", ")}"
+      assert_no_sideways_scroll path
     end
 end

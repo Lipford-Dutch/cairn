@@ -123,16 +123,14 @@ class NavigationToolsTest < ApplicationSystemTestCase
     [ inbox_path, bookmarks_path, personal_notes_path, new_personal_note_path, command_palette_path(q: "alpha"),
       project_card_path(@project, @card) ].each do |path|
       visit path
-      overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
-      assert_operator overflow, :<=, 0, "#{path} scrolls sideways"
+      assert_no_sideways_scroll path
     end
   end
 
   test "the header fits a wide screen with every tool on a card page" do
     sign_in @pat
     visit project_card_path(@project, @card)
-    overflow = page.evaluate_script("document.documentElement.scrollWidth - document.documentElement.clientWidth")
-    assert_operator overflow, :<=, 0
+    assert_no_sideways_scroll
     heights = page.evaluate_script("document.querySelector('.site-header__inner').getBoundingClientRect().height")
     assert_operator heights, :<=, 57, "the header stays one line"
   end
