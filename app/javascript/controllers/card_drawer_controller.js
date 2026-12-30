@@ -141,11 +141,18 @@ export default class extends Controller {
       // request until we can keep the existing page instead.
       if (this.offlineDrawerBack) event.preventDefault()
     }
-    // A failed restore normally makes Turbo reload the whole page. The
-    // browser can still report online after the connection has gone.
+    // A lost connection can make Turbo reload the whole page. During a
+    // restart a proxy's error page would replace it on the next retry.
     this.onBoardError = (event) => {
       const visit = Turbo.session.navigator.currentVisit
-      if (!visit || visit.request !== event.detail.request || visit.location.pathname !== this.boardPath) return
+      if (!visit || visit.location.pathname !== this.boardPath) return
+      const response = event.detail.fetchResponse
+      if (response) {
+        // Only page visits target the document root. Leave forms, frames,
+        // prefetches, redirects and access errors to Turbo.
+        if (event.target !== document.documentElement || !response.serverError || response.redirected ||
+            response.location.pathname !== this.boardPath) return
+      } else if (visit.request !== event.detail.request) return
       const restore = visit.action === "restore"
       const card = visit.location.searchParams.get("card")
       if (!restore && !visit.isPageRefresh) return
@@ -159,7 +166,7 @@ export default class extends Controller {
       visit.complete()
     }
     this.onBeforeCache = () => {
-      if (!this.isOpen && this.hasFrameTarget) this.clearFrame()
+      if (!this.isOpen && this.hasFrameTarget && !this.frameTarget.keptCardId) this.clearFrame()
     }
     // Turbo loads the board again for an entry of its own, and the card opens
     // with it (frameTargetConnected); here too, it would be cut short.
@@ -187,6 +194,7 @@ export default class extends Controller {
     document.addEventListener("turbo:morph", this.onMorph)
     document.addEventListener("turbo:load", this.onLoad)
     document.addEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
+    document.addEventListener("turbo:before-fetch-response", this.onBoardError)
     document.addEventListener("turbo:fetch-request-error", this.onBoardError)
     document.addEventListener("turbo:before-cache", this.onBeforeCache)
     window.addEventListener("popstate", this.onPopstate)
@@ -209,8 +217,10 @@ export default class extends Controller {
     frame.addEventListener("turbo:submit-start", this.onSubmitStart)
     const cardId = new URLSearchParams(window.location.search).get("card")
     if (!cardId || cardId === this.cardId) return
-    // Opened while the page was on its way: it stays, with what is typed in it.
-    if (this.isOpen && frame.openCard === cardId) this.cardId = cardId
+    // The permanent drawer outlives the controller. Forward can bring back
+    // a draft we kept hidden while the person was typing on the board.
+    if (frame.keptCardId === cardId) this.reopenCard(cardId)
+    else if (this.isOpen && frame.openCard === cardId) this.cardId = cardId
     else this.openCardById(cardId, { pushUrl: false })
   }
 
@@ -229,6 +239,7 @@ export default class extends Controller {
     document.removeEventListener("turbo:morph", this.onMorph)
     document.removeEventListener("turbo:load", this.onLoad)
     document.removeEventListener("turbo:before-fetch-request", this.keepOfflineDraft)
+    document.removeEventListener("turbo:before-fetch-response", this.onBoardError)
     document.removeEventListener("turbo:fetch-request-error", this.onBoardError)
     document.removeEventListener("turbo:before-cache", this.onBeforeCache)
     window.removeEventListener("popstate", this.onPopstate)
@@ -252,7 +263,7 @@ export default class extends Controller {
     // out of the way, even after the board catches up. Forward reopens it.
     const focus = document.activeElement
     if (!destination.searchParams.has("card") && !this.isOpen && focus !== this.previousFocus && focus !== document.body) {
-      this.keptCardId = this.frameTarget.openCard
+      this.frameTarget.keptCardId = this.frameTarget.openCard
       return
     }
     this.cardId = this.frameTarget.openCard
@@ -266,16 +277,20 @@ export default class extends Controller {
 
     this.previousFocus = event.currentTarget
     const cardId = event.currentTarget.closest("[data-card-id]")?.dataset.cardId
-    if (this.keptCardId && this.keptCardId === cardId) {
+    if (cardId && this.hasFrameTarget && this.frameTarget.keptCardId === cardId) {
       event.preventDefault()
-      this.keptCardId = null
-      this.cardId = cardId
       this.setCardQueryParam(cardId, true)
-      this.revealDrawer()
-      this.refreshCard()
+      this.reopenCard(cardId)
       return
     }
     this.showDrawer({ cardId, pushUrl: true })
+  }
+
+  reopenCard(cardId) {
+    this.cardId = cardId
+    this.previousFocus = this.linkFor(cardId)
+    this.revealDrawer()
+    this.refreshCard()
   }
 
   openCardById(cardId, { pushUrl = true } = {}) {
@@ -322,6 +337,7 @@ export default class extends Controller {
   }
 
   revealDrawer() {
+    if (this.hasFrameTarget) this.frameTarget.keptCardId = null
     this.drawerTarget.hidden = false
     this.backdropTarget.hidden = false
     requestAnimationFrame(() => {
@@ -332,7 +348,7 @@ export default class extends Controller {
   }
 
   clearFrame() {
-    this.keptCardId = null
+    this.frameTarget.keptCardId = null
     this.frameTarget.openCard = null
     this.frameTarget.innerHTML = ""
     this.frameTarget.removeAttribute("src")

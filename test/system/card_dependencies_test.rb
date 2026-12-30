@@ -166,6 +166,37 @@ class CardDependenciesTest < ApplicationSystemTestCase
     browser_console_log
   end
 
+  test "a server error on Back keeps the drawer draft until the board catches up" do
+    open_drawer_with_slow_saves
+    find("#new_step_title").send_keys("Half a step")
+    @walls.update_columns(title: "Frame the north walls")
+    answer_board_requests_with 503
+    page.go_back
+    assert_selector "body[data-board-errors='1'] #card-drawer"
+    assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
+    assert_field "new_step_title", with: "Half a step"
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+    assert_no_selector "html[aria-busy]", visible: :all
+  end
+
+  test "two bad gateway replies during retries keep the draft and the board catches up" do
+    open_drawer_with_slow_saves
+    find("#new_step_title").send_keys("Half a step")
+    @walls.update_columns(title: "Frame the north walls")
+    hold_board_request
+    page.go_back
+    assert_selector "body[data-board-request=waiting]"
+    answer_board_requests_with 502, 502
+    page.execute_script("window.failBack()")
+    assert_selector "body[data-back=done] #card-drawer"
+    assert_selector "body[data-board-errors='2'] #card-drawer"
+    assert_field "new_step_title", with: "Half a step"
+    assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
+    assert_field "new_step_title", with: "Half a step"
+    assert_no_selector "html[aria-busy]", visible: :all
+    browser_console_log
+  end
+
   test "a failed live refresh without a drawer catches up without an online event" do
     sign_in @pat
     visit project_board_path(@project, @board)
@@ -184,7 +215,9 @@ class CardDependenciesTest < ApplicationSystemTestCase
     test "a step saved while Back waits leaves #{draft.empty? ? 'an empty field' : 'the next step draft'}" do
       open_drawer_with_slow_saves
       hold_drawer_save
-      find("#new_step_title").send_keys("Fit a handle", :enter)
+      find("#new_step_title").send_keys("Fit a handle")
+      find("#new_step_due_on").set(Date.new(2027, 1, 5))
+      find("#new_step_title").send_keys(:enter)
       assert_selector "body[data-save=waiting]"
       fill_in "New step", with: draft if draft.present?
       hold_board_request
@@ -197,6 +230,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
       assert_field "new_step_title", with: draft
       assert_selector "#card-drawer .step__title", text: "Fit a handle", count: 1
       assert_field "new_step_title", with: draft
+      assert_field "new_step_due_on", with: draft.empty? ? "" : "2027-01-05", visible: :all
       assert_equal 1, @doors.steps.where(title: "Fit a handle").count
       browser_console_log
     end
@@ -256,24 +290,27 @@ class CardDependenciesTest < ApplicationSystemTestCase
   end
 
   test "a failed Back leaves focus in a new card started while waiting" do
-    open_drawer_with_slow_saves
-    find("#new_step_title").send_keys("Half a step")
-    hold_board_request
-    page.go_back
-    assert_no_selector "#card-drawer"
-    first(".column-add__trigger").click
-    find_field("New card in To do").send_keys("Still typing")
-    page.execute_script("window.failBack()")
-    assert_selector "body[data-back=done] .column-add input:focus" do |input|
-      input.value == "Still typing"
-    end
-    assert_no_selector "html[aria-busy]", visible: :all
-    assert_no_selector "#card-drawer"
+    start_card_during_failed_back
     @walls.revise(by: members(:owner), title: "Frame the north walls")
     assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
     click_on "Hang the doors"
     assert_field "new_step_title", with: "Half a step"
     browser_console_log
+  end
+
+  %w[before after].each do |when_forward|
+    test "Forward reopens the hidden draft #{when_forward} the board catches up" do
+      start_card_during_failed_back
+      @walls.update_columns(title: "Frame the north walls")
+      expected = when_forward == "after" ? "Frame the north walls" : "Frame the walls"
+      assert_selector "#card_#{@walls.id}", text: expected
+      page.go_forward
+      assert_current_path project_board_path(@project, @board, card: @doors.id)
+      assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
+      assert_selector "#card-drawer h1", text: "Hang the doors"
+      assert_field "new_step_title", with: "Half a step"
+      browser_console_log
+    end
   end
 
   test "failed Back while the drawer is loading leaves the board usable" do
@@ -639,6 +676,38 @@ class CardDependenciesTest < ApplicationSystemTestCase
   end
 
   private
+    def start_card_during_failed_back
+      open_drawer_with_slow_saves
+      find("#new_step_title").send_keys("Half a step")
+      hold_board_request
+      page.go_back
+      assert_no_selector "#card-drawer"
+      first(".column-add__trigger").click
+      find_field("New card in To do").send_keys("Still typing")
+      page.execute_script("window.failBack()")
+      assert_selector "body[data-back=done] .column-add input:focus" do |input|
+        input.value == "Still typing"
+      end
+      assert_no_selector "html[aria-busy]", visible: :all
+      assert_no_selector "#card-drawer"
+    end
+
+    def answer_board_requests_with(*statuses)
+      page.execute_script(<<~JS, statuses)
+        const statuses = arguments[0], send = window.fetch
+        let count = 0
+        window.fetch = async (input, options) => {
+          if (new URL(input.url || input, location.href).pathname !== location.pathname || !statuses.length) {
+            return send(input, options)
+          }
+          document.body.dataset.boardErrors = ++count
+          return new Response("<html><body>Bad gateway</body></html>", {
+            status: statuses.shift(), headers: { "Content-Type": "text/html" }
+          })
+        }
+      JS
+    end
+
     def hold_drawer_save
       page.execute_script(<<~JS)
         const send = window.fetch
