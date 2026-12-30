@@ -8,7 +8,12 @@ repo_name: Lipford-Dutch/cairn
 edit_uri: edit/main/docs/
 docs_dir: docs
 exclude_docs: |
+  /PLAN.md
+  /DESIGN.md
   /RESEARCH.md
+  /_hooks/
+hooks:
+  - docs/_hooks/changelog.py
 use_directory_urls: true
 
 theme:
@@ -59,9 +64,11 @@ markdown_extensions:
       permalink: true
 
 nav:
-  - Home: index.md
-  - Guide:
+  - Start:
+      - Home: index.md
       - Getting started: guide/getting-started.md
+      - Desktop app: DESKTOP.md
+  - Guide:
       - Projects: guide/projects.md
       - Boards and cards: guide/boards-and-cards.md
       - To-do lists: guide/to-do-lists.md
@@ -79,17 +86,14 @@ nav:
       - People and accounts: guide/accounts.md
       - Agents: guide/agents.md
       - Admin: guide/admin.md
-  - Running Cairn:
-      - Deploying: DEPLOY.md
-      - Desktop app: DESKTOP.md
-      - Notifications: notifications.md
-      - Connected apps: LINK.md
-  - Agents:
       - Connecting an agent: CONNECT-AN-AGENT.md
       - Starting agent work: STARTING-AGENT-WORK.md
-      - The API: AGENTS-API.md
+  - Reference:
       - The cairn command: CLI.md
+      - The API: AGENTS-API.md
       - The connector API: CONNECTOR-API.md
-  - Project:
-      - Plan: PLAN.md
-      - Design: DESIGN.md
+  - Running:
+      - Deploying: DEPLOY.md
+      - Notifications: notifications.md
+      - Connected apps: LINK.md
+  - Changelog: changelog.md
