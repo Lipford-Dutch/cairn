@@ -4,13 +4,20 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
-## Unreleased
+## 0.7.1 (2026-12-30)
+
+On a Mac, the desktop app's buttons that ask first work again. There is no
+setting to change, and nobody is signed out.
 
 - **On a Mac, the desktop app's buttons that ask first work again.** Delete,
   move to trash, archive, revoke, remove and every other button that asks "are
   you sure" did nothing when pressed: no question came up and nothing changed.
   This was so in 0.7.0 and 0.6.2, and probably since the first desktop app,
   0.5.0. Browsers were not affected.
+- **Updating the server is what brings this to a Mac app connected to it.** If
+  you run a Cairn server, update it to 0.7.1; people's Mac apps then work as
+  they are. Only someone who keeps Cairn on their own Mac, as a Local Workspace,
+  has to install the new app.
 - **Rotating a token now asks first.** "Rotate token", for an agent and for a
   personal access token, replaced the token at once, without the question it
   was meant to ask, in every browser and in the desktop app.
@@ -19,11 +26,18 @@ change what an earlier one did.
   yes carries the name of what it does, such as "Move to trash", instead of
   "OK". Cancel, Escape and a click outside the box all mean no. If what it asks
   about changes or goes away while it is open, it closes and nothing is done.
-
+- A double click on a question's button no longer also presses what is behind
+  it.
 - **The Mac app no longer changes itself when it starts.** Its server wrote a
   small file inside the app, and macOS then no longer found the app as it was
   signed. It still opened.
-- **A file the app does not use is no longer shipped** in the desktop apps.
+- A file the app does not use is no longer shipped.
+- **The guide covers more**: a first hour with Cairn, profiles, project folders,
+  templates, Markdown export, GitHub links and webhooks. Installing and updating
+  now start from the latest release, and this changelog is on the docs site.
+- **Going back to 0.7.0** needs no restore: it works on the same data, and
+  everyone stays signed in. The steps are in "Go back to an older Cairn" in
+  `docs/DEPLOY.md`.
 
 ## 0.7.0 (2026-12-30)
 
