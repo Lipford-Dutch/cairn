@@ -89,9 +89,34 @@ class FormattedTextTest < ApplicationSystemTestCase
     %w[ span.mention figure.attachment figure.attachment--file figcaption.attachment__caption a.attachment__name span.attachment__size ].each do |name|
       assert_includes drawn, name
     end
+
+    # Classes added only when the text is drawn count too, not just saved ones.
+    drawn = served_comment_bodies
+    assert_equal 8, drawn.size
+    assert_equal drawing_every_class { served_comment_bodies }, drawn, "a class was dropped from what Cairn wrote"
+  end
+
+  # Draws whatever class the text has.
+  class EveryClass < FormattedText::Scrubber
+    private
+      def keep_known_classes(_node) = nil
   end
 
   private
+    def drawing_every_class
+      scrubber = ActionText::ContentHelper.scrubber
+      ActionText::ContentHelper.scrubber = EveryClass.new
+      yield
+    ensure
+      ActionText::ContentHelper.scrubber = scrubber
+    end
+
+    # As the server sends them, before the page's highlighter colours the code.
+    def served_comment_bodies
+      html = page.evaluate_async_script("fetch(location.href).then(answer => answer.text()).then(arguments[0])")
+      Nokogiri::HTML5(html).css(".comment__body").map(&:inner_html)
+    end
+
     # Posts a comment made by the block, checks that it was saved with these
     # classes and drawn with every class it was saved with, and returns the
     # classes drawn, each with its element: "li.lexxy-nested-listitem".
