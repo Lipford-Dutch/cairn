@@ -1,4 +1,4 @@
 # The one place Cairn's version is set. Loaded by bin/cairn without Rails.
 module Cairn
-  VERSION = "0.6.2"
+  VERSION = "0.7.0"
 end

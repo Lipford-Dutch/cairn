@@ -4,8 +4,42 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
-## Unreleased
+## 0.7.0 (2026-12-30)
 
+A safer restore, drafts that survive a lost connection, and stricter server
+addresses in the desktop app. Nearly everyone signs in once more. There is no
+setting to change.
+
+- **Nearly everyone has to sign in once more.** Any sign-in from before 0.6.0
+  ends with this update, in a browser and in the desktop app. Sign in with the
+  same password, and turn push notifications on again on that device if you used
+  them. Sign-ins made on 0.6.0 or later carry on, and agent, API and MCP tokens
+  keep working.
+- **A restore is all or nothing.** One that is interrupted no longer leaves
+  records, attachments and push keys from different states: Cairn finishes it
+  the next time it starts. If it cannot, Cairn does not start, and its log says
+  what to do. A start that finishes a large restore can take minutes; let it
+  run. See "Restore" in `docs/DEPLOY.md`.
+- **`bin/cairn restore` is refused while Cairn is running** on the same data
+  folder, or another restore is. Stop it first, as the guide always said. A
+  Cairn started during a restore waits for it.
+- **Going back to 0.6.2** works on the same data; the steps are in "Go back to
+  an older Cairn" in `docs/DEPLOY.md`. Check first that no restore is
+  unfinished, as 0.6.2 does not look for one. Sign-ins this update ended stay
+  ended. 0.6.2 refuses to restore a backup made after this update, so keep one
+  from before it.
+- If Back cannot reach the board, the card drawer keeps what you typed
+  even when the browser still reports a connection. Back after Escape
+  keeps the board on screen too. The board retries through server errors
+  and catches up automatically. Forward reopens a draft kept while you
+  started another card. It also keeps edits made as the drawer opens if
+  you go Back and then Forward before the board loads. A saved step
+  clears from the field.
+- Tab stays in the open card drawer. Escape and the close button
+  return focus to the card.
+- In the command palette, a match stays under the pointer while you click
+  it. Enter follows your selection as results arrive. Typing clears the
+  selection, and holding Enter no longer picks a project for you.
 - Returning to Notifications in Chrome no longer leaves the page stuck
   checking whether the browser can get push notifications.
 - The Notifications page checks push again when you go Back and hides the
@@ -14,42 +48,10 @@ change what an earlier one did.
   the page waits up to 15 seconds for the worker to activate.
 - Choosing a command while search results are arriving no longer leaves
   a cancelled search error in the browser console.
-- In the command palette, a match stays under the pointer while you click
-  it. Enter follows your selection as results arrive. Typing clears the
-  selection, and holding Enter no longer picks a project for you.
 - The deployment guide drops the old pmb migration steps. Research notes
   remain in the repository and no longer appear on the docs site.
-- **Sign-ins from before 0.6.0 end with this update.** Every browser or desktop
-  app still using one must sign in once, with the same password, and turn push
-  notifications on again if it used them. On an install that has run for a while
-  this may be nearly everyone. The old `session_id` cookie is no longer read, and
-  sessions without a token are removed. Sign-ins made on 0.6.0 or later carry on,
-  and agent, API and MCP tokens keep working.
-- Calendar deletion warns when it removes a whole series and its comments.
-  Project docs are called docs throughout, and Admin has one Download backup
-  button under Backups.
-- Tab stays in the open card drawer. Escape and the close button
-  return focus to the card.
-- **Fixed: an interrupted restore no longer leaves records, attachments and
-  push keys from different states.** Cairn finishes it the next time it
-  starts, or does not start and says why. Let it finish before going back to
-  0.6.2, which does not look for one.
-- **`bin/cairn restore` is refused while Cairn is running** on the same data
-  folder, or another restore is. Stop it first, as the guide always said. A
-  Cairn started during a restore waits for it.
-- **Going back to 0.6.2.** Putting 0.6.2 back on the same data works, and the
-  removed sessions stay removed. But 0.6.2 refuses to restore a backup made
-  after this update, because it is from a newer version, so keep a backup from
-  before the update if you may need to restore one on 0.6.2.
 - Live updates keep the command palette on the current step and leave the
   keyboard shortcuts dialog open.
-- If Back cannot reach the board, the card drawer keeps what you typed
-  even when the browser still reports a connection. Back after Escape
-  keeps the board on screen too. The board retries through server errors
-  and catches up automatically. Forward reopens a draft kept while you
-  started another card. It also keeps edits made as the drawer opens if
-  you go Back and then Forward before the board loads. A saved step
-  clears from the field.
 - **The desktop app takes a server address only written out in full**, such as
   `https://cairn.example.org` or `https://cairn.example.org:8443`. A saved
   server whose address it no longer accepts stays in the list, marked to edit
@@ -64,10 +66,11 @@ change what an earlier one did.
 - **Formatted text shows only its own styles.** Of the style names (`class`)
   in a saved, pasted or imported text, a page now uses only the ones formatted
   text is written with: nested lists, tables, images side by side, files,
-  mentions, checklists, footnotes and a code block's language. Any other is left out when the text is
-  shown; its words stay, and nothing stored is changed. A text pasted or
-  imported from another program may look plainer than before. The same holds for
-  the description of a file or a link, which keeps its simple markup.
+  mentions, checklists, footnotes and a code block's language. Any other is
+  left out when the text is shown; its words stay, and nothing stored is
+  changed. A text pasted or imported from another program may look plainer than
+  before. The same holds for the description of a file or a link, which keeps
+  its simple markup.
 - **Fixed: a code block's language keeps its symbols.** A block an agent sends as
   `c#`, `c++` or `objective-c++` is labelled and exported as that, not as `c` or
   `objective-c` (#240). Blocks sent before keep their short label on the page,
@@ -79,6 +82,12 @@ change what an earlier one did.
   cannot read the list, it keeps a copy as `server-profiles.json.bad`, beside
   it, before it starts a new one. A list that was no longer text used to be
   left out, and the next change wrote over it.
+- Project docs are called docs everywhere, including the descriptions agents
+  and programs read in the API, MCP and `bin/cairn`. Nothing they send changes:
+  types, fields, tools, commands and addresses still say `note`.
+- Deleting a calendar event warns that its comments go too and, for a repeating
+  one, that the whole series does.
+- Admin has one **Download backup** button, under Backups.
 
 ## 0.6.2 (2026-12-29)
 
