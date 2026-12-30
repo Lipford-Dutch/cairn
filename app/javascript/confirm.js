@@ -9,9 +9,11 @@ import { Turbo } from "@hotwired/turbo-rails"
 // Only a press on the button that says yes is a yes. Cancel, which has the
 // focus, Escape, a click outside, leaving the page, and a page that changed
 // what was asked about are all a no.
-
-// A second click of a double click lands where the dialog has just opened.
-// A click counts once this many milliseconds have passed.
+//
+// Each press does one thing. The second click of a double click lands where
+// the dialog has just opened, or on the page behind it, where it has just
+// closed. So the dialog takes no yes, and then the page no press, for this many
+// milliseconds.
 const SETTLE = 500
 
 let answerNow = null // answers the question on the screen, if there is one
@@ -56,18 +58,20 @@ function ask(question, asker, unchanged) {
   document.body.append(dialog)
 
   return new Promise((resolve) => {
+    const opened = performance.now()
     const listeners = new AbortController()
     const { signal } = listeners
     const changed = new MutationObserver(() => { if (!unchanged()) answer(false) })
     const settled = setTimeout(() => { yes.disabled = false }, SETTLE)
 
-    const answer = (value) => {
+    const answer = (value, { pressed = true } = {}) => {
       if (signal.aborted) return
       value &&= unchanged()
       listeners.abort()
       changed.disconnect()
       clearTimeout(settled)
       answerNow = null
+      if (pressed) shield.up()
       dialog.close()
       dialog.remove()
       // Safari does not focus a button that is clicked, so it cannot give the
@@ -77,7 +81,8 @@ function ask(question, asker, unchanged) {
     }
     answerNow = answer
 
-    const tooSoon = (event) => event.detail > 1 || (event.detail > 0 && yes.disabled)
+    // By when it was pressed: a busy page can hear of it later.
+    const tooSoon = (event) => event.detail > 1 || (event.detail > 0 && event.timeStamp - opened < SETTLE)
     const outside = (event) => {
       const box = dialog.getBoundingClientRect()
       return event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom
@@ -91,7 +96,8 @@ function ask(question, asker, unchanged) {
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog && pressedOutside && outside(event) && !tooSoon(event)) answer(false)
     }, { signal })
-    dialog.addEventListener("cancel", (event) => { event.preventDefault(); answer(false) }, { signal })
+    // Escape presses nothing on the page.
+    dialog.addEventListener("cancel", (event) => { event.preventDefault(); answer(false, { pressed: false }) }, { signal })
     dialog.addEventListener("close", () => answer(false), { signal })
     // An Enter still held down from the button that asked is no answer.
     dialog.addEventListener("keydown", (event) => { if (event.key === "Enter" && event.repeat) event.preventDefault() }, { signal })
@@ -111,15 +117,113 @@ function askFor(form, submitter, question) {
     form.isConnected && (!submitter || submitter.form === form) && snapshot(form, submitter) === before)
 }
 
+// Between the page and what is left of the press that closed the question: the
+// rest of a double click or tap, and a key still held down. It lasts until
+// SETTLE has passed without a press. It is on the window, so it stays when
+// Turbo replaces the page.
+const shield = {
+  until: -Infinity,
+  multiClick: false, // a click counted together with the one that answered may follow
+  press: false, // the pointer went down while the shield was up
+  down: new Set(), // Enter and Space, while they are down in a question
+  held: new Set(), // the same, when they do nothing until they are let go
+
+  up() {
+    this.multiClick = true
+    this.held = new Set(this.down)
+    this.extend()
+  },
+
+  extend() {
+    this.until = performance.now() + SETTLE
+    document.documentElement.toggleAttribute("data-confirm-settling", true)
+    clearTimeout(this.timer)
+    this.timer = setTimeout(() => document.documentElement.removeAttribute("data-confirm-settling"), SETTLE)
+  },
+
+  // By when it was pressed: a busy page can hear of it later.
+  covers(event) { return event.timeStamp < this.until },
+
+  async over() {
+    while (performance.now() < this.until) {
+      await new Promise((resolve) => setTimeout(resolve, this.until - performance.now()))
+    }
+  },
+
+  pointer(event) {
+    if (!event.isTrusted) return // the page's own code, not a press
+    const covered = this.covers(event)
+    if (event.type === "pointerdown") {
+      this.press = covered
+      if (covered) this.extend()
+    }
+    if (event.type === "mousedown" && event.detail < 2 && !covered) this.multiClick = false
+    if (covered || (event.detail > 0 && this.press) || (event.detail > 1 && this.multiClick)) stop(event)
+  },
+
+  // Only the keys that press a button or send a form. In a field, Space types.
+  key(event) {
+    const { key, target, type } = event
+    if (!event.isTrusted || (key !== "Enter" && key !== " ")) return
+    if (type === "keyup") {
+      this.down.delete(key)
+      if (this.held.delete(key)) stop(event)
+      return
+    }
+    if (key === " " && typesIn(target)) return
+    // macOS does not tell when a key pressed together with Command is let go.
+    const tracked = !event.metaKey
+    if (answerNow) {
+      if (tracked) this.down.add(key)
+    } else if (this.held.has(key)) {
+      stop(event)
+    } else if (this.covers(event)) {
+      if (tracked) this.held.add(key)
+      this.extend()
+      stop(event)
+    }
+  },
+
+  letGo() {
+    this.down.clear()
+    this.held.clear()
+  }
+}
+
+function typesIn(element) {
+  return element.isContentEditable || element.matches?.(
+    "textarea, input:not([type=button], [type=submit], [type=reset], [type=image], [type=checkbox], [type=radio], [type=file], [type=color])")
+}
+
+function stop(event) {
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}
+
+for (const type of [ "pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "auxclick" ]) {
+  window.addEventListener(type, (event) => shield.pointer(event), true)
+}
+for (const type of [ "keydown", "keypress", "keyup" ]) window.addEventListener(type, (event) => shield.key(event), true)
+window.addEventListener("blur", () => shield.letGo())
+
+// The browser sends this form by itself, and the page it brings has no shield.
+function leavesPage(form, submitter) {
+  return [ form, submitter ].some((element) => element?.closest("[data-turbo]")?.dataset.turbo === "false")
+}
+
 window.addEventListener("submit", async (event) => {
   const form = event.target
   const submitter = event.submitter
   const question = questionOf(form, submitter)
   if (question === null || form === approved) return
 
-  event.preventDefault()
-  event.stopImmediatePropagation()
+  stop(event)
+  const before = snapshot(form, submitter)
   if (!await askFor(form, submitter, question)) return
+  if (leavesPage(form, submitter)) {
+    await shield.over()
+    if (!form.isConnected || snapshot(form, submitter) !== before) return
+  }
 
   approved = form
   try {

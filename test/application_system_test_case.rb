@@ -213,6 +213,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.document.assert_selector ".confirm-dialog__question", exact_text: question, count: 1
     page.document.find(".confirm-dialog #{button}").click
     page.document.assert_no_selector "dialog.confirm-dialog"
+    assert_question_over
+  end
+
+  # The page takes no press for a moment after an answer.
+  def assert_question_over
+    page.document.assert_no_selector "html[data-confirm-settling]", visible: :all
   end
 
   # Sign out from the account menu in the header.

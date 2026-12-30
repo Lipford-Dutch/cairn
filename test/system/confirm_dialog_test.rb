@@ -157,6 +157,98 @@ class ConfirmDialogTest < ApplicationSystemTestCase
     assert_selector "#confirm-dialog"
   end
 
+  # A press on what lies behind the question, or on the button that has the
+  # focus again, sends something. Each way to press twice starts on Cancel.
+  test "a double click on Cancel presses nothing behind it" do
+    assert_one_press_only { |x, y| 2.times { |n| mouse_click(x, y, count: n + 1) } }
+  end
+
+  test "a double click too slow for the system to count on Cancel presses nothing behind it" do
+    assert_one_press_only { |x, y| mouse_click(x, y); sleep 0.3; mouse_click(x, y) }
+  end
+
+  test "a double tap on Cancel presses nothing behind it" do
+    assert_one_press_only { |x, y| 2.times { tap_at(x, y) } }
+  end
+
+  test "Enter held on Cancel does not ask again" do
+    assert_one_press_only do
+      key_event("keyDown", "Enter")
+      # Longer than the page is covered for.
+      15.times { sleep 0.1; key_event("keyDown", "Enter", autoRepeat: true) }
+      key_event("keyUp", "Enter")
+    end
+  end
+
+  test "Space pressed twice on Cancel does not ask again" do
+    assert_one_press_only { 2.times { key_event("keyDown", " "); key_event("keyUp", " ") } }
+  end
+
+  test "clicking on and on after Cancel presses nothing behind it" do
+    assert_one_press_only { |x, y| 10.times { mouse_click(x, y); sleep 0.1 } }
+  end
+
+  test "after an answer a field takes what is typed, but Enter does not send its form" do
+    ask_to_trash
+    page.execute_script(%(document.body.insertAdjacentHTML("beforeend", `<form id="behind" action="/my/notes" method="post"><input id="typed"></form>`)))
+    cancel = find("#confirm-dialog button", text: "Cancel")
+    sent = record_sent do
+      mouse_click(*middle_of(cancel))
+      page.execute_script("document.querySelector('#typed').focus()")
+      page.driver.browser.action.send_keys("a b c", :enter).perform
+      assert_said_no
+      sleep 0.5
+    end
+    assert_empty sent
+    assert_equal "a b c", find("#typed").value
+  end
+
+  test "a double click on yes sends one request, however long the answer takes" do
+    ask_to_trash
+    cover_page_with_button
+    x, y = middle_of(yes_button)
+    sent = record_sent(delay: 1) do
+      2.times { |n| mouse_click(x, y, count: n + 1) }
+      assert_current_path project_board_path(@alpha, @card.board)
+    end
+    assert_equal [ [ "POST", trash_path_of_card ] ], sent.map { |request| request.first(2) }
+    assert @card.reload.trashed?
+  end
+
+  test "Enter held on yes sends one request, however long the answer takes" do
+    ask_to_trash
+    yes_button.execute_script("this.focus()")
+    sent = record_sent(delay: 1) do
+      key_event("keyDown", "Enter")
+      15.times { sleep 0.1; key_event("keyDown", "Enter", autoRepeat: true) }
+      key_event("keyUp", "Enter")
+      assert_current_path project_board_path(@alpha, @card.board)
+    end
+    assert_equal [ [ "POST", trash_path_of_card ] ], sent.map { |request| request.first(2) }
+    assert_no_selector "#confirm-dialog"
+  end
+
+  # The page the browser brings by itself knows nothing of the press before it.
+  test "a form the browser sends itself goes once the press is over" do
+    agent = members(:pats_agent)
+    AgentToken.issue!(agent)
+    visit agents_path
+    open_menu "More actions for #{agent.name}"
+    click_on "Rotate token"
+    x, y = middle_of(yes_button)
+    page.execute_script(<<~JS)
+      new MutationObserver(() => {
+        if (!document.querySelector("#confirm-dialog")) sessionStorage.closedAt ??= Date.now()
+      }).observe(document.body, { childList: true })
+    JS
+    sent = record_sent do
+      2.times { |n| mouse_click(x, y, count: n + 1) }
+      assert_selector "h1", text: "New token for #{agent.name}"
+    end
+    assert_equal 1, sent.size, sent.inspect
+    assert_operator sent.first.last - page.evaluate_script("Number(sessionStorage.closedAt)"), :>, 450
+  end
+
   test "a second request while it is open is not sent, and does not answer the first" do
     ask_to_trash
     page.execute_script(%(document.querySelector("form[data-turbo-confirm^='Archive this card']").requestSubmit()))
@@ -234,8 +326,76 @@ class ConfirmDialogTest < ApplicationSystemTestCase
 
     def send_enter = page.driver.browser.action.send_keys(:enter).perform
 
+    # One press on Cancel, and what follows it at once, does one thing. The
+    # same button then asks again.
+    def assert_one_press_only
+      ask_to_trash
+      cover_page_with_button
+      page.execute_script("window.asked = 0; new MutationObserver((changes) => changes.forEach((change) => change.addedNodes.forEach((node) => { if (node.id === 'confirm-dialog') window.asked++ }))).observe(document.body, { childList: true })")
+      cancel = find("#confirm-dialog button", text: "Cancel")
+      sent = record_sent do
+        yield(*middle_of(cancel))
+        assert_said_no
+        sleep 0.5 # what was sent has had time to arrive
+      end
+      assert_empty sent
+      assert_equal 0, page.evaluate_script("window.asked")
+
+      page.execute_script("document.querySelector('#behind').remove()")
+      send_enter
+      assert_selector ".confirm-dialog__question", exact_text: TRASH_CARD
+    end
+
+    def trash_path_of_card = project_trash_item_path(@alpha, "card", @card)
+
+    # Behind the question, wherever it is pressed.
+    def cover_page_with_button
+      page.execute_script(<<~JS)
+        document.body.insertAdjacentHTML("beforeend", `<form id="behind" action="/my/notes" method="post">
+          <button style="position: fixed; inset: 0; z-index: 9999; opacity: 0">Behind</button></form>`)
+      JS
+    end
+
+    # Everything sent that is not only read: method, path and when (ms).
+    def record_sent(delay: 0)
+      sent = []
+      subscription = ActiveSupport::Notifications.subscribe("start_processing.action_controller") do |*, payload|
+        next if payload[:method] == "GET"
+
+        sent << [ payload[:method], URI(payload[:path]).path, Time.now.to_f * 1000 ]
+        sleep delay
+      end
+      yield
+      sent
+    ensure
+      ActiveSupport::Notifications.unsubscribe(subscription)
+    end
+
+    def middle_of(element)
+      element.evaluate_script("(() => { const box = this.getBoundingClientRect(); return [ box.x + box.width / 2, box.y + box.height / 2 ] })()")
+    end
+
+    # As the system would report them, with its own count of the clicks.
+    def mouse_click(x, y, count: 1)
+      %w[ mousePressed mouseReleased ].each do |type|
+        page.driver.browser.execute_cdp("Input.dispatchMouseEvent", type:, x:, y:, button: "left", clickCount: count)
+      end
+    end
+
+    def tap_at(x, y)
+      page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x:, y: } ])
+      page.driver.browser.execute_cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
+    end
+
+    def key_event(type, key, **options)
+      code, number, text = { "Enter" => [ "Enter", 13, "\r" ], " " => [ "Space", 32, " " ] }.fetch(key)
+      options[:text] = text if type == "keyDown"
+      page.driver.browser.execute_cdp("Input.dispatchKeyEvent", type:, key:, code:, windowsVirtualKeyCode: number, **options)
+    end
+
     def assert_said_no
       assert_no_selector "#confirm-dialog"
+      assert_question_over
       assert_not @card.reload.trashed?
     end
 end
