@@ -137,7 +137,8 @@ run() {
 command=${1:-}
 [ "$#" -ge 2 ] || fail "usage: desktop-window-check.sh run BINARY | shipped DIR..."
 shift
-for path in "$@"; do [ -s "$path" ] || fail "nothing at $path"; done
+# A folder has no size under Git Bash.
+for path in "$@"; do [ -d "$path" ] || [ -s "$path" ] || fail "nothing at $path"; done
 case "$command" in
   run) run "$1" ;;
   shipped) shipped "$@" ;;
