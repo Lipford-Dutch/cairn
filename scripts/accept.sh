@@ -8,10 +8,16 @@ cd "$(dirname "$0")/.."
 scratch="$(mktemp -d)"
 server_pid=""
 fakes_pid=""
+# The bash of macOS ends with 0 when a variable is not set and there is a trap,
+# so only a script that got to its last line has passed.
+finished=""
 cleanup() {
+  local status=$?
   if [ -n "$server_pid" ]; then kill "$server_pid" 2>/dev/null || true; wait "$server_pid" 2>/dev/null || true; fi
   if [ -n "$fakes_pid" ]; then kill "$fakes_pid" 2>/dev/null || true; wait "$fakes_pid" 2>/dev/null || true; fi
   rm -r "$scratch"
+  [ -n "$finished" ] || [ "$status" -ne 0 ] || status=1
+  exit "$status"
 }
 trap cleanup EXIT
 
@@ -513,3 +519,4 @@ got="$(curl -s -b "$jar" "$photo_url" | cmp -s - test/fixtures/files/photo.png &
 echo "M12: visitors through the tunnel are limited apart, and a backup made while running restores the earlier data and files"
 
 echo "accept: ok"
+finished=yes
