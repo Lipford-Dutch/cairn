@@ -712,16 +712,25 @@ class CardDependenciesTest < ApplicationSystemTestCase
     sign_in @pat
     page.current_window.resize_to(700, 600)
     visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    assert_current_path project_board_path(@project, @board)
     page.execute_script("window.scrollTo(0, 100)")
     assert_equal 100, page.evaluate_script("window.scrollY")
 
-    # Board (scrolled 100) -> Card A -> Card B, then two Backs in a row.
+    # Board (scrolled 100) -> Card A -> Card B, then a second Back inside the first restore gap.
     page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
     assert_selector "h1", text: @walls.title
+    assert_current_path project_card_path(@project, @walls)
     page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @doors))
     assert_selector "h1", text: @doors.title
+    assert_current_path project_card_path(@project, @doors)
 
-    page.execute_script("history.back(); history.back()")
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") history.back()
+      }, { once: true })
+      history.back()
+    JS
     assert_selector "h1", text: @board.name
     assert_current_path project_board_path(@project, @board)
     assert_equal 100, page.evaluate_script("window.scrollY")
