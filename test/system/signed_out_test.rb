@@ -429,12 +429,17 @@ class SignedOutTest < ApplicationSystemTestCase
       sign_in_counting_sockets
       open_card_with_a_draft
       hold_the_answer_and_look_for_the_card(from: "next_person")
+      @restore_store = true
       page.execute_script(how[:here]) if how[:here]
-      in_another_tab(how[:there]) do
+      in_another_tab do
         behind = 5.times.any? do
           marked?("not_in_front", wait: 1) && sleep(0.3) && marked?("not_in_front", wait: 0) || (come_to_front_from_the_other_tab; false)
         end
         assert behind, "Chrome does not put the other tab behind"
+        if how[:there]
+          page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: how[:there])
+          page.execute_script(how[:there])
+        end
         let_the_session_run_out
         sign_in members(:owner)
         assert_no_visit_going
@@ -447,9 +452,6 @@ class SignedOutTest < ApplicationSystemTestCase
       assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
       assert_field "new_step_title", with: ""
       assert_empty page.evaluate_script("window.seen.filter((what) => what !== 'step: ' && what.startsWith('step: '))")
-    ensure
-      page.driver.browser.navigate.refresh # with its own store again
-      page.execute_script("localStorage.clear()")
     end
   end
 
@@ -617,6 +619,15 @@ class SignedOutTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
   end
 
+  def before_teardown
+    super
+  ensure
+    if @restore_store
+      page.driver.browser.navigate.refresh # with its own store again
+      page.execute_script("localStorage.clear()")
+    end
+  end
+
   teardown do
     page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @deaf) if @deaf
   end
@@ -782,11 +793,10 @@ class SignedOutTest < ApplicationSystemTestCase
       fill_in "new_step_title", with: "Half a step"
     end
 
-    def in_another_tab(script = nil)
+    def in_another_tab
       tab = open_new_window
       within_window(tab) do
         page.driver.browser.execute_cdp("Page.bringToFront")
-        page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: script) if script
         page.driver.browser.navigate.to(URI.join(page.server_url, "/").to_s)
         yield
       end
