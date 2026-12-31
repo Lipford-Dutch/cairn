@@ -423,11 +423,17 @@ class CardDependenciesTest < ApplicationSystemTestCase
       window.requestAnimationFrame = (done) => held ? held.push(done) : draw(done)
       frame.addEventListener("turbo:before-fetch-request", () => loads(1))
       frame.addEventListener("turbo:frame-load", () => loads(-1))
+      frame.addEventListener("turbo:before-frame-render", ({ detail }) => { // from the draw itself, before Turbo waits for a repaint
+        const render = detail.render
+        detail.render = (...page) => {
+          held = []
+          return render(...page)
+        }
+      }, { once: true })
       new MutationObserver((changes, observer) => {
         const input = frame.querySelector("#new_step_title")
         if (!input) return
         observer.disconnect()
-        held = []
         input.focus()
         input.value = "Half a step"
         history.back()
