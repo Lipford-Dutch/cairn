@@ -83,6 +83,15 @@ The keyboard button at the right end of the dock lists the shortcuts; press
 **Projects** and the project, the page's title, its buttons, and the **Tools**
 menu at the right, which goes to any of the project's tools.
 
+## When Cairn asks you to confirm
+
+If you choose **Move to trash** on a card, Cairn asks before it moves
+the card. Read the question, then choose **Move to trash** in the box
+to go ahead.
+
+**Cancel** has keyboard focus when the box opens. Choose **Cancel**,
+press <kbd>Esc</kbd> or click outside the box to leave the card in place.
+
 ## To check a teammate's workload
 
 Open **Mine**. It starts **By project**. Choose **By due date** to see

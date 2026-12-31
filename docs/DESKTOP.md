@@ -118,6 +118,12 @@ Local Workspace runs the same built-in nightly backup job as Docker:
 
 ## Upgrading
 
+On a Mac, if **Move to trash** or **Archive** does nothing, check which
+workspace you have open. For **Local Workspace**, install Cairn 0.7.1 or
+later using the steps below. For a remote server, ask the person who runs
+it to update the server to 0.7.1 or later. You can keep your current Mac
+app for that server.
+
 The desktop app does not have an auto-updater yet. To upgrade to a newer
 release:
 
