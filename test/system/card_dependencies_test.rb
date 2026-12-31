@@ -481,8 +481,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
       }.to_a.product([ true, false ]).each do |(way, (shown, filter, go)), during|
         visit project_board_path(@project, @board)
         assert_selector "main turbo-cable-stream-source[connected]", visible: :all
-        click_on "Hang the doors"
-        assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+        open_and_load "Hang the doors"
         hold_board_request
         if own
           find_field("Priority").select(cards(:hang_doors).reload.priority == "high" ? "Low" : "High")
@@ -524,8 +523,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
       "filtered, another one, j" => [ "Trim the doors", "doors", -> { press.call(:escape); assert_no_selector("#card-drawer"); filter.call; click_on("Hang the doors"); assert_selector("#card-drawer h1", text: "Hang the doors"); press.call("j") } ]
     }.each do |way, (shown, filtered, go)|
       visit project_board_path(@project, @board)
-      click_on "Frame the walls"
-      assert_selector "#card_drawer[complete] h1", text: "Frame the walls"
+      open_and_load "Frame the walls"
       hold_board_request
       page.execute_script("Turbo.session.refresh(document.baseURI)")
       assert_selector "body[data-board-request=waiting]"
@@ -554,8 +552,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
   test "a refresh that fails after the card was changed keeps the card on screen and its address, and catches up" do
     sign_in @pat
     visit project_board_path(@project, @board)
-    click_on "Frame the walls"
-    assert_selector "#card_drawer[complete] h1", text: "Frame the walls"
+    open_and_load "Frame the walls"
     page.execute_script(<<~JS)
       const send = window.fetch
       window.fetch = async (input, options) => {
@@ -582,8 +579,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
   test "the board's address still follows a visit, a form and a refresh that is sent on elsewhere" do
     sign_in @pat
     visit project_board_path(@project, @board, q: "doors")
-    click_on "Hang the doors"
-    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    open_and_load "Hang the doors"
     page.execute_script("Turbo.visit(arguments[0], { action: 'replace' })", project_board_path(@project, @board, q: "walls"))
     assert_current_path project_board_path(@project, @board, q: "walls")
     assert_no_selector "html[aria-busy]", visible: :all
@@ -598,8 +594,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector ".board-column h2", text: "Up next"
     assert_current_path project_board_path(@project, @board)
 
-    click_on "Hang the doors"
-    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    open_and_load "Hang the doors"
     hold_board_request
     @pat.sessions.destroy_all
     page.execute_script("Turbo.session.refresh(document.baseURI)")
@@ -614,8 +609,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     sign_in @pat
     page.current_window.resize_to(700, 600) # where the page scrolls, not its columns
     visit project_board_path(@project, @board)
-    click_on "Frame the walls"
-    assert_selector "#card_drawer[complete] h1", text: "Frame the walls"
+    open_and_load "Frame the walls"
     page.execute_script("window.scrollTo(0, 100)")
     hold_board_request
     page.execute_script("Turbo.session.refresh(document.baseURI)")
