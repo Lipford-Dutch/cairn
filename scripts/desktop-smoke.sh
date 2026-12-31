@@ -305,6 +305,29 @@ if answers; then echo "smoke: something still answers on port $PORT" >&2; exit 1
 SERVER=
 step "the server stopped with it"
 
+# And once with its input closed before it is up, as when the app is killed while
+# it opens: the server still starts, and then has to stop, with its scheduled jobs.
+step "starting the server with its app gone already"
+listened() { grep -c "Listening on" "$LOG" || true; }
+before=$(listened)
+if [ -z "$WINDOWS" ]; then set -m; fi
+CAIRN_STOP_WITH_APP=1 PATH="$RUN_PATH" "$RUBY" "$@" < /dev/null >> "$LOG" 2>&1 &
+SERVER=$!
+set +m
+early() { if [ -n "$WINDOWS" ]; then kill -0 "$SERVER" 2>/dev/null; else kill -0 -- "-$SERVER" 2>/dev/null; fi; }
+i=0
+while early; do
+  WINPID=$(tr -d '\r\n' < "$TMP_DIR/server.pid" 2>/dev/null || true)
+  [ "$i" -lt 240 ] || { echo "smoke: the server was still running 120 seconds after it was started with its app gone" >&2; exit 1; }
+  if log_overflow; then exit 1; fi
+  sleep 0.5
+  i=$((i + 1))
+done
+wait "$SERVER" 2>/dev/null || true
+SERVER=
+[ "$(listened)" -gt "$before" ] || { echo "smoke: the server stopped before it was up, which proves nothing" >&2; exit 1; }
+step "the server stopped by itself"
+
 # In the installed app these folders are inside it, and on macOS its signature
 # covers them. The smoke has only used the server as the app does until here.
 made=$(cd "$APP_DIR" && { find tmp log storage -mindepth 1 2>/dev/null || true; } | sort | comm -13 "$BEFORE" -)
