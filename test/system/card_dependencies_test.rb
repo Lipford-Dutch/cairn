@@ -636,6 +636,70 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_equal 100, page.evaluate_script("window.scrollY")
   end
 
+  test "a late scroll event during Back does not overwrite the board's saved scroll" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600)
+    visit project_board_path(@project, @board)
+    page.execute_script("window.scrollTo(0, 100)")
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_current_path project_card_path(@project, @walls)
+    # Deliver the departing page's scroll event (y = 0) in the gap between
+    # turbo:visit (restore) and turbo:render, when history has switched back.
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") window.dispatchEvent(new Event("scroll"))
+      }, { once: true })
+    JS
+    page.go_back
+    assert_current_path project_board_path(@project, @board)
+    assert_equal 100, page.evaluate_script("window.scrollY")
+  end
+
+  test "the board keeps its scroll after a refresh when leaving without scrolling again" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600)
+    visit project_board_path(@project, @board)
+    page.execute_script("window.scrollTo(0, 100)")
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    page.execute_script(<<~JS)
+      window.refreshed = false
+      document.addEventListener("turbo:load", () => { window.refreshed = true }, { once: true })
+      Turbo.session.refresh(document.baseURI)
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet, "not refreshed" unless page.evaluate_script("window.refreshed") }
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_current_path project_card_path(@project, @walls)
+    page.go_back
+    assert_current_path project_board_path(@project, @board)
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    # Forward also keeps its scroll, and Back to a now-shorter page clamps cleanly.
+    page.go_forward
+    assert_current_path project_card_path(@project, @walls)
+    page.execute_script("window.scrollTo(0, 120)")
+    page.go_back
+    assert_current_path project_board_path(@project, @board)
+    assert_equal 100, page.evaluate_script("window.scrollY")
+    page.go_forward
+    assert_current_path project_card_path(@project, @walls)
+    assert_equal 120, page.evaluate_script("window.scrollY")
+
+    # Back to a board that has become shorter clamps cleanly without error.
+    @board.cards.where("title LIKE 'Room %'").delete_all
+    page.execute_script("Turbo.cache.clear()")
+    page.go_back
+    assert_current_path project_board_path(@project, @board)
+    assert_no_text "Room 0"
+    assert_operator page.evaluate_script("window.scrollY"), :>=, 0
+  end
+
   test "failed Back keeps the filter in the board address after closing a card" do
     open_drawer_with_slow_saves
     find("#card-drawer").send_keys(:escape)
