@@ -24,7 +24,7 @@
       <% if new_url %>
         <div class="share-new" id="new-share-link">
           <label class="share-new__label" for="new-share-url">New link — copy it now, it is not shown again</label>
-          <input class="input share-new__url" id="new-share-url" type="text" value="<%= new_url %>" readonly>
+          <input autocomplete="off" class="input share-new__url" id="new-share-url" type="text" value="<%= new_url %>" readonly>
         </div>
       <% end %>
       <% if links.any? %>

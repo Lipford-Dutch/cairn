@@ -4,19 +4,19 @@
 <div class="board-filter" role="search" aria-label="<%= name %>">
   <div class="board-filter__search">
     <%= icon "search" %>
-    <input type="search" class="input board-filter__input" placeholder="Filter cards..." value="<%= filter[:q] %>"
+    <input autocomplete="off" type="search" class="input board-filter__input" placeholder="Filter cards..." value="<%= filter[:q] %>"
            aria-label="Filter cards" data-<%= controller %>-target="query" data-action="input-><%= controller %>#filter">
   </div>
-  <select class="input board-filter__select" aria-label="Filter by assignee"
+  <select autocomplete="off" class="input board-filter__select" aria-label="Filter by assignee"
           data-<%= controller %>-target="assignee" data-action="change-><%= controller %>#filter">
     <%= options_for_select([ [ "All assignees", "" ], [ "Unassigned", "unassigned" ] ] + members.map { |member| [ member_label(member), member.id.to_s ] }, filter[:assignee]) %>
   </select>
-  <select class="input board-filter__select" aria-label="Filter by label"
+  <select autocomplete="off" class="input board-filter__select" aria-label="Filter by label"
           data-<%= controller %>-target="label" data-action="change-><%= controller %>#filter">
     <%= options_for_select([ [ "All labels", "" ], [ "Unlabeled", "unlabeled" ] ] + labels.map { |label| [ label.name, label.id.to_s ] }, filter[:label]) %>
   </select>
   <% if milestones.any? || filter[:milestone].present? %>
-    <select class="input board-filter__select" aria-label="Filter by milestone"
+    <select autocomplete="off" class="input board-filter__select" aria-label="Filter by milestone"
             data-<%= controller %>-target="milestone" data-action="change-><%= controller %>#filter">
       <%= options_for_select([ [ "All milestones", "" ], [ "No milestone", "none" ] ] + milestones.map { |milestone| [ milestone.name, milestone.id.to_s ] }, filter[:milestone]) %>
     </select>

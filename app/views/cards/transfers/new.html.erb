@@ -11,7 +11,7 @@
     </fieldset>
     <div class="field">
       <%= form.label :column_id, "Destination" %>
-      <select name="transfer[column_id]" id="transfer_column_id" required>
+      <select autocomplete="off" name="transfer[column_id]" id="transfer_column_id" required>
         <% @destinations.each do |board| %>
           <optgroup label="<%= "#{board.project.name} · #{board.name}" %>">
             <% board.columns.each do |column| %>

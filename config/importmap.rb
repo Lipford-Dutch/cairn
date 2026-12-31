@@ -2,6 +2,7 @@
 
 pin "application"
 pin "confirm"
+pin "password_forms"
 pin "signed_in"
 pin "kept_page"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"

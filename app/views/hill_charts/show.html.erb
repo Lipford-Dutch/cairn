@@ -60,7 +60,7 @@
               <span class="item-title"><%= entry.label %></span>
               <span class="meta"><%= entry.kind %></span>
             </label>
-            <input type="range" min="0" max="100" step="1" value="<%= entry.position %>" name="position"
+            <input autocomplete="off" type="range" min="0" max="100" step="1" value="<%= entry.position %>" name="position"
                    id="hill_position_<%= entry.key %>" class="hill-chart__range"
                    aria-valuetext="<%= entry.position %>: <%= entry.position <= HillChartPoint::UPHILL_END ? "Figuring it out" : "Making it happen" %>"
                    data-hill-chart-target="range" data-hill-chart-key="<%= entry.key %>"

@@ -24,7 +24,7 @@
       <dl class="integration-card__facts">
         <div>
           <dt>Payload URL</dt>
-          <dd><input class="input integration-card__copy" type="text" readonly value="<%= github_webhook_url(@project) %>" aria-label="Payload URL"></dd>
+          <dd><input autocomplete="off" class="input integration-card__copy" type="text" readonly value="<%= github_webhook_url(@project) %>" aria-label="Payload URL"></dd>
         </div>
         <div>
           <dt>Content type</dt>
@@ -38,7 +38,7 @@
           <dt>Secret</dt>
           <dd id="github-secret">
             <% if revealed["kind"] == "github" && revealed["id"] == @project.id %>
-              <input class="input integration-card__copy secret-reveal" type="text" readonly value="<%= revealed["secret"] %>" aria-label="GitHub webhook secret">
+              <input autocomplete="off" class="input integration-card__copy secret-reveal" type="text" readonly value="<%= revealed["secret"] %>" aria-label="GitHub webhook secret">
               <span class="integration-card__note">Paste it into GitHub now; it is not shown again.</span>
             <% elsif @project.github_connected? %>
               <span class="muted">Set. Shown once when made.</span>
@@ -82,7 +82,7 @@
               </span>
               <% if revealed["kind"] == "webhook" && revealed["id"] == webhook.id %>
                 <label class="integration-card__note" for="<%= dom_id(webhook, :secret) %>">Secret: copy it now, it is not shown again</label>
-                <input class="input integration-card__copy secret-reveal" id="<%= dom_id(webhook, :secret) %>" type="text" readonly value="<%= revealed["secret"] %>">
+                <input autocomplete="off" class="input integration-card__copy secret-reveal" id="<%= dom_id(webhook, :secret) %>" type="text" readonly value="<%= revealed["secret"] %>">
               <% end %>
             </div>
             <% if can_change %>
