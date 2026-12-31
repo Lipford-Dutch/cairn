@@ -263,6 +263,48 @@ fi
 SERVER=
 step "the server stopped"
 
+# Started once more, now by a program that holds the server's input open as the
+# app does, and that is then killed: the server has to answer, and to stop.
+cat > "$SCRATCH/app.rb" <<'RUBY'
+input, KEEP = IO.pipe
+log = ENV.fetch("SERVER_LOG")
+group = Gem.win_platform? ? {} : { pgroup: true }
+server = spawn({ "CAIRN_STOP_WITH_APP" => "1" }, *ARGV, in: input, %i[out err] => [ log, "a" ], **group)
+File.write(ENV.fetch("PIDS"), "#{Process.pid} #{server}\n")
+sleep
+RUBY
+step "starting the server again, as the app does"
+SERVER_LOG=$(native "$LOG") PIDS=$(native "$SCRATCH/pids") PATH="$RUN_PATH" \
+  "$RUBY" "$(native "$SCRATCH/app.rb")" "$(native "$RUBY")" "$@" &
+HOLDER=$!
+answers() { [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/up" || true)" = "200" ]; }
+i=0
+until answers; do
+  [ "$i" -lt 240 ] || { echo "smoke: the server did not answer within 120 seconds" >&2; exit 1; }
+  sleep 0.5
+  i=$((i + 1))
+done
+read -r HOLDER_PID SERVER < <(tr -d '\r' < "$SCRATCH/pids")
+WINPID=$SERVER
+sleep 5
+answers || { echo "smoke: the server did not go on while its app was there" >&2; exit 1; }
+step "it answers; force quitting the program that started it"
+if [ -n "$WINDOWS" ]; then taskkill //PID "$HOLDER_PID" //F > /dev/null; else kill -KILL "$HOLDER_PID"; fi
+wait "$HOLDER" 2>/dev/null || true
+# With what it started: its own process group, or on Windows the one process.
+runs() {
+  if [ -n "$WINDOWS" ]; then within 30 tasklist //FI "PID eq $WINPID" //NH //FO CSV | grep -q -e "\"$WINPID\""; else kill -0 -- "-$SERVER" 2>/dev/null; fi
+}
+i=0
+while runs; do
+  [ "$i" -lt 40 ] || { echo "smoke: the server was still running 20 seconds after its app was killed" >&2; exit 1; }
+  sleep 0.5
+  i=$((i + 1))
+done
+if answers; then echo "smoke: something still answers on port $PORT" >&2; exit 1; fi
+SERVER=
+step "the server stopped with it"
+
 # In the installed app these folders are inside it, and on macOS its signature
 # covers them. The smoke has only used the server as the app does until here.
 made=$(cd "$APP_DIR" && { find tmp log storage -mindepth 1 2>/dev/null || true; } | sort | comm -13 "$BEFORE" -)

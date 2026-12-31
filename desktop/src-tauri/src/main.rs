@@ -314,6 +314,38 @@ fn configure_rails_cmd(
     cmd.creation_flags(CREATE_NO_WINDOW);
 }
 
+fn build_server_command(
+    ruby_bin: &Path,
+    app_dir: &Path,
+    data_dir: &Path,
+    tmp_dir: &Path,
+    secret_key_base: &str,
+    port: u16,
+) -> Command {
+    let mut cmd = Command::new(ruby_bin);
+    cmd.arg("-rbundler/setup")
+        .arg("-rpuma/cli")
+        .arg("-e")
+        .arg("Puma::CLI.new(ARGV).run")
+        .arg("--")
+        .arg("-C")
+        .arg("config/puma.rb")
+        .arg("-b")
+        .arg(format!("tcp://127.0.0.1:{port}"))
+        .arg("-e")
+        .arg("production")
+        .arg("--pidfile")
+        .arg(tmp_dir.join("server.pid"));
+    configure_rails_cmd(
+        &mut cmd, ruby_bin, app_dir, data_dir, tmp_dir, secret_key_base, port,
+    );
+    // The server stops when this pipe closes, which the system sees to however
+    // the app ends (lib/puma/plugin/stop_with_app.rb). The app's end of it is
+    // open for as long as it keeps the Child.
+    cmd.env("CAIRN_STOP_WITH_APP", "1").stdin(Stdio::piped());
+    cmd
+}
+
 fn check_health(port: u16) -> bool {
     let addr = format!("127.0.0.1:{port}");
     let Ok(mut stream) =
@@ -810,6 +842,15 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                 rt.active_origin = None;
             }
 
+            // Nor one from an earlier run of the app.
+            let leftover = state.clone();
+            thread::spawn(move || {
+                let _starting = leftover.local_start.lock().unwrap_or_else(|e| e.into_inner());
+                if leftover.is_current_generation(generation) {
+                    stop_leftover_server(&leftover.app_data_dir, GRACEFUL_STOP_TIMEOUT);
+                }
+            });
+
             show_ui_status(&handle, &state, &format!("Connecting to {origin}…"));
 
             thread::spawn(move || match probe_remote_origin(&origin) {
@@ -992,23 +1033,8 @@ fn activate_profile(handle: AppHandle, state: AppState, target: ServerProfile) {
                     &state,
                     &format!("Starting Cairn server…{port_note}"),
                 );
-                let mut srv = Command::new(&ruby_bin);
-                srv.arg("-rbundler/setup")
-                    .arg("-rpuma/cli")
-                    .arg("-e")
-                    .arg("Puma::CLI.new(ARGV).run")
-                    .arg("--")
-                    .arg("-C")
-                    .arg("config/puma.rb")
-                    .arg("-b")
-                    .arg(format!("tcp://127.0.0.1:{port}"))
-                    .arg("-e")
-                    .arg("production")
-                    .arg("--pidfile")
-                    .arg(tmp_dir.join("server.pid"));
-                configure_rails_cmd(
-                    &mut srv, &ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port,
-                );
+                let mut srv =
+                    build_server_command(&ruby_bin, &app_dir, &data_dir, &tmp_dir, &secret, port);
                 if let Some(f) = open_log() {
                     if let Ok(f2) = f.try_clone() {
                         srv.stdout(Stdio::from(f)).stderr(Stdio::from(f2));
@@ -1806,6 +1832,30 @@ mod tests {
         );
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn the_server_is_given_a_pipe_that_closes_with_the_app() {
+        let dir = temp_test_dir("pipe");
+        // Stands in for Ruby: says whether it is told, and ends with its input.
+        let ruby = dir.join("ruby");
+        fs::write(&ruby, "#!/bin/sh\necho \"$CAIRN_STOP_WITH_APP\" > told\nexec cat\n").unwrap();
+        fs::set_permissions(&ruby, std::os::unix::fs::PermissionsExt::from_mode(0o700)).unwrap();
+        let mut server = build_server_command(&ruby, &dir, &dir, &dir, "secret", 3000)
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        thread::sleep(Duration::from_millis(300));
+        assert!(server.try_wait().unwrap().is_none(), "it ended while the app was there");
+        assert_eq!(fs::read_to_string(dir.join("told")).unwrap(), "1\n");
+        drop(server.stdin.take().expect("the app holds the other end"));
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while server.try_wait().unwrap().is_none() {
+            assert!(Instant::now() < deadline, "still running after its input closed");
+            thread::sleep(Duration::from_millis(20));
+        }
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[cfg(unix)]

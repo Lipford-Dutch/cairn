@@ -44,6 +44,13 @@ if ENV["SOLID_QUEUE_IN_PUMA"]
   solid_queue_mode Cairn.solid_queue_mode
 end
 
+# The desktop app's server ends with the app, also after a force quit. After
+# Solid Queue's plugin, which forks once the server is up.
+if ENV["CAIRN_STOP_WITH_APP"]
+  $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+  plugin :stop_with_app
+end
+
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
 pidfile ENV["PIDFILE"] if ENV["PIDFILE"]
