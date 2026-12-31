@@ -23,6 +23,8 @@ change what an earlier one did.
 - An address with letters that arrive without their codes no longer gives an
   error page.
 - The desktop app's server stops when the app ends, also after a force quit.
+- The Docker image no longer carries the gems that are used only for tests and
+  code checks.
 
 ## 0.7.1 (2026-12-30)
 
