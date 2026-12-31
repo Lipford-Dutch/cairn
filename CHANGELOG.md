@@ -10,6 +10,7 @@ change what an earlier one did.
   shows.
 - The card drawer no longer shows an earlier card's late answer over the one you
   moved to.
+- Going back and forward right after opening a card keeps what you typed in it.
 
 ## 0.7.1 (2026-12-30)
 
