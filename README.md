@@ -105,8 +105,9 @@ Every command is in [docs/CLI.md](docs/CLI.md).
 
 ## Documentation
 
-The documentation site is built from `docs/` by MkDocs and published on every
-push to `main`; preview it with
+[Cairn’s guide](https://lipfordutch.com/cairn/docs/) and its
+[GitHub Pages copy](https://lipford-dutch.github.io/cairn/) follow the
+release marked **Latest** on GitHub. Preview the docs in your checkout with
 `uvx --with-requirements requirements-docs.txt mkdocs serve`.
 
 ## Status
