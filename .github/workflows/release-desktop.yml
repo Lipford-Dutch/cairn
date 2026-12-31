@@ -659,7 +659,7 @@ jobs:
           ditto "$RUNNER_TEMP/image/Cairn.app" /Applications/Cairn.app
           hdiutil detach "$RUNNER_TEMP/image"
           bash scripts/desktop-start.sh "$HOME/Library/Application Support/com.lipforddutch.cairn" \
-            /Applications/Cairn.app/Contents/MacOS/cairn-desktop
+            /Applications/Cairn.app /Applications/Cairn.app/Contents/MacOS/cairn-desktop
 
   start-windows:
     needs: build-windows
@@ -679,7 +679,7 @@ jobs:
           [System.Environment]::OSVersion.VersionString
           $label = if ($env:TAG) { $env:TAG } else { "dryrun" }
           Start-Process -Wait (Get-Item "dist\Cairn-$label-Windows-x64-setup.exe").FullName /S
-          & "C:\Program Files\Git\bin\bash.exe" scripts/desktop-start.sh "$env:APPDATA\com.lipforddutch.cairn" "$env:LOCALAPPDATA\Cairn\cairn-desktop.exe"
+          & "C:\Program Files\Git\bin\bash.exe" scripts/desktop-start.sh "$env:APPDATA\com.lipforddutch.cairn" "$env:LOCALAPPDATA\Cairn" "$env:LOCALAPPDATA\Cairn\cairn-desktop.exe"
           if ($LASTEXITCODE -ne 0) { throw "Cairn did not start" }
 
   start-linux:
@@ -711,7 +711,7 @@ jobs:
           image="dist/Cairn-${TAG:-dryrun}-Linux-x86_64.AppImage"
           chmod +x "$image"
           xvfb-run -a dbus-run-session -- bash scripts/desktop-start.sh \
-            "$HOME/.local/share/com.lipforddutch.cairn" "$image"
+            "$HOME/.local/share/com.lipforddutch.cairn" /tmp/.mount_ "$image"
 
   publish:
     needs: [build-macos, build-windows, build-linux, start-macos, start-windows, start-linux]

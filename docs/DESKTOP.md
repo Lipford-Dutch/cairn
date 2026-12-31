@@ -7,7 +7,7 @@ server (for example, `https://cairn.kodade.com`).
 
 | Computer | Oldest system | File |
 | --- | --- | --- |
-| Mac with Apple silicon (M1 or later) | macOS 15 | `.dmg` |
+| Mac with Apple silicon (M1 or later) | macOS 15 (tried on 15.8.3) | `.dmg` |
 | Linux, 64-bit (x86_64) | Ubuntu 24.04, or another system with glibc 2.39 | `.deb` or `.AppImage` |
 | Windows, 64-bit (x64) | not named yet; each release is started on Windows Server 2022 | `.exe` |
 

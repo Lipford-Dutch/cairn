@@ -15,11 +15,12 @@ class DesktopVersionTest < ActiveSupport::TestCase
   test "this commit's version is the tag's" do
     assert_checked true, "#{V}\n"
     assert_checked true, V, tag: "v#{V}"
+    assert_checked true, V, locale: "C"
     assert_checked false, "the tag is v#{OLD}, the version #{V}", tag: "v#{OLD}"
   end
 
   test "an unpacked Linux package, all of whose parts are this version" do
-    assert_checked true, "is #{V} (3 read)", linux
+    assert_checked true, "is #{V} of commit #{COMMIT} (3 read)", linux
     assert_checked false, "cairn-desktop --version is \"#{OLD} #{COMMIT}\", not #{V} #{COMMIT}", linux(program: OLD)
     assert_checked false, "version.rb is \"#{OLD}\", not #{V}", linux(server: OLD)
   end
@@ -98,8 +99,9 @@ class DesktopVersionTest < ActiveSupport::TestCase
       "#{@dir}/linux"
     end
 
-    def assert_checked(passes, says, *paths, tag: "", commit: COMMIT)
+    def assert_checked(passes, says, *paths, tag: "", commit: COMMIT, locale: nil)
       env = { "PATH" => "#{@dir}/bin:#{ENV["PATH"]}", "TAG" => tag, "CAIRN_COMMIT" => commit }
+      env["LC_ALL"] = locale if locale
       output, status = Open3.capture2e(env, RbConfig.ruby, "scripts/desktop-version.rb", *paths)
       assert_equal passes, status.success?, output
       assert_includes output, says

@@ -15,6 +15,7 @@ case "$package" in
   *.deb)
     "${install[@]}" "$package" > /dev/null
     program=/usr/bin/cairn-desktop
+    folder=/usr/lib/Cairn
     ;;
   *.AppImage)
     # It brings its own GTK and WebKit, and expects what a desktop has (docs/DESKTOP.md).
@@ -23,7 +24,8 @@ case "$package" in
     cp "$package" /tmp/Cairn.AppImage
     chmod +x /tmp/Cairn.AppImage
     (cd /tmp && ./Cairn.AppImage --appimage-extract > /dev/null)
-    program=/tmp/squashfs-root/AppRun
+    folder=/tmp/squashfs-root
+    program=$folder/AppRun
     ;;
   *)
     echo "FAIL not a package: $package"
@@ -38,4 +40,4 @@ fi
 # Only for the test: a screen.
 apt-get install -y -qq --no-install-recommends xvfb xauth dbus > /dev/null
 xvfb-run -a dbus-run-session -- bash /cairn/scripts/desktop-start.sh \
-  "$HOME/.local/share/com.lipforddutch.cairn" "$program"
+  "$HOME/.local/share/com.lipforddutch.cairn" "$folder" "$program"

@@ -17,7 +17,10 @@ def read(*command)
   output.delete("\r").strip
 end
 
-def source(path, pattern) = File.read(File.join(ROOT, path))[pattern, 1] || fail!("no version in #{path}")
+# In a shell without a UTF-8 LANG, Ruby takes files for ASCII.
+def text(path) = File.read(path, encoding: "UTF-8")
+
+def source(path, pattern) = text(File.join(ROOT, path))[pattern, 1] || fail!("no version in #{path}")
 
 def expect(what, says, wanted)
   fail! "#{what} is #{says.inspect}, not #{wanted}" unless says == wanted
@@ -43,9 +46,9 @@ def folder(path)
   end
 
   version_rb = one["lib/cairn/version.rb", %r{/lib/cairn/version\.rb\z}]
-  expect version_rb, File.read(version_rb)[/VERSION = "(.+?)"/, 1], VERSION
+  expect version_rb, text(version_rb)[/VERSION = "(.+?)"/, 1], VERSION
   revision = File.expand_path("../../REVISION", File.dirname(version_rb))
-  expect revision, (File.read(revision).strip if File.exist?(revision)), COMMIT
+  expect revision, (text(revision).strip if File.exist?(revision)), COMMIT
 
   program = one["cairn-desktop", %r{/cairn-desktop(\.exe)?\z}]
   exe(program) if program.end_with?(".exe")
@@ -74,10 +77,11 @@ fail! "the tag is #{tag}, the version #{VERSION}" unless tag.empty? || tag == "v
 puts VERSION if ARGV.empty?
 ARGV.map { |path| path.tr("\\", "/") }.each do |path|
   @read = 0
+  built_from = " of commit #{COMMIT}" if File.directory?(path)
   if File.directory?(path) then folder(path)
   elsif path.end_with?(".exe") then exe(path)
   elsif path.end_with?(".deb") then expect("Version of #{path}", read("dpkg-deb", "-f", path, "Version"), VERSION)
   else fail! "cannot tell the version of #{path}"
   end
-  puts "version: PASS: #{path} is #{VERSION} (#{@read} read)"
+  puts "version: PASS: #{path} is #{VERSION}#{built_from} (#{@read} read)"
 end
