@@ -16,57 +16,60 @@ document.addEventListener("turbo:before-stream-render", (event) => {
 // asynchronous `scroll` event (ScrollObserver#onScroll ->
 // Session#scrollPositionChanged -> History#updateRestorationData).
 // Two orders of events lose the saved scroll position:
-// 1. On Back (popstate -> turbo:visit restore -> turbo:render):
+// 1. On Back (popstate -> turbo:visit restore -> turbo:load):
 //    `history.restorationIdentifier` already points to the target entry while
 //    the departing page is still in the DOM. When the departing page's late
-//    `scroll` event arrives before turbo:render, scrollPositionChanged
-//    overwrites the target entry's saved position with 0:
+//    `scroll` event arrives before turbo:load, scrollPositionChanged overwrites
+//    the target entry's saved position with 0:
 //    - Passing: scrollTo 0 0 -> scrollevent -> turbo:visit restore -> scrollTo 0 100
 //    - Failing: scrollTo 0 0 -> turbo:visit restore -> scrollevent -> scrollTo 0 0
 // 2. After a page refresh (morph), Turbo assigns a new restorationIdentifier
 //    with no saved scrollPosition; leaving without scrolling again (or leaving
 //    before a scroll event fires) leaves the entry with no position.
+// If a future Turbo version changes these internals, fall back to Turbo's own
+// behavior rather than breaking navigation; system tests assert these APIs.
 const turboHistory = Turbo.session.history
-if (typeof Turbo.session.scrollPositionChanged !== "function" ||
-    typeof turboHistory?.updateRestorationData !== "function" ||
-    typeof turboHistory?.restorationData !== "object" ||
-    typeof Turbo.session.navigator?.proposeVisit !== "function") {
-  throw new Error("Turbo scroll history API changed; update scroll restoration guard in application.js")
-}
+const turboNavigator = Turbo.session.navigator
+if (typeof Turbo.session.scrollPositionChanged === "function" &&
+    typeof turboHistory?.updateRestorationData === "function" &&
+    typeof turboHistory?.restorationData === "object" &&
+    typeof turboHistory?.restorationIdentifier === "string" &&
+    typeof turboNavigator?.proposeVisit === "function") {
+  let restoringScroll = false
+  let displayedEntryId = turboHistory.restorationIdentifier
 
-let restoringScroll = false
-let displayedEntryId = turboHistory.restorationIdentifier
-document.addEventListener("turbo:visit", ({ detail: { action } }) => {
-  if (action === "restore") {
-    if (!restoringScroll && displayedEntryId && displayedEntryId !== turboHistory.restorationIdentifier) {
-      turboHistory.restorationData[displayedEntryId] = {
-        ...turboHistory.restorationData[displayedEntryId],
-        scrollPosition: { x: window.scrollX, y: window.scrollY }
-      }
+  const saveDisplayedScroll = () => {
+    if (!displayedEntryId) return
+    turboHistory.restorationData[displayedEntryId] = {
+      ...turboHistory.restorationData[displayedEntryId],
+      scrollPosition: { x: window.scrollX, y: window.scrollY }
     }
-    restoringScroll = true
-  } else {
-    restoringScroll = false
-    turboHistory.updateRestorationData({ scrollPosition: { x: window.scrollX, y: window.scrollY } })
   }
-})
-document.addEventListener("turbo:load", () => {
-  restoringScroll = false
-  displayedEntryId = turboHistory.restorationIdentifier
-})
-document.addEventListener("turbo:fetch-request-error", () => { restoringScroll = false })
 
-const recordScrollPosition = Turbo.session.scrollPositionChanged.bind(Turbo.session)
-Turbo.session.scrollPositionChanged = (position) => {
-  const visit = Turbo.session.navigator.currentVisit
-  if (restoringScroll && visit?.action === "restore" && visit.state === "started") return
-  restoringScroll = false
-  recordScrollPosition(position)
+  document.addEventListener("turbo:visit", ({ detail: { action } }) => {
+    const visit = turboNavigator.currentVisit
+    if (!visit || typeof visit.state !== "string" || typeof visit.action !== "string") {
+      restoringScroll = false
+      return
+    }
+    if (!restoringScroll) saveDisplayedScroll()
+    restoringScroll = action === "restore"
+  })
+  document.addEventListener("turbo:load", () => {
+    restoringScroll = false
+    displayedEntryId = turboHistory.restorationIdentifier
+  })
+
+  const recordScrollPosition = Turbo.session.scrollPositionChanged.bind(Turbo.session)
+  Turbo.session.scrollPositionChanged = (position) => {
+    const visit = turboNavigator.currentVisit
+    if (visit?.state === "started" &&
+        ((restoringScroll && visit.action === "restore") ||
+         (displayedEntryId && displayedEntryId !== turboHistory.restorationIdentifier))) return
+    restoringScroll = false
+    recordScrollPosition(position)
+  }
 }
-document.addEventListener("turbo:morph", () => {
-  displayedEntryId = turboHistory.restorationIdentifier
-  turboHistory.updateRestorationData({ scrollPosition: { x: window.scrollX, y: window.scrollY } })
-})
 
 // The formatted-text editor. Mentions are application/vnd.cairn.mention
 // attachments, and an image is only ever a stored file, never a remote URL.

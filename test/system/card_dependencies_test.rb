@@ -650,7 +650,16 @@ class CardDependenciesTest < ApplicationSystemTestCase
     # turbo:visit (restore) and turbo:render, when history has switched back.
     page.execute_script(<<~JS)
       document.addEventListener("turbo:visit", (event) => {
-        if (event.detail.action === "restore") window.dispatchEvent(new Event("scroll"))
+        if (event.detail.action === "restore") {
+          // Unrelated fetch errors (frame, prefetch link, stream, form) in the
+          // restore gap must not release the guard for the restore visit.
+          for (const tag of ["turbo-frame", "a", "turbo-stream", "form"]) {
+            const el = document.createElement(tag)
+            document.body.appendChild(el)
+            el.dispatchEvent(new CustomEvent("turbo:fetch-request-error", { bubbles: true, detail: { error: new Error(`${tag} failed`) } }))
+          }
+          window.dispatchEvent(new Event("scroll"))
+        }
       }, { once: true })
     JS
     page.go_back
@@ -714,16 +723,25 @@ class CardDependenciesTest < ApplicationSystemTestCase
     visit project_board_path(@project, @board)
     assert_selector "h1", text: @board.name
 
-    # Cancel a restore visit before it finishes: real scrolls afterward must still record.
+    # Verify Turbo still exposes the scroll-history internals our guard relies on,
+    # and cancel a restore visit before it finishes so real scrolls afterward still record.
+    assert_equal "string", page.evaluate_script("typeof Turbo.session.history.restorationIdentifier")
     page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
     assert_selector "h1", text: @walls.title
     page.execute_script(<<~JS)
+      window.visitStates = []
       document.addEventListener("turbo:visit", (event) => {
-        if (event.detail.action === "restore") Turbo.session.navigator.currentVisit?.cancel()
+        if (event.detail.action === "restore") {
+          const visit = Turbo.session.navigator.currentVisit
+          window.visitStates.push(visit?.state, visit?.action)
+          visit?.cancel()
+          window.visitStates.push(visit?.state)
+        }
       }, { once: true })
       history.back()
     JS
     page.document.synchronize { raise Capybara::ExpectationNotMet, "visit still started" if page.evaluate_script("Turbo.session.navigator.currentVisit?.state === 'started'") }
+    assert_equal %w[ started restore canceled ], page.evaluate_script("window.visitStates")
     page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 60); window.dispatchEvent(new Event('scroll'))")
     assert_equal 60, page.evaluate_script("Turbo.session.history.restorationData[Turbo.session.history.restorationIdentifier]?.scrollPosition?.y")
 
@@ -743,6 +761,103 @@ class CardDependenciesTest < ApplicationSystemTestCase
     page.document.synchronize { raise Capybara::ExpectationNotMet, "visit still started" if page.evaluate_script("Turbo.session.navigator.currentVisit?.state === 'started'") }
     page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 80); window.dispatchEvent(new Event('scroll'))")
     assert_equal 80, page.evaluate_script("Turbo.session.history.restorationData[Turbo.session.history.restorationIdentifier]?.scrollPosition?.y")
+  end
+
+  test "a visit or refresh superseding a pending Back does not overwrite the board's saved scroll" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600)
+    visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    page.execute_script("window.scrollTo(0, 104)")
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # Board (104) -> Card A (92) -> clear cache + hold board -> Back -> supersede with Card B -> Back.
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_selector "h1", text: @walls.title
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 92)")
+    assert_equal 92, page.evaluate_script("window.scrollY")
+
+    page.execute_script(<<~JS, project_board_path(@project, @board), project_card_path(@project, @doors))
+      const [ boardPath, cardBPath ] = arguments
+      Turbo.cache.clear()
+      const origFetch = window.fetch
+      window.fetch = function(input, init) {
+        const url = typeof input === "string" ? input : input.url
+        if (url.includes(boardPath)) {
+          return new Promise((resolve) => setTimeout(() => resolve(origFetch.call(this, input, init)), 800))
+        }
+        return origFetch.call(this, input, init)
+      }
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") {
+          setTimeout(() => Turbo.visit(cardBPath), 150)
+        }
+      }, { once: true })
+      history.back()
+    JS
+    assert_selector "h1", text: @doors.title
+    assert_current_path project_card_path(@project, @doors)
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_current_path project_board_path(@project, @board)
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # Real-click version: board (104) -> card (20) -> Back while board is slow -> click Edit -> Back -> 104.
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_selector "h1", text: @walls.title
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 20)")
+    assert_equal 20, page.evaluate_script("window.scrollY")
+    page.execute_script(<<~JS, project_board_path(@project, @board))
+      const boardPath = arguments[0]
+      Turbo.cache.clear()
+      const origFetch = window.fetch
+      window.fetch = function(input, init) {
+        const url = typeof input === "string" ? input : input.url
+        if (url.includes(boardPath)) {
+          return new Promise((resolve) => setTimeout(() => resolve(origFetch.call(this, input, init)), 800))
+        }
+        return origFetch.call(this, input, init)
+      }
+      history.back()
+    JS
+    click_on "Edit"
+    assert_selector "h1", text: "Edit card"
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_current_path project_board_path(@project, @board)
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # A visit made immediately inside the restore's own turbo:visit also leaves the board's 104 intact.
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_selector "h1", text: @walls.title
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 88)")
+    page.execute_script(<<~JS, project_card_path(@project, @doors))
+      const cardBPath = arguments[0]
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") Turbo.visit(cardBPath)
+      }, { once: true })
+      history.back()
+    JS
+    assert_selector "h1", text: @doors.title
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # A refresh (replace) started while a restore is in flight also does not overwrite the board's 104.
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_selector "h1", text: @walls.title
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 77)")
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") Turbo.visit(location.href, { action: "replace" })
+      }, { once: true })
+      history.back()
+    JS
+    assert_selector "h1", text: @walls.title
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_equal 104, page.evaluate_script("window.scrollY")
   end
 
   test "failed Back keeps the filter in the board address after closing a card" do
