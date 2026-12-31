@@ -36,19 +36,19 @@ port ENV.fetch("PORT", 3000)
 # inside the signed Cairn.app: macOS then finds the app changed.
 plugin :tmp_restart unless ENV["CAIRN_DESKTOP"]
 
+# The desktop app's server ends with the app, also after a force quit. Before
+# Solid Queue's plugin, whose wait for its process this one limits.
+if ENV["CAIRN_STOP_WITH_APP"]
+  $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
+  plugin :stop_with_app
+end
+
 # Run the Solid Queue supervisor inside of Puma for single-server deployments:
 # a forked process, or threads in the server where Ruby cannot fork (Windows).
 if ENV["SOLID_QUEUE_IN_PUMA"]
   require_relative "../lib/cairn/queue_mode"
   plugin :solid_queue
   solid_queue_mode Cairn.solid_queue_mode
-end
-
-# The desktop app's server ends with the app, also after a force quit. After
-# Solid Queue's plugin, which forks once the server is up.
-if ENV["CAIRN_STOP_WITH_APP"]
-  $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
-  plugin :stop_with_app
 end
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
