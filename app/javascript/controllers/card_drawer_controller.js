@@ -13,6 +13,7 @@ import { Turbo } from "@hotwired/turbo-rails"
 // same column (or table), skipping cards the filter hides.
 const NEXT_KEYS = [ "j", "ArrowDown" ]
 const PREVIOUS_KEYS = [ "k", "ArrowUp" ]
+const CARD_PAGE = /\/cards\/\d+$/
 
 // Turbo can replace the controller while a save is in flight. Share board
 // paths and request IDs until the restored board can catch up.
@@ -136,6 +137,28 @@ export default class extends Controller {
       const focusable = this.drawerTarget.querySelector("[data-action*='card-drawer#close'], a[href], button:not([disabled]), input:not([disabled])")
       ;(focusable || this.drawerTarget).focus()
     }
+    // Only the card asked for last is drawn, or the one on screen: j or k can be
+    // lost, and a save in the card that stayed must show. Another card's answer,
+    // to a save or to opening it, would take the place of what is being typed.
+    // Opening a card does not always cancel the one before
+    // (command_palette_controller.js).
+    this.onFrameRender = (event) => {
+      if (event.target !== this.frameTarget) return
+      const { render } = event.detail
+      event.detail.render = (frame, incoming) => {
+        // Look at the screen here, as it is drawn: another card may have come
+        // on it since the answer arrived.
+        const [ card, shown ] = [ incoming, frame ].map((part) => part.querySelector("[data-drawer-card-id]")?.dataset.drawerCardId)
+        if (!card || card === frame.openCard || card === shown) render(frame, incoming)
+      }
+    }
+    // The same for an answer without a card, such as an error page. One that
+    // was sent on elsewhere, as to sign in, can be the last card's own.
+    this.onFrameMissing = (event) => {
+      if (event.target !== this.frameTarget) return
+      const { url, redirected } = event.detail.response
+      if (!redirected && CARD_PAGE.test(new URL(url).pathname) && url !== this.frameTarget.openURL) event.preventDefault()
+    }
     this.keepOfflineDraft = (event) => {
       // Turbo starts its restore before our popstate listener. Pause the
       // request until we can keep the existing page instead.
@@ -237,6 +260,8 @@ export default class extends Controller {
     frame.addEventListener("turbo:before-fetch-response", this.onResponse)
     frame.addEventListener("turbo:fetch-request-error", this.onResponse)
     frame.addEventListener("turbo:frame-load", this.onFrameLoad)
+    frame.addEventListener("turbo:before-frame-render", this.onFrameRender)
+    frame.addEventListener("turbo:frame-missing", this.onFrameMissing)
     frame.addEventListener("turbo:submit-start", this.onSubmitStart)
     const cardId = new URLSearchParams(window.location.search).get("card")
     if (!cardId || cardId === this.cardId) return
@@ -251,6 +276,8 @@ export default class extends Controller {
     frame.removeEventListener("turbo:before-fetch-response", this.onResponse)
     frame.removeEventListener("turbo:fetch-request-error", this.onResponse)
     frame.removeEventListener("turbo:frame-load", this.onFrameLoad)
+    frame.removeEventListener("turbo:before-frame-render", this.onFrameRender)
+    frame.removeEventListener("turbo:frame-missing", this.onFrameMissing)
     frame.removeEventListener("turbo:submit-start", this.onSubmitStart)
   }
 
@@ -307,7 +334,7 @@ export default class extends Controller {
       this.reopenCard(cardId)
       return
     }
-    this.showDrawer({ cardId, pushUrl: true })
+    this.showDrawer({ cardId, url: event.currentTarget.href, pushUrl: true })
   }
 
   reopenCard(cardId) {
@@ -322,7 +349,7 @@ export default class extends Controller {
     if (!link) return
 
     this.previousFocus = link
-    this.showDrawer({ cardId, pushUrl })
+    this.showDrawer({ cardId, url: link.href, pushUrl })
     if (this.hasFrameTarget) {
       this.frameTarget.src = link.href
     }
@@ -342,18 +369,20 @@ export default class extends Controller {
 
     this.previousFocus = link
     this.cardId = this.frameTarget.openCard = target.dataset.cardId
+    this.frameTarget.openURL = link.href
     this.drawerTarget.setAttribute("aria-busy", "true")
     this.setCardQueryParam(this.cardId, false)
     this.frameTarget.src = link.href
     return true
   }
 
-  showDrawer({ cardId = null, pushUrl = true } = {}) {
+  showDrawer({ cardId = null, url = null, pushUrl = true } = {}) {
     this.cardId = cardId
     this.drawerTarget.setAttribute("aria-busy", "true")
     if (this.hasFrameTarget) {
       if (this.frameTarget.openCard) this.clearFrame()
       this.frameTarget.openCard = cardId
+      this.frameTarget.openURL = url
       this.frameTarget.innerHTML = '<div class="card-drawer__loading" role="status" aria-live="polite"><p class="muted">Loading card…</p></div>'
     }
     this.revealDrawer()
@@ -373,7 +402,7 @@ export default class extends Controller {
 
   clearFrame() {
     this.frameTarget.keptCardId = null
-    this.frameTarget.openCard = null
+    this.frameTarget.openCard = this.frameTarget.openURL = null
     this.frameTarget.innerHTML = ""
     this.frameTarget.removeAttribute("src")
   }
@@ -495,7 +524,8 @@ export default class extends Controller {
     // Turbo may be changing the page: the drawer, or what is in it, can be out.
     // While a save is on its way, its own answer brings the card.
     if (!this.isOpen || !this.hasFrameTarget || this.saving.size) return
-    const url = this.frameTarget.src
+    // Not the frame's src, which a late answer to an earlier card changes.
+    const url = this.frameTarget.openURL
     if (!url || !this.showingRequestedCard || this.drawerTarget.hasAttribute("aria-busy")) return
 
     this.cardRequest?.abort()
@@ -503,7 +533,7 @@ export default class extends Controller {
     try {
       const response = await fetch(url, { headers: { "Accept": "text/html", "Turbo-Frame": this.frameTarget.id }, signal: request.signal })
       const page = new DOMParser().parseFromString(await response.text(), "text/html")
-      if (request.signal.aborted || !this.hasFrameTarget || this.frameTarget.src !== url) return
+      if (request.signal.aborted || !this.hasFrameTarget || this.frameTarget.openURL !== url) return
       if (response.status === 404) return this.sayGone()
 
       const card = response.ok && page.getElementById(this.frameTarget.id)
