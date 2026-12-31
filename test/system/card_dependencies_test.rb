@@ -262,8 +262,8 @@ class CardDependenciesTest < ApplicationSystemTestCase
       const frame = document.getElementById("card_drawer")
       frame.addEventListener("turbo:frame-render", () => frame.querySelector("#new_step_title").focus(), { once: true })
     JS
-    click_on "Hang the doors"
-    assert_selector "#card_drawer[complete] #new_step_title:focus"
+    open_and_load "Hang the doors"
+    assert_selector "#new_step_title:focus"
   end
 
   # Turbo cancels the card before when another is asked for, unless it was asked
@@ -275,10 +275,13 @@ class CardDependenciesTest < ApplicationSystemTestCase
     [ "a card", "an error page", "a page without a card" ].product([ true, false ]).each do |answer, drawing|
       visit project_board_path(@project, @board)
       hold_drawing_and_card @doors, answer
-      page.execute_script("window.holdDrawing()") if drawing
-      click_on "Frame the walls"
-      within("#card-drawer") { assert_selector "h1", text: "Frame the walls" }
-      assert_selector "#card_drawer[complete]" unless drawing
+      if drawing
+        page.execute_script("window.holdDrawing()")
+        click_on "Frame the walls"
+        within("#card-drawer") { assert_selector "h1", text: "Frame the walls" }
+      else
+        open_and_load "Frame the walls"
+      end
       find("#card-drawer").send_keys("j")
       assert_selector "body[data-card=waiting]"
       if drawing
@@ -741,13 +744,11 @@ class CardDependenciesTest < ApplicationSystemTestCase
   test "a lost keyboard switch while Back restores the board cannot move a draft to another card" do
     sign_in @pat
     visit project_board_path(@project, @board)
-    click_on "Hang the doors"
-    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    open_and_load "Hang the doors"
     hold_board_request
     page.go_back
     assert_selector "body[data-board-request=waiting]"
-    click_on "Hang the doors"
-    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    open_and_load "Hang the doors"
     find("#new_step_title").send_keys("Half a step")
     page.execute_script(<<~JS, project_card_path(@project, @walls))
       const walls = arguments[0], send = window.fetch
@@ -946,6 +947,17 @@ class CardDependenciesTest < ApplicationSystemTestCase
       failed, others = uncaught.partition { |message| message.end_with?("TypeError: Failed to fetch") }
       assert_empty others
       assert_equal count, failed.size, "requests that failed"
+    end
+
+    # Opens a card and waits until Turbo has ended its load. The frame's complete
+    # mark does not say so: the drawer sets it as soon as the card is in it.
+    def open_and_load(title)
+      page.execute_script(<<~JS)
+        delete document.body.dataset.load
+        document.getElementById("card_drawer").addEventListener("turbo:frame-load", () => document.body.dataset.load = "over", { once: true })
+      JS
+      click_on title
+      assert_selector "body[data-load=over] #card-drawer h1", text: title
     end
 
     # Holds the request for one card, and the drawing of the page on demand.
