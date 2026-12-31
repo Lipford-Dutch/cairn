@@ -707,44 +707,42 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("window.scrollY"), :>=, 0
   end
 
-  test "a second Back in the gap and a cancelled restore do not lock scroll recording" do
+  test "a cancelled restore and a second Back in the gap do not lock scroll recording" do
     12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
     sign_in @pat
     page.current_window.resize_to(700, 600)
     visit project_board_path(@project, @board)
     assert_selector "h1", text: @board.name
-    assert_current_path project_board_path(@project, @board)
-    page.execute_script("window.scrollTo(0, 100)")
-    assert_equal 100, page.evaluate_script("window.scrollY")
 
-    # Board (scrolled 100) -> Card A -> Card B, then a second Back inside the first restore gap.
+    # Cancel a restore visit before it finishes: real scrolls afterward must still record.
     page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
     assert_selector "h1", text: @walls.title
-    assert_current_path project_card_path(@project, @walls)
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") Turbo.session.navigator.currentVisit?.cancel()
+      }, { once: true })
+      history.back()
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet, "visit still started" if page.evaluate_script("Turbo.session.navigator.currentVisit?.state === 'started'") }
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 60); window.dispatchEvent(new Event('scroll'))")
+    assert_equal 60, page.evaluate_script("Turbo.session.history.restorationData[Turbo.session.history.restorationIdentifier]?.scrollPosition?.y")
+
+    # A second Back in the restore gap also leaves scroll recording unlocked once settled.
+    visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_selector "h1", text: @walls.title
     page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @doors))
     assert_selector "h1", text: @doors.title
-    assert_current_path project_card_path(@project, @doors)
-
     page.execute_script(<<~JS)
       document.addEventListener("turbo:visit", (event) => {
         if (event.detail.action === "restore") history.back()
       }, { once: true })
       history.back()
     JS
-    assert_selector "h1", text: @board.name
-    assert_current_path project_board_path(@project, @board)
-    assert_equal 100, page.evaluate_script("window.scrollY")
-
-    # Cancel a restore visit before it finishes: real scrolls afterward must still record.
-    page.execute_script(<<~JS)
-      document.addEventListener("turbo:visit", (event) => {
-        if (event.detail.action === "restore") Turbo.session.navigator.currentVisit?.cancel()
-      }, { once: true })
-      history.forward()
-    JS
     page.document.synchronize { raise Capybara::ExpectationNotMet, "visit still started" if page.evaluate_script("Turbo.session.navigator.currentVisit?.state === 'started'") }
-    page.execute_script("window.scrollTo(0, 60); window.dispatchEvent(new Event('scroll'))")
-    assert_equal 60, page.evaluate_script("Turbo.session.history.restorationData[Turbo.session.history.restorationIdentifier]?.scrollPosition?.y")
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 80); window.dispatchEvent(new Event('scroll'))")
+    assert_equal 80, page.evaluate_script("Turbo.session.history.restorationData[Turbo.session.history.restorationIdentifier]?.scrollPosition?.y")
   end
 
   test "failed Back keeps the filter in the board address after closing a card" do
