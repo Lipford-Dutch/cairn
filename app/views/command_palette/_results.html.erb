@@ -1,6 +1,6 @@
 <%# The palette's matches, grouped. Each option is a link, so the list works
     without JavaScript; the palette moves through them with the arrow keys. %>
-<turbo-frame id="command_palette_results" target="_top">
+<turbo-frame id="command_palette_results" target="_top" data-answers="<%= request.fullpath %>">
   <% if palette.creating? %>
     <div class="command-palette__step-header">
       <%= link_to "← Back", palette.back_path, class: "command-palette__back",

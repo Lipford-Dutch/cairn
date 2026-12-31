@@ -170,6 +170,41 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_palette_step "New message · Choose a project"
   end
 
+  # An earlier search is cancelled when a later one starts, unless it began while
+  # the matches before it were still being drawn. A slow computer draws slowly, so
+  # there its late answer does arrive.
+  test "a late answer to an earlier search does not replace the step or the newer matches" do
+    sign_in @pat
+    [ [ "New message", ".command-palette__step-title", "New message · Choose a project" ],
+      [ nil, "[role=option][aria-selected=true]", "Calendar" ] ].product([ true, false ]).each do |(action, shown, text), drawing|
+      visit root_path
+      hold_drawing_once_suggestions_show if drawing
+      find("[data-command-palette-open]").click
+      assert_selector drawing ? "body[data-suggestions=held]" : "#command_palette_results[complete] [role=option]"
+      pause_palette_request
+      fill_in "command-palette-q", with: "new"
+      assert_selector "body[data-matches=waiting]"
+      page.execute_script("window.finishDrawing()") if drawing
+      assert_selector "body[data-suggestions=drawn]" if drawing
+
+      if action
+        find("dialog [role=option]", text: action).hover
+        assert_selector "dialog [aria-selected=true]", text: action
+        find("#command-palette-q").send_keys(:enter)
+      else
+        fill_in "command-palette-q", with: "calendar"
+      end
+      assert_selector "dialog #{shown}", text: text
+      assert_equal !drawing, page.evaluate_script("window.queryCancelled()"), "the earlier search was #{"not " if !drawing}cancelled"
+
+      page.execute_script("window.sendQuery()")
+      assert_selector "body[data-late=answered]" if drawing
+      assert_selector "dialog #{shown}", text: text
+      find("#command-palette-q").send_keys(:enter)
+      assert_current_path action ? new_project_message_path(@project) : calendar_path
+    end
+  end
+
   test "a second Enter while choosing New doc does not choose a project" do
     sign_in @pat
     find("[data-command-palette-open]").click
@@ -374,6 +409,32 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
       assert_selector "body[data-matches=waiting]"
     end
 
+    # The first matches are on the page, but loading them has not
+    # finished: that takes the browser drawing a few more times.
+    def hold_drawing_once_suggestions_show
+      page.execute_script(<<~JS)
+        const frame = document.querySelector("#command_palette_results")
+        const draw = window.requestAnimationFrame.bind(window)
+        let held = null
+        window.requestAnimationFrame = done => held ? held.push(done) : draw(done)
+        new MutationObserver((changes, observer) => {
+          if (!frame.querySelector("[role=option]")) return
+          observer.disconnect()
+          held = []
+          document.body.dataset.suggestions = "held"
+        }).observe(frame, { childList: true })
+        window.finishDrawing = () => {
+          frame.addEventListener("turbo:frame-load", () => document.body.dataset.suggestions = "drawn", { once: true })
+          const waiting = held
+          held = null
+          waiting.forEach(draw)
+        }
+        frame.addEventListener("turbo:frame-render", ({ detail }) => {
+          if (detail.fetchResponse.response.url.endsWith("q=new")) document.body.dataset.late = "answered"
+        })
+      JS
+    end
+
     def pause_palette_request
       page.execute_script(<<~JS)
         const frame = document.querySelector("#command_palette_results")
@@ -385,6 +446,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
         frame.addEventListener("turbo:before-fetch-request", event => {
           event.preventDefault()
           window.sendQuery = event.detail.resume
+          window.queryCancelled = () => event.detail.fetchOptions.signal.aborted
           document.body.dataset.matches = "waiting"
         }, { once: true })
       JS
