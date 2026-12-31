@@ -244,9 +244,13 @@ export default class extends Controller {
   }
 
   // The card is editable as soon as its markup lands. Back must keep
-  // those edits even before Turbo fires frame-load on a later paint.
+  // those edits even before Turbo fires frame-load on a later paint. Nor may
+  // Turbo load the card again over them, as it does when Forward brings back a
+  // frame whose load is not complete; refreshCard brings the card up to date.
   barTargetConnected() {
-    if (this.showingRequestedCard) this.drawerTarget.removeAttribute("aria-busy")
+    if (!this.showingRequestedCard) return
+    this.drawerTarget.removeAttribute("aria-busy")
+    this.frameTarget.setAttribute("complete", "")
   }
 
   // Back can reconnect the old card while j or k is still loading the next one.

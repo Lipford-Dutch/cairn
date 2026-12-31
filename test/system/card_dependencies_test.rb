@@ -405,6 +405,57 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_field "new_step_title", with: "Half a step"
   end
 
+  # As on a slow computer: Turbo waits for the page to be drawn twice more after
+  # the card is in, and Forward has shown the board and the card by then.
+  test "Back and Forward before the card's load is over keeps the draft, and the card still follows changes" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    hold_board_request
+    page.execute_script(<<~JS)
+      const frame = document.getElementById("card_drawer")
+      const draw = window.requestAnimationFrame.bind(window)
+      let loading = 0
+      const loads = (change) => document.body.dataset.loading = loading += change
+      let held = null
+      window.requestAnimationFrame = (done) => held ? held.push(done) : draw(done)
+      frame.addEventListener("turbo:before-fetch-request", () => loads(1))
+      frame.addEventListener("turbo:frame-load", () => loads(-1))
+      new MutationObserver((changes, observer) => {
+        const input = frame.querySelector("#new_step_title")
+        if (!input) return
+        observer.disconnect()
+        held = []
+        input.focus()
+        input.value = "Half a step"
+        history.back()
+      }).observe(frame, { childList: true })
+      window.drawAgain = () => {
+        const card = held
+        held = null
+        return () => card.forEach(draw)
+      }
+    JS
+    click_on "Hang the doors"
+    assert_selector "body[data-board-request=waiting]"
+    assert_no_selector "#card-drawer"
+    @doors.update_columns(title: "Hang the front doors")
+    page.execute_script(<<~JS)
+      const finishCard = window.drawAgain()
+      document.addEventListener("turbo:load", () => {
+        document.body.dataset.forward = "shown"
+        finishCard()
+      }, { once: true })
+      history.forward()
+    JS
+    assert_selector "body[data-forward=shown][data-loading='0'] #card-drawer h1", text: "Hang the front doors"
+    assert_field "new_step_title", with: "Half a step"
+
+    assert_selector "main turbo-cable-stream-source[connected]", visible: :all
+    @doors.reload.revise(by: members(:owner), title: "Hang the porch doors")
+    assert_selector "#card-drawer h1", text: "Hang the porch doors"
+    assert_field "new_step_title", with: "Half a step"
+  end
+
   test "failed Back keeps the filter in the board address after closing a card" do
     open_drawer_with_slow_saves
     find("#card-drawer").send_keys(:escape)
