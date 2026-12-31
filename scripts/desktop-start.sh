@@ -80,7 +80,7 @@ port=""
 path=""
 until [ -n "$port" ] && answers /up && path="$(page)"; do
   kill -0 "$app" 2> /dev/null || fail "the app closed"
-  ! grep -q '\] Completed 5' "$log" 2> /dev/null || fail "the server answered the window with an error"
+  ! grep -q '\] Completed [45]' "$log" 2> /dev/null || fail "the server answered the window with an error"
   [ "$SECONDS" -lt 180 ] || fail "no page in the window after $SECONDS s"
   sleep 1
   port="$(grep -o 'Listening on http://127\.0\.0\.1:[0-9]*' "$log" 2> /dev/null | tail -n 1 | grep -o '[0-9]*$' || true)"
@@ -88,14 +88,14 @@ done
 echo "PASS the server gave the window $path without an error, after $SECONDS s"
 
 # Files are not in the log, so they are asked for here.
-files="$(get "$path" cat | grep -oE '"/assets/[^"]+\.(css|js)"' | tr -d '"' | sort -u || true)"
+files="$(get "$path" cat | grep -oE '"/assets/[^"]+"' | tr -d '"' | sort -u || true)"
 styles="$(grep -c '\.css$' <<< "$files" || true)"
 scripts="$(grep -c '\.js$' <<< "$files" || true)"
 [ "$styles" -gt 0 ] && [ "$scripts" -gt 0 ] || fail "$path names $styles styles and $scripts scripts"
 for file in $files; do
   answers "$file" || fail "$path needs $file, which the server does not have"
 done
-echo "PASS the server has the $styles styles and $scripts scripts of $path"
+echo "PASS the server has all $(wc -w <<< "$files" | tr -d ' ') files of $path, $styles styles and $scripts scripts among them"
 
 # Or finding nothing below would prove nothing.
 grep -qi ruby <<< "$(from_folder)" || fail "the server is not among the programs seen to run from $folder"

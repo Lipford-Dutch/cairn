@@ -44,6 +44,12 @@ class DesktopFloorTest < ActiveSupport::TestCase
     assert_floor false, "names macOS 10.13, not 15.0"
   end
 
+  test "a name with an accent is read in a shell without UTF-8" do
+    File.rename "#{@dir}/app/linux", "#{@dir}/app/progrämme"
+    says "objdump", "progrämme:\n    0x0d696914 0x00 11 GLIBC_2.43\n"
+    assert_floor false, "needs GLIBC 2.43", locale: "C"
+  end
+
   test "a file that cannot be read, or none at all, is no pass" do
     says "objdump", "", status: 1
     assert_floor false, "Cannot inspect"
@@ -66,8 +72,9 @@ class DesktopFloorTest < ActiveSupport::TestCase
       File.binwrite "#{@dir}/app/mac", [ "cffaedfe" ].pack("H*")
     end
 
-    def assert_floor(passes, says)
+    def assert_floor(passes, says, locale: nil)
       env = { "PATH" => "#{@dir}/bin:#{ENV["PATH"]}" }
+      env["LC_ALL"] = locale if locale
       output, status = Open3.capture2e(env, RbConfig.ruby, "scripts/desktop-floor.rb", "#{@dir}/app")
       assert_equal passes, status.success?, output
       assert_includes output, says

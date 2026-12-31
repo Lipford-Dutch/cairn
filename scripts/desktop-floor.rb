@@ -9,7 +9,7 @@ MARKS = %w[GLIBC_ABI_DT_RELR CXXABI_FLOAT128 CXXABI_TM_1].freeze
 MACH_O = %w[feedface feedfacf cefaedfe cffaedfe cafebabe cafebabf bebafeca bfbafeca].freeze
 
 def read(*command)
-  output = IO.popen(command, &:read)
+  output = IO.popen(command, "rb", &:read) # Names in it can be in any encoding.
   abort "Cannot inspect #{command.last}" unless $?.success?
   output
 end
