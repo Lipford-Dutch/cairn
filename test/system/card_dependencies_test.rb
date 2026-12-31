@@ -57,14 +57,15 @@ class CardDependenciesTest < ApplicationSystemTestCase
     end
     assert_current_path project_board_path(@project, @board, card: @doors.id)
     assert_no_selector "html[aria-busy]", visible: :all
-    browser_console_log # Turbo logs the rejected fetch even when the restore error is handled.
+    assert_failed_fetches 1
   end
 
   test "offline Back after closing the drawer keeps the board on screen" do
     open_drawer_with_slow_saves
     page.execute_script(<<~JS)
       Object.defineProperty(navigator, "onLine", { get: () => false })
-      window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+      // The drawer closes over a card's link, which Turbo may fetch ahead as the pointer is on it.
+      window.fetch = (input) => (input.url || input).includes("/cards/") ? new Promise(() => {}) : Promise.reject(new TypeError("Failed to fetch"))
       document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
     JS
     find("#card-drawer").send_keys(:escape)
@@ -74,7 +75,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_no_selector "#card-drawer"
     assert_current_path project_board_path(@project, @board)
     assert_no_selector "html[aria-busy]", visible: :all
-    browser_console_log # Keep the simulated network failure out of the next test's log.
+    assert_failed_fetches 1
   end
 
   test "a save landing during a failed Back keeps the page and draft through a failed refresh" do
@@ -120,7 +121,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     page.execute_script("window.reconnect()")
     assert_selector "#card_#{@doors.id} .priority-meta", text: "High"
     assert_field "new_step_title", with: "Half a step"
-    browser_console_log # the two deliberately failed requests
+    assert_failed_fetches 2
   end
 
   test "offline Back from a refreshed Table keeps the address of the displayed view" do
@@ -148,7 +149,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     JS
     assert_selector "body[data-synced=yes] #row_card_#{@doors.id}"
     assert_current_path project_board_path(@project, @board, view: "table")
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   test "failed Back catches up without an online event and keeps the draft" do
@@ -163,7 +164,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "body[data-back=done] #card-drawer"
     assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
     assert_field "new_step_title", with: "Half a step"
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   test "a server error on Back keeps the drawer draft until the board catches up" do
@@ -194,7 +195,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
     assert_field "new_step_title", with: "Half a step"
     assert_no_selector "html[aria-busy]", visible: :all
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   test "a failed live refresh without a drawer catches up without an online event" do
@@ -208,7 +209,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "body[data-back=done]"
     assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
     assert_no_selector "#card-drawer"
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   [ "", "Fit a latch" ].each do |draft|
@@ -232,7 +233,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
       assert_field "new_step_title", with: draft
       assert_field "new_step_due_on", with: draft.empty? ? "" : "2027-01-05", visible: :all
       assert_equal 1, @doors.steps.where(title: "Fit a handle").count
-      browser_console_log
+      assert_failed_fetches 1
     end
   end
 
@@ -251,7 +252,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "body[data-save=done]"
     assert_selector "#card_#{@doors.id} .priority-meta", text: "High"
     assert_field "new_step_title", with: "Half a step"
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   test "the drawer finishing loading leaves the cursor in a field already in use" do
@@ -331,7 +332,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "body[data-back=done]"
     assert_equal "doors", find("input[aria-label='Filter cards']").value
     assert_current_path project_board_path(@project, @board, q: "doors")
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   test "a failed Back leaves focus in a new card started while waiting" do
@@ -340,7 +341,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
     click_on "Hang the doors"
     assert_field "new_step_title", with: "Half a step"
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   %w[before after].each do |when_forward|
@@ -354,7 +355,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
       assert_selector "#card_#{@walls.id}", text: "Frame the north walls"
       assert_selector "#card-drawer h1", text: "Hang the doors"
       assert_field "new_step_title", with: "Half a step"
-      browser_console_log
+      assert_failed_fetches 1
     end
   end
 
@@ -363,10 +364,15 @@ class CardDependenciesTest < ApplicationSystemTestCase
     visit project_board_path(@project, @board)
     page.execute_script(<<~JS)
       const send = window.fetch
+      let failed = false
       window.fetch = (input, options) => {
         const path = new URL(input.url || input, location.href).pathname
-        if (path === location.pathname) return Promise.reject(new TypeError("Failed to fetch"))
-        if (path.includes("/cards/")) return new Promise(() => {})
+        if (path === location.pathname && !failed) {
+          failed = true
+          return Promise.reject(new TypeError("Failed to fetch"))
+        }
+        // The board tries again after a second; one failure is what is tested.
+        if (path === location.pathname || path.includes("/cards/")) return new Promise(() => {})
         return send(input, options)
       }
       document.addEventListener("turbo:load", () => document.body.dataset.back = "done", { once: true })
@@ -377,7 +383,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "body[data-back=done] #card_#{@doors.id}"
     assert_no_selector "#card-drawer"
     assert_current_path project_board_path(@project, @board)
-    browser_console_log
+    assert_failed_fetches 1
   end
 
   test "offline Back after a board morph restores the previous page" do
@@ -568,7 +574,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_equal 0, page.evaluate_script("window.refreshes")
     page.execute_script("window.connected = true; window.dispatchEvent(new Event('online'))")
     within("#card_#{@doors.id}") { assert_selector ".priority-meta", text: "High" }
-    browser_console_log # reads it empty: the refused requests are not the next test's
+    assert_failed_fetches 4
   end
 
   test "with no network, the board of a Cairn on this machine still shows a save" do
@@ -791,6 +797,22 @@ class CardDependenciesTest < ApplicationSystemTestCase
   end
 
   private
+    # The page logs an uncaught error for each request the test makes fail, also
+    # where the app deals with it. Waits until there are this many, so that none
+    # is left for the next test, and lets no other uncaught error pass.
+    def assert_failed_fetches(count)
+      uncaught = []
+      give_up = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+      loop do
+        uncaught += browser_console_log.map(&:message).grep(/Uncaught/)
+        break if uncaught.size >= count || Process.clock_gettime(Process::CLOCK_MONOTONIC) > give_up
+        sleep 0.05
+      end
+      failed, others = uncaught.partition { |message| message.end_with?("TypeError: Failed to fetch") }
+      assert_empty others
+      assert_equal count, failed.size, "requests that failed"
+    end
+
     def start_card_during_failed_back
       open_drawer_with_slow_saves
       find("#new_step_title").send_keys("Half a step")
