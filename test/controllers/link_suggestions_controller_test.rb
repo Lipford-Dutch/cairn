@@ -9,6 +9,13 @@ class LinkSuggestionsControllerTest < ActionDispatch::IntegrationTest
     assert_select "template[type=editor]", text: "[[Frame the walls]]"
   end
 
+  test "a null character in the filter is left out" do
+    sign_in_as members(:person)
+    get project_link_suggestions_path(projects(:alpha), filter: "fr\0ame")
+    assert_response :ok
+    assert_select "lexxy-prompt-item[search=?]", "Frame the walls"
+  end
+
   test "returns 404 for someone not on the project" do
     sign_in_as members(:other)
     get project_link_suggestions_path(projects(:alpha))

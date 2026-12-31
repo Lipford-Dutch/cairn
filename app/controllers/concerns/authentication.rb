@@ -43,9 +43,15 @@ module Authentication
       if Member.first_run?
         redirect_to new_first_run_path
       else
-        session[:return_to_after_authenticating] = request.url if request.get?
+        session[:return_to_after_authenticating] = coded(request.url) if request.get?
         redirect_to new_session_path
       end
+    end
+
+    # An address as a browser writes it. It is given to us as it came, and letters
+    # that came uncoded cannot go into a page or a session.
+    def coded(address)
+      address.b.gsub(/[^\x21-\x7e]/n) { |byte| format("%%%02X", byte.ord) }
     end
 
     def after_authentication_url

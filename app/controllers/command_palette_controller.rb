@@ -2,6 +2,8 @@
 # results frame as the member types; visited on its own it is a plain page
 # with a field, so it works without JavaScript.
 class CommandPaletteController < ApplicationController
+  helper_method :coded
+
   def show
     @palette = CommandPalette.new(
       Current.member,

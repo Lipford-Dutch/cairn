@@ -45,7 +45,7 @@ class CommandPalette
   def initialize(member, query, project_id: nil, create: nil, target_project_id: nil, board_id: nil, todo_list_id: nil)
     @member = member
     @access = Access.new(member)
-    @query = query.is_a?(String) ? query.squish.first(Search::MAX_LENGTH) : ""
+    @query = query.is_a?(String) ? query.delete("\0").squish.first(Search::MAX_LENGTH) : ""
     @current_project_id = whole_number(project_id)
     @create_kind = create.presence_in(CREATE_KINDS) if create.is_a?(String)
     @target_project_id = whole_number(target_project_id)

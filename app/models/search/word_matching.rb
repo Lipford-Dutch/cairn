@@ -9,6 +9,6 @@ module Search::WordMatching
     end
 
     def words
-      @words ||= query.downcase.split.first(Search::MAX_WORDS)
+      @words ||= query.delete("\0").downcase.split.first(Search::MAX_WORDS)
     end
 end
