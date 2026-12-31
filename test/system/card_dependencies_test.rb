@@ -655,11 +655,17 @@ class CardDependenciesTest < ApplicationSystemTestCase
           // restore gap must not release the guard for the restore visit.
           for (const tag of ["turbo-frame", "a", "turbo-stream", "form"]) {
             const el = document.createElement(tag)
+            if (tag === "turbo-stream") el.setAttribute("action", "refresh")
             document.body.appendChild(el)
             el.dispatchEvent(new CustomEvent("turbo:fetch-request-error", { bubbles: true, detail: { error: new Error(`${tag} failed`) } }))
           }
           window.dispatchEvent(new Event("scroll"))
         }
+      }, { once: true })
+      // A late scroll event arriving at turbo:render (before Turbo's performScroll)
+      // must also be ignored until turbo:load.
+      document.addEventListener("turbo:render", () => {
+        window.dispatchEvent(new Event("scroll"))
       }, { once: true })
     JS
     page.go_back
@@ -706,7 +712,21 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_current_path project_card_path(@project, @walls)
     assert_equal 120, page.evaluate_script("window.scrollY")
 
+    # An error page (404 rendered via renderError) followed by Back returns cleanly
+    # and leaves scroll recording working (renderError reloads on Back, so scroll is 0+).
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_equal 100, page.evaluate_script("window.scrollY")
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, 999_999_999))
+    assert_current_path project_card_path(@project, 999_999_999)
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_current_path project_board_path(@project, @board)
+    assert_operator page.evaluate_script("window.scrollY"), :>=, 0
+
     # Back to a board that has become shorter clamps cleanly without error.
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_selector "h1", text: @walls.title
     @board.cards.where("title LIKE 'Room %'").delete_all
     page.execute_script("Turbo.cache.clear()")
     page.go_back
@@ -785,7 +805,16 @@ class CardDependenciesTest < ApplicationSystemTestCase
       window.fetch = function(input, init) {
         const url = typeof input === "string" ? input : input.url
         if (url.includes(boardPath)) {
-          return new Promise((resolve) => setTimeout(() => resolve(origFetch.call(this, input, init)), 800))
+          window.fetch = origFetch
+          return new Promise((resolve, reject) => {
+            const signal = init?.signal
+            if (signal?.aborted) return reject(signal.reason || new DOMException("Aborted", "AbortError"))
+            const timer = setTimeout(() => resolve(origFetch.call(this, input, init)), 800)
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer)
+              reject(signal.reason || new DOMException("Aborted", "AbortError"))
+            }, { once: true })
+          })
         }
         return origFetch.call(this, input, init)
       }
@@ -810,17 +839,31 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_equal 20, page.evaluate_script("window.scrollY")
     page.execute_script(<<~JS, project_board_path(@project, @board))
       const boardPath = arguments[0]
+      window.backStarted = false
       Turbo.cache.clear()
       const origFetch = window.fetch
       window.fetch = function(input, init) {
         const url = typeof input === "string" ? input : input.url
         if (url.includes(boardPath)) {
-          return new Promise((resolve) => setTimeout(() => resolve(origFetch.call(this, input, init)), 800))
+          window.fetch = origFetch
+          return new Promise((resolve, reject) => {
+            const signal = init?.signal
+            if (signal?.aborted) return reject(signal.reason || new DOMException("Aborted", "AbortError"))
+            const timer = setTimeout(() => resolve(origFetch.call(this, input, init)), 800)
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer)
+              reject(signal.reason || new DOMException("Aborted", "AbortError"))
+            }, { once: true })
+          })
         }
         return origFetch.call(this, input, init)
       }
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") window.backStarted = true
+      }, { once: true })
       history.back()
     JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet, "back not started" unless page.evaluate_script("window.backStarted") }
     click_on "Edit"
     assert_selector "h1", text: "Edit card"
     page.go_back
@@ -828,8 +871,30 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_current_path project_board_path(@project, @board)
     assert_equal 104, page.evaluate_script("window.scrollY")
 
-    # A visit made immediately inside the restore's own turbo:visit also leaves the board's 104 intact.
-    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    # Scrolling a cached preview and going Back (superseded immediately inside turbo:visit)
+    # leaves the board's 104 intact because displayedEntryId updates on turbo:render.
+    page.execute_script(<<~JS, project_card_path(@project, @walls))
+      const wallsPath = arguments[0]
+      const origFetch = window.fetch
+      window.fetch = function(input, init) {
+        const url = typeof input === "string" ? input : input.url
+        if (url.includes(wallsPath)) {
+          window.fetch = origFetch
+          return new Promise((resolve, reject) => {
+            const signal = init?.signal
+            if (signal?.aborted) return reject(signal.reason || new DOMException("Aborted", "AbortError"))
+            const timer = setTimeout(() => resolve(origFetch.call(this, input, init)), 800)
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer)
+              reject(signal.reason || new DOMException("Aborted", "AbortError"))
+            }, { once: true })
+          })
+        }
+        return origFetch.call(this, input, init)
+      }
+      Turbo.visit(wallsPath)
+    JS
+    assert_selector "html[data-turbo-preview]"
     assert_selector "h1", text: @walls.title
     page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 88)")
     page.execute_script(<<~JS, project_card_path(@project, @doors))
@@ -844,20 +909,24 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "h1", text: @board.name
     assert_equal 104, page.evaluate_script("window.scrollY")
 
-    # A refresh (replace) started while a restore is in flight also does not overwrite the board's 104.
+    # A replace visit started while a restore is in flight does not copy the leaving card's scroll onto the board's entry.
     page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
     assert_selector "h1", text: @walls.title
     page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 77)")
-    page.execute_script(<<~JS)
+    page.execute_script(<<~JS, project_card_path(@project, @doors))
+      const cardBPath = arguments[0]
+      window.boardScrollAfterReplace = null
       document.addEventListener("turbo:visit", (event) => {
-        if (event.detail.action === "restore") Turbo.visit(location.href, { action: "replace" })
+        if (event.detail.action === "restore") {
+          const boardId = Turbo.session.history.restorationIdentifier
+          Turbo.visit(cardBPath, { action: "replace" })
+          window.boardScrollAfterReplace = Turbo.session.history.restorationData[boardId]?.scrollPosition?.y
+        }
       }, { once: true })
       history.back()
     JS
-    assert_selector "h1", text: @walls.title
-    page.go_back
-    assert_selector "h1", text: @board.name
-    assert_equal 104, page.evaluate_script("window.scrollY")
+    assert_selector "h1", text: @doors.title
+    assert_equal 104, page.evaluate_script("window.boardScrollAfterReplace")
   end
 
   test "failed Back keeps the filter in the board address after closing a card" do

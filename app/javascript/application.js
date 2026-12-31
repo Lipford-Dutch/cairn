@@ -55,6 +55,9 @@ if (typeof Turbo.session.scrollPositionChanged === "function" &&
     if (!restoringScroll) saveDisplayedScroll()
     restoringScroll = action === "restore"
   })
+  document.addEventListener("turbo:render", () => {
+    displayedEntryId = turboHistory.restorationIdentifier
+  })
   document.addEventListener("turbo:load", () => {
     restoringScroll = false
     displayedEntryId = turboHistory.restorationIdentifier
