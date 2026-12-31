@@ -87,5 +87,7 @@ the agent could open itself. Everything it does is shown as done by it, with
 your name beside it: "Claude on my laptop · Pat Person" on Cairn's pages, and
 "Claude on my laptop (Pat Person's agent)" in what the API and MCP tools return.
 
-To stop an agent, **Revoke** it from its `•••` menu on the Agents page; its
-token stops working at once. **Rotate token** there gives it a new one.
+On the **Agents** page, open the agent's `•••` menu. Choose **Rotate token**
+to replace its token or **Revoke** to stop the agent for good. Check the
+agent's name before you confirm. Either choice stops the old token as
+soon as you confirm.

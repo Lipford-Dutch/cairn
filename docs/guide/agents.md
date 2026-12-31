@@ -48,8 +48,12 @@ Open **Settings** under the agent:
 - **Also allow** other people, by name, to start it by assigning it.
 - Copy its **MCP setup snippet**.
 
-From the agent's `•••` menu, **Rotate token** gives it a new token and stops
-the old one at once, and **Revoke** stops the agent for good.
+To replace an agent's token, open its `•••` menu and choose **Rotate token**.
+Check the name in the question. Choose **Cancel** to keep the current token
+or **Rotate token** to replace it. The old token stops working as soon as
+you confirm. The same steps apply under **Your personal access tokens**.
+
+To stop the agent for good, choose **Revoke** in its menu and confirm.
 
 ## Connectors
 
