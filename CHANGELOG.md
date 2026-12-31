@@ -11,6 +11,7 @@ change what an earlier one did.
 - The card drawer no longer shows an earlier card's late answer over the one you
   moved to.
 - Going back and forward right after opening a card keeps what you typed in it.
+- Moving to another card right after a change keeps the right card in the address.
 
 ## 0.7.1 (2026-12-30)
 

@@ -114,7 +114,15 @@ export default class extends Controller {
         this.boardChanged()
       }
     }
-    this.onFilter = () => { this.boardURL = this.viewURL(location) }
+    this.onFilter = () => {
+      this.boardURL = this.viewURL(location)
+      this.refreshHere()
+    }
+    // A visit that replaces the page with the address it is on: a refresh, after
+    // a save here or a change by someone else.
+    this.onVisit = ({ detail: { url, action } }) => {
+      this.refresh = action === "replace" && this.sameAddress(url, location) ? Turbo.session.navigator.currentVisit : null
+    }
     this.onMorph = () => {
       this.stopRetry()
       this.boardURL = this.viewURL(location)
@@ -232,6 +240,7 @@ export default class extends Controller {
     document.addEventListener("turbo:fetch-request-error", this.onBoardError)
     document.addEventListener("turbo:before-cache", this.onBeforeCache)
     window.addEventListener("popstate", this.onPopstate)
+    document.addEventListener("turbo:visit", this.onVisit)
     window.addEventListener("unhandledrejection", this.onBoardRejection)
     window.addEventListener("online", this.onOnline)
     document.addEventListener("visibilitychange", this.onVisible)
@@ -297,6 +306,7 @@ export default class extends Controller {
     document.removeEventListener("turbo:fetch-request-error", this.onBoardError)
     document.removeEventListener("turbo:before-cache", this.onBeforeCache)
     window.removeEventListener("popstate", this.onPopstate)
+    document.removeEventListener("turbo:visit", this.onVisit)
     window.removeEventListener("unhandledrejection", this.onBoardRejection)
     window.removeEventListener("online", this.onOnline)
     document.removeEventListener("visibilitychange", this.onVisible)
@@ -454,6 +464,7 @@ export default class extends Controller {
     } else {
       history.replace(url, history.restorationIdentifier)
     }
+    this.refreshHere()
   }
 
   boardChanged() {
@@ -502,6 +513,24 @@ export default class extends Controller {
 
     this.asked = saves
     Turbo.session.refresh(document.baseURI)
+  }
+
+  // Turbo writes a refresh's address into the entry when it draws the answer, over
+  // the one set meanwhile. So a refresh on its way is told the new address.
+  // Visit#location is Turbo's own: changeHistory reads it in 8.0.23, and in its
+  // main branch at 5fef20d. Look there again when Turbo is updated.
+  refreshHere() {
+    if (this.refresh && this.refresh === Turbo.session.navigator.currentVisit) this.refresh.location = new URL(location.href)
+  }
+
+  // Whether two addresses ask for the same, in whatever order, at the same place.
+  sameAddress(...addresses) {
+    const [ one, other ] = addresses.map((address) => {
+      const { origin, pathname, searchParams, hash } = new URL(address)
+      searchParams.sort()
+      return `${origin}${pathname}?${searchParams}${hash}`
+    })
+    return one === other
   }
 
   viewURL(location) {
