@@ -11,6 +11,13 @@ class ApplicationController < ActionController::Base
   helper_method :access, :client_view_project
 
   private
+    # A page made for someone says for whom (signed_in.js). Set last, so it is
+    # on the page that says no as well.
+    def process_action(*)
+      super
+      response.headers["X-Signed-In"] = Current.member.id.to_s if Current.member && response.media_type == "text/html"
+    end
+
     # The one access check for the member signed in. Find records through
     # access.projects so a project you are not on is a 404, not a 403.
     def access

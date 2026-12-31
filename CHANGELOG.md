@@ -25,6 +25,7 @@ change what an earlier one did.
 - The desktop app's server stops when the app ends, also after a force quit.
 - The Docker image no longer carries the gems that are used only for tests and
   code checks.
+- Once you are signed out, the sign-in page is all that shows.
 
 ## 0.7.1 (2026-12-30)
 
