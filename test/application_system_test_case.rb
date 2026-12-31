@@ -25,11 +25,16 @@ module RealWindowSize
   def resize_to(width, height)
     @bridge.send_command(cmd: "Emulation.clearDeviceMetricsOverride", params: {})
     super.tap do
-      next if @bridge.execute_script("return window.innerWidth") <= width
+      next if page_width <= width
 
       @bridge.send_command(cmd: "Emulation.setDeviceMetricsOverride", params: { width: width, height: height, deviceScaleFactor: 0, mobile: false })
+      # The page takes the size a moment later.
+      Selenium::WebDriver::Wait.new(timeout: 10, interval: 0.02, message: "The page did not become #{width} wide").until { page_width == width }
     end
   end
+
+  private
+    def page_width = @bridge.execute_script("return window.innerWidth")
 end
 Selenium::WebDriver::Window.prepend(RealWindowSize)
 
