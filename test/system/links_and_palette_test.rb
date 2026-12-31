@@ -43,7 +43,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
       }, { once: true })
     JS
     fill_in "command-palette-q", with: "new to-do"
-    assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
+    assert_palette_step "New to-do · Choose a project"
     assert_empty browser_console_log.select { |entry| entry.message.include?("Uncaught") }
   end
 
@@ -58,16 +58,16 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_selector "dialog.command-palette[open]"
     choose_action "New card"
 
-    assert_selector ".command-palette__step-title", text: "New card · Choose a project"
+    assert_palette_step "New card · Choose a project"
     options = all("dialog.command-palette [role=option]")
     assert_includes options.first.text, "Alpha Build"
     assert_includes options.first.text, "Current project"
     options.first.click
 
-    assert_selector ".command-palette__step-title", text: "New card · Alpha Build · Choose a board"
+    assert_palette_step "New card · Alpha Build · Choose a board"
     find("dialog.command-palette [role=option]", text: "Build Board").click
 
-    assert_selector ".command-palette__step-title", text: "New card · Alpha Build · Build Board"
+    assert_palette_step "New card · Alpha Build · Build Board"
     fill_in "Card title", with: "Hang the front door"
     click_on "Add card"
 
@@ -78,17 +78,17 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
     choose_action "New to-do"
-    assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
+    assert_palette_step "New to-do · Choose a project"
 
     # The board can refresh behind the palette while a project is being picked.
     assert_selector "main turbo-cable-stream-source[connected]", visible: :all
     cards(:hang_doors).revise(by: members(:owner), title: "Hang the porch door")
     assert_selector ".card-tile", text: "Hang the porch door"
-    assert_selector "dialog.command-palette[open] .command-palette__step-title", text: "New to-do · Choose a project"
+    assert_palette_step "New to-do · Choose a project", within: "dialog.command-palette[open]"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
-    assert_selector ".command-palette__step-title", text: "New to-do · Alpha Build · Choose a to-do list"
+    assert_palette_step "New to-do · Alpha Build · Choose a to-do list"
     find("dialog.command-palette [role=option]", text: "Punch list").click
-    assert_selector ".command-palette__step-title", text: "New to-do · Alpha Build · Punch list"
+    assert_palette_step "New to-do · Alpha Build · Punch list"
     fill_in "To-do", with: "Buy door hinges"
     click_on "Add to-do"
     assert_no_selector "dialog.command-palette[open]"
@@ -99,7 +99,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     find("[data-command-palette-open]").click
     assert_selector "dialog.command-palette[open]"
     choose_action "New doc"
-    assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
+    assert_palette_step "New doc · Choose a project"
     find("dialog.command-palette [role=option]", text: "Alpha Build").click
     assert_current_path new_project_note_path(@project)
     assert_selector "h1", text: "New doc"
@@ -150,7 +150,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_selector "dialog [aria-selected=true]", text: "New doc"
     field.send_keys(:enter)
     page.execute_script("window.sendQuery()")
-    assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
+    assert_palette_step "New doc · Choose a project"
   end
 
   test "Enter follows the hovered option even if the pending query drops it" do
@@ -167,7 +167,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_selector "dialog [aria-selected=true]", text: "New message"
     find("#command-palette-q").send_keys(:enter)
     page.execute_script("window.sendQuery()")
-    assert_selector ".command-palette__step-title", text: "New message · Choose a project"
+    assert_palette_step "New message · Choose a project"
   end
 
   test "a second Enter while choosing New doc does not choose a project" do
@@ -177,7 +177,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     pause_palette_request
     find("#command-palette-q").send_keys(:arrow_down, :arrow_down, :enter, :enter)
     resume_palette_request
-    assert_selector "dialog[open] .command-palette__step-title", text: "New doc · Choose a project"
+    assert_palette_step "New doc · Choose a project", within: "dialog[open]"
   end
 
   test "Enter before the initial suggestions arrive does not start New card" do
@@ -258,24 +258,24 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
       }).observe(frame, { childList: true })
       window.sendQuery()
     JS
-    assert_selector ".command-palette__step-title", text: "New to-do · Choose a project"
+    assert_palette_step "New to-do · Choose a project"
   end
 
   test "a failed project filter stays in quick create and Enter retries" do
     sign_in @pat
     find("[data-command-palette-open]").click
     find("dialog [role=option]", text: "New card").click
-    assert_selector ".command-palette__step-title", text: "New card · Choose a project"
+    assert_palette_step "New card · Choose a project"
     pause_palette_request
     fail_next_query
     field = find("#command-palette-q")
     field.send_keys("alpha", :enter)
     assert_selector "body[data-matches=waiting]"
     page.execute_script("window.sendQuery()")
-    assert_selector "body[data-query=failed] dialog[open] .command-palette__step-title", text: "Choose a project"
+    assert_palette_step "Choose a project", within: "body[data-query=failed] dialog[open]"
     assert_field "command-palette-q", with: "alpha"
     field.send_keys(:enter)
-    assert_selector ".command-palette__step-title", text: "New card · Alpha Build · Choose a board"
+    assert_palette_step "New card · Alpha Build · Choose a board"
   end
 
   test "typing after an arrow clears the old highlight and Enter follows the new query" do
@@ -314,14 +314,47 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_selector "dialog [role=option]", text: "New doc"
     field = find("#command-palette-q")
     field.send_keys(:arrow_down, :arrow_down, :enter)
-    assert_selector ".command-palette__step-title", text: "New doc · Choose a project"
+    assert_palette_step "New doc · Choose a project"
     page.execute_script(<<~JS, field)
       arguments[0].dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", repeat: true, bubbles: true, cancelable: true }))
     JS
-    assert_selector "dialog[open] .command-palette__step-title", text: "New doc · Choose a project"
+    assert_palette_step "New doc · Choose a project", within: "dialog[open]"
   end
 
   private
+    # The palette shows this step. If it does not, says what it did show, and
+    # what the browser logged, so that a failure on CI explains itself.
+    def assert_palette_step(title, within: "dialog")
+      assert_selector "#{within} .command-palette__step-title", text: title
+    rescue Minitest::Assertion, Capybara::ExpectationNotMet => error
+      flunk "#{error.message}\n#{palette_state}\nbrowser log:\n#{browser_console_log.map { |entry| "  #{entry.level}: #{entry.message}" }.join("\n")}"
+    end
+
+    def palette_state
+      page.evaluate_script(<<~JS)
+        (() => {
+          const field = document.querySelector("#command-palette-q")
+          const frame = document.querySelector("#command_palette_results")
+          const has = document.activeElement
+          if (!field || !frame) return `no palette on ${location.href}`
+          const options = [ ...frame.querySelectorAll("[role=option]") ].map(option =>
+            `  ${option.id === field.getAttribute("aria-activedescendant") ? "active" : "      "} ` +
+            `${option.getAttribute("aria-selected") === "true" ? "selected" : "        "} ` +
+            option.textContent.trim().replace(/\\s+/g, " "))
+          return [
+            `palette: ${field.closest("dialog").open ? "open" : "closed"}`,
+            `step: ${frame.querySelector(".command-palette__step-title")?.textContent ?? "none"}`,
+            `field: ${JSON.stringify(field.value)}, named ${JSON.stringify(field.getAttribute("aria-label"))}`,
+            `asked for: ${frame.getAttribute("src")}${frame.hasAttribute("busy") ? " (still loading)" : ""}`,
+            `list is for: ${frame.querySelector("[role=listbox]")?.dataset.resultsFor ?? "no list"}`,
+            `focus: ${has.tagName.toLowerCase()}${has.id && "#" + has.id}, page has it: ${document.hasFocus()}`,
+            `notes of the test: ${JSON.stringify(document.body.dataset)}`,
+            `options (${options.length}):`, ...options
+          ].join("\\n")
+        })()
+      JS
+    end
+
     def fail_next_query
       page.execute_script(<<~JS)
         const frame = document.querySelector("#command_palette_results")
