@@ -465,6 +465,183 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_field "new_step_title", with: "Half a step"
   end
 
+  # Turbo writes a refresh's address when its answer is drawn. Someone may have
+  # gone on to another card since it was asked for.
+  { "a save" => true, "someone else's change" => false }.each do |cause, own|
+    test "a refresh after #{cause} leaves the address of what was opened or closed meanwhile" do
+      columns(:alpha_todo).add_card(by: @pat, title: "Trim the attic")
+      sign_in @pat
+      close = -> { find("#card-drawer").send_keys(:escape) || assert_no_selector("#card-drawer") }
+      {
+        "j" => [ "Trim the attic", nil, -> { find("#card-drawer").send_keys("j") } ],
+        "k" => [ "Frame the walls", nil, -> { find("#card-drawer").send_keys("k") } ],
+        "closed" => [ nil, nil, close ],
+        "another one clicked" => [ "Trim the attic", nil, -> { close.call; click_on "Trim the attic" } ],
+        "filtered" => [ nil, "doors", -> { close.call; find("input[aria-label='Filter cards']").set("doors") } ]
+      }.to_a.product([ true, false ]).each do |(way, (shown, filter, go)), during|
+        visit project_board_path(@project, @board)
+        assert_selector "main turbo-cable-stream-source[connected]", visible: :all
+        click_on "Hang the doors"
+        assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+        hold_board_request
+        if own
+          find_field("Priority").select(cards(:hang_doors).reload.priority == "high" ? "Low" : "High")
+          page.execute_script("document.activeElement.blur()")
+        else
+          @walls.reload.revise(by: members(:owner), description: "<p>#{way} #{during}</p>")
+        end
+        assert_selector "body[data-board-request=waiting]"
+        finish = -> { page.execute_script("window.finishBack()") || assert_selector("body[data-back=done]") }
+        finish.call unless during
+        instance_exec(&go)
+        address = project_board_path(@project, @board, { q: filter, card: shown && Card.find_by!(title: shown).id }.compact)
+        assert_current_path address
+        assert_selector "#card-drawer:not([aria-busy]) h1", text: shown if shown
+        finish.call if during
+        assert_no_selector "html[aria-busy]", visible: :all
+
+        [ -> { }, -> { page.refresh } ].each do |again|
+          again.call
+          assert_selector ".page-heading h1", text: "Build Board"
+          shown ? assert_selector("#card-drawer h1", text: shown) : assert_no_selector("#card-drawer")
+          assert_current_path address
+        end
+      end
+    end
+  end
+
+  # What Turbo keeps for Back is the board as it was drawn, under the address it had by then.
+  test "Back from another page brings the board as it was, whatever changed more than once during a refresh" do
+    columns(:alpha_todo).add_card(by: @pat, title: "Trim the doors")
+    sign_in @pat
+    press = ->(key) { find("#card-drawer").send_keys(key) }
+    filter = -> { find("input[aria-label='Filter cards']").set("doors") }
+    {
+      "closed" => [ nil, nil, -> { press.call(:escape) } ],
+      "closed and filtered" => [ nil, "doors", -> { press.call(:escape); assert_no_selector("#card-drawer"); filter.call } ],
+      "j, j" => [ "Trim the doors", nil, -> { press.call("j"); assert_selector("#card-drawer h1", text: "Hang the doors"); press.call("j") } ],
+      "j, closed" => [ nil, nil, -> { press.call("j"); assert_selector("#card-drawer h1", text: "Hang the doors"); press.call(:escape) } ],
+      "filtered, another one, j" => [ "Trim the doors", "doors", -> { press.call(:escape); assert_no_selector("#card-drawer"); filter.call; click_on("Hang the doors"); assert_selector("#card-drawer h1", text: "Hang the doors"); press.call("j") } ]
+    }.each do |way, (shown, filtered, go)|
+      visit project_board_path(@project, @board)
+      click_on "Frame the walls"
+      assert_selector "#card_drawer[complete] h1", text: "Frame the walls"
+      hold_board_request
+      page.execute_script("Turbo.session.refresh(document.baseURI)")
+      assert_selector "body[data-board-request=waiting]"
+      instance_exec(&go)
+      as_left = lambda do
+        shown ? assert_selector("#card-drawer:not([aria-busy]) h1", text: shown) : assert_no_selector("#card-drawer")
+        assert_equal filtered.to_s, find("input[aria-label='Filter cards']", visible: :all).value, way
+        address = URI(page.current_url)
+        assert_equal project_board_path(@project, @board), address.path, way
+        assert_equal({ "q" => filtered, "card" => shown && Card.find_by!(title: shown).id.to_s }.compact, Rack::Utils.parse_query(address.query), way)
+        assert_selector ".card-tile", count: filtered ? 2 : 4
+      end
+      as_left.call
+      page.execute_script("window.finishBack()")
+      assert_selector "body[data-back=done]"
+      as_left.call
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+      assert_current_path project_card_path(@project, @walls)
+      page.go_back
+      assert_selector ".page-heading h1", text: "Build Board"
+      assert_no_selector "html[aria-busy]", visible: :all
+      as_left.call
+    end
+  end
+
+  test "a refresh that fails after the card was changed keeps the card on screen and its address, and catches up" do
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    assert_selector "#card_drawer[complete] h1", text: "Frame the walls"
+    page.execute_script(<<~JS)
+      const send = window.fetch
+      window.fetch = async (input, options) => {
+        const url = new URL(input.url || input, location.href)
+        if (url.pathname !== location.pathname) return send(input, options)
+        window.fetch = send
+        document.body.dataset.boardRequest = "waiting"
+        await new Promise((done) => window.fail = done)
+        const page = new Response("<html><body><h1>Bad gateway</h1></body></html>", { status: 502, headers: { "Content-Type": "text/html" } })
+        return Object.defineProperty(page, "url", { value: url.href })
+      }
+      Turbo.session.refresh(document.baseURI)
+    JS
+    assert_selector "body[data-board-request=waiting]"
+    find("#card-drawer").send_keys("j")
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: "Hang the doors"
+    @walls.update_columns(title: "Frame the north walls")
+    page.execute_script("window.fail()")
+    assert_selector "#card_#{@walls.id}", text: "Frame the north walls", wait: 15
+    assert_selector "#card-drawer h1", text: "Hang the doors"
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+  end
+
+  test "the board's address still follows a visit, a form and a refresh that is sent on elsewhere" do
+    sign_in @pat
+    visit project_board_path(@project, @board, q: "doors")
+    click_on "Hang the doors"
+    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    page.execute_script("Turbo.visit(arguments[0], { action: 'replace' })", project_board_path(@project, @board, q: "walls"))
+    assert_current_path project_board_path(@project, @board, q: "walls")
+    assert_no_selector "html[aria-busy]", visible: :all
+
+    page.execute_script("Turbo.visit(location.href + '#main', { action: 'replace' })")
+    assert_no_selector "html[aria-busy]", visible: :all
+    assert_equal "#main", page.evaluate_script("location.hash")
+    visit project_board_path(@project, @board, q: "doors")
+    find("summary[aria-label='Column actions for To do'], summary[aria-label*='To do']", match: :first).click
+    fill_in "Name", with: "Up next", match: :first
+    click_on "Rename column", match: :first
+    assert_selector ".board-column h2", text: "Up next"
+    assert_current_path project_board_path(@project, @board)
+
+    click_on "Hang the doors"
+    assert_selector "#card_drawer[complete] h1", text: "Hang the doors"
+    hold_board_request
+    @pat.sessions.destroy_all
+    page.execute_script("Turbo.session.refresh(document.baseURI)")
+    assert_selector "body[data-board-request=waiting]"
+    find("#card-drawer").send_keys(:escape)
+    page.execute_script("window.finishBack()")
+    assert_current_path new_session_path
+  end
+
+  test "the board comes back as it was left after a refresh, with the card moved on to, the scroll and the draft" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600) # where the page scrolls, not its columns
+    visit project_board_path(@project, @board)
+    click_on "Frame the walls"
+    assert_selector "#card_drawer[complete] h1", text: "Frame the walls"
+    page.execute_script("window.scrollTo(0, 100)")
+    hold_board_request
+    page.execute_script("Turbo.session.refresh(document.baseURI)")
+    assert_selector "body[data-board-request=waiting]"
+    find("#card-drawer").send_keys("j")
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: "Hang the doors"
+    page.execute_script("window.finishBack()")
+    assert_selector "body[data-back=done]"
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    page.execute_script("document.querySelector('#new_step_title').value = 'Half a step'")
+    page.go_back
+    assert_no_selector "#card-drawer"
+    page.go_forward
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+    assert_field "new_step_title", with: "Half a step"
+
+    page.execute_script("window.scrollTo(0, 100)")
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_current_path project_card_path(@project, @walls)
+    page.go_back
+    assert_selector "#card-drawer h1", text: "Hang the doors"
+    assert_current_path project_board_path(@project, @board, card: @doors.id)
+    assert_equal 100, page.evaluate_script("window.scrollY")
+  end
+
   test "failed Back keeps the filter in the board address after closing a card" do
     open_drawer_with_slow_saves
     find("#card-drawer").send_keys(:escape)
