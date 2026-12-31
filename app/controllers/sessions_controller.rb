@@ -3,7 +3,7 @@
 # account's limit is the higher, and counts only what the address's let
 # through, so no one address can keep someone else from signing in.
 class SessionsController < ApplicationController
-  allow_unauthenticated_access only: %i[ new create ]
+  allow_unauthenticated_access only: %i[ new create show ]
   TOO_MANY = -> { redirect_to new_session_path, alert: "Too many attempts. Try again in a few minutes." }
   rate_limit to: 10, within: 3.minutes, only: :create, with: TOO_MANY, name: "address"
   rate_limit to: 30, within: 3.minutes, only: :create, with: TOO_MANY, name: "account", by: -> { account_tried }
@@ -26,6 +26,13 @@ class SessionsController < ApplicationController
       flash.now[:alert] = "That email address and password do not match an account."
       render :new, status: :unprocessable_entity
     end
+  end
+
+  # Whether a page made for the member it names is still theirs to see: yes or
+  # no, for a page the browser kept and brings back (kept_page.js).
+  def show
+    still_theirs = authenticated? && Current.member.id.to_s == params[:member]
+    head still_theirs ? :no_content : :forbidden
   end
 
   def destroy

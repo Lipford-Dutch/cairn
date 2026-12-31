@@ -21,7 +21,7 @@ class SignedOutTest < ApplicationSystemTestCase
       sign_in_counting_sockets
       open_card_with_a_draft
       send(end_session)
-      refresh_page
+      refresh_page unless end_session == :sign_out_in_another_tab # it hears of that by itself
       assert_only_sign_in
       assert_back_and_forward_ask_the_server
     end
@@ -98,6 +98,7 @@ class SignedOutTest < ApplicationSystemTestCase
     visit project_board_path(@project, @board)
     page.go_back
     assert_current_path project_path(@project)
+    assert_no_visit_going # the address changes before the page does
     assert_real_page
     let_the_session_run_out
     refresh_page
@@ -115,7 +116,7 @@ class SignedOutTest < ApplicationSystemTestCase
       sign_in_counting_sockets
       visit project_board_path(@project, @board)
       assert_real_page
-      sign_out_in_another_tab
+      let_the_session_run_out
       instance_exec(&act)
       assert_only_sign_in
       assert_back_and_forward_ask_the_server
@@ -151,7 +152,6 @@ class SignedOutTest < ApplicationSystemTestCase
       sign_out
       sign_in members(:owner)
     end
-    refresh_page
     assert_selector "summary[aria-label='Account'][title='#{members(:owner).name}']"
     assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
     assert_field "new_step_title", with: ""
@@ -174,6 +174,7 @@ class SignedOutTest < ApplicationSystemTestCase
       page.execute_script(<<~JS)
         window.seen = []
         const look = () => { if (window.drawn && /Frame the walls/.test(document.body.textContent)) window.seen.push(document.title) }
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") mark("behind") })
         new MutationObserver(look).observe(document, { childList: true, subtree: true })
         const drawn = () => {
           if (!document.querySelector("form[action='/session'] [name=password]")) return
@@ -191,7 +192,564 @@ class SignedOutTest < ApplicationSystemTestCase
     end
   end
 
+  # Turbo has its own copy to show on Back and Forward, and this tab has not been
+  # told anything. The page on screen stays until the server has answered.
+  {
+    "a session that ran out" => -> { let_the_session_run_out },
+    "being removed" => -> { remove_pat },
+    "a session ended elsewhere" => -> { @pat.sessions.destroy_all }
+  }.each do |what, end_session|
+    test "Back within Cairn after #{what} shows nothing and leads to sign in" do
+      sign_in_counting_sockets
+      page.driver.browser.navigate.to(URI.join(page.server_url, project_card_path(@project, @walls)).to_s)
+      assert_selector "header turbo-cable-stream-source[connected]", visible: :all
+      visit project_path(@project)
+      instance_exec(&end_session)
+      hold_the_answer_and_look_for_the_card
+      page.go_back
+      assert_asked
+      assert_selector "main h1", text: @project.name
+      assert_only_sign_in
+      assert_empty page.evaluate_script("window.seen")
+      assert_back_and_forward_ask_the_server
+    end
+  end
+
+  test "Forward within Cairn after a session that ran out shows nothing and leads to sign in" do
+    sign_in_counting_sockets
+    visit project_path(@project)
+    visit project_card_path(@project, @walls)
+    page.go_back
+    assert_no_selector "#new_step_title"
+    assert_no_visit_going
+    let_the_session_run_out
+    hold_the_answer_and_look_for_the_card
+    page.go_forward
+    assert_only_sign_in
+    assert_empty page.evaluate_script("window.seen")
+  end
+
+  test "Back within Cairn shows the page as it was left while signed in, with no blank moment before it" do
+    sign_in_counting_sockets
+    page.current_window.resize_to(700, 500)
+    visit project_card_path(@project, @walls)
+    fill_in "new_step_title", with: "Half a step"
+    scroll_to_y 200
+    visit project_path(@project)
+    hold_the_answer_and_look_for_the_card
+    page.execute_script("window.late = 1500")
+    page.go_back
+    assert_asked
+    scroll_to_y 30 # the page still on screen, while the other waits
+    assert_empty page.evaluate_script("window.seen")
+    assert_field "new_step_title", with: "Half a step"
+    assert_match "Frame the walls", page.title
+    page.document.synchronize { raise Capybara::ExpectationNotMet, "it is at #{page.evaluate_script("scrollY")}" unless page.evaluate_script("scrollY") == 200 }
+    assert_equal 0, page.evaluate_script("window.blank")
+    assert_no_visit_going
+    assert_equal %w[ restore ], page.evaluate_script("window.visits"), "the page was asked for again"
+  end
+
+  test "Back within Cairn stays hidden without an answer, and can ask again" do
+    sign_in_counting_sockets
+    visit project_card_path(@project, @walls)
+    fill_in "new_step_title", with: "Half a step"
+    visit project_path(@project)
+    hold_the_answer_and_look_for_the_card
+    page.execute_script("window.offline = true")
+    page.go_back
+    assert_selector "dialog[open]", text: "Cairn could not check that you are still signed in."
+    assert_equal "Cairn", page.title
+    assert_empty page.evaluate_script("window.seen")
+    page.execute_script("window.offline = false")
+    click_on "Try again"
+    assert_no_selector "dialog[open]"
+    assert_field "new_step_title", with: "Half a step"
+    assert_match "Frame the walls", page.title
+  end
+
+  test "a link to a page seen before shows nothing of it once the session has ended elsewhere" do
+    sign_in_counting_sockets
+    visit project_card_path(@project, @walls)
+    visit project_path(@project)
+    @pat.sessions.destroy_all
+    hold_the_answer_and_look_for_the_card
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_only_sign_in
+    assert_empty page.evaluate_script("window.seen")
+  end
+
+  {
+    "the connection is back" => -> { page.execute_script("window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('focus'))") },
+    "asked again" => -> { click_on "Try again" }
+  }.each do |what, act|
+    test "Back without an answer lets go once #{what}" do
+      sign_in_counting_sockets
+      visit project_card_path(@project, @walls)
+      visit project_path(@project)
+      hold_the_answer_and_look_for_the_card
+      page.execute_script("window.offline = true")
+      page.go_back
+      assert_button "Try again"
+      page.execute_script("window.offline = false")
+      instance_exec(&act)
+      assert_there project_card_path(@project, @walls), "Frame the walls"
+      click_on "Build Board", match: :first
+      assert_there project_board_path(@project, @board), "Build Board"
+    end
+  end
+
+  # Turbo draws nothing else while it waits for the answer.
+  {
+    "a link" => -> { page.execute_script("Turbo.visit(arguments[0])", project_board_path(@project, @board)); [ project_board_path(@project, @board), "Build Board" ] },
+    "Back" => -> { page.go_back; [ project_board_path(@project, @board), "Build Board" ] },
+    "Forward" => -> { page.go_forward; [ project_path(@project), "Alpha Build" ] }
+  }.each do |what, act|
+    { "a late answer" => false, "no answer" => true }.each do |answer, silent|
+      test "#{what} while Back waits for #{answer} leads to the page asked for last" do
+        sign_in_counting_sockets
+        visit project_board_path(@project, @board)
+        visit project_card_path(@project, @walls)
+        visit project_path(@project)
+        hold_the_answer_and_look_for_the_card
+        page.execute_script("window.silent = arguments[0]", silent)
+        page.go_back
+        assert_asked
+        page.execute_script("window.silent = false")
+        path, title = instance_exec(&act)
+        assert_there path, title, wait: 8
+        find(".site-name").click
+        assert_there root_path, "Projects"
+      end
+    end
+  end
+
+  test "a page that arrives while the notice shows is shown, without the notice" do
+    sign_in_counting_sockets
+    visit project_card_path(@project, @walls)
+    visit project_path(@project)
+    hold_the_answer_and_look_for_the_card
+    page.execute_script("window.offline = true")
+    page.go_back
+    assert_button "Try again"
+    @walls.reload.revise(by: members(:owner), title: "Frame the north walls")
+    assert_there project_card_path(@project, @walls), "Frame the north walls"
+  end
+
+  # The notice is a modal dialog, opened last, so it is above whatever is open.
+  # Nothing under it is closed, and all of it is there again after a yes.
+  {
+    "nothing" => [ -> { visit project_card_path(@project, @walls) }, "#new_step_title" ],
+    "the card drawer" => [ -> { open_card_with_a_draft }, "#card-drawer h1" ],
+    "the palette" => [ -> { find("body").send_keys([ :control, "k" ]) }, "dialog.command-palette[open] [role=option]" ],
+    "the shortcuts" => [ -> { find("body").send_keys("?") }, "#keyboard-shortcuts-dialog[open]" ],
+    "a question over the card drawer" => [ -> { open_card_with_a_draft; within("#card-drawer") { open_menu }; click_on "Move to trash" }, "#confirm-dialog[open]" ],
+    "the account menu" => [ -> { find("summary[aria-label='Account']").click }, "details[open] > summary[aria-label='Account']" ],
+    "the inbox" => [ -> { find("summary[aria-label='Notifications']").click }, "details[open] > summary[aria-label='Notifications']" ]
+  }.each do |what, (open, selector)|
+    test "the notice over #{what} is all that can be used, and leaves it open" do
+      keys = ->(*all) { page.driver.browser.action.send_keys(*all).perform }
+      sign_in_counting_sockets
+      visit project_board_path(@project, @board)
+      instance_exec(&open)
+      assert_selector selector, minimum: 1
+      hold_the_answer_and_look_for_the_card
+      {
+        "a click" => -> { click_on "Try again" },
+        "Enter" => -> { keys.(:enter) },
+        "Enter after many a Tab" => -> { keys.(:tab); page.driver.browser.action.key_down(:shift).send_keys(:tab).key_up(:shift).perform; 7.times { keys.(:tab) }; keys.(:enter) },
+        "a click beside it, then Enter" => -> { page.driver.browser.action.move_to_location(5, 5).click.perform; keys.(:enter) },
+        "a click on its words, then the space bar" => -> { find("#kept-page-notice").click; keys.(:space) },
+        "focus that is lost, then Enter" => -> { page.execute_script("document.activeElement.blur()"); keys.(:enter) }
+      }.each do |how, press|
+        page.execute_script("window.offline = true; localStorage.removeItem('cairn-signed-in'); document.dispatchEvent(new Event('visibilitychange'))")
+        assert_button "Try again"
+        assert_nothing_to_see_or_read except: [ "Cairn could not check that you are still signed in.", "Try again" ]
+        page.execute_script("window.offline = false")
+        instance_exec(&press)
+        assert_no_selector "#kept-page-notice"
+        assert_no_selector "html[data-withheld]", visible: :all
+        assert_selector selector, minimum: 1, wait: 1
+        assert_field "new_step_title", with: "Half a step", visible: :all if what.include?("drawer")
+      rescue Minitest::Assertion, Capybara::ElementNotFound => error
+        flunk "#{how}: #{error.message}"
+      end
+    end
+  end
+
+  test "a page asked for after a no that does not come leaves a way to ask again" do
+    sign_in_counting_sockets
+    visit project_card_path(@project, @walls)
+    let_the_session_run_out
+    page.execute_script(<<~JS)
+      window.real = window.fetch
+      window.fetch = (url, options) => String(url).startsWith("/session?") ? window.real(url, options) : new Promise(() => {})
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    JS
+    assert_selector "dialog[open]", text: "Cairn could not check that you are still signed in.", wait: 8
+    page.execute_script("window.fetch = window.real")
+    click_on "Try again"
+    assert_only_sign_in
+  end
+
+  # What arrives then may have been asked for before the other person signed in.
+  test "a tab that hides while it is behind stays hidden, also when a page arrives, until it is looked at" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    hold_the_answer_and_look_for_the_card
+    page.execute_script(<<~JS)
+      Object.defineProperty(document, "visibilityState", { get: () => window.inFront ? "visible" : "hidden", configurable: true })
+      localStorage.setItem("cairn-signed-in", "")
+      window.dispatchEvent(new StorageEvent("storage", { key: "cairn-signed-in" }))
+    JS
+    page.execute_script("document.addEventListener('turbo:load', () => window.arrived = true, { once: true }); Turbo.session.refresh(document.baseURI)")
+    page.document.synchronize { raise Capybara::ExpectationNotMet, "no page arrived" unless page.evaluate_script("window.arrived") }
+    assert_equal [ "hidden", 0, "Cairn" ], page.evaluate_script("[getComputedStyle(document.querySelector('main')).visibility, window.asked, document.title]")
+    page.execute_script("window.inFront = true; document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))")
+    assert_page_back
+    assert_equal 1, page.evaluate_script("window.asked")
+  end
+
+  # Another tab of the same browser, a real one, so this one is really behind.
+  {
+    "heard while it is behind" => {},
+    "not heard until it is looked at" => { deaf: true },
+    "with the browser's store full" => { deaf: true, there: <<~JS },
+      localStorage.removeItem("cairn-signed-in")
+      for (let size = 2 ** 22; size >= 1; size /= 2) try { for (let i = 0; ; i++) localStorage.setItem(`full-${size}-${i}`, "x".repeat(size)) } catch {}
+    JS
+    "with a store that takes nothing and keeps the old" => { deaf: true, there: "Storage.prototype.setItem = Storage.prototype.removeItem = () => {}" },
+    "with a store the other tab may not use" => { deaf: true, there: "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError') } })" },
+    "with a store it may not use itself" => { deaf: true, here: "const store = localStorage; Object.defineProperty(window, 'localStorage', { get() { if (/next_person/.test(document.cookie)) throw new DOMException('no', 'SecurityError'); return store } })" },
+    "with what was stored gone" => { deaf: true, after: "localStorage.removeItem('cairn-signed-in')" },
+    "with the store cleared" => { after: "localStorage.clear()" }
+  }.each do |what, how|
+    test "a tab left open never shows its page to the next person, #{what}" do
+      let_no_page_hear "storage" if how[:deaf]
+      sign_in_counting_sockets
+      open_card_with_a_draft
+      hold_the_answer_and_look_for_the_card(from: "next_person")
+      page.execute_script(how[:here]) if how[:here]
+      in_another_tab(how[:there]) do
+        behind = 5.times.any? do
+          marked?("not_in_front", wait: 1) && sleep(0.3) && marked?("not_in_front", wait: 0) || (come_to_front_from_the_other_tab; false)
+        end
+        assert behind, "Chrome does not put the other tab behind"
+        let_the_session_run_out
+        sign_in members(:owner)
+        assert_no_visit_going
+        page.execute_script(how[:after]) if how[:after]
+        assert marked?("hidden_behind"), "it did not hide while it was behind" unless how[:deaf]
+        page.execute_script("document.cookie = 'next_person=1; path=/'")
+      end
+      assert_asked
+      assert_selector "summary[aria-label='Account'][title='#{members(:owner).name}']"
+      assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
+      assert_field "new_step_title", with: ""
+      assert_empty page.evaluate_script("window.seen.filter((what) => what !== 'step: ' && what.startsWith('step: '))")
+    ensure
+      page.driver.browser.navigate.refresh # with its own store again
+      page.execute_script("localStorage.clear()")
+    end
+  end
+
+  test "a tab left open shows a change that came while it was hidden once the same person is signed in again" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    let_the_session_run_out
+    in_another_tab do
+      sign_in @pat
+      assert_no_visit_going
+      @walls.reload.revise(by: members(:owner), title: "Frame the north walls")
+    end
+    assert_no_selector "html[data-withheld]", visible: :all
+    assert_selector "#card-drawer h1", text: "Frame the north walls"
+    assert_field "new_step_title", with: "Half a step"
+    assert_no_selector "dialog[open].confirm-dialog"
+  end
+
+  test "a tab left open has what was typed in it once the same person is signed in again" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    title = page.title
+    let_the_session_run_out
+    in_another_tab do
+      sign_in @pat
+      assert_no_visit_going
+    end
+    assert_page_back
+    assert_equal title, page.title
+  end
+
+  test "opening Cairn in another tab does not hide a tab left open" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    hold_the_answer_and_look_for_the_card
+    in_another_tab { assert_real_page }
+    assert_page_back
+    assert_equal 0, page.evaluate_script("window.asked")
+  end
+
+  # The browser can keep a page that was left for another site, and brings it back
+  # whole. It does not keep every one, so these only tell the page that it did.
+  test "a page the browser kept is shown again as it was once the server says it is for the same person" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    leave_and_come_back
+    page.driver.browser.action.send_keys("j").perform # the next card, were it shown
+    assert_nothing_to_see_or_read
+    assert_page_back
+  end
+
+  test "a page the browser kept leads to sign in once they are signed out" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    let_the_session_run_out
+    leave_and_come_back
+    assert_nothing_to_see_or_read
+    assert_only_sign_in
+    assert_back_and_forward_ask_the_server
+  end
+
+  test "a page the browser kept shows the next person their own" do
+    let_no_page_hear "storage", "visibilitychange" # as while it is kept
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    in_another_tab do
+      sign_out
+      sign_in members(:owner)
+    end
+    leave_and_come_back
+    assert_nothing_to_see_or_read
+    assert_selector "summary[aria-label='Account'][title='#{members(:owner).name}']"
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
+    assert_field "new_step_title", with: ""
+  end
+
+  {
+    "there is no connection" => "Promise.reject(new TypeError('Failed to fetch'))",
+    "the server fails" => "Promise.resolve(new Response('', { status: 502 }))",
+    "something else answers" => "Promise.resolve(new Response('Welcome to the hotel', { status: 200 }))",
+    "no answer comes in five seconds" => "new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(options.signal.reason)))"
+  }.each do |what, answer|
+    test "a page the browser kept stays hidden while #{what}, and can ask again" do
+      sign_in_counting_sockets
+      open_card_with_a_draft
+      answer_the_question_with answer
+      leave_and_come_back
+      left = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      assert_selector "dialog[open]", text: "Cairn could not check that you are still signed in.", wait: 8
+      assert_equal 1, page.evaluate_script("window.standInUsed")
+      assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - left, :>, 4 if what.start_with?("no answer")
+      assert_nothing_to_see_or_read except: [ "Cairn could not check that you are still signed in.", "Try again" ]
+
+      2.times { page.driver.browser.action.send_keys(:escape).perform } # does not close it
+      page.driver.browser.action.send_keys("j").perform                 # nor does the page behind take a key
+      assert_button "Try again"
+      assert_nothing_to_see_or_read except: [ "Cairn could not check that you are still signed in.", "Try again" ]
+
+      answer_the_question_with nil
+      click_on "Try again"
+      assert_no_selector "dialog[open]"
+      assert_page_back
+    end
+  end
+
+  {
+    "asking again" => -> { click_on "Try again" },
+    "a connection that is back" => -> { page.execute_script("window.dispatchEvent(new Event('online'))") }
+  }.each do |what, ask|
+    test "#{what} leads from a page the browser kept to sign in once they are signed out" do
+      sign_in_counting_sockets
+      open_card_with_a_draft
+      answer_the_question_with "Promise.reject(new TypeError('Failed to fetch'))"
+      leave_and_come_back
+      assert_button "Try again"
+      let_the_session_run_out
+      answer_the_question_with nil
+      instance_exec(&ask)
+      assert_only_sign_in
+    end
+  end
+
+  # Or the browser loads the page from its own files, without asking the server.
+  # The page only knows that it was loaded by Back, or in a tab opened again.
+  test "a page loaded by Back is hidden until the server says it is for the same person" do
+    sign_in_counting_sockets
+    load_as_by_back(project_card_path(@project, @walls), hold: true)
+    assert_nothing_to_see_or_read
+    assert_no_selector "html[data-withheld]", visible: :all
+    assert_selector "main h1", text: "Frame the walls"
+  end
+
+  test "a page loaded by Back leads to sign in once they are signed out" do
+    sign_in_counting_sockets
+    load_as_by_back(project_card_path(@project, @walls), hold: true)
+    let_the_session_run_out
+    assert_nothing_to_see_or_read
+    assert_only_sign_in
+  end
+
+  # Chrome, for one, puts back what was typed in the fields of a page it loads again.
+  test "what was typed does not come back with a page loaded again for the next person" do
+    sign_in_counting_sockets
+    page.driver.browser.navigate.to(URI.join(page.server_url, project_card_path(@project, @walls)).to_s)
+    assert_selector "header turbo-cable-stream-source[connected]", visible: :all
+    fill_in "new_step_title", with: "Half a step"
+    page.driver.browser.navigate.to("data:text/html,elsewhere")
+    @pat.sessions.update_all(member_id: members(:owner).id) # someone else signed in on this browser
+    page.driver.browser.navigate.back
+    assert_selector "summary[aria-label='Account'][title='#{members(:owner).name}']"
+    assert_no_selector "html[data-withheld]", visible: :all
+    assert_field "new_step_title", with: ""
+  end
+
+  test "a page loaded by Back whose scripts do not start is asked for again" do
+    sign_in_counting_sockets
+    page.driver.browser.execute_cdp("Network.enable")
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [ "*kept_page*" ])
+    load_as_by_back(project_card_path(@project, @walls))
+    assert_equal "hidden", page.evaluate_script("getComputedStyle(document.querySelector('main')).visibility")
+    let_the_session_run_out
+    assert_current_path new_session_path, wait: 8
+    assert_text "Email address"
+  ensure
+    page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
+  end
+
+  teardown do
+    page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @deaf) if @deaf
+  end
+
   private
+    # The answer comes 450 ms late. Until then, and after, every state of the page
+    # is looked at, and once more before every repaint; or from when another tab
+    # has left the mark given. Marks are cookies, which all tabs of a browser read.
+    def hold_the_answer_and_look_for_the_card(from: nil)
+      page.execute_script(<<~JS, from)
+        const from = arguments[0], begun = () => !from || document.cookie.includes(`${from}=1`)
+        const root = document.documentElement
+        new MutationObserver(() => {
+          if (document.visibilityState === "hidden" && "withheld" in root.dataset) document.cookie = "hidden_behind=1; path=/"
+        }).observe(root, { attributes: true })
+        const real = window.fetch
+        window.asked = 0
+        window.fetch = async (url, options) => {
+          if (!String(url).startsWith("/session?")) return real(url, options)
+          window.asked++
+          if (window.offline) throw new TypeError("Failed to fetch")
+          if (window.silent) return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason)))
+          await new Promise((resolve) => setTimeout(resolve, window.late ?? 450))
+          return real(url, options)
+        }
+        window.seen = []
+        window.blank = 0
+        window.visits = []
+        document.addEventListener("turbo:visit", (event) => window.visits.push(event.detail.action))
+        const look = () => {
+          const step = document.querySelector("#new_step_title"), main = document.querySelector("main")
+          if (!main || getComputedStyle(main).visibility === "hidden") window.blank++
+          if (document.visibilityState === "hidden" || !begun()) return
+          if (step && getComputedStyle(step).visibility !== "hidden") window.seen.push(`step: ${step.value}`)
+        }
+        document.addEventListener("visibilitychange", () => { document.cookie = `not_in_front=${document.visibilityState === "hidden" ? 1 : 0}; path=/` })
+        new MutationObserver(look).observe(document, { childList: true, subtree: true })
+        const frame = () => {
+          look()
+          if (/Frame the walls/.test(document.title)) window.seen.push(document.title)
+          requestAnimationFrame(frame)
+        }
+        requestAnimationFrame(frame)
+      JS
+    end
+
+    # Turbo hears of a scroll by its event only.
+    def scroll_to_y(y)
+      page.execute_script("addEventListener('scroll', () => window.scrolledTo = scrollY, { once: true }); scrollTo(0, arguments[0])", y)
+      page.document.synchronize { raise Capybara::ExpectationNotMet, "it did not scroll" unless page.evaluate_script("window.scrolledTo") == y }
+    end
+
+    def let_no_page_hear(*events)
+      @deaf = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: "#{events}.forEach((name) => window.addEventListener(name, (event) => event.stopImmediatePropagation(), true))")["identifier"]
+    end
+
+    def marked?(name, wait: 5)
+      page.document.synchronize(wait) { page.evaluate_script("document.cookie").include?("#{name}=1") || raise(Capybara::ExpectationNotMet) }
+    rescue Capybara::ExpectationNotMet
+      false
+    end
+
+    # The page asked for is on screen, at its address, and Turbo waits for nothing.
+    def assert_there(path, title, wait: 5)
+      assert_current_path path, wait: wait
+      assert_selector "main h1", text: title, wait: wait
+      assert_no_selector "html[aria-busy], html[data-withheld]", visible: :all, wait: wait
+      assert_no_selector "dialog[open]"
+      assert_no_visit_going
+      assert_match title, page.title
+    end
+
+    def assert_asked
+      page.document.synchronize { raise Capybara::ExpectationNotMet, "the server was not asked" unless page.evaluate_script("window.asked").positive? }
+    end
+
+    # The server's answer is held until the page has been looked at.
+    def leave_and_come_back
+      page.execute_script(<<~JS)
+        window.answered = new Promise((resolve) => window.letItAnswer = resolve)
+        window.realFetch ??= window.fetch
+        window.fetch = async (url, options) => {
+          if (!String(url).startsWith("/session?")) return window.realFetch(url, options)
+          if (window.standIn) return window.standIn(options)
+          await window.answered
+          return window.realFetch(url, options)
+        }
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }))
+        window.leftHidden = getComputedStyle(document.querySelector("main")).visibility
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+      JS
+      assert_equal "hidden", page.evaluate_script("window.leftHidden"), "it is still shown as it is left"
+    end
+
+    # A full load that says it was made by Back, once.
+    def load_as_by_back(path, hold: false)
+      script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
+        const entries = performance.getEntriesByType.bind(performance)
+        performance.getEntriesByType = (type) => type === "navigation" ? [ { type: "back_forward" } ] : entries(type)
+        if (#{hold}) {
+          const real = window.fetch, answered = new Promise((resolve) => window.letItAnswer = resolve)
+          window.fetch = async (url, options) => { if (String(url).startsWith("/session?")) await answered; return real(url, options) }
+        }
+      JS
+      page.driver.browser.navigate.to(URI.join(page.server_url, path).to_s)
+    ensure
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: script) if script
+    end
+
+    # Written into the script, since a page's own scripts may not make code from text.
+    def answer_the_question_with(answer)
+      page.execute_script("window.standInUsed = 0; window.standIn = #{answer ? "(options) => { window.standInUsed++; return #{answer} }" : "null"}; window.letItAnswer?.()")
+    end
+
+    # Not to the eye, and not to a screen reader, which reads the browser's own
+    # tree of the page. Then the server may answer.
+    def assert_nothing_to_see_or_read(except: [])
+      assert_empty page.evaluate_script(<<~JS)
+        Array.from(document.body.querySelectorAll("*")).filter((part) => getComputedStyle(part).visibility !== "hidden").map((part) => part.outerHTML.slice(0, 80))
+      JS
+      nodes = page.driver.browser.execute_cdp("Accessibility.getFullAXTree")["nodes"].reject { |node| node["ignored"] }
+      read = nodes.flat_map { |node| [ node.dig("name", "value"), node.dig("value", "value") ] }.map(&:to_s).reject(&:empty?).uniq
+      assert_equal [ "Cairn", *except ].sort, read.sort
+      page.execute_script("window.letItAnswer?.()")
+    end
+
+    def assert_page_back
+      assert_no_selector "html[data-withheld]", visible: :all
+      assert_selector "#card-drawer h1", text: "Frame the walls"
+      assert_field "new_step_title", with: "Half a step"
+      assert_not_equal "Cairn", page.title
+    end
+
     # Signs in with the page's live connections counted. From here on Turbo
     # changes pages without a new document.
     def sign_in_counting_sockets
@@ -224,13 +782,25 @@ class SignedOutTest < ApplicationSystemTestCase
       fill_in "new_step_title", with: "Half a step"
     end
 
-    def in_another_tab
+    def in_another_tab(script = nil)
       tab = open_new_window
       within_window(tab) do
+        page.driver.browser.execute_cdp("Page.bringToFront")
+        page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: script) if script
         page.driver.browser.navigate.to(URI.join(page.server_url, "/").to_s)
         yield
       end
       tab.close
+      page.driver.browser.execute_cdp("Page.bringToFront")
+    end
+
+    # Chrome without a screen does not always say that the tab behind is behind.
+    def come_to_front_from_the_other_tab
+      here = page.driver.browser.window_handle
+      [ (page.driver.browser.window_handles - [ here ]).sole, here ].each do |tab|
+        page.driver.browser.switch_to.window(tab)
+        page.driver.browser.execute_cdp("Page.bringToFront")
+      end
     end
 
     def sign_out_in_another_tab

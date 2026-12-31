@@ -10,6 +10,10 @@
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
 
+    <%# A link to a page seen before waits for the server too, and does not show
+        Turbo's copy of it first. Back and Forward do, once kept_page.js has asked. %>
+    <meta name="turbo-cache-control" content="no-preview">
+
     <%= yield :head %>
 
     <link rel="manifest" href="<%= pwa_manifest_path(format: :json) %>">
@@ -25,6 +29,22 @@
           var t = localStorage.getItem("cairn-theme");
           if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
         } catch (e) {}
+      })();
+    <% end %>
+
+    <%# Back, and a tab opened again, can load a page from the browser's own files
+        without asking the server, and any page loaded again gets back what was
+        typed in it, whoever typed it. So it is hidden until kept_page.js has
+        asked; if that never starts, the server is asked for the page itself.
+        The script is the same on every page, or Turbo would add it once more. %>
+    <%= tag.meta name: "signed-in", content: Current.member.id if authenticated? %>
+    <%= javascript_tag nonce: true do %>
+      (function() {
+        var root = document.documentElement, signedIn = document.querySelector("meta[name=signed-in]")?.content, typedBy = history.state?.signedIn;
+        var back = performance.getEntriesByType("navigation")[0]?.type === "back_forward";
+        if (!signedIn || !(back || (typedBy && typedBy !== signedIn))) return;
+        root.dataset.withheld = typedBy === signedIn ? "" : "typed-by-another";
+        setTimeout(function() { if ("withheld" in root.dataset && root.dataset.withheld !== "asked") location.reload(); }, 5000);
       })();
     <% end %>
 

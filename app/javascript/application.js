@@ -2,6 +2,7 @@
 import { Turbo } from "@hotwired/turbo-rails"
 import "confirm"
 import "signed_in"
+import "kept_page"
 import "controllers"
 
 // The live refresh this page's own save caused. Turbo skips it, but only
