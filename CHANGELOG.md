@@ -4,6 +4,11 @@ What changed in each version of Cairn. Versions follow
 [Semantic Versioning](https://semver.org); until 1.0 a minor version may
 change what an earlier one did.
 
+## Unreleased
+
+- A late answer to an earlier search no longer replaces what the command palette
+  shows.
+
 ## 0.7.1 (2026-12-30)
 
 On a Mac, the desktop app's buttons that ask first work again. There is no

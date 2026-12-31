@@ -114,6 +114,17 @@ export default class extends Controller {
     else this.frameTarget.src = url.href
   }
 
+  // Whether the server's answer is to the last question. What lies between may
+  // write the same address differently, so this compares what it asks for.
+  isAsked(address) {
+    const [ answered, asked ] = [ address, this.asked ].map((written) => {
+      const { searchParams } = new URL(written, location.origin)
+      searchParams.sort()
+      return searchParams.toString()
+    })
+    return answered === asked
+  }
+
   requestFailed(event) {
     // Link prefetches also bubble through the frame.
     if (event.target !== this.frameTarget || event.detail.fetchResponse?.succeeded) return
@@ -176,7 +187,7 @@ export default class extends Controller {
     // Choosing a step can make results obsolete before they render, held or not.
     const render = event.detail.render
     event.detail.render = (frame, incoming) => {
-      if (location.origin + incoming.dataset.answers !== this.asked) return
+      if (!this.isAsked(incoming.dataset.answers)) return
       render(frame, incoming)
       // Enter can arrive before turbo:frame-load. Restore the choice now.
       if (this.timer && !this.chosen) return this.clearHighlight()
@@ -282,7 +293,7 @@ export default class extends Controller {
     if (!this.chosen && this.timer) this.load()
     const list = this.frameTarget.querySelector("[role=listbox]")
     const option = list?.querySelector('[aria-selected="true"]')
-    if (!option || (!this.chosen && location.origin + list.dataset.resultsFor !== this.asked)) {
+    if (!option || (!this.chosen && !this.isAsked(list.dataset.resultsFor))) {
       if (this.failed) {
         if (!this.stepUrl) return this.searchEverything()
         this.load()

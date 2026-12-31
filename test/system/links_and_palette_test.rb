@@ -207,6 +207,40 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     end
   end
 
+  # A search is drawn, and Enter acts on it, only if the server's answer names what was asked.
+  test "every search is answered, however its address is written on the way" do
+    searches = [ "two words", "a & b=c", "#7 what? 100% %20 a+b", "Zoë 木 🪵", "'quoted' <b> \\" ]
+    sign_in @pat
+    # As it is, and as something between browser and server may write it.
+    [ false, true ].each do |rewritten|
+      visit project_path(@project)
+      page.execute_script(<<~JS) if rewritten
+        const real = window.fetch
+        window.fetch = async (address, options) => {
+          const url = new URL(address, location.href)
+          if (url.pathname !== "/jump") return real(address, options)
+          const asked = [ ...url.searchParams ].reverse().map(([ name, value ]) => name + "=" + encodeURIComponent(value).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16)))
+          document.body.dataset.rewritten = asked.join("&")
+          return Object.defineProperty(await real(url.pathname + "?" + asked.join("&"), options), "url", { value: url.href })
+        }
+      JS
+      find("[data-command-palette-open]").click
+      assert_selector "dialog [role=option]", text: "New card" # nothing typed yet
+      searches.each do |search|
+        fill_in "command-palette-q", with: search
+        assert_selector "dialog [role=option]", text: "Search everything for “#{search}”"
+      end
+      assert_match(/\Aq=.*%20.*&project_id=/, page.evaluate_script("document.body.dataset.rewritten")) if rewritten
+      fill_in "command-palette-q", with: ""
+      assert_no_selector "dialog [role=option]", text: "Search everything"
+      assert_selector "dialog [role=option][aria-selected=true]", text: "New card"
+
+      fill_in "command-palette-q", with: "no match & none"
+      find("#command-palette-q").send_keys(:enter)
+      assert_current_path search_path(q: "no match & none")
+    end
+  end
+
   test "a second Enter while choosing New doc does not choose a project" do
     sign_in @pat
     find("[data-command-palette-open]").click
