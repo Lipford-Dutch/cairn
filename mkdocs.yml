@@ -1,4 +1,5 @@
-# The documentation site, built from docs/ and published on every push to main
+# The documentation site, built from docs/ and published to GitHub Pages from
+# the release marked Latest
 # (.github/workflows/docs.yml). site_url is left out on purpose: every link
 # stays relative, so the same build works at any address or under /docs/.
 site_name: Cairn

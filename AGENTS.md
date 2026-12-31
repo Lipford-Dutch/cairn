@@ -76,9 +76,20 @@ bash scripts/accept.sh   # the acceptance: the whole gate, run by CI
 - `docs/guide/`: how to use Cairn, one short page per tool (the docs site's Guide).
 - `docs/RESEARCH.md` — background, with a list of what was and was not checked.
 - `docs/LINK.md` — Connected apps (Link v1); the contract is copied in `config/link_v1/` from the `link-protocol` repo.
-- The docs site is built from `docs/` by MkDocs (`mkdocs.yml`) and published on every push to `main`; preview with `uvx --with-requirements requirements-docs.txt mkdocs serve`.
+- The docs site is built from `docs/` by MkDocs (`mkdocs.yml`) and follows the release marked Latest. Preview with `uvx --with-requirements requirements-docs.txt mkdocs serve`.
 - Sister project: `techat` (same organisation), a chat with the same idea of
   agents as members. Cairn speaks the same connector API so one connector serves both.
+
+## Publishing the release guide
+
+After checking the installers and marking the release **Latest**, open
+**Actions → Docs → Run workflow**, select `main` and run it. Check that
+the build log names the tag you marked Latest and that the deploy job
+succeeds. Check the changelog on GitHub Pages and lipfordutch.com.
+
+The desktop build can finish before the release is marked Latest. Its
+automatic rebuild then publishes the previous guide again. Until the
+release changes and the sites rebuild, readers see the older guide.
 
 ## Conventions & Gotchas
 - Rails 8.1 the way it ships: Hotwire with import maps (no Node), SQLite for the

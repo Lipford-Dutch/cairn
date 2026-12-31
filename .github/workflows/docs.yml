@@ -1,7 +1,7 @@
 name: Docs
 
-# The documentation site, built by MkDocs from docs/. Pull requests that touch
-# it get a strict build; pushes to main build and publish it to GitHub Pages.
+# The desktop workflow publishes with GITHUB_TOKEN, which does not trigger
+# release events here. Resolve Latest after it finishes and on manual runs.
 on:
   pull_request:
     paths:
@@ -10,22 +10,17 @@ on:
       - "mkdocs.yml"
       - "requirements-docs.txt"
       - ".github/workflows/docs.yml"
-  push:
-    branches: [ main ]
-    paths:
-      - "docs/**"
-      - "CHANGELOG.md"
-      - "mkdocs.yml"
-      - "requirements-docs.txt"
-      - ".github/workflows/docs.yml"
+  workflow_run:
+    workflows: ["Build & Release Desktop Apps"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Never two deploys at once; a newer push waits for the one running.
+# Serialize publication. PR checks and branch previews run separately.
 concurrency:
-  group: docs-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  group: docs-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -33,23 +28,41 @@ env:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Find the release marked Latest
+        if: github.event_name != 'pull_request'
+        id: latest
+        shell: bash
+        run: |
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          url=$(curl -fsSL --retry 3 --max-time 60 -o /dev/null -w '%{url_effective}' "$repo/releases/latest")
+          tag=${url#"$repo/releases/tag/"}
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Could not resolve Latest to a Cairn release tag."
+            exit 1
+          fi
+          echo "Building $tag. If the new release is not yet Latest, this rebuilds the previous docs."
+          echo "ref=refs/tags/$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || steps.latest.outputs.ref }}
+          persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.12"
       - run: pip install -r requirements-docs.txt
       - run: mkdocs build --strict
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:
