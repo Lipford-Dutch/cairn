@@ -90,6 +90,12 @@ export default class extends Controller {
 
   // `chosen` is the match the person moved to. Matches that arrive after that
   // (a slow answer to the last letter typed) keep it, if it is still there.
+  //
+  // `asked` is the address of the last question, and only its answer counts. The
+  // frame's src does not tell: an earlier search is not cancelled if it began
+  // while the matches before it were being drawn, and its answer changes src.
+  // So it is in Turbo 8.0.23. Turbo's main branch, seen at 5fef20d in December
+  // 2026, does cancel it; with a release of that, this check does no harm.
   load() {
     clearTimeout(this.timer)
     this.timer = null
@@ -102,14 +108,30 @@ export default class extends Controller {
     }
 
     this.failed = false
+    this.asked = url.href
+    // Compared with src, not asked: a late answer changes src, and reload() asks
+    // for src again.
     if (this.frameTarget.src === url.href) this.frameTarget.reload()
     else this.frameTarget.src = url.href
+  }
+
+  // Whether this is the address last asked for. A proxy may pass it on written
+  // differently, so this compares what it says and not how.
+  isAsked(address) {
+    const [ given, asked ] = [ address, this.asked ].map((written) => {
+      const { pathname, searchParams } = new URL(written, location.origin)
+      searchParams.sort()
+      return `${pathname}?${searchParams}`
+    })
+    return given === asked
   }
 
   requestFailed(event) {
     // Link prefetches also bubble through the frame.
     if (event.target !== this.frameTarget || event.detail.fetchResponse?.succeeded) return
     event.preventDefault()
+    const { url } = event.detail.fetchResponse?.response ?? event.detail.request ?? {}
+    if (url && !this.isAsked(url)) return
     this.failed = true
     if (this.enterOnLoad && this.dialogTarget.open && !this.stepUrl) this.searchEverything()
     this.enterOnLoad = false
@@ -123,7 +145,7 @@ export default class extends Controller {
     if (frame !== this.frameTarget) return
     const { fetchOptions: { signal }, url } = event.detail
     signal.addEventListener("abort", () => {
-      if (signal.reason?.name === "AbortError" && frame.src && new URL(frame.src, document.baseURI).href !== url.href) {
+      if (signal.reason?.name === "AbortError" && this.asked !== url.href) {
         this.superseded.add(signal.reason)
       }
     }, { once: true })
@@ -163,11 +185,10 @@ export default class extends Controller {
       event.preventDefault()
       this.resume = event.detail.resume
     }
-    // Choosing a step can make the held results obsolete before they render.
-    const src = this.frameTarget.src
+    // Choosing a step can make results obsolete before they render, held or not.
     const render = event.detail.render
     event.detail.render = (frame, incoming) => {
-      if (frame.src !== src) return
+      if (!this.isAsked(incoming.dataset.answers)) return
       render(frame, incoming)
       // Enter can arrive before turbo:frame-load. Restore the choice now.
       if (this.timer && !this.chosen) return this.clearHighlight()
@@ -273,7 +294,7 @@ export default class extends Controller {
     if (!this.chosen && this.timer) this.load()
     const list = this.frameTarget.querySelector("[role=listbox]")
     const option = list?.querySelector('[aria-selected="true"]')
-    if (!option || (!this.chosen && location.origin + list.dataset.resultsFor !== this.frameTarget.src)) {
+    if (!option || (!this.chosen && !this.isAsked(list.dataset.resultsFor))) {
       if (this.failed) {
         if (!this.stepUrl) return this.searchEverything()
         this.load()

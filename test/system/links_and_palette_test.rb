@@ -170,6 +170,96 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     assert_palette_step "New message · Choose a project"
   end
 
+  # An earlier search is cancelled when a later one starts, unless it began while
+  # the matches before it were still being drawn. A slow computer draws slowly, so
+  # there its late answer does arrive.
+  test "a late answer to an earlier search does not replace the step or the newer matches" do
+    sign_in @pat
+    [ [ "New message", ".command-palette__step-title", "New message · Choose a project" ],
+      [ nil, "[role=option][aria-selected=true]", "Calendar" ] ].product([ true, false ]).each do |(action, shown, text), drawing|
+      visit root_path
+      hold_drawing_once_suggestions_show if drawing
+      find("[data-command-palette-open]").click
+      assert_selector drawing ? "body[data-suggestions=held]" : "#command_palette_results[complete] [role=option]"
+      pause_palette_request
+      fill_in "command-palette-q", with: "new"
+      assert_selector "body[data-matches=waiting]"
+      page.execute_script("window.finishDrawing()") if drawing
+      assert_selector "body[data-suggestions=drawn]" if drawing
+
+      if action
+        find("dialog [role=option]", text: action).hover
+        assert_selector "dialog [aria-selected=true]", text: action
+        find("#command-palette-q").send_keys(:enter)
+      else
+        fill_in "command-palette-q", with: "calendar"
+      end
+      assert_selector "dialog #{shown}", text: text
+      assert_equal !drawing, page.evaluate_script("window.queryCancelled()"), "the earlier search was #{"not " if !drawing}cancelled"
+
+      page.execute_script("window.sendQuery()")
+      assert_selector "body[data-late=answered]" if drawing
+      assert_selector "dialog #{shown}", text: text
+      # An edit undone asks for the same matches again.
+      find("#command-palette-q").send_keys("s", :backspace) unless action
+      find("#command-palette-q").send_keys(:enter)
+      assert_current_path action ? new_project_message_path(@project) : calendar_path
+    end
+  end
+
+  test "every search is drawn and Enter acts on it, whatever is in it" do
+    sign_in @pat
+    visit project_path(@project)
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [role=option]", text: "New card" # nothing typed yet
+    [ "two words", "a & b=c", "#7 what? 100% %20 a+b", "Zoë 木 🪵", "'quoted' <b> \\" ].each do |search|
+      fill_in "command-palette-q", with: search
+      assert_selector "dialog [role=option]", text: "Search everything for “#{search}”"
+    end
+    fill_in "command-palette-q", with: ""
+    assert_no_selector "dialog [role=option]", text: "Search everything"
+    assert_selector "dialog [role=option][aria-selected=true]", text: "New card"
+    fill_in "command-palette-q", with: "no match & none"
+    find("#command-palette-q").send_keys(:enter)
+    assert_current_path search_path(q: "no match & none")
+  end
+
+  # The address in an answer is as the server received it.
+  test "an answer counts however a proxy wrote its address, but not when it is to another question" do
+    sign_in @pat
+    {
+      "as it was sent" => "query",
+      "%20 for a space" => "query.replaceAll('+', '%20')",
+      "small letters in codes" => "query.replace(/%../g, (code) => code.toLowerCase())",
+      "letters not coded" => "query.replace('%C3%AB', 'ë')",
+      "an & at the end" => "query + '&'",
+      "another order" => "query.split('&').reverse().join('&')"
+    }.each do |how, rewritten|
+      visit project_path(@project)
+      find("[data-command-palette-open]").click
+      assert_selector "dialog [role=option]", text: "New card"
+      rewrite_answers rewritten
+      fill_in "command-palette-q", with: "Zoë & no one"
+      assert_selector "dialog [role=option]", text: "Search everything for “Zoë & no one”"
+      assert_selector "body[data-rewritten]" unless how == "as it was sent"
+      find("#command-palette-q").send_keys(:enter)
+      assert_current_path search_path(q: "Zoë & no one")
+    end
+
+    { "another word" => "query.replace('Zo', 'Jo')", "another step" => "query + '&create=card'", "nothing typed" => "query.replace(/&?q=[^&]*/, '')" }.each do |how, rewritten|
+      visit project_path(@project)
+      find("[data-command-palette-open]").click
+      assert_selector "dialog [role=option]", text: "New card"
+      rewrite_answers rewritten
+      page.execute_script(<<~JS)
+        document.querySelector("#command_palette_results").addEventListener("turbo:frame-render", () => document.body.dataset.late = "answered")
+      JS
+      fill_in "command-palette-q", with: "Zoë & no one"
+      assert_selector "body[data-rewritten][data-late=answered]"
+      assert_no_selector "dialog [role=option]", text: "Search everything", wait: 0
+    end
+  end
+
   test "a second Enter while choosing New doc does not choose a project" do
     sign_in @pat
     find("[data-command-palette-open]").click
@@ -355,6 +445,28 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
       JS
     end
 
+    # Answers the palette as if something had written the query differently on its way to the server.
+    def rewrite_answers(rewritten)
+      page.execute_script(<<~JS)
+        const rewrite = (query) => #{rewritten}
+        const real = window.fetch
+        window.fetch = async (...request) => {
+          const response = await real(...request)
+          if (new URL(response.url).pathname !== "/jump") return response
+          const page = new DOMParser().parseFromString(await response.text(), "text/html")
+          for (const [ name, key ] of [ [ "data-answers", "answers" ], [ "data-results-for", "resultsFor" ] ]) {
+            for (const element of page.querySelectorAll(`[${name}]`)) {
+              const [ path, query ] = element.dataset[key].split("?")
+              if (rewrite(query) !== query) document.body.dataset.rewritten = "true"
+              element.dataset[key] = `${path}?${rewrite(query)}`
+            }
+          }
+          const answer = new Response(page.documentElement.outerHTML, response)
+          return Object.defineProperty(answer, "url", { value: response.url })
+        }
+      JS
+    end
+
     def fail_next_query
       page.execute_script(<<~JS)
         const frame = document.querySelector("#command_palette_results")
@@ -374,6 +486,32 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
       assert_selector "body[data-matches=waiting]"
     end
 
+    # The first matches are on the page, but loading them has not
+    # finished: that takes the browser drawing a few more times.
+    def hold_drawing_once_suggestions_show
+      page.execute_script(<<~JS)
+        const frame = document.querySelector("#command_palette_results")
+        const draw = window.requestAnimationFrame.bind(window)
+        let held = null
+        window.requestAnimationFrame = done => held ? held.push(done) : draw(done)
+        new MutationObserver((changes, observer) => {
+          if (!frame.querySelector("[role=option]")) return
+          observer.disconnect()
+          held = []
+          document.body.dataset.suggestions = "held"
+        }).observe(frame, { childList: true })
+        window.finishDrawing = () => {
+          frame.addEventListener("turbo:frame-load", () => document.body.dataset.suggestions = "drawn", { once: true })
+          const waiting = held
+          held = null
+          waiting.forEach(draw)
+        }
+        frame.addEventListener("turbo:frame-render", ({ detail }) => {
+          if (detail.fetchResponse.response.url.endsWith("q=new")) document.body.dataset.late = "answered"
+        })
+      JS
+    end
+
     def pause_palette_request
       page.execute_script(<<~JS)
         const frame = document.querySelector("#command_palette_results")
@@ -385,6 +523,7 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
         frame.addEventListener("turbo:before-fetch-request", event => {
           event.preventDefault()
           window.sendQuery = event.detail.resume
+          window.queryCancelled = () => event.detail.fetchOptions.signal.aborted
           document.body.dataset.matches = "waiting"
         }, { once: true })
       JS
