@@ -20,6 +20,8 @@ change what an earlier one did.
   needed Ubuntu 26.04 before. The `.deb` now installs `tzdata`, which a minimal
   system may not have, and the app says so when the list of time zones is
   missing.
+- An address with letters that arrive without their codes no longer gives an
+  error page.
 
 ## 0.7.1 (2026-12-30)
 

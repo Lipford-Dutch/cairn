@@ -1,6 +1,6 @@
 <%# The palette's matches, grouped. Each option is a link, so the list works
     without JavaScript; the palette moves through them with the arrow keys. %>
-<turbo-frame id="command_palette_results" target="_top" data-answers="<%= request.fullpath %>">
+<turbo-frame id="command_palette_results" target="_top" data-answers="<%= coded(request.fullpath) %>">
   <% if palette.creating? %>
     <div class="command-palette__step-header">
       <%= link_to "← Back", palette.back_path, class: "command-palette__back",
@@ -52,7 +52,7 @@
       <% end %>
     </div>
   <% else %>
-    <div class="command-palette__list" id="command_palette_listbox" role="listbox" aria-label="Matches" data-results-for="<%= request.fullpath %>">
+    <div class="command-palette__list" id="command_palette_listbox" role="listbox" aria-label="Matches" data-results-for="<%= coded(request.fullpath) %>">
       <% if palette.items.empty? %>
         <p class="command-palette__empty meta" role="presentation">Nothing matches.</p>
       <% end %>

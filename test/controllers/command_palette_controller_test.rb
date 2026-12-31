@@ -18,6 +18,23 @@ class CommandPaletteControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Browsers code such letters; what lies between may not.
+  test "letters that arrive uncoded are found, and named as a browser writes them" do
+    get command_palette_path, env: { "QUERY_STRING" => "q=Zo\xC3\xAB".b }
+    assert_response :success
+    assert_select "a[role=option]", text: /Search everything for “Zoë”/
+    assert_select "turbo-frame[data-answers='/jump?q=Zo%C3%AB'] [data-results-for='/jump?q=Zo%C3%AB']"
+  end
+
+  test "what is not text at all is a bad request, and a null character is left out" do
+    [ "q=Zo\xC3".b, "q=Zo%C3" ].each do |query|
+      get command_palette_path, env: { "QUERY_STRING" => query }
+      assert_response :bad_request
+    end
+    get command_palette_path(q: "bui\0ld")
+    assert_select "a[role=option]", text: /Build Board/
+  end
+
   test "with nothing typed it offers the quick actions and create actions" do
     get command_palette_path
     assert_response :success

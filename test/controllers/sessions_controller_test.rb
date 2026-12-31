@@ -18,6 +18,19 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     assert cookies[:cairn_session_id].present?
   end
 
+  test "the way back also works for an address whose letters arrived uncoded, and leads nowhere else" do
+    { search_path => "q=Zo\xC3\xAB", command_palette_path => "q=Zo\xC3\xAB", profile_path => "from=//example.com/\xC3\xAB",
+      "//example.com/\xC3\xAB" => "" }.each do |path, query|
+      reset!
+      get root_path, env: { "PATH_INFO" => path.b, "QUERY_STRING" => query.b }
+      next assert_response(:not_found) if path.start_with?("//")
+
+      assert_redirected_to new_session_path, path
+      post session_path, params: { email_address: @member.email_address, password: "password123" }
+      assert_redirected_to "http://www.example.com#{path}?#{query.b.gsub("\xC3\xAB".b, "%C3%AB")}"
+    end
+  end
+
   test "the session cookie expires with the session, and moves on with use" do
     post session_path, params: { email_address: @member.email_address, password: "password123" }
     assert_match(/expires=#{Regexp.escape(30.days.from_now.utc.strftime("%a, %d %b %Y"))}/i, response.headers["Set-Cookie"].to_s)
