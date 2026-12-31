@@ -109,7 +109,8 @@ export default class extends Controller {
 
     this.failed = false
     this.asked = url.href
-    // Setting src to what it is already loads nothing.
+    // Compared with src, not asked: a late answer changes src, and reload() asks
+    // for src again.
     if (this.frameTarget.src === url.href) this.frameTarget.reload()
     else this.frameTarget.src = url.href
   }
