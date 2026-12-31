@@ -18,6 +18,29 @@ module ClearStorageForTestServer
 end
 Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageForTestServer)
 
+# Seen on Chrome 159.0.8154.58 with selenium-webdriver 4.54.0 and capybara
+# 3.40.0: when a document is replaced mid-query (seen in both
+# Bridge#element_displayed? and Bridge#element_text), Chrome can return CDP
+# error -32000 ("Node with given id does not belong to the document") wrapped
+# as UnknownError instead of StaleElementReferenceError. Convert only that
+# exact message to StaleElementReferenceError so Capybara retries across
+# synchronize, selector filters, and element lookups. Drop once Chrome/Selenium
+# reports it as StaleElementReferenceError directly.
+module StaleChromeInspectorError
+  MESSAGE = "Node with given id does not belong to the document"
+
+  def error
+    ex = super
+    if ex.is_a?(Selenium::WebDriver::Error::UnknownError) && ex.message.include?(MESSAGE)
+      Selenium::WebDriver::Error::StaleElementReferenceError.new(ex.message)
+    else
+      ex
+    end
+  end
+end
+raise "Selenium::WebDriver::Remote::Response#error is missing" unless Selenium::WebDriver::Remote::Response.method_defined?(:error)
+Selenium::WebDriver::Remote::Response.prepend(StaleChromeInspectorError)
+
 # On macOS a Chrome window, even headless, is never narrower than 500, so a
 # phone-width test would check a wider page than it says. Where the window
 # stays too wide, set the page's own size instead.
