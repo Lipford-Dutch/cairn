@@ -266,6 +266,90 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_selector "#card_drawer[complete] #new_step_title:focus"
   end
 
+  # Turbo cancels the card before when another is asked for, unless it was asked
+  # for while the drawer was still being drawn, as is easy on a slow computer.
+  test "an earlier card's late answer leaves the card moved on to, and what is typed in it" do
+    footing = cards(:pour_footing)
+    footing.update!(column: columns(:alpha_todo), position: 2)
+    sign_in @pat
+    [ "a card", "an error page", "a page without a card" ].product([ true, false ]).each do |answer, drawing|
+      visit project_board_path(@project, @board)
+      hold_drawing_and_card @doors, answer
+      page.execute_script("window.holdDrawing()") if drawing
+      click_on "Frame the walls"
+      within("#card-drawer") { assert_selector "h1", text: "Frame the walls" }
+      assert_selector "#card_drawer[complete]" unless drawing
+      find("#card-drawer").send_keys("j")
+      assert_selector "body[data-card=waiting]"
+      if drawing
+        page.execute_script("window.finishDrawing()")
+        assert_selector "body[data-drawing=done]"
+      end
+      find("#card-drawer").send_keys("j")
+      assert_selector "#card-drawer:not([aria-busy]) h1", text: "Pour the footing"
+      assert_equal !drawing, page.evaluate_script("window.cardCancelled()"), "whether the card before was cancelled"
+      find("#new_step_title").send_keys("Half a")
+
+      page.execute_script("window.sendCard()")
+      assert_selector "body[data-card=answered]" if drawing
+      sleep 0.2
+      find("#new_step_title:focus").send_keys(" step")
+      assert_field "new_step_title", with: "Half a step"
+      assert_selector "#card-drawer:not([aria-busy]) h1", text: "Pour the footing"
+      assert_current_path project_board_path(@project, @board, card: footing.id)
+
+      # The drawer still follows changes to the card it shows.
+      title = "Pour the footing #{answer} #{drawing}"
+      footing.revise(by: members(:owner), title: title)
+      assert_selector "#card-drawer h1", text: title
+      assert_field "new_step_title", with: "Half a step"
+      footing.revise(by: members(:owner), title: "Pour the footing")
+      assert_selector "#card-drawer h1", exact_text: "Pour the footing"
+      assert_empty browser_console_log.map(&:message).grep(/Uncaught/)
+    end
+  end
+
+  test "the drawer waits for the card moved on to when an earlier one answers first" do
+    footing = cards(:pour_footing)
+    footing.update!(column: columns(:alpha_todo), position: 2)
+    sign_in @pat
+    visit project_board_path(@project, @board)
+    hold_drawing_and_card @doors, "a card"
+    page.execute_script("window.holdDrawing()")
+    click_on "Frame the walls"
+    within("#card-drawer") { assert_selector "h1", text: "Frame the walls" }
+    find("#card-drawer").send_keys("j")
+    assert_selector "body[data-card=waiting]"
+    page.execute_script("window.finishDrawing()")
+    assert_selector "body[data-drawing=done]"
+    page.execute_script(<<~JS, project_card_path(@project, footing))
+      const path = arguments[0], send = window.fetch
+      window.fetch = async (input, options) => {
+        if (new URL(input.url || input, location.href).pathname === path) await new Promise((done) => window.sendNext = done)
+        return send(input, options)
+      }
+    JS
+    find("#card-drawer").send_keys("j")
+    page.execute_script("window.sendCard()")
+    assert_selector "body[data-card=answered]"
+    assert_selector "#card-drawer[aria-busy] h1", text: "Frame the walls"
+    page.execute_script("window.sendNext()")
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: "Pour the footing"
+  end
+
+  test "a slow save's answer leaves the card moved on to" do
+    open_drawer_with_slow_saves(answer_after: 1000)
+    within("#card-drawer") { select "High", from: "Priority" }
+    page.execute_script("document.activeElement.blur()")
+    find("#card-drawer").send_keys("k")
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
+    find("#new_step_title").send_keys("Half a step")
+    assert_selector "#card_#{@doors.id} .priority-meta", text: "High", visible: :all
+    sleep 1.5
+    assert_selector "#card-drawer h1", text: "Frame the walls"
+    assert_field "new_step_title", with: "Half a step"
+  end
+
   test "Forward during a pending Back keeps the draft when the restore fails" do
     sign_in @pat
     visit project_board_path(@project, @board)
@@ -811,6 +895,42 @@ class CardDependenciesTest < ApplicationSystemTestCase
       failed, others = uncaught.partition { |message| message.end_with?("TypeError: Failed to fetch") }
       assert_empty others
       assert_equal count, failed.size, "requests that failed"
+    end
+
+    # Holds the request for one card, and the drawing of the page on demand.
+    def hold_drawing_and_card(card, answer)
+      page.execute_script(<<~JS, project_card_path(@project, card), answer)
+        const [ path, answer ] = arguments
+        const frame = document.getElementById("card_drawer")
+        const draw = window.requestAnimationFrame.bind(window)
+        const send = window.fetch
+        let held = null
+        window.requestAnimationFrame = (done) => held ? held.push(done) : draw(done)
+        // Turbo waits for the page to be drawn twice more after the card is in.
+        window.holdDrawing = () => new MutationObserver((changes, observer) => {
+          if (!frame.querySelector("[data-drawer-card-id]")) return
+          observer.disconnect()
+          held = []
+        }).observe(frame, { childList: true })
+        window.finishDrawing = () => {
+          frame.addEventListener("turbo:frame-load", () => document.body.dataset.drawing = "done", { once: true })
+          const waiting = held
+          held = null
+          waiting.forEach(draw)
+        }
+        window.fetch = async (input, options) => {
+          const url = new URL(input.url || input, location.href)
+          if (url.pathname !== path) return send(input, options)
+          document.body.dataset.card = "waiting"
+          window.cardCancelled = () => options.signal.aborted
+          await new Promise((done) => window.sendCard = done)
+          const response = await send(input, options)
+          setTimeout(() => document.body.dataset.card = "answered", 300)
+          if (answer === "a card") return response
+          const page = new Response("<html><body>Bad gateway</body></html>", { status: answer === "an error page" ? 502 : 200, headers: { "Content-Type": "text/html" } })
+          return Object.defineProperty(page, "url", { value: url.href })
+        }
+      JS
     end
 
     def start_card_during_failed_back

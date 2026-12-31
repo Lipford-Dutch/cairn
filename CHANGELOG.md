@@ -8,6 +8,8 @@ change what an earlier one did.
 
 - A late answer to an earlier search no longer replaces what the command palette
   shows.
+- The card drawer no longer shows an earlier card's late answer over the one you
+  moved to.
 
 ## 0.7.1 (2026-12-30)
 
