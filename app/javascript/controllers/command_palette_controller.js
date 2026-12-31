@@ -94,6 +94,8 @@ export default class extends Controller {
   // `asked` is the address of the last question, and only its answer counts. The
   // frame's src does not tell: an earlier search is not cancelled if it began
   // while the matches before it were being drawn, and its answer changes src.
+  // So it is in Turbo 8.0.23. Turbo's main branch, seen at 5fef20d in December
+  // 2026, does cancel it; with a release of that, this check does no harm.
   load() {
     clearTimeout(this.timer)
     this.timer = null
@@ -107,6 +109,7 @@ export default class extends Controller {
 
     this.failed = false
     this.asked = url.href
+    // Setting src to what it is already loads nothing.
     if (this.frameTarget.src === url.href) this.frameTarget.reload()
     else this.frameTarget.src = url.href
   }

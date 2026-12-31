@@ -200,6 +200,8 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
       page.execute_script("window.sendQuery()")
       assert_selector "body[data-late=answered]" if drawing
       assert_selector "dialog #{shown}", text: text
+      # An edit undone asks for the same matches again.
+      find("#command-palette-q").send_keys("s", :backspace) unless action
       find("#command-palette-q").send_keys(:enter)
       assert_current_path action ? new_project_message_path(@project) : calendar_path
     end
