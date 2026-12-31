@@ -11,7 +11,7 @@
     </fieldset>
     <div class="field">
       <%= form.label :todo_list_id, "Destination list" %>
-      <select name="transfer[todo_list_id]" id="transfer_todo_list_id" required>
+      <select autocomplete="off" name="transfer[todo_list_id]" id="transfer_todo_list_id" required>
         <% @destinations.group_by(&:project).each do |project, lists| %>
           <optgroup label="<%= project.name %>">
             <% lists.each do |list| %>

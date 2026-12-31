@@ -2,7 +2,7 @@
   <div class="calendar-feed-banner" id="calendar-feed-url-banner" role="status">
     <p class="calendar-feed-banner__label">Your private calendar feed (.ics)</p>
     <p class="calendar-feed-banner__hint">Copy this link into Apple Calendar, Google Calendar, or Fastmail. It is shown only once and stays active until you rotate or revoke it.</p>
-    <input type="text" readonly class="calendar-feed-banner__url" value="<%= new_feed_url %>" aria-label="Calendar subscription URL">
+    <input autocomplete="off" type="text" readonly class="calendar-feed-banner__url" value="<%= new_feed_url %>" aria-label="Calendar subscription URL">
   </div>
 <% end %>
 

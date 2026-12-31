@@ -113,7 +113,8 @@
 
 /* Rail controls for repeat and hold. */
 .rail-repeat-form,
-.hold-form {
+.hold-form,
+.hold-form__reason-form {
   display: grid;
   gap: var(--space-2);
   margin: 0;

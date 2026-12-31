@@ -9,6 +9,7 @@ class ApplicationController < ActionController::Base
   before_action :set_client_view
 
   helper_method :access, :client_view_project
+  default_form_builder FieldsHelper::FormBuilder
 
   private
     # A page made for someone says for whom (signed_in.js), and is not stored by

@@ -26,6 +26,9 @@ change what an earlier one did.
 - The Docker image no longer carries the gems that are used only for tests and
   code checks.
 - Once you are signed out, the sign-in page is all that shows.
+- Going back to a page shows what is saved now, not what its fields held when you left.
+- Saving the reason a card or to-do is on hold changes only the reason.
+- What was typed at sign-in and not sent is gone when you go back to the page.
 
 ## 0.7.1 (2026-12-30)
 
