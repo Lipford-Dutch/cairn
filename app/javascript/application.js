@@ -50,10 +50,6 @@ document.addEventListener("turbo:visit", ({ detail: { action } }) => {
     turboHistory.updateRestorationData({ scrollPosition: { x: window.scrollX, y: window.scrollY } })
   }
 })
-document.addEventListener("turbo:render", () => {
-  restoringScroll = false
-  displayedEntryId = turboHistory.restorationIdentifier
-})
 document.addEventListener("turbo:load", () => {
   restoringScroll = false
   displayedEntryId = turboHistory.restorationIdentifier
@@ -62,7 +58,8 @@ document.addEventListener("turbo:fetch-request-error", () => { restoringScroll =
 
 const recordScrollPosition = Turbo.session.scrollPositionChanged.bind(Turbo.session)
 Turbo.session.scrollPositionChanged = (position) => {
-  if (restoringScroll && Turbo.session.navigator.currentVisit?.action === "restore") return
+  const visit = Turbo.session.navigator.currentVisit
+  if (restoringScroll && visit?.action === "restore" && visit.state === "started") return
   restoringScroll = false
   recordScrollPosition(position)
 }
