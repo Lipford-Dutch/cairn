@@ -48,6 +48,7 @@ class StopWithAppTest < ActiveSupport::TestCase
       wait_until("the server to answer") { up? }
       Process.kill(signal, @app)
       wait_until("the server to stop") { !alive?(@server) }
+      assert_not alive?(@server)
     end
   end
 
