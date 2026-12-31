@@ -98,21 +98,45 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   end
 
   # Chrome keeps its log across resets. Drain it even when Capybara raises
-  # a server error, and let that error reach the test runner.
+  # a server error, and let that error reach the test runner. Read it on the
+  # test's own page first: what that page logged late is not the next test's.
   def after_teardown
+    entries = []
     begin
-      super
+      entries += browser_console_log
     ensure
-      errors = browser_console_log.select { |entry| entry.message.include?("Uncaught") }
+      begin
+        super
+      ensure
+        entries += browser_console_log
+      end
     end
+    errors = entries.select { |entry| entry.message.include?("Uncaught") }
     flunk errors.map(&:message).join("\n") if passed? && errors.any?
   end
 
-  # Not every driver keeps the console log.
+  # Everything the page has logged so far, and empties the log. Lines reach it
+  # a little after the page writes them, and an unhandled rejection is written
+  # after the code that caused it, so this writes a line of its own and reads
+  # until that one is there. Not every driver keeps the log.
   def browser_console_log
-    page.driver.browser.logs.get(:browser)
+    entries = []
+    last = "end of the log #{SecureRandom.hex(8)}"
+    browser = page.driver.browser
+    browser.execute_async_script(<<~JS, last)
+      const [ last, done ] = arguments
+      setTimeout(() => setTimeout(() => { console.debug(last); done() }))
+    JS
+    give_up = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+    loop do
+      entries.concat(browser.logs.get(:browser))
+      break if entries.reject! { |entry| entry.message.include?(last) }
+      flunk "the browser's log did not reach its end" if Process.clock_gettime(Process::CLOCK_MONOTONIC) > give_up
+      sleep 0.02
+    end
+    entries
   rescue StandardError
-    []
+    entries
   end
 
   # Turbo shows its cached copy of a page seen before while it fetches the
