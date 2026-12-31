@@ -146,6 +146,8 @@ export default class extends Controller {
       if (event.target !== this.frameTarget) return
       const { render } = event.detail
       event.detail.render = (frame, incoming) => {
+        // Look at the screen here, as it is drawn: another card may have come
+        // on it since the answer arrived.
         const [ card, shown ] = [ incoming, frame ].map((part) => part.querySelector("[data-drawer-card-id]")?.dataset.drawerCardId)
         if (!card || card === frame.openCard || card === shown) render(frame, incoming)
       }
