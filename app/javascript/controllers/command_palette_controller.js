@@ -114,15 +114,15 @@ export default class extends Controller {
     else this.frameTarget.src = url.href
   }
 
-  // Whether the server's answer is to the last question. What lies between may
-  // write the same address differently, so this compares what it asks for.
+  // Whether this is the address last asked for. A proxy may pass it on written
+  // differently, so this compares what it says and not how.
   isAsked(address) {
-    const [ answered, asked ] = [ address, this.asked ].map((written) => {
-      const { searchParams } = new URL(written, location.origin)
+    const [ given, asked ] = [ address, this.asked ].map((written) => {
+      const { pathname, searchParams } = new URL(written, location.origin)
       searchParams.sort()
-      return searchParams.toString()
+      return `${pathname}?${searchParams}`
     })
-    return answered === asked
+    return given === asked
   }
 
   requestFailed(event) {
@@ -130,7 +130,7 @@ export default class extends Controller {
     if (event.target !== this.frameTarget || event.detail.fetchResponse?.succeeded) return
     event.preventDefault()
     const { url } = event.detail.fetchResponse?.response ?? event.detail.request ?? {}
-    if (url && new URL(url).href !== this.asked) return
+    if (url && !this.isAsked(url)) return
     this.failed = true
     if (this.enterOnLoad && this.dialogTarget.open && !this.stepUrl) this.searchEverything()
     this.enterOnLoad = false

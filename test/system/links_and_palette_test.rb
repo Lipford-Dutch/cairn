@@ -207,37 +207,56 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     end
   end
 
-  # A search is drawn, and Enter acts on it, only if the server's answer names what was asked.
-  test "every search is answered, however its address is written on the way" do
-    searches = [ "two words", "a & b=c", "#7 what? 100% %20 a+b", "Zoë 木 🪵", "'quoted' <b> \\" ]
+  test "every search is drawn and Enter acts on it, whatever is in it" do
     sign_in @pat
-    # As it is, and as something between browser and server may write it.
-    [ false, true ].each do |rewritten|
-      visit project_path(@project)
-      page.execute_script(<<~JS) if rewritten
-        const real = window.fetch
-        window.fetch = async (address, options) => {
-          const url = new URL(address, location.href)
-          if (url.pathname !== "/jump") return real(address, options)
-          const asked = [ ...url.searchParams ].reverse().map(([ name, value ]) => name + "=" + encodeURIComponent(value).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16)))
-          document.body.dataset.rewritten = asked.join("&")
-          return Object.defineProperty(await real(url.pathname + "?" + asked.join("&"), options), "url", { value: url.href })
-        }
-      JS
-      find("[data-command-palette-open]").click
-      assert_selector "dialog [role=option]", text: "New card" # nothing typed yet
-      searches.each do |search|
-        fill_in "command-palette-q", with: search
-        assert_selector "dialog [role=option]", text: "Search everything for “#{search}”"
-      end
-      assert_match(/\Aq=.*%20.*&project_id=/, page.evaluate_script("document.body.dataset.rewritten")) if rewritten
-      fill_in "command-palette-q", with: ""
-      assert_no_selector "dialog [role=option]", text: "Search everything"
-      assert_selector "dialog [role=option][aria-selected=true]", text: "New card"
+    visit project_path(@project)
+    find("[data-command-palette-open]").click
+    assert_selector "dialog [role=option]", text: "New card" # nothing typed yet
+    [ "two words", "a & b=c", "#7 what? 100% %20 a+b", "Zoë 木 🪵", "'quoted' <b> \\" ].each do |search|
+      fill_in "command-palette-q", with: search
+      assert_selector "dialog [role=option]", text: "Search everything for “#{search}”"
+    end
+    fill_in "command-palette-q", with: ""
+    assert_no_selector "dialog [role=option]", text: "Search everything"
+    assert_selector "dialog [role=option][aria-selected=true]", text: "New card"
+    fill_in "command-palette-q", with: "no match & none"
+    find("#command-palette-q").send_keys(:enter)
+    assert_current_path search_path(q: "no match & none")
+  end
 
-      fill_in "command-palette-q", with: "no match & none"
+  # The address in an answer is as the server received it.
+  test "an answer counts however a proxy wrote its address, but not when it is to another question" do
+    sign_in @pat
+    {
+      "as it was sent" => "query",
+      "%20 for a space" => "query.replaceAll('+', '%20')",
+      "small letters in codes" => "query.replace(/%../g, (code) => code.toLowerCase())",
+      "letters not coded" => "query.replace('%C3%AB', 'ë')",
+      "an & at the end" => "query + '&'",
+      "another order" => "query.split('&').reverse().join('&')"
+    }.each do |how, rewritten|
+      visit project_path(@project)
+      find("[data-command-palette-open]").click
+      assert_selector "dialog [role=option]", text: "New card"
+      rewrite_answers rewritten
+      fill_in "command-palette-q", with: "Zoë & no one"
+      assert_selector "dialog [role=option]", text: "Search everything for “Zoë & no one”"
+      assert_selector "body[data-rewritten]" unless how == "as it was sent"
       find("#command-palette-q").send_keys(:enter)
-      assert_current_path search_path(q: "no match & none")
+      assert_current_path search_path(q: "Zoë & no one")
+    end
+
+    { "another word" => "query.replace('Zo', 'Jo')", "another step" => "query + '&create=card'", "nothing typed" => "query.replace(/&?q=[^&]*/, '')" }.each do |how, rewritten|
+      visit project_path(@project)
+      find("[data-command-palette-open]").click
+      assert_selector "dialog [role=option]", text: "New card"
+      rewrite_answers rewritten
+      page.execute_script(<<~JS)
+        document.querySelector("#command_palette_results").addEventListener("turbo:frame-render", () => document.body.dataset.late = "answered")
+      JS
+      fill_in "command-palette-q", with: "Zoë & no one"
+      assert_selector "body[data-rewritten][data-late=answered]"
+      assert_no_selector "dialog [role=option]", text: "Search everything", wait: 0
     end
   end
 
@@ -423,6 +442,28 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
             `options (${options.length}):`, ...options
           ].join("\\n")
         })()
+      JS
+    end
+
+    # Answers the palette as if something had written the query differently on its way to the server.
+    def rewrite_answers(rewritten)
+      page.execute_script(<<~JS)
+        const rewrite = (query) => #{rewritten}
+        const real = window.fetch
+        window.fetch = async (...request) => {
+          const response = await real(...request)
+          if (new URL(response.url).pathname !== "/jump") return response
+          const page = new DOMParser().parseFromString(await response.text(), "text/html")
+          for (const [ name, key ] of [ [ "data-answers", "answers" ], [ "data-results-for", "resultsFor" ] ]) {
+            for (const element of page.querySelectorAll(`[${name}]`)) {
+              const [ path, query ] = element.dataset[key].split("?")
+              if (rewrite(query) !== query) document.body.dataset.rewritten = "true"
+              element.dataset[key] = `${path}?${rewrite(query)}`
+            }
+          }
+          const answer = new Response(page.documentElement.outerHTML, response)
+          return Object.defineProperty(answer, "url", { value: response.url })
+        }
       JS
     end
 
