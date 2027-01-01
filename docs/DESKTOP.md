@@ -3,7 +3,7 @@
 The Cairn desktop app (macOS on Apple silicon, Windows x64, and Linux x86_64,
 built with Tauri v2) runs offline-first by default with a bundled local Rails +
 SQLite server, and also supports connecting to any self-hosted remote Cairn
-server (for example, `https://cairn.kodade.com`).
+server (for example, `https://cairn.example.com`).
 
 | Computer | Oldest system | File |
 | --- | --- | --- |
@@ -59,8 +59,8 @@ app to a team or personal self-hosted Cairn instance:
 1. Open the switcher from the menu bar: **Workspace → Switch Server / Workspace…**
    (or press `Cmd+Shift+S` on macOS / `Ctrl+Shift+S` on Windows and Linux).
 2. Click **+ Add Remote Server**.
-3. Enter a friendly name (for example, `Kodade Team — cairn.kodade.com`) and the
-   server's origin URL (for example, `https://cairn.kodade.com`).
+3. Enter a friendly name (for example, `Example Team — cairn.example.com`) and the
+   server's origin URL (for example, `https://cairn.example.com`).
 4. Click **Save & Connect**.
 
 When a remote profile is active:
