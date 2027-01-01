@@ -31,6 +31,19 @@ class SessionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a page asks whether it is still for the member it was made for, and learns only yes or no" do
+    ask = ->(member) { get session_path(member: member); assert_empty response.body; response.status }
+    assert_equal 403, ask.(@member.id)
+    assert_nil session[:return_to_after_authenticating]
+
+    post session_path, params: { email_address: @member.email_address, password: "password123" }
+    assert_equal 204, ask.(@member.id)
+    assert_equal [ 403 ], [ members(:owner).id, "", nil, 0 ].map(&ask).uniq
+
+    @member.sessions.update_all(updated_at: 31.days.ago)
+    assert_equal 403, ask.(@member.id)
+  end
+
   test "the session cookie expires with the session, and moves on with use" do
     post session_path, params: { email_address: @member.email_address, password: "password123" }
     assert_match(/expires=#{Regexp.escape(30.days.from_now.utc.strftime("%a, %d %b %Y"))}/i, response.headers["Set-Cookie"].to_s)

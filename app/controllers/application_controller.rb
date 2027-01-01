@@ -11,6 +11,18 @@ class ApplicationController < ActionController::Base
   helper_method :access, :client_view_project
 
   private
+    # A page made for someone says for whom (signed_in.js), and is not stored by
+    # the browser, which would show it again on Back without asking, also after
+    # they signed out; kept_page.js does not rely on that. Set last, so it is
+    # on the page that says no as well.
+    def process_action(*)
+      super
+      return unless Current.member && response.media_type == "text/html" && !response.redirect?
+
+      response.headers["X-Signed-In"] = Current.member.id.to_s
+      response.headers["Cache-Control"] = "no-store"
+    end
+
     # The one access check for the member signed in. Find records through
     # access.projects so a project you are not on is a 404, not a 403.
     def access

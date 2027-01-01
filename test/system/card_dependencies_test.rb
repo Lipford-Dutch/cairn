@@ -701,7 +701,7 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_failed_fetches 1
   end
 
-  test "offline Back after a board morph restores the previous page" do
+  test "offline Back after a board morph restores the previous page once the connection is back" do
     sign_in @pat
     visit project_path(@project)
     page.execute_script("document.body.dataset.beforeBoard = true")
@@ -713,10 +713,19 @@ class CardDependenciesTest < ApplicationSystemTestCase
     JS
     assert_selector "body[data-refreshed=yes]"
     page.execute_script(<<~JS)
-      Object.defineProperty(navigator, "onLine", { get: () => false })
+      Object.defineProperty(navigator, "onLine", { get: () => false, configurable: true })
+      const send = window.fetch
       window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+      window.connect = () => {
+        delete navigator.onLine
+        window.fetch = send
+        window.dispatchEvent(new Event("online"))
+      }
     JS
     page.go_back
+    assert_selector "dialog[open]", text: "Cairn could not check that you are still signed in."
+    assert_no_text @project.name
+    page.execute_script("window.connect()")
     assert_selector "body[data-before-board] .page-heading h1", text: @project.name
   end
 

@@ -314,6 +314,8 @@ class LinksAndPaletteTest < ApplicationSystemTestCase
     find("[data-command-palette-open]").click
     notes = find("dialog [role=option]", text: "My notes")
     page.execute_script(<<~JS, notes)
+      // Cairn disables hover prefetching globally; enable it locally to test the frame's bubbling guard.
+      document.querySelector("meta[name='turbo-prefetch']")?.remove()
       const link = arguments[0]
       link.addEventListener("turbo:before-fetch-request", event => {
         event.detail.fetchRequest = { response: new Promise(resolve => {
