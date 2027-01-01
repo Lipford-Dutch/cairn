@@ -487,9 +487,28 @@ class SignedOutTest < ApplicationSystemTestCase
     sign_in_counting_sockets
     open_card_with_a_draft
     hold_the_answer_and_look_for_the_card
-    in_another_tab { assert_real_page }
+    browser = page.driver.browser
+    original = browser.window_handle
+    opened_tab = nil
+    begin
+      browser.switch_to.new_window(:tab)
+      opened_tab = browser.window_handle
+      assert_not_equal original, opened_tab
+      browser.execute_cdp("Page.bringToFront")
+      browser.navigate.to(URI.join(page.server_url, "/").to_s)
+      assert_real_page
+      assert marked?("not_in_front"), "first tab did not move to the background"
+    ensure
+      if opened_tab && browser.window_handles.include?(opened_tab)
+        browser.switch_to.window(opened_tab)
+        browser.close
+      end
+      browser.switch_to.window(original)
+      browser.execute_cdp("Page.bringToFront")
+    end
     assert_page_back
-    assert_equal 0, page.evaluate_script("window.asked")
+    assert_equal 0, page.evaluate_script("window.blank")
+    assert_operator page.evaluate_script("window.asked"), :<=, 1
   end
 
   # The browser can keep a page that was left for another site, and brings it back
@@ -514,7 +533,7 @@ class SignedOutTest < ApplicationSystemTestCase
   end
 
   test "a page the browser kept shows the next person their own" do
-    let_no_page_hear "storage", "visibilitychange" # as while it is kept
+    let_no_page_hear "storage", "visibilitychange", "focus", broadcast: false # as while it is kept
     sign_in_counting_sockets
     open_card_with_a_draft
     in_another_tab do
@@ -619,6 +638,456 @@ class SignedOutTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp("Network.setBlockedURLs", urls: [])
   end
 
+  test "a late positive check after sign-out while withheld does not reveal the page or write a stale marker" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    @restore_store = true
+    pat_id = @pat.id.to_s
+    page.execute_script(<<~JS)
+      window.seen = []
+      window.writtenMarkers = []
+      const origSetItem = Storage.prototype.setItem
+      Storage.prototype.setItem = function(key, value) {
+        if (key === "cairn-signed-in") window.writtenMarkers.push(String(value))
+        return origSetItem.call(this, key, value)
+      }
+      const look = () => {
+        if (!window.afterSignOut) return
+        const step = document.querySelector("#new_step_title")
+        if (step && getComputedStyle(step).visibility !== "hidden") window.seen.push(`step: ${step.value}`)
+      }
+      new MutationObserver(look).observe(document, { childList: true, subtree: true, attributes: true })
+      const frame = () => { look(); requestAnimationFrame(frame) }
+      requestAnimationFrame(frame)
+
+      const real = window.fetch
+      let first = true
+      window.fetch = async (url, options) => {
+        if (!String(url).startsWith("/session?")) return real(url, options)
+        if (!first) return real(url, options)
+        first = false
+        const response = await real(url, { cache: "no-store", redirect: "manual" })
+        window.firstCheckCompleted = response.status
+        await new Promise((resolve) => { window.deliverFirstCheck = resolve })
+        return response
+      }
+      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }))
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.firstCheckCompleted") == 204 }
+    let_the_session_run_out
+    page.execute_script(<<~JS)
+      window.afterSignOut = true
+      window.writtenMarkers.length = 0
+      window.dispatchEvent(new StorageEvent("storage", { key: "cairn-signed-in", newValue: "" }))
+      window.deliverFirstCheck()
+    JS
+    assert_only_sign_in
+    assert_empty page.evaluate_script("window.seen")
+    assert_not_includes page.evaluate_script("window.writtenMarkers"), pat_id
+    assert_not_equal pat_id, page.evaluate_script("localStorage.getItem('cairn-signed-in')")
+    assert_back_and_forward_ask_the_server
+  end
+
+  test "a late positive stored-render check after identity change does not reveal the page or strand Turbo" do
+    sign_in_counting_sockets
+    visit project_card_path(@project, @walls)
+    fill_in "new_step_title", with: "Half a step"
+    visit project_path(@project)
+    @restore_store = true
+    pat_id = @pat.id.to_s
+    owner = members(:owner)
+    page.execute_script(<<~JS)
+      window.seen = []
+      window.writtenMarkers = []
+      const origSetItem = Storage.prototype.setItem
+      Storage.prototype.setItem = function(key, value) {
+        if (key === "cairn-signed-in") window.writtenMarkers.push(String(value))
+        return origSetItem.call(this, key, value)
+      }
+      const look = () => {
+        if (!window.afterSwitch) return
+        const step = document.querySelector("#new_step_title")
+        if (step && getComputedStyle(step).visibility !== "hidden" && step.value === "Half a step") window.seen.push(step.value)
+      }
+      new MutationObserver(look).observe(document, { childList: true, subtree: true, attributes: true })
+      const frame = () => { look(); requestAnimationFrame(frame) }
+      requestAnimationFrame(frame)
+
+      const real = window.fetch
+      let first = true
+      window.fetch = async (url, options) => {
+        if (!String(url).startsWith("/session?")) return real(url, options)
+        if (!first) return real(url, options)
+        first = false
+        const response = await real(url, { cache: "no-store", redirect: "manual" })
+        window.storedCheckCompleted = response.status
+        await new Promise((resolve) => { window.deliverStoredCheck = resolve })
+        return response
+      }
+    JS
+    page.go_back
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.storedCheckCompleted") == 204 }
+    @pat.sessions.update_all(member_id: owner.id)
+    page.execute_script(<<~JS, owner.id.to_s)
+      window.afterSwitch = true
+      window.writtenMarkers.length = 0
+      window.dispatchEvent(new StorageEvent("storage", { key: "cairn-signed-in", newValue: arguments[0] }))
+      window.deliverStoredCheck()
+    JS
+    assert_selector "summary[aria-label='Account'][title='#{owner.name}']"
+    assert_no_selector "html[data-withheld]", visible: :all
+    assert_field "new_step_title", with: ""
+    assert_no_visit_going
+    assert_empty page.evaluate_script("window.seen")
+    assert_not_includes page.evaluate_script("window.writtenMarkers"), pat_id
+    assert_equal owner.id.to_s, page.evaluate_script("localStorage.getItem('cairn-signed-in')")
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless open_sockets == 1 && page.evaluate_script("window.sockets.length >= 2") }
+    click_on "Alpha Build", match: :first
+    assert_there project_path(@project), @project.name
+  end
+
+  test "a delayed HTML refresh arriving during or after a newer check stays hidden and recovers for the same member" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    @restore_store = true
+    pat_id = @pat.id.to_s
+    page.execute_script(<<~JS)
+      const real = window.fetch
+      window.staleHtmlReady = false
+      window.staleRenderDone = false
+      window.holdNextHtml = true
+      window.holdNextCheck = true
+      window.fetch = async (url, options) => {
+        if (String(url).startsWith("/session?")) {
+          if (window.holdNextCheck) {
+            window.holdNextCheck = false
+            await new Promise((resolve) => { window.releaseCheck = resolve })
+          }
+          return real(url, options)
+        }
+        if (window.holdNextHtml) {
+          window.holdNextHtml = false
+          const raw = await real(url, { headers: options?.headers })
+          const html = await raw.text()
+          const response = new Response(html, { status: raw.status, headers: raw.headers })
+          window.staleHtmlReady = true
+          await new Promise((resolve) => { window.deliverStaleHtml = resolve })
+          return response
+        }
+        return real(url, options)
+      }
+      document.addEventListener("turbo:load", () => { window.staleRenderDone = true }, { once: true })
+      Turbo.session.refresh(document.baseURI)
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.staleHtmlReady") }
+    page.execute_script("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); window.deliverStaleHtml()")
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.staleRenderDone") }
+    assert_equal [ "hidden", "Cairn", true ], page.evaluate_script("[getComputedStyle(document.querySelector('main')).visibility, document.title, 'withheld' in document.documentElement.dataset]")
+    page.execute_script("window.releaseCheck()")
+    assert_page_back
+
+    # When the session has ended, stale HTML arriving after sign-in has settled
+    # cannot overwrite sign-in, publish a stale marker, or leave Turbo busy.
+    page.execute_script(<<~JS)
+      window.staleHtmlReady = false
+      window.staleVisitHandled = false
+      window.staleGuardReached = false
+      window.unexpectedRenders = 0
+      window.holdNextHtml = true
+      window.holdNextCheck = true
+      Turbo.session.refresh(document.baseURI)
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.staleHtmlReady") }
+    assert page.evaluate_script(<<~JS)
+      (() => {
+        const visit = Turbo.session.navigator.currentVisit
+        if (!visit || visit.location.pathname !== location.pathname) return false
+        const origRecord = visit.recordResponse.bind(visit)
+        visit.recordResponse = (...args) => {
+          window.staleGuardReached = true
+          return origRecord(...args)
+        }
+        const origSucceeded = visit.requestSucceededWithResponse.bind(visit)
+        visit.requestSucceededWithResponse = async (...args) => {
+          try {
+            return await origSucceeded(...args)
+          } finally {
+            window.staleVisitHandled = true
+          }
+        }
+        return true
+      })()
+    JS
+    let_the_session_run_out
+    page.execute_script("window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); window.releaseCheck()")
+    assert_only_sign_in
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:before-render", () => { window.unexpectedRenders++ })
+      window.deliverStaleHtml()
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.staleVisitHandled") }
+    page.execute_script("window.afterPaint = false; requestAnimationFrame(() => requestAnimationFrame(() => { window.afterPaint = true }))")
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.afterPaint") }
+    assert_equal true, page.evaluate_script("window.staleGuardReached")
+    assert_equal 0, page.evaluate_script("window.unexpectedRenders")
+    assert_no_visit_going
+    assert_no_selector "html[aria-busy]", visible: :all
+    assert_only_sign_in
+    assert_match(/Sign in/, page.title)
+    assert_not_equal pat_id, page.evaluate_script("localStorage.getItem('cairn-signed-in')")
+
+    # A subsequent normal sign-in and visit still work cleanly.
+    fill_in "Email address", with: @pat.email_address
+    fill_in "Password", with: "password123"
+    click_on "Sign in"
+    assert_selector "summary[aria-label='Account'][title='#{@pat.name}']"
+    assert_no_visit_going
+  end
+
+  test "hovering a link before sign-out does not reuse an earlier response" do
+    sign_in_counting_sockets
+    visit project_path(@project)
+    page.execute_script(<<~JS, @walls.id)
+      const cardId = arguments[0]
+      window.seen = []
+      const look = () => {
+        if (window.afterExpiry && (document.querySelector(".board-columns") || document.getElementById(`card_${cardId}`))) {
+          window.seen.push(document.title)
+        }
+      }
+      new MutationObserver(look).observe(document, { childList: true, subtree: true })
+    JS
+    board_link = find("a", text: "Build Board", match: :first)
+    board_link.hover
+    sleep 0.25 # past Turbo's 100 ms hover prefetch delay
+    let_the_session_run_out
+    page.execute_script("window.afterExpiry = true")
+    board_link.click
+    assert_only_sign_in
+    assert_empty page.evaluate_script("window.seen")
+  end
+
+  test "a simultaneously visible window with blocked storage signs out before regaining focus" do
+    block_storage = "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError') }, configurable: true })"
+    first_block = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: block_storage)["identifier"]
+    let_no_page_hear "storage", "visibilitychange", "focus"
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    @restore_store = true
+    first_window = page.current_window
+    second_window = nil
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:load", () => {
+        if (!("withheld" in document.documentElement.dataset) && document.querySelector("form[action='/session'] [name=password]")) {
+          document.cookie = "first_window_signed_out=1; path=/"
+        }
+      })
+      const tick = () => {
+        if (document.visibilityState === "visible") document.cookie = "first_window_visible=1; path=/"
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+
+    second_window = open_new_window(:window)
+    within_window(second_window) do
+      page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: block_storage)
+      page.driver.browser.execute_cdp("Page.bringToFront")
+      page.driver.browser.navigate.to(URI.join(page.server_url, "/").to_s)
+      assert page.evaluate_script("(() => { try { localStorage.getItem('x'); return false } catch { return true } })()")
+      page.execute_script("document.cookie = 'first_window_visible=; max-age=0; path=/'")
+      assert marked?("first_window_visible"), "first window did not remain naturally visible with live frames"
+      sign_out
+      assert_current_path new_session_path
+      assert page.evaluate_script("(() => { try { localStorage.getItem('x'); return false } catch { return true } })()")
+      assert marked?("first_window_signed_out"), "first window did not sign out before focus returned"
+    end
+
+    within_window(first_window) do
+      assert_only_sign_in
+    end
+    assert_not_includes @walls.reload.steps.pluck(:title), "Half a step"
+  ensure
+    second_window.close if second_window && page.driver.browser.window_handles.include?(second_window.handle)
+    page.driver.browser.switch_to.window(first_window.handle) if first_window
+    page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: first_block) if first_block
+    page.execute_script("document.cookie = 'first_window_visible=; max-age=0; path=/'; document.cookie = 'first_window_signed_out=; max-age=0; path=/'")
+  end
+
+  test "a simultaneously visible window with blocked storage switches member before regaining focus" do
+    block_storage = "Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError') }, configurable: true })"
+    first_block = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: block_storage)["identifier"]
+    let_no_page_hear "storage", "visibilitychange", "focus"
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    @restore_store = true
+    owner = members(:owner)
+    first_window = page.current_window
+    second_window = nil
+    page.execute_script(<<~JS, @pat.name)
+      const initialName = arguments[0]
+      document.addEventListener("turbo:load", () => {
+        const account = document.querySelector("summary[aria-label='Account']")?.title
+        if (!("withheld" in document.documentElement.dataset) && account && account !== initialName) {
+          document.cookie = "first_window_updated=1; path=/"
+        }
+      })
+      const tick = () => {
+        if (document.visibilityState === "visible") document.cookie = "first_window_visible=1; path=/"
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    JS
+
+    @pat.sessions.update_all(member_id: owner.id)
+    second_window = open_new_window(:window)
+    within_window(second_window) do
+      page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: block_storage)
+      page.driver.browser.execute_cdp("Page.bringToFront")
+      page.driver.browser.navigate.to(URI.join(page.server_url, "/").to_s)
+      assert_selector "summary[aria-label='Account'][title='#{owner.name}']"
+      assert page.evaluate_script("(() => { try { localStorage.getItem('x'); return false } catch { return true } })()")
+      page.execute_script("document.cookie = 'first_window_visible=; max-age=0; path=/'")
+      assert marked?("first_window_visible"), "first window did not remain naturally visible with live frames"
+      assert marked?("first_window_updated"), "first window did not switch member before focus returned"
+    end
+
+    within_window(first_window) do
+      assert_selector "summary[aria-label='Account'][title='#{owner.name}']"
+      assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
+      assert_field "new_step_title", with: ""
+      assert_no_selector "html[data-withheld]", visible: :all
+      page.document.synchronize { raise Capybara::ExpectationNotMet unless open_sockets == 1 && page.evaluate_script("window.sockets.length >= 2") }
+    end
+    assert_not_includes @walls.reload.steps.pluck(:title), "Half a step"
+  ensure
+    second_window.close if second_window && page.driver.browser.window_handles.include?(second_window.handle)
+    page.driver.browser.switch_to.window(first_window.handle) if first_window
+    page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: first_block) if first_block
+    page.execute_script("document.cookie = 'first_window_visible=; max-age=0; path=/'; document.cookie = 'first_window_updated=; max-age=0; path=/'")
+  end
+
+  test "focus revalidates when storage and broadcast are unavailable" do
+    let_no_page_hear "storage", broadcast: false
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    @restore_store = true
+    page.execute_script("Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('no', 'SecurityError') }, configurable: true })")
+    let_the_session_run_out
+    page.execute_script("window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'))")
+    assert_only_sign_in
+  end
+
+  test "focus catches an immediately expired session despite an unchanged marker without blanking while signed in" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    @restore_store = true
+    page.execute_script(<<~JS)
+      window.completedPositive = 0
+      window.withheldDuringQuietCheck = false
+      const real = window.fetch
+      window.fetch = async (url, options) => {
+        if (String(url).startsWith("/session?")) {
+          if ("withheld" in document.documentElement.dataset) window.withheldDuringQuietCheck = true
+          const response = await real(url, options)
+          if (response.status === 204) window.completedPositive++
+          return response
+        }
+        return real(url, options)
+      }
+      window.dispatchEvent(new Event("blur"))
+      window.dispatchEvent(new Event("focus"))
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.completedPositive") == 1 }
+    assert_equal false, page.evaluate_script("window.withheldDuringQuietCheck")
+    assert_page_back
+
+    let_the_session_run_out
+    page.execute_script("window.dispatchEvent(new Event('blur')); window.dispatchEvent(new Event('focus'))")
+    assert_only_sign_in
+  end
+
+  test "a matching Turbo frame response for another member replaces the whole page" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    owner = members(:owner)
+    @pat.sessions.update_all(member_id: owner.id)
+    find("#card-drawer").send_keys("j")
+    assert_selector "summary[aria-label='Account'][title='#{owner.name}']"
+    assert_equal owner.id.to_s, page.evaluate_script("document.body.dataset.signedIn")
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: cards(:hang_doors).title
+    assert_field "new_step_title", with: ""
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless open_sockets == 1 && page.evaluate_script("window.sockets.length >= 2") }
+  end
+
+  test "a manual drawer refresh for another member replaces the whole page" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    owner = members(:owner)
+    @pat.sessions.update_all(member_id: owner.id)
+    page.execute_script("document.dispatchEvent(new CustomEvent('turbo:morph'))")
+    assert_selector "summary[aria-label='Account'][title='#{owner.name}']"
+    assert_equal owner.id.to_s, page.evaluate_script("document.body.dataset.signedIn")
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
+    assert_field "new_step_title", with: ""
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless open_sockets == 1 && page.evaluate_script("window.sockets.length >= 2") }
+  end
+
+  test "a non-morph replace across members does not carry over permanent drawer state and allows later navigation" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    owner = members(:owner)
+    @pat.sessions.update_all(member_id: owner.id)
+    page.execute_script("Turbo.visit(arguments[0], { action: 'replace' })", project_board_path(@project, @board, card: @walls.id))
+    assert_selector "summary[aria-label='Account'][title='#{owner.name}']"
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: "Frame the walls"
+    assert_field "new_step_title", with: ""
+    assert_no_visit_going
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless open_sockets == 1 && page.evaluate_script("window.sockets.length >= 2") }
+    find("#card-drawer").send_keys("j")
+    assert_selector "#card-drawer:not([aria-busy]) h1", text: cards(:hang_doors).title
+    find("#card-drawer").send_keys(:escape)
+    assert_no_selector "#card-drawer:not([hidden])"
+    click_on "Alpha Build", match: :first
+    assert_there project_path(@project), @project.name
+  end
+
+  test "a second identity change during replacement supersedes the first replacement" do
+    sign_in_counting_sockets
+    open_card_with_a_draft
+    @restore_store = true
+    owner = members(:owner)
+    @pat.sessions.update_all(member_id: owner.id)
+    page.execute_script(<<~JS, owner.id.to_s)
+      const ownerId = arguments[0]
+      const real = window.fetch
+      let heldReplacement = false
+      window.replacementReady = false
+      window.fetch = async (url, options) => {
+        if (!heldReplacement && !String(url).startsWith("/session?")) {
+          heldReplacement = true
+          const raw = await real(url, { headers: options?.headers })
+          const html = await raw.text()
+          const response = new Response(html, { status: raw.status, headers: raw.headers })
+          window.replacementReady = true
+          await new Promise((resolve) => { window.deliverFirstReplacement = resolve })
+          return response
+        }
+        return real(url, options)
+      }
+      window.dispatchEvent(new StorageEvent("storage", { key: "cairn-signed-in", newValue: ownerId }))
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet unless page.evaluate_script("window.replacementReady") }
+    owner.sessions.update_all(updated_at: 31.days.ago)
+    page.execute_script(<<~JS)
+      window.dispatchEvent(new StorageEvent("storage", { key: "cairn-signed-in", newValue: "" }))
+      window.deliverFirstReplacement()
+    JS
+    assert_only_sign_in
+    assert_no_visit_going
+    assert_not_equal owner.id.to_s, page.evaluate_script("localStorage.getItem('cairn-signed-in')")
+  end
+
   def before_teardown
     super
   ensure
@@ -680,8 +1149,10 @@ class SignedOutTest < ApplicationSystemTestCase
       page.document.synchronize { raise Capybara::ExpectationNotMet, "it did not scroll" unless page.evaluate_script("window.scrolledTo") == y }
     end
 
-    def let_no_page_hear(*events)
-      @deaf = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: "#{events}.forEach((name) => window.addEventListener(name, (event) => event.stopImmediatePropagation(), true))")["identifier"]
+    def let_no_page_hear(*events, broadcast: true)
+      source = +"#{events}.forEach((name) => window.addEventListener(name, (event) => event.stopImmediatePropagation(), true))"
+      source << "; window.BroadcastChannel = undefined" unless broadcast
+      @deaf = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: source)["identifier"]
     end
 
     def marked?(name, wait: 5)

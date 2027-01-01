@@ -1,5 +1,6 @@
 import { Controller } from "@hotwired/stimulus"
 import { Turbo } from "@hotwired/turbo-rails"
+import { rawResponseMemberMismatch, replacePageForMemberChange } from "signed_in"
 
 // Slide-over quick-peek drawer for board cards backed by <turbo-frame id="card_drawer">.
 // Manages dialog semantics, focus move/restore, loading placeholder, and ?card=:id URL sync.
@@ -557,6 +558,7 @@ export default class extends Controller {
     // Turbo may be changing the page: the drawer, or what is in it, can be out.
     // While a save is on its way, its own answer brings the card.
     if (!this.isOpen || !this.hasFrameTarget || this.saving.size) return
+    if ("withheld" in document.documentElement.dataset) return
     // Not the frame's src, which a late answer to an earlier card changes.
     const url = this.frameTarget.openURL
     if (!url || !this.showingRequestedCard || this.drawerTarget.hasAttribute("aria-busy")) return
@@ -565,8 +567,18 @@ export default class extends Controller {
     const request = this.cardRequest = new AbortController()
     try {
       const response = await fetch(url, { headers: { "Accept": "text/html", "Turbo-Frame": this.frameTarget.id }, signal: request.signal })
+      if (request.signal.aborted || !this.hasFrameTarget || this.frameTarget.openURL !== url) return
+      if (rawResponseMemberMismatch(response)) {
+        replacePageForMemberChange(response.redirected ? response.url : location.href)
+        return
+      }
       const page = new DOMParser().parseFromString(await response.text(), "text/html")
       if (request.signal.aborted || !this.hasFrameTarget || this.frameTarget.openURL !== url) return
+      if ("withheld" in document.documentElement.dataset) return
+      if (rawResponseMemberMismatch(response)) {
+        replacePageForMemberChange(response.redirected ? response.url : location.href)
+        return
+      }
       if (response.status === 404) return this.sayGone()
 
       const card = response.ok && page.getElementById(this.frameTarget.id)

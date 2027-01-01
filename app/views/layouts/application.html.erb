@@ -11,8 +11,11 @@
     <%= csp_meta_tag %>
 
     <%# A link to a page seen before waits for the server too, and does not show
-        Turbo's copy of it first. Back and Forward do, once kept_page.js has asked. %>
+        Turbo's copy of it first. Back and Forward do, once kept_page.js has asked.
+        Hover prefetching is off so signed-in navigations never reuse an earlier
+        response across sign-out or expiry. %>
     <meta name="turbo-cache-control" content="no-preview">
+    <meta name="turbo-prefetch" content="false">
 
     <%= yield :head %>
 
