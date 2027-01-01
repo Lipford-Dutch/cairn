@@ -636,6 +636,322 @@ class CardDependenciesTest < ApplicationSystemTestCase
     assert_equal 100, page.evaluate_script("window.scrollY")
   end
 
+  test "a late scroll event during Back does not overwrite the board's saved scroll" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600)
+    visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    assert_real_page
+    page.execute_script("window.scrollTo(0, 100)")
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    # Deliver the departing page's scroll event (y = 0) in the gap between
+    # turbo:visit (restore) and turbo:render, when history has switched back.
+    page.execute_script(<<~JS)
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") {
+          // Unrelated fetch errors (frame, prefetch link, stream, form) in the
+          // restore gap must not release the guard for the restore visit.
+          for (const tag of ["turbo-frame", "a", "turbo-stream", "form"]) {
+            const el = document.createElement(tag)
+            if (tag === "turbo-stream") el.setAttribute("action", "refresh")
+            document.body.appendChild(el)
+            el.dispatchEvent(new CustomEvent("turbo:fetch-request-error", { bubbles: true, detail: { error: new Error(`${tag} failed`) } }))
+          }
+          window.dispatchEvent(new Event("scroll"))
+        }
+      }, { once: true })
+      // A late scroll event arriving at turbo:render (before Turbo's performScroll)
+      // must also be ignored until turbo:load.
+      document.addEventListener("turbo:render", () => {
+        window.dispatchEvent(new Event("scroll"))
+      }, { once: true })
+    JS
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 100, page.evaluate_script("window.scrollY")
+  end
+
+  test "the board keeps its scroll after a refresh when leaving without scrolling again" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600)
+    visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    assert_real_page
+    page.execute_script("window.scrollTo(0, 100)")
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    page.execute_script(<<~JS)
+      window.__refresh = {
+        beforeUrl: location.href,
+        beforeId: Turbo.session.history.restorationIdentifier,
+        renderMethod: null,
+        loadUrl: null,
+        afterId: null,
+        done: false
+      }
+      document.addEventListener("turbo:render", (event) => {
+        window.__refresh.renderMethod = event.detail.renderMethod
+      }, { once: true })
+      document.addEventListener("turbo:load", (event) => {
+        window.__refresh.loadUrl = event.detail.url
+        window.__refresh.afterId = Turbo.session.history.restorationIdentifier
+        window.__refresh.done = true
+      }, { once: true })
+      Turbo.session.refresh(document.baseURI)
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet, "not refreshed" unless page.evaluate_script("window.__refresh.done") }
+    refresh = page.evaluate_script("window.__refresh")
+    assert_equal "morph", refresh["renderMethod"]
+    assert_equal refresh["beforeUrl"], refresh["loadUrl"]
+    refute_equal refresh["beforeId"], refresh["afterId"]
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 100, page.evaluate_script("window.scrollY")
+
+    # Forward also keeps its scroll.
+    complete_turbo_navigation(project_card_path(@project, @walls)) { page.go_forward }
+    assert_selector "h1", text: @walls.title
+    page.execute_script("window.scrollTo(0, 120)")
+    assert_equal 120, page.evaluate_script("window.scrollY")
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 100, page.evaluate_script("window.scrollY")
+    complete_turbo_navigation(project_card_path(@project, @walls)) { page.go_forward }
+    assert_selector "h1", text: @walls.title
+    assert_equal 120, page.evaluate_script("window.scrollY")
+
+    # An error page (404 rendered via renderError) followed by Back returns cleanly
+    # and leaves scroll recording working for a subsequent round-trip.
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 100, page.evaluate_script("window.scrollY")
+    page.execute_script(<<~JS, project_card_path(@project, 999_999_999))
+      window.__errorRendered = false
+      document.addEventListener("turbo:render", () => { window.__errorRendered = true }, { once: true })
+      Turbo.visit(arguments[0])
+    JS
+    page.document.synchronize { raise Capybara::ExpectationNotMet, "error page not rendered" unless page.evaluate_script("window.__errorRendered") }
+    assert_current_path project_card_path(@project, 999_999_999)
+    page.go_back
+    assert_selector "h1", text: @board.name
+    assert_current_path project_board_path(@project, @board)
+    assert_real_page
+
+    page.execute_script("window.scrollTo(0, 110)")
+    assert_equal 110, page.evaluate_script("window.scrollY")
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 110, page.evaluate_script("window.scrollY")
+
+    # Back to a board that has become genuinely shorter clamps cleanly to min(savedY, maxY).
+    normal_max_y = page.evaluate_script("Math.max(0, document.documentElement.scrollHeight - window.innerHeight)")
+    assert_operator normal_max_y, :>, 0
+    page.execute_script(<<~JS)
+      const spacer = document.createElement("div")
+      spacer.id = "test-clamp-spacer"
+      spacer.style.height = "600px"
+      document.body.appendChild(spacer)
+    JS
+    tall_max_y = page.evaluate_script("Math.max(0, document.documentElement.scrollHeight - window.innerHeight)")
+    page.execute_script("window.scrollTo(0, arguments[0])", tall_max_y)
+    saved_y = page.evaluate_script("window.scrollY")
+    assert_operator saved_y, :>, normal_max_y
+
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    page.execute_script("Turbo.cache.clear()")
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_no_selector "#test-clamp-spacer", visible: :all
+    short_max_y = page.evaluate_script("Math.max(0, document.documentElement.scrollHeight - window.innerHeight)")
+    assert_operator short_max_y, :>, 0
+    assert_operator short_max_y, :<, saved_y
+    assert_equal [ saved_y, short_max_y ].min, page.evaluate_script("window.scrollY")
+  end
+
+  test "a cancelled restore and a second Back in the gap do not lock scroll recording" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600)
+    visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    assert_real_page
+
+    # Verify Turbo still exposes the scroll-history internals our guard relies on,
+    # and cancel a restore visit before it finishes so real scrolls afterward still record.
+    assert_equal "string", page.evaluate_script("typeof Turbo.session.history.restorationIdentifier")
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    page.execute_script(<<~JS)
+      window.visitStates = []
+      window.__restoreCanceled = false
+      document.addEventListener("turbo:visit", (event) => {
+        if (event.detail.action === "restore") {
+          const visit = Turbo.session.navigator.currentVisit
+          window.visitStates.push(visit?.state, visit?.action)
+          visit?.cancel()
+          window.visitStates.push(visit?.state)
+          window.__restoreCanceled = true
+        }
+      }, { once: true })
+      history.back()
+    JS
+    page.document.synchronize do
+      ready = page.evaluate_script("window.__restoreCanceled && Turbo.session.navigator.currentVisit?.state !== 'started'")
+      raise Capybara::ExpectationNotMet, "restore not canceled" unless ready
+    end
+    assert_equal %w[ started restore canceled ], page.evaluate_script("window.visitStates")
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 60); window.dispatchEvent(new Event('scroll'))")
+    assert_equal 60, page.evaluate_script("Turbo.session.history.restorationData[Turbo.session.history.restorationIdentifier]?.scrollPosition?.y")
+
+    # A second Back in the restore gap also leaves scroll recording unlocked once both restores settle on the board.
+    visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    assert_real_page
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    complete_turbo_navigation(project_card_path(@project, @doors)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @doors))
+    end
+    assert_selector "h1", text: @doors.title
+    page.execute_script(<<~JS)
+      window.__doubleBack = { restores: 0, loaded: false }
+      const onVisit = (event) => {
+        if (event.detail.action !== "restore") return
+        window.__doubleBack.restores += 1
+        if (window.__doubleBack.restores === 1) {
+          history.back()
+        } else {
+          document.removeEventListener("turbo:visit", onVisit)
+          document.addEventListener("turbo:load", () => { window.__doubleBack.loaded = true }, { once: true })
+        }
+      }
+      document.addEventListener("turbo:visit", onVisit)
+      history.back()
+    JS
+    page.document.synchronize do
+      state = page.evaluate_script("window.__doubleBack")
+      raise Capybara::ExpectationNotMet, "double back not finished: #{state.inspect}" unless state["restores"] == 2 && state["loaded"]
+    end
+    assert_real_page
+    assert_selector "h1", text: @board.name
+    assert_current_path project_board_path(@project, @board)
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 80); window.dispatchEvent(new Event('scroll'))")
+    assert_equal 80, page.evaluate_script("Turbo.session.history.restorationData[Turbo.session.history.restorationIdentifier]?.scrollPosition?.y")
+  end
+
+  test "a visit superseding a pending Back does not overwrite the board's saved scroll" do
+    12.times { |n| columns(:alpha_todo).add_card(by: @pat, title: "Room #{n}") }
+    sign_in @pat
+    page.current_window.resize_to(700, 600)
+    visit project_board_path(@project, @board)
+    assert_selector "h1", text: @board.name
+    assert_real_page
+    page.execute_script("window.scrollTo(0, 104)")
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # Board (104) -> Card A (92) -> clear cache + hold board -> Back -> supersede with Card B -> Back.
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 92)")
+    assert_equal 92, page.evaluate_script("window.scrollY")
+
+    start_held_restore(project_board_path(@project, @board))
+    complete_turbo_navigation(project_card_path(@project, @doors)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @doors))
+    end
+    assert_held_fetch(started: true, aborted: true)
+    assert_selector "h1", text: @doors.title
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # Real-click version: board (104) -> card (20) -> Back while board is held -> click Edit -> Back -> 104.
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 20)")
+    assert_equal 20, page.evaluate_script("window.scrollY")
+
+    start_held_restore(project_board_path(@project, @board))
+    complete_turbo_navigation { click_on "Edit" }
+    assert_held_fetch(started: true, aborted: true)
+    assert_selector "h1", text: "Edit card"
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # Scrolling a cached preview and going Back (superseded immediately inside turbo:visit)
+    # leaves the board's 104 intact because displayedEntryId updates on turbo:render.
+    hold_next_fetch(project_card_path(@project, @walls))
+    page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    assert_selector "html[data-turbo-preview]"
+    assert_selector "h1", text: @walls.title
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "preview fetch not started" unless page.evaluate_script("window.__heldFetch.started")
+    end
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 88)")
+    assert_equal 88, page.evaluate_script("window.scrollY")
+    complete_turbo_navigation(project_card_path(@project, @doors)) do
+      page.execute_script(<<~JS, project_card_path(@project, @doors))
+        const cardBPath = arguments[0]
+        document.addEventListener("turbo:visit", (event) => {
+          if (event.detail.action === "restore") Turbo.visit(cardBPath)
+        }, { once: true })
+        history.back()
+      JS
+    end
+    assert_held_fetch(started: true, aborted: true)
+    assert_selector "h1", text: @doors.title
+    complete_turbo_navigation(project_board_path(@project, @board)) { page.go_back }
+    assert_selector "h1", text: @board.name
+    assert_equal 104, page.evaluate_script("window.scrollY")
+
+    # A replace visit to a different card started while a restore is in flight
+    # does not copy the leaving card's scroll onto the board's entry.
+    complete_turbo_navigation(project_card_path(@project, @walls)) do
+      page.execute_script("Turbo.visit(arguments[0])", project_card_path(@project, @walls))
+    end
+    assert_selector "h1", text: @walls.title
+    page.execute_script("document.body.style.minHeight = '2000px'; window.scrollTo(0, 77)")
+    assert_equal 77, page.evaluate_script("window.scrollY")
+
+    start_held_restore(project_board_path(@project, @board))
+    board_id = page.evaluate_script("Turbo.session.history.restorationIdentifier")
+    complete_turbo_navigation(project_card_path(@project, @doors)) do
+      page.execute_script("Turbo.visit(arguments[0], { action: 'replace' })", project_card_path(@project, @doors))
+    end
+    assert_held_fetch(started: true, aborted: true)
+    assert_selector "h1", text: @doors.title
+    assert_equal 104, page.evaluate_script("Turbo.session.history.restorationData[arguments[0]]?.scrollPosition?.y", board_id)
+  end
+
   test "failed Back keeps the filter in the board address after closing a card" do
     open_drawer_with_slow_saves
     find("#card-drawer").send_keys(:escape)
@@ -1259,5 +1575,68 @@ class CardDependenciesTest < ApplicationSystemTestCase
       JS
       click_on "Hang the doors"
       within("#card-drawer") { assert_selector "h1", text: "Hang the doors" }
+    end
+
+    def complete_turbo_navigation(expected_path = nil)
+      token = SecureRandom.hex(6)
+      page.execute_script(<<~JS, token)
+        const token = arguments[0]
+        window.__navDone = window.__navDone || {}
+        window.__navDone[token] = false
+        document.addEventListener("turbo:load", () => { window.__navDone[token] = true }, { once: true })
+      JS
+      yield
+      page.document.synchronize do
+        raise Capybara::ExpectationNotMet, "navigation did not finish turbo:load" unless page.evaluate_script("window.__navDone?.[arguments[0]] === true", token)
+      end
+      assert_real_page
+      assert_current_path expected_path if expected_path
+    end
+
+    def hold_next_fetch(path)
+      page.execute_script(<<~JS, path)
+        const targetPath = arguments[0]
+        window.__heldFetch = { started: false, aborted: false }
+        const origFetch = window.fetch
+        window.fetch = function(input, init) {
+          const url = new URL(typeof input === "string" ? input : input.url, location.href)
+          if (url.pathname === targetPath && !window.__heldFetch.started) {
+            window.__heldFetch.started = true
+            window.fetch = origFetch
+            return new Promise((_resolve, reject) => {
+              const signal = init?.signal
+              const abort = () => {
+                window.__heldFetch.aborted = true
+                reject(signal?.reason || new DOMException("Aborted", "AbortError"))
+              }
+              if (signal?.aborted) return abort()
+              signal?.addEventListener("abort", abort, { once: true })
+            })
+          }
+          return origFetch.call(this, input, init)
+        }
+      JS
+    end
+
+    def start_held_restore(path)
+      page.execute_script("Turbo.cache.clear()")
+      hold_next_fetch(path)
+      page.execute_script(<<~JS)
+        window.__restoreStarted = false
+        document.addEventListener("turbo:visit", (event) => {
+          if (event.detail.action === "restore") window.__restoreStarted = true
+        }, { once: true })
+        history.back()
+      JS
+      page.document.synchronize do
+        raise Capybara::ExpectationNotMet, "restore not started" unless page.evaluate_script("window.__restoreStarted && window.__heldFetch.started")
+      end
+    end
+
+    def assert_held_fetch(started: true, aborted: true)
+      page.document.synchronize do
+        state = page.evaluate_script("window.__heldFetch")
+        raise Capybara::ExpectationNotMet, "held fetch state #{state.inspect}" unless state["started"] == started && state["aborted"] == aborted
+      end
     end
 end

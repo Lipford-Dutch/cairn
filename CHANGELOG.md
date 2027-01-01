@@ -25,6 +25,7 @@ change what an earlier one did.
 - The desktop app's server stops when the app ends, also after a force quit.
 - The Docker image no longer carries the gems that are used only for tests and
   code checks.
+- After Back the board is where you left it, also after it was refreshed.
 
 ## 0.7.1 (2026-12-30)
 
