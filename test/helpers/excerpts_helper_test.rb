@@ -2,12 +2,12 @@ require "test_helper"
 
 class ExcerptsHelperTest < ActionView::TestCase
   test "inserts spaces between block-level HTML tags so headings never squish into paragraphs" do
-    html = "<h1>Cairn UI/UX Redesign Report</h1><p>Target app: cairn.kodade.com</p><ul><li>First</li><li>Second</li></ul>"
+    html = "<h1>Cairn UI/UX Redesign Report</h1><p>Target app: cairn.example.com</p><ul><li>First</li><li>Second</li></ul>"
     rich_text = ActionText::RichText.new(body: html)
 
-    assert_equal "Cairn UI/UX Redesign Report Target app: cairn.kodade.com • First • Second",
+    assert_equal "Cairn UI/UX Redesign Report Target app: cairn.example.com • First • Second",
       ExcerptsHelper.plain_text(rich_text)
-    assert_equal "Cairn UI/UX Redesign Report Target app: cairn.kodade.com • First • Second",
+    assert_equal "Cairn UI/UX Redesign Report Target app: cairn.example.com • First • Second",
       plain_excerpt(rich_text, length: 140)
   end
 

@@ -21,7 +21,7 @@ connector, and the agent reports back on the card.
 It exists because Basecamp caps projects and users by plan (3 projects on $29 a
 month, 8 on $79, unlimited at $199, per its pricing page on 2026-11-28). Cairn has no
 such limit. It runs as one Rails application with SQLite, in Docker behind a
-tunnel, first at `cairn.kodade.com` on a Mac Studio. v1 is done when every row marked
+tunnel, first at `cairn.example.com` on a Mac Studio. v1 is done when every row marked
 **v1** in section 3 works on Linux and macOS and `scripts/accept.sh` passes from a
 clean clone.
 
@@ -61,7 +61,7 @@ a person.
 | 12 | Work requests: assigning a card or to-do to an agent queues work for that agent's connector, with its state shown on the item | v1 | M9 | Same connector API as techat, so one connector serves both |
 | 13 | Notifications: phone push through an installed web app, and email through the owner's SMTP, for assignments, mentions and finished work | v1 | M10 | |
 | 14 | Search across everything you can see | v1 | M11 | SQLite FTS5 |
-| 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.kodade.com` |
+| 15 | Docker image, compose file, Cloudflare Tunnel guide, backup and restore | v1 | M12 | Written and tested against Docker on a Mac Studio at `cairn.example.com` |
 | 16 | Import from Basecamp through its JSON export | v0.4 | | `bin/cairn import basecamp` and `/admin/import` |
 | 17 | Client access: a client sees one project and only the items shown to them | v0.4 | | `client` role on a membership; `visible_to_clients` on cards, to-do lists, messages, docs, files and links; client-only accounts cannot create projects or folders; enforced in `Access`. Since v0.6: View as client (read-only, `Access#client_view?`) and client invitations that must name a project |
 | 18 | Project templates; a schedule; recurring check-ins; Docs & Files Vault | v0.3–v0.4 | | Vault (`v0.3`), Schedule/Calendar + `.ics` (`v0.3`), Automatic Check-ins (`v0.3`), Project Templates & Hill Charts (`v0.4`) |
@@ -950,7 +950,7 @@ Decided on 2026-11-28:
 6. **Licence: MIT, copyright Lipford-Dutch.**
 7. **Name: Cairn.**
 8. **First host:** Docker on a Mac Studio behind a Cloudflare Tunnel at
-   `cairn.kodade.com`.
+   `cairn.example.com`.
 
 Decided on 2026-11-30: the project is named Cairn; pmb was a working name.
 

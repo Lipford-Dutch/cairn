@@ -648,20 +648,20 @@ mod tests {
     #[test]
     fn validates_and_normalizes_origins() {
         assert_eq!(
-            validate_and_normalize_origin("https://cairn.kodade.com").unwrap(),
-            "https://cairn.kodade.com"
+            validate_and_normalize_origin("https://cairn.example.com").unwrap(),
+            "https://cairn.example.com"
         );
         assert_eq!(
-            validate_and_normalize_origin("  HTTPS://Cairn.Kodade.COM/  ").unwrap(),
-            "https://cairn.kodade.com"
+            validate_and_normalize_origin("  HTTPS://Cairn.Example.COM/  ").unwrap(),
+            "https://cairn.example.com"
         );
         assert_eq!(
-            validate_and_normalize_origin("https://cairn.kodade.com:443/").unwrap(),
-            "https://cairn.kodade.com"
+            validate_and_normalize_origin("https://cairn.example.com:443/").unwrap(),
+            "https://cairn.example.com"
         );
         assert_eq!(
-            validate_and_normalize_origin("https://cairn.kodade.com:8443/").unwrap(),
-            "https://cairn.kodade.com:8443"
+            validate_and_normalize_origin("https://cairn.example.com:8443/").unwrap(),
+            "https://cairn.example.com:8443"
         );
         assert_eq!(
             validate_and_normalize_origin("http://localhost:3000/").unwrap(),
@@ -682,20 +682,20 @@ mod tests {
         let bad = [
             "",
             "   ",
-            "cairn.kodade.com",
-            "http://cairn.kodade.com",
+            "cairn.example.com",
+            "http://cairn.example.com",
             "http://192.168.1.50:3000",
             "javascript:alert(1)",
             "file:///etc/passwd",
             "data:text/html,<script>alert(1)</script>",
-            "ftp://cairn.kodade.com",
+            "ftp://cairn.example.com",
             "tauri://localhost",
-            "https://user:pass@cairn.kodade.com",
-            "https://user@cairn.kodade.com",
-            "https://cairn.kodade.com/projects",
-            "https://cairn.kodade.com/projects/1",
-            "https://cairn.kodade.com/?next=/admin",
-            "https://cairn.kodade.com/#section",
+            "https://user:pass@cairn.example.com",
+            "https://user@cairn.example.com",
+            "https://cairn.example.com/projects",
+            "https://cairn.example.com/projects/1",
+            "https://cairn.example.com/?next=/admin",
+            "https://cairn.example.com/#section",
             "http://localhost:3000/projects",
             "http://127.0.0.1:3000?a=1",
         ];
@@ -1016,15 +1016,15 @@ mod tests {
         let mut store = ProfileStore::default();
 
         let added = store
-            .add_remote("Kodade Team", "https://cairn.kodade.com/")
+            .add_remote("Example Team", "https://cairn.example.com/")
             .unwrap();
-        assert_eq!(added.name, "Kodade Team");
-        assert_eq!(added.url.as_deref(), Some("https://cairn.kodade.com"));
+        assert_eq!(added.name, "Example Team");
+        assert_eq!(added.url.as_deref(), Some("https://cairn.example.com"));
         assert_eq!(added.mode, ServerMode::Remote);
 
         // Duplicate origin is rejected.
         assert!(store
-            .add_remote("Duplicate", "https://CAIRN.KODADE.COM")
+            .add_remote("Duplicate", "https://CAIRN.EXAMPLE.COM")
             .is_err());
 
         // Blank name falls back to hostname.
@@ -1041,17 +1041,17 @@ mod tests {
         assert_eq!(reloaded.all_profiles().len(), 3);
         assert_eq!(
             reloaded.active_profile().url.as_deref(),
-            Some("https://cairn.kodade.com")
+            Some("https://cairn.example.com")
         );
 
         // Edit remote profile.
         let updated = reloaded
-            .update_remote(&added.id, "Kodade Prod", "https://cairn.kodade.com:8443")
+            .update_remote(&added.id, "Example Prod", "https://cairn.example.com:8443")
             .unwrap();
-        assert_eq!(updated.name, "Kodade Prod");
+        assert_eq!(updated.name, "Example Prod");
         assert_eq!(
             updated.url.as_deref(),
-            Some("https://cairn.kodade.com:8443")
+            Some("https://cairn.example.com:8443")
         );
 
         // Built-in local profile cannot be edited or removed.
@@ -1134,7 +1134,7 @@ mod tests {
                 "active_profile_id": "remote-bad",
                 "remote_profiles": [
                     {"id": "remote-bad", "name": "Bad", "url": "javascript:alert(1)"},
-                    {"id": "remote-good", "name": "Good", "url": "https://cairn.kodade.com/"}
+                    {"id": "remote-good", "name": "Good", "url": "https://cairn.example.com/"}
                 ]
             }"#,
         )
@@ -1142,7 +1142,7 @@ mod tests {
         let sanitized = ProfileStore::load(&path);
         assert_eq!(sanitized.active_profile_id, LOCAL_PROFILE_ID);
         assert_eq!(sanitized.remote_profiles.len(), 1);
-        assert_eq!(sanitized.remote_profiles[0].url, "https://cairn.kodade.com");
+        assert_eq!(sanitized.remote_profiles[0].url, "https://cairn.example.com");
 
         if let Some(parent) = path.parent() {
             let _ = fs::remove_dir_all(parent);
@@ -1217,7 +1217,7 @@ mod tests {
 
     #[test]
     fn navigation_policy_enforces_active_origin_and_opens_external() {
-        let allowed = Some("https://cairn.kodade.com");
+        let allowed = Some("https://cairn.example.com");
 
         assert_eq!(
             evaluate_navigation(&Url::parse(LAUNCHER_PAGE).unwrap(), allowed),
@@ -1225,7 +1225,7 @@ mod tests {
         );
         assert_eq!(
             evaluate_navigation(
-                &Url::parse("https://cairn.kodade.com/projects/42").unwrap(),
+                &Url::parse("https://cairn.example.com/projects/42").unwrap(),
                 allowed
             ),
             NavigationDecision::AllowInWebview
@@ -1238,7 +1238,7 @@ mod tests {
             NavigationDecision::OpenExternal
         );
         assert_eq!(
-            evaluate_navigation(&Url::parse("http://cairn.kodade.com/").unwrap(), allowed),
+            evaluate_navigation(&Url::parse("http://cairn.example.com/").unwrap(), allowed),
             NavigationDecision::OpenExternal
         );
         assert_eq!(
@@ -1251,7 +1251,7 @@ mod tests {
         );
         assert_eq!(
             evaluate_navigation(
-                &Url::parse("https://user:pass@cairn.kodade.com/").unwrap(),
+                &Url::parse("https://user:pass@cairn.example.com/").unwrap(),
                 allowed
             ),
             NavigationDecision::Block
@@ -1263,9 +1263,9 @@ mod tests {
         let local = ServerProfile::local();
         let remote = ServerProfile {
             id: "remote-1".to_string(),
-            name: "Kodade".to_string(),
+            name: "Example".to_string(),
             mode: ServerMode::Remote,
-            url: Some("https://cairn.kodade.com".to_string()),
+            url: Some("https://cairn.example.com".to_string()),
         };
 
         // Initial launch to local: starts local server.
@@ -1284,8 +1284,8 @@ mod tests {
         assert_eq!(
             plan_switch(&running_local, &remote, true).unwrap(),
             SwitchPlan::ConnectRemote {
-                origin: "https://cairn.kodade.com".to_string(),
-                profile_name: "Kodade".to_string(),
+                origin: "https://cairn.example.com".to_string(),
+                profile_name: "Example".to_string(),
             }
         );
 
